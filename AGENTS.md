@@ -118,6 +118,10 @@ Expected repository layout:
 
 ## Helio Book teaching and coverage requirements
 
+- Track book improvements in [doc/cookbook-improvements.md](doc/cookbook-improvements.md).
+  Before cookbook work or public capability changes, review its open items.
+  Update item status and verification evidence when work lands, and add newly
+  discovered gaps there. Keep implementation backlog items in `doc/features.md`.
 - The Helio Book (`doc/cookbook/`) must be self-contained as a learning path
   for someone new to programming, not merely a syntax index or a guide for
   experienced developers switching languages. Introduce prerequisites before

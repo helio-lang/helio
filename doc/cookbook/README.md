@@ -1,5 +1,8 @@
 # The Helio Book
 
+Contributors can track proposed lessons and verification work in the
+[cookbook improvement plan](../cookbook-improvements.md).
+
 This is the reading path for Helio: begin with a runnable program, learn the
 ordinary value language, then add control flow, functions, data, I/O, and
 explicitly scoped memory. Each chapter explains the everyday rule first and
