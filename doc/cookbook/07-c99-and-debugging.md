@@ -57,6 +57,31 @@ For ordinary development you can use the [VS Code syntax extension](../../editor
 to highlight `.hlo` source. Highlighting is not a substitute for compiler
 diagnostics, and the compiler remains the authority on which source is valid.
 
+### Debug a type error and a runtime trap
+
+The [type error](projects/diagnostics/type_error.hlo) uses an integer where
+`if` needs a boolean. Run `./helio emit-c doc/cookbook/projects/diagnostics/type_error.hlo`.
+The diagnostic begins with the path and `2:8`, the line and column. The
+caret identifies the `3`. Change the condition to `3 != 0` in a scratch copy.
+
+The [empty array program](projects/diagnostics/empty_array.hlo) builds, then
+traps when it tries to pop an element from an empty array. The message is
+`cannot pop an empty array` at line 4, column 9. Check the length before
+popping. Run the checks with `sh tests/book-diagnostics.sh` to verify the
+messages, source lines, carets and exit statuses. Keep the invalid files
+separate from programs expected to run successfully.
+
+### Check a program from the shell
+
+Run `sh tests/book-projects.sh` from the repository root. The script builds
+programs in a temporary directory and compares stdout, stderr and exit status.
+Its `check` function captures the status with `|| status=$?` so an expected
+failure can be inspected while `set -e` is active. It writes the expected
+streams to files and uses `diff` to compare them. A mismatch stops the script.
+For example, an invalid expense should produce status 1, an empty stdout
+and a line-specific stderr message. Change a copy of the expected message
+and predict which comparison will fail.
+
 ## Understand bootstrap stages
 
 Helio is partially self-hosted: the C Stage 0 seed builds a Helio Stage 1

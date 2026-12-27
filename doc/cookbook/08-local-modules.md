@@ -120,6 +120,21 @@ from the struct makes the constructor private, even if a public function in
 the same module returns one. The [generic struct reference](../reference/types/structs.md#generic-value-structs)
 defines the type and visibility rules.
 
+## Explore a multi-file application
+
+The [expense project](09-expense-tracker.md) uses `main.hlo` for file
+processing and `amounts.hlo` for validation. The module exports
+`parse_amount` and keeps `in_range` private. The public function can call
+the private helper in its own file.
+
+To practice visibility, copy both project files into a temporary directory.
+Add a call to `amounts.in_range(5)` in the copied entry point and run
+`./helio emit-c` on that copy from the repository root. The compiler
+reports that the member is private. Restore the call to the public API.
+Imports resolve relative to the file containing the import. Move the copied
+entry point into a subdirectory and update its import to
+`../amounts.hlo`. Build it again to check the path.
+
 ## Resolution and limits
 
 - Imports precede declarations. `import math;` remains unqualified and fully

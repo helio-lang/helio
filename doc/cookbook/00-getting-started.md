@@ -6,6 +6,12 @@ chapter gets a program running; the next chapters explain the language it uses.
 
 ## Build and run
 
+**Before you run a program.** Read the statements inside `main` from top
+to bottom. Each `println` writes its value followed by a newline, which
+starts a new line of output. For two calls printing `Hello` and `Helio`,
+predict two lines in that order. Try changing the first word and run again
+to check your prediction.
+
 Use a POSIX system with Make and a C compiler such as Clang or GCC. Run
 `make` to build the Stage 0 seed as `./helio_stage0` and the Stage 1 compiler
 as `./helio`. Both report the version in [stage0/version.h](../../stage0/version.h).

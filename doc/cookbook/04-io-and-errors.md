@@ -401,9 +401,53 @@ it will hold both lines afterward. The stream routines do not automatically
 append newline characters; they write exactly the bytes you give them. For
 all modes and failures, consult the [file builtins](../reference/builtins/README.md).
 
+### Validate a stream of records
+
+Suppose a file contains one nonnegative whole number per line. A record is
+one line of input. The [record reader](../examples/io/record_reader.hlo)
+reads one line at a time, parses it, and counts valid records. It reports
+each bad line with its line number and returns status 1 if any record was
+invalid. Status 2 means the input path was missing.
+
+Inside the loop, `some(line)` means a line was read, even if it is empty.
+`parse_int` returns `none` for malformed or out-of-range text. A negative
+number parses successfully, so the program checks that rule separately.
+At end of file, the loop stops and the program closes the stream before
+returning. A file that cannot be opened, read, or closed causes a runtime
+trap. This API does not return a recoverable I/O result.
+
+Run the following from the repository root. The temporary directory keeps
+the sample files separate from your own data. The shell captures the failing
+status so that the demonstration can continue.
+
+```sh
+(
+    set -eu
+    work=$(mktemp -d)
+    trap 'rm -rf -- "$work"' EXIT
+    ./helio build doc/examples/io/record_reader.hlo -o "$work/reader"
+    printf '12\n0\n' > "$work/good"
+    "$work/reader" "$work/good"
+    printf '12\noops\n-2\n' > "$work/bad"
+    status=0
+    "$work/reader" "$work/bad" || status=$?
+    printf 'status: %s\n' "$status"
+)
+```
+
+The first run prints `valid records: 2` to stdout. The second prints
+`line 2: invalid integer` and `line 3: negative number` to stderr.
+The shell prints `status: 1` afterward. Try adding an empty line to the
+input and predict its diagnostic before running again.
+
 ## Inspect and parse text
 
 ### Parse whole numbers
+
+**Predict the result.** `parse_int("12")` produces `some(12)`.
+`parse_int("12x")` produces `none` because the whole string must be a
+number. A minus sign is allowed, so `parse_int("-2")` produces `some(-2)`.
+An application can then reject negative values if its rules require it.
 
 Use [`parse_int`](../reference/builtins/parse-int.md) when you have text
 such as a ticket count. It reads the entire string as a decimal integer.

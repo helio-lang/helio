@@ -31,6 +31,7 @@ Find a lesson by [keyword](#keyword-index) or [builtin](#builtin-index), includi
 | Library | [06 · Math and algorithms](06-math-and-algorithms.md) | The math import, numeric rules, and worked algorithms. |
 | Tooling | [07 · C99, diagnostics, and bootstrap](07-c99-and-debugging.md) | Generated C, errors, sanitizers, and self-hosting verification. |
 | Organization | [08 · Local modules](08-local-modules.md) | Relative imports, public APIs, namespaces, and diagnostics. |
+| Project | [09 · Build an expense summary](09-expense-tracker.md) | Combine modules, validation, collections, and streaming input. |
 
 ## Where to learn each type
 
@@ -65,14 +66,14 @@ contracts; the book shows how to use them.
 | Value structs and fixed arrays | [Pass and return arrays](03-functions-and-data.md#pass-and-return-arrays-in-functions), [independent struct copies](03-functions-and-data.md#copies-are-independent-values) |
 | Bounds-checked indexing | [Bounds checking](03-functions-and-data.md#bounds-checking-protects-memory) |
 | Length-independent fixed-array parameters | [Accept several fixed lengths](03-functions-and-data.md#accept-several-fixed-lengths) |
-| Generic functions, explicit arguments and defaults | [Reuse one function for several types](03-functions-and-data.md#reuse-one-function-for-several-types) |
+| Generic functions, explicit arguments and defaults | [Reuse one function for several types](03-functions-and-data.md#reuse-one-function-for-several-types), [follow a type through containers](03-functions-and-data.md#follow-a-type-through-containers) |
 | Generic value structs and type defaults | [Make a reusable value struct](03-functions-and-data.md#make-a-reusable-value-struct) |
 | Generic owner transfer and associated scoped handles | [Move an arena with its data](05-d-advanced-arenas.md#move-an-arena-with-its-data) |
 | String interpolation and formatting | [Format different kinds of values](01-basics-and-ergonomics.md#format-different-kinds-of-values) |
 | Tagged optional and result types | [Choose option or result](04-io-and-errors.md#choose-option-or-result) |
 | Exhaustive tagged-value matching | [Choose option or result](04-io-and-errors.md#choose-option-or-result) |
 | Structured failure propagation | [Return failures early](04-io-and-errors.md#return-failures-early-with-) and [propagate a result](04-io-and-errors.md#propagate-a-result-from-one-function-to-another) |
-| Garbage collector-free memory management and lexical arenas | [Understand an arena](05-arenas-and-ownership.md#understand-an-arena-before-using-it) |
+| Garbage collector-free memory management and lexical arenas | [Understand an arena](05-arenas-and-ownership.md#understand-an-arena-before-using-it), [choose where storage lives](05-arenas-and-ownership.md#choose-where-storage-lives) |
 | Scoped ownership and move checking | [Moving a handle](05-b-ownership.md#moving-a-handle-does-not-move-the-storage), [lifetime mistakes](05-b-ownership.md#lifetime-mistakes-and-scope-exits) |
 | Zero-copy nested arena relocation | [Promote a nested arena](05-d-advanced-arenas.md#promote-a-nested-arena-without-copying) |
 | Move-only structs carrying arena-backed data | [Move an arena with its data](05-d-advanced-arenas.md#move-an-arena-with-its-data), [keep the totals and free the readings](05-d-advanced-arenas.md#keep-the-totals-and-free-the-readings) |
@@ -107,6 +108,29 @@ their priorities; this book will teach them when implemented.
 | Public foreign C calls | [Generated C99](07-c99-and-debugging.md#look-behind-a-native-executable) for inspection only |
 | Built-in concurrency or thread APIs | Sequential code and loops |
 | Official package manager | [Relative source imports](08-local-modules.md) |
+
+## Where to learn concepts and commands
+
+| Reference | Lesson |
+| --- | --- |
+| [Programs and main](../reference/concepts/programs-and-main.md) | [Program entry point](00-getting-started.md#program-entry-point) |
+| [Bindings and mutability](../reference/concepts/bindings-and-mutability.md) | [Declare variables](01-basics-and-ergonomics.md#declare-variables-using-val-and-var) |
+| [Scope](../reference/concepts/scope.md) | [Understand scopes](01-basics-and-ergonomics.md#understand-scopes) |
+| [Expressions and operators](../reference/concepts/expressions-and-operators.md) | [Work with numbers and booleans](01-basics-and-ergonomics.md#work-with-numbers-and-booleans) |
+| [Conditionals](../reference/concepts/conditionals.md) | [Conditionals as expressions](02-control-flow.md#conditionals-as-expressions) |
+| [Functions and calls](../reference/concepts/functions-and-calls.md) | [Define functions](03-functions-and-data.md#define-and-return-from-functions) |
+| [String interpolation](../reference/concepts/string-interpolation.md) | [Format values](01-basics-and-ergonomics.md#format-different-kinds-of-values) |
+| [Tuple assignment](../reference/concepts/tuple-assignment.md) | [Update several variables](01-basics-and-ergonomics.md#update-several-variables-at-once) |
+| [Recoverable errors](../reference/concepts/recoverable-errors.md) | [Choose option or result](04-io-and-errors.md#choose-option-or-result) |
+| [Fallible propagation](../reference/concepts/fallible-propagation.md) | [Return failures early](04-io-and-errors.md#return-failures-early-with-) |
+| [Arenas and lifetimes](../reference/concepts/arenas-and-lifetimes.md) | [Choose storage](05-arenas-and-ownership.md#choose-where-storage-lives) |
+| [Ownership and moves](../reference/concepts/ownership-and-moves.md) | [Moving a handle](05-b-ownership.md#moving-a-handle-does-not-move-the-storage) |
+| [Views](../reference/concepts/views.md) | [Observe a view after growth](05-arenas-and-ownership.md#observe-a-view-after-growth) |
+| [Modules](../reference/concepts/modules.md) | [Explore a multi-file application](08-local-modules.md#explore-a-multi-file-application) |
+| [Math library](../reference/concepts/math-library.md) | [Choose integer helpers](06-math-and-algorithms.md#choose-integer-helpers-for-exact-whole-numbers) |
+| [Version](../reference/cli/version.md), [build](../reference/cli/build.md), [run](../reference/cli/run.md) | [Build and run](00-getting-started.md#build-and-run) |
+| [Emit C](../reference/cli/emit-c.md) | [Look behind a native executable](07-c99-and-debugging.md#look-behind-a-native-executable) |
+| [Bootstrap check](../reference/cli/bootstrap-check.md) | [Understand bootstrap stages](07-c99-and-debugging.md#understand-bootstrap-stages) |
 
 ## Keyword index
 

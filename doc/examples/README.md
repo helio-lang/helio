@@ -107,6 +107,7 @@ guided path, see the [cookbook](../cookbook/README.md).
 | [command_line_arguments.hlo](io/command_line_arguments.hlo) | `arg_count` and `arg_at`, including an explicitly empty argument. |
 | [copy_whole_file.hlo](io/copy_whole_file.hlo) | `read_file` and `write_file` with command-line paths and binary data. |
 | [streaming_files.hlo](io/streaming_files.hlo) | Explicit file streams for line-by-line copying and incremental writes. |
+| [record_reader.hlo](io/record_reader.hlo) | Validate records incrementally and report line-specific errors. |
 | [process_exit_status.hlo](io/process_exit_status.hlo) | Integer return from `main`, immediate exit with `exit_code`, and status reduction modulo 256. |
 
 `helio run` invokes the program without arguments. Build an executable to pass

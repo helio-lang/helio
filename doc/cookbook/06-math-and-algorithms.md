@@ -1,10 +1,107 @@
 # 06 · Math and algorithms
 
+## Sort and search a small list
+
+This program sorts five integers using insertion sort. Each pass takes the
+next value and shifts larger values right until there is room for it.
+Binary search then repeatedly halves the remaining range. It requires sorted
+input and can return any matching position when values repeat.
+
+```helio
+func find(values: [int; 5], target: int) -> option[int] {
+    var low = 0;
+    var high = values.len;
+    for low < high {
+        val mid = low + (high - low) / 2;
+        if values[mid] == target { return tag option[int].some(mid); }
+        if values[mid] < target { low = mid + 1; }
+        else { high = mid; }
+    }
+    tag option[int].none();
+}
+
+func main() {
+    var values = [5, 2, 2, 4, 1];
+    for i in 1..values.len {
+        val current = values[i];
+        var j = i;
+        for j > 0 && values[j - 1] > current {
+            values[j] = values[j - 1];
+            j -= 1;
+        }
+        values[j] = current;
+    }
+    for i in 0..values.len { println(values[i]); }
+    match find(values, 4) {
+        some(index) { println(index); }
+        none { println("missing"); }
+    }
+    match find(values, 8) {
+        some(index) { println(index); }
+        none { println("missing"); }
+    }
+}
+```
+
+```text
+1
+2
+2
+4
+5
+3
+missing
+```
+
+The search interval includes `low` and excludes `high`. When they meet,
+the interval is empty and the function returns `none`. The loop condition
+uses short-circuit evaluation to avoid reading index -1 during sorting.
+Trace the array after the first two passes. Try searching an empty interval
+by setting both bounds to zero.
+
+## Calculate basic statistics
+
+**Trace a search.** In the sorted list `[1, 2, 2, 4, 5]`, searching for
+4 first checks index 2, whose value is 2. The remaining interval starts at
+3. Its midpoint is 4, whose value is 5. The next midpoint is 3, where
+the search finds 4. Try tracing a search for 2. Either duplicate can match.
+
+For a nonempty list, the mean is the sum divided by the number of values.
+Use floats for the division when you need a fractional answer. This example
+uses small values so the integer sum fits in the signed range.
+
+```helio
+func main() {
+    val values = [2, 4, 6, 8];
+    var total = 0;
+    for i in 0..values.len { total += values[i]; }
+    println(total);
+    println(float(total) / float(values.len));
+}
+```
+
+```text
+20
+5
+```
+
+Before computing a mean for a growable collection, check its length for
+zero. Large integer sums can overflow and trap. Floating-point values have
+limited precision, so a mean may be rounded. As practice, change the last
+value to 9 and predict the mean.
+
 Place `import math;` before the first declaration to use the math library. It exposes Helio helpers such as `abs_int`, `gcd`, `lcm`, `isqrt`, and `clamp_int`, plus float helpers and the C99 functions `sqrt`, `floor`, `ceil`, `round`, `sin`, `cos`, and `pow`. `PI` and `E` are floats.
 
 Helio has no implicit numeric conversion: C math functions require floats, so write `sqrt(81.0)`, not `sqrt(81)`. Integer helpers trap on overflow; `isqrt` traps on a negative value. C math edge behavior follows the platform library.
 
 ## Choose integer helpers for exact whole numbers
+
+Named arguments make the bounds of a clamp clear. In
+[`named_arguments_in_math.hlo`](../examples/math/named_arguments_in_math.hlo),
+`clamp_int(x, low: 0, high: 20)` limits the value to that interval.
+Run the example and predict the result when `x` is negative. The
+[numeric conversion and bitwise example](../examples/basics/numeric_conversions_and_bitwise.hlo)
+also shows how truncation and bit shifts differ from ordinary division.
 
 The math module is optional: importing it makes the library names available
 in the source file. Use these integer helpers when a computation represents

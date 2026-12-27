@@ -182,6 +182,45 @@ shows a recursive generic call. As practice, write a `first[T]` function
 that accepts two `T` values and returns the first; then try calling it with
 two different types and read the compiler diagnostic.
 
+### Follow a type through containers
+
+After Chapter 04 introduces options and results, return here to see how a
+generic function can infer a type from inside a container. An option holds
+either a value or nothing. A result holds either a value or an error.
+The following program uses a two-element array, an option and a result.
+
+```helio
+func first[T](items: [T; 2]) -> T { items[0]; }
+func keep_option[T](value: option[T]) -> option[T] { value; }
+func keep_result[T](value: result[T, string]) -> result[T, string] { value; }
+
+func main() {
+    println(first([4, 5]));
+    val answer = keep_option(tag option[string].some("yes"));
+    match answer {
+        some(text) { println(text); }
+        none { println("missing"); }
+    }
+    val outcome = keep_result(tag result[int, string].ok(9));
+    match outcome {
+        ok(number) { println(number); }
+        err(reason) { println(reason); }
+    }
+}
+```
+
+```text
+4
+yes
+9
+```
+
+The first call sees an array of integers and chooses `T = int`. The second
+sees `option[string]` and chooses `T = string`. In the third call, only
+the success type varies. The error type stays `string`. Each function
+returns the same kind of value it receives. Matching the result lets the
+caller decide what to print for either case.
+
 ## Supply named arguments and defaults
 
 Parameters may have constant defaults. At a call site, give positional
@@ -562,6 +601,55 @@ complete examples. The [function](../reference/keywords/func.md),
 [array](../reference/types/arrays.md), and
 [struct](../reference/types/structs.md) pages are the authoritative syntax
 references.
+
+### Forward a tuple return
+
+A function can return several primitive values in a nested tuple. Another
+function can forward that shape unchanged. Destructuring a call evaluates it
+once, even when you bind several leaves.
+
+```helio
+func measure(n: int) -> (int, (bool, float)) {
+    println(n);
+    return (n + 1, (n > 0, 3.5));
+}
+func forward(n: int) -> (int, (bool, float)) {
+    return measure(n);
+}
+func main() {
+    val (count, (positive, _)) = forward(4);
+    println(count);
+    println(positive);
+}
+```
+
+```text
+4
+5
+true
+```
+
+The first line comes from inside `measure`. The float is computed and
+discarded. Change the call to `forward(0)` and predict all three lines.
+Tuples support primitive leaves. Use a struct for named fields or other data.
+
+### Explore generic boundaries
+
+The [explicit defaults example](../examples/functions/generic_explicit_defaults.hlo)
+shows a default type, an inferred type and an explicit type argument.
+Predict which calls to `seven` choose `int`. A default is used when a
+type cannot be inferred. Explicit arguments must agree with the values passed.
+
+Try `choose[string](7, 8)` in that example and read the type mismatch.
+The intentionally invalid [generic escape](projects/diagnostics/generic_escape.hlo)
+passes an owned handle to a function that returns its type parameter.
+Run `./helio emit-c doc/cookbook/projects/diagnostics/generic_escape.hlo`.
+The compiler reports `generic type argument cannot escape its arena` at
+the call. Use a concrete arena-associated return when appropriate.
+Owned arguments move into a generic call, so the caller cannot
+reuse the original binding. See the [owner example](../examples/functions/generic_owner.hlo).
+Each concrete type combination creates a specialization. A function is
+limited to 128 specializations, so avoid generating unbounded combinations.
 
 ## Practice
 

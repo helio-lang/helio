@@ -241,6 +241,27 @@ the arena inside the loop limits temporary storage to one day at a time.
 
 [Run this example](../examples/memory/lexical-and-owned-arenas.hlo).
 
+## Process a batch with its owner
+
+The [daily readings walkthrough](#keep-the-totals-and-free-the-readings)
+separates temporary readings from retained totals. The
+[dataset example](../examples/memory/arena-owner-struct.hlo) shows a related
+case: the caller needs the original readings and a view of the first one.
+Run it with `./helio run doc/examples/memory/arena-owner-struct.hlo`.
+It prints 42, 7 and 3 on separate lines.
+
+Follow the `Dataset` fields. `pool` owns the storage, `data` is the
+growable array, and `first` is a read-only window into it. Returning the
+dataset moves all three fields together. Passing it to `inspect` consumes
+the original binding; the returned binding becomes the next owner.
+Reading the original after that call is rejected. A borrowed owner cannot
+be destroyed while its arena is active.
+
+Use relocation when a nested task has already allocated data in a temporary
+arena and the enclosing task needs those allocations. Relocation transfers
+the entire inner arena's allocations. For a small calculated total, keep
+the integer in outer storage as in the daily readings example.
+
 ## Practice
 
 - Add a function that accepts a `Dataset` and returns the sum of its first two elements. Predict which binding is consumed.

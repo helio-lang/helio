@@ -317,6 +317,40 @@ Once you are comfortable with these examples, read the canonical
 exact type, control-flow, evaluation, and lifetime behavior. The chapter on
 [functions and data](03-functions-and-data.md) builds on this idea.
 
+## Observe evaluation order
+
+Calling a function can have a visible effect such as printing. Use a small
+function to see which expressions run. The left side of `&&` runs first.
+When it is false, the right side is skipped. For `||`, a true left side
+skips the right side.
+
+```helio
+func mark(n: int) -> int { println(n); n; }
+func pair(first: int, second: int = 3) -> int { first + second; }
+func main() {
+    println(false && mark(1) > 0);
+    println(true || mark(2) > 0);
+    println(pair(second: mark(4), first: mark(5)));
+    println(pair(mark(6)));
+}
+```
+
+```text
+false
+true
+4
+5
+9
+6
+9
+```
+
+The named arguments run in source order, so 4 appears before 5 even though
+`first` is the first parameter. The last call uses the constant default 3.
+Predict what changes when `false &&` becomes `true &&`.
+The call to `mark(1)` then prints 1, followed by `true` from the
+condition. The call to `mark(2)` remains skipped.
+
 ## Repeat while a condition holds
 
 The condition form is `for condition { ... }`. Helio evaluates the condition

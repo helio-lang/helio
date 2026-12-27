@@ -26,30 +26,39 @@ when they affect the same chapter.
 
 | ID | Priority | Status | Work | Evidence |
 | --- | --- | --- | --- | --- |
-| B01 | High | Open | Add a progressive CLI capstone, such as an expense tracker. Combine modules, input validation, results, collections and file I/O. Teach a working subset first, then extend it with exercises and expected outputs. | |
-| B02 | High | Open | Expand chapter 03 with a guided example of generic functions over arrays, options, results and structs. Adapt the [nested generics example](examples/functions/generic_nested_types.hlo). | |
-| B03 | High | Open | Add a storage decision lesson in chapter 05 showing automatic function/iteration storage, explicit arenas and caller storage. Trace lifetimes, growth and escaping values. Use [fresh collections](examples/memory/fresh-collections.hlo) and [function text](examples/memory/function-text.hlo). | |
-| B04 | High | Open | Extend chapter 04 with a streaming record reader that handles malformed input, closes files and reports errors. Include safe scratch-directory commands and explain file traps. | |
-| B05 | Medium | Open | Add tuple practice to chapters 01 and 03 covering swaps, nested patterns, wildcards, forwarding and primitive-only limits. | |
-| B06 | Medium | Open | Add a batch-processing walkthrough to chapter 05D showing an arena owner moving with its data and when relocation is useful. Explain invalid moves and borrows. | |
-| B07 | Medium | Open | Extend chapter 06 with binary search, sorting and basic statistics. Cover empty inputs, duplicates, overflow and floating-point limitations where relevant. | |
-| B08 | Medium | Open | Expand chapter 08 into a small multi-file application with public and private APIs. Include a visibility error and a path-resolution exercise. | |
-| B09 | Medium | Open | Add a chapter 07 debugging lab with valid programs, deliberately invalid programs and runtime traps. Show actual diagnostics and how to isolate each failure. | |
-| B10 | Medium | Open | Teach evaluation order with observable calls, named/default arguments and short-circuit logic. Explain which expressions run and when. | |
-| B11 | Medium | Open | Add memory examples for views after growth, strings in collections and aliasing arena parameters. Adapt [collection text](examples/memory/collection-text.hlo) and [multiple arena aliases](examples/memory/multiple-arena-aliases.hlo). | |
-| B12 | Medium | Open | Add generic boundary exercises for explicit/default type arguments, scoped returns and ownership. Use [generic defaults](examples/functions/generic_explicit_defaults.hlo) and verified rejection diagnostics. Explain specialization limits without requiring huge examples. | |
-| B13 | Medium | Open | Teach shell-based checks for stdout, stderr, exit status and invalid input using a reproducible test script. | |
-| B14 | Medium | Open | Add prediction, tracing and worked-solution exercises throughout the book. Introduce programming terms before use and provide hints for beginners. | |
-| B15 | Low | Open | Review unlinked examples for useful lessons. Consider named math arguments, numeric conversions and bitwise operations. Link or adapt only where they add teaching value. | |
+| B01 | High | Done | Add a progressive CLI capstone, such as an expense tracker. Combine modules, input validation, results, collections and file I/O. Teach a working subset first, then extend it with exercises and expected outputs. | [Expense project](cookbook/09-expense-tracker.md); `sh tests/book-projects.sh` passed. |
+| B02 | High | Done | Expand chapter 03 with a guided example of generic functions over arrays, options, results and structs. Adapt the [nested generics example](examples/functions/generic_nested_types.hlo). | [Container walkthrough](cookbook/03-functions-and-data.md#follow-a-type-through-containers) and existing [generic struct lesson](cookbook/03-functions-and-data.md#make-a-reusable-value-struct); make test (454 cases), make docs-check passed. |
+| B03 | High | Done | Add a storage decision lesson in chapter 05 showing automatic function/iteration storage, explicit arenas and caller storage. Trace lifetimes, growth and escaping values. Use [fresh collections](examples/memory/fresh-collections.hlo) and [function text](examples/memory/function-text.hlo). | [Storage decision lesson](cookbook/05-arenas-and-ownership.md#choose-where-storage-lives); make test (454 cases), make docs-check passed. |
+| B04 | High | Done | Extend chapter 04 with a streaming record reader that handles malformed input, closes files and reports errors. Include safe scratch-directory commands and explain file traps. | [Streaming lesson](cookbook/04-io-and-errors.md#validate-a-stream-of-records), [reader](examples/io/record_reader.hlo); project checks passed. |
+| B05 | Medium | Done | Add tuple practice to chapters 01 and 03 covering swaps, nested patterns, wildcards, forwarding and primitive-only limits. | [Swap](cookbook/01-basics-and-ergonomics.md#swap-two-values-together), [forwarding](cookbook/03-functions-and-data.md#forward-a-tuple-return). |
+| B06 | Medium | Done | Add a batch-processing walkthrough to chapter 05D showing an arena owner moving with its data and when relocation is useful. Explain invalid moves and borrows. | [Batch walkthrough](cookbook/05-d-advanced-arenas.md#process-a-batch-with-its-owner); [dataset](examples/memory/arena-owner-struct.hlo). |
+| B07 | Medium | Done | Extend chapter 06 with binary search, sorting and basic statistics. Cover empty inputs, duplicates, overflow and floating-point limitations where relevant. | [Sorting and search](cookbook/06-math-and-algorithms.md#sort-and-search-a-small-list), [statistics](cookbook/06-math-and-algorithms.md#calculate-basic-statistics). |
+| B08 | Medium | Done | Expand chapter 08 into a small multi-file application with public and private APIs. Include a visibility error and a path-resolution exercise. | [Application](cookbook/08-local-modules.md#explore-a-multi-file-application); project checks cover visibility and paths. |
+| B09 | Medium | Done | Add a chapter 07 debugging lab with valid programs, deliberately invalid programs and runtime traps. Show actual diagnostics and how to isolate each failure. | [Debugging lab](cookbook/07-c99-and-debugging.md#debug-a-type-error-and-a-runtime-trap); diagnostic checks passed. |
+| B10 | Medium | Done | Teach evaluation order with observable calls, named/default arguments and short-circuit logic. Explain which expressions run and when. | [Evaluation walkthrough](cookbook/02-control-flow.md#observe-evaluation-order). |
+| B11 | Medium | Done | Add memory examples for views after growth, strings in collections and aliasing arena parameters. Adapt [collection text](examples/memory/collection-text.hlo) and [multiple arena aliases](examples/memory/multiple-arena-aliases.hlo). | [View growth and aliases](cookbook/05-arenas-and-ownership.md#observe-a-view-after-growth); [text example](examples/memory/collection-text.hlo). |
+| B12 | Medium | Done | Add generic boundary exercises for explicit/default type arguments, scoped returns and ownership. Use [generic defaults](examples/functions/generic_explicit_defaults.hlo) and verified rejection diagnostics. Explain specialization limits without requiring huge examples. | [Generic boundaries](cookbook/03-functions-and-data.md#explore-generic-boundaries); diagnostic checks cover scoped rejection. |
+| B13 | Medium | Done | Teach shell-based checks for stdout, stderr, exit status and invalid input using a reproducible test script. | [Shell checks](cookbook/07-c99-and-debugging.md#check-a-program-from-the-shell); project checks passed. |
+| B14 | Medium | Done | Add prediction, tracing and worked-solution exercises throughout the book. Introduce programming terms before use and provide hints for beginners. | Prediction and tracing exercises in chapters 00, 01, 02, 04, 06 and 09. |
+| B15 | Low | Done | Review unlinked examples for useful lessons. Consider named math arguments, numeric conversions and bitwise operations. Link or adapt only where they add teaching value. | [Named math](cookbook/06-math-and-algorithms.md#choose-integer-helpers-for-exact-whole-numbers), [conversions](examples/basics/numeric_conversions_and_bitwise.hlo), [bitwise lesson](cookbook/01-basics-and-ergonomics.md#combine-flags-with-bitwise-operators). |
 
 ## Verification and publication backlog
 
 | ID | Priority | Status | Work | Evidence |
 | --- | --- | --- | --- | --- |
-| V01 | High | Open | Extend recipe verification to multi-file and interactive lessons, including chapter 08. Keep file-writing tests in temporary directories and check expected output and status. | |
-| V02 | Medium | Open | Review documentation inventory checks for concepts, types and CLI commands as well as keywords and builtins. Check that links lead to teaching sections. | |
-| V03 | Medium | Open | Verify deliberately invalid examples against actual diagnostic messages and locations. Keep these separate from successful recipes. | |
-| V04 | Medium | Open | After canonical book changes, check website synchronization and rendered pages. The separate `helio-website` project stages content from the Helio checkout with `scripts/sync-docs.mjs`; validate its build and checks when updating that project. | |
+| V01 | High | Done | Extend recipe verification to multi-file and interactive lessons, including chapter 08. Keep file-writing tests in temporary directories and check expected output and status. | `sh tests/book-projects.sh` checks interactive streams, modules, paths, visibility and input in a temporary directory; integrated into `make test`. |
+| V02 | Medium | Done | Review documentation inventory checks for concepts, types and CLI commands as well as keywords and builtins. Check that links lead to teaching sections. | [Concept and CLI index](cookbook/README.md#where-to-learn-concepts-and-commands); `make docs-check` validates inventory coverage. |
+| V03 | Medium | Done | Verify deliberately invalid examples against actual diagnostic messages and locations. Keep these separate from successful recipes. | `sh tests/book-diagnostics.sh` checks messages, locations, carets and statuses; integrated into `make test`. |
+| V04 | Medium | Done | After canonical book changes, check website synchronization and rendered pages. The separate `helio-website` project stages content from the Helio checkout with `scripts/sync-docs.mjs`; validate its build and checks when updating that project. | Temporary website sync, build and check passed with 269 pages using the working Helio checkout. |
+
+## Documentation alignment backlog
+
+Track cross-document maintenance here alongside book work. Keep
+`doc/features.md` authoritative for implementation priorities.
+
+| ID | Priority | Status | Work | Evidence |
+| --- | --- | --- | --- | --- |
+| D01 | High | Open | Align `ROADMAP.md` with the current `doc/features.md` iteration tracker. Summarize the suggested cross-track order, include the tuple and multiple-return milestones, distinguish implemented generic functionality from remaining G1 work, and clarify that maps and sets can build on existing generics. Keep detailed priorities in `features.md`. | Pending review of both documents. |
 
 ## Completion checklist
 

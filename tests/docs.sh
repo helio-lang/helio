@@ -70,6 +70,17 @@ for entry in "$reference"/keywords/*.md "$reference"/builtins/*.md; do
 done
 printf 'ok - cookbook indexes cover keywords and builtins\n'
 
+for entry in "$reference"/types/*.md "$reference"/concepts/*.md "$reference"/cli/*.md; do
+    case "$entry" in */README.md) continue ;; esac
+    page=${entry#"$reference"/}
+    if ! grep -F "](../reference/$page)" "$root/doc/cookbook/README.md" |
+        grep -Eq '\]\([0-9][0-9]-[^)]*\.md#[^)]+'; then
+        printf 'missing cookbook section for %s\n' "$page" >&2
+        exit 1
+    fi
+done
+printf 'ok - cookbook indexes cover types, concepts and CLI commands\n'
+
 # Check inline repository-relative Markdown targets. External URLs are not
 # fetched, and fenced program text is not interpreted as documentation links.
 (

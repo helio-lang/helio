@@ -148,6 +148,54 @@ that storage without taking ownership or copying the elements.
 
 Start with [allocation and moves](../examples/memory/arena_allocation_and_owned_moves.hlo) and [views and subslices](../examples/memory/read_only_views_and_subslices.hlo).
 
+## Choose where storage lives
+
+Ask who needs the data after the current task ends. A function can use
+automatic storage for temporary collections. A loop can release temporary
+storage after each iteration. When several functions must share allocations
+until a particular point, name an arena and pass it to those functions.
+When a fresh collection must leave a function, return its owned handle.
+
+In this program, `samples` creates a fresh collection and grows it. The
+caller receives the owner and can read the data after `samples` returns.
+The second helper allocates in the caller's arena instead.
+
+```helio
+func samples() -> owned[int] {
+    var values = alloc(1, 0);
+    array_push(values, 9);
+    values;
+}
+
+func fill(destination: arena) -> owned[int] in destination {
+    alloc(destination, 2, 7);
+}
+
+func main() {
+    val values = samples();
+    println(values[1]);
+    arena scratch {
+        val shared = fill(scratch);
+        println(shared[0]);
+    }
+}
+```
+
+```text
+9
+7
+```
+
+The first collection grows when `array_push` adds an element. The caller
+owns its storage. The second collection lives in `scratch` and is released
+when that block ends. Trying to use `shared` outside the block would exceed
+its scope. A view reads existing storage and cannot keep it alive on its own.
+
+**Practice.** Change the initial length in `fill` to 3. Print the length
+inside the block, then explain which storage is released at its closing brace.
+See [fresh collections](../examples/memory/fresh-collections.hlo) and
+[function text](../examples/memory/function-text.hlo) for additional traces.
+
 ## Grow a local collection
 
 When you need a list only inside one function, let Helio provide the arena.
@@ -362,6 +410,36 @@ the slice up to just after the first push (split the loop into three
 pushes). The second push needs more space and copies the readings. The old
 view now prints 10. Take a fresh slice after growth to read current data.
 See [array growth and views](../reference/builtins/array-push.md).
+
+### Observe a view after growth
+
+An array can grow into new storage. A view retains its original storage and
+length across growth. Take a new slice when you need to see the new length.
+The [collection text example](../examples/memory/collection-text.hlo)
+also saves a string before replacing and popping elements. The saved
+string keeps its value. Bytes can remain allocated until the arena ends.
+
+```helio
+func main() {
+    var values = alloc(2, 7);
+    val old = slice(values, 0, 2);
+    array_push(values, 9);
+    println(old.len);
+    println(old[0]);
+    println(values.len);
+}
+```
+
+```text
+2
+7
+3
+```
+
+Two arena parameters can refer to the same arena. The
+[alias example](../examples/memory/multiple-arena-aliases.hlo) passes
+`memory` twice. Both allocations live until `memory` ends. Try tracing
+which parameter each allocation uses and which arena releases it.
 
 ## Practice
 

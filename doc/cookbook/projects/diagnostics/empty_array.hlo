@@ -1,0 +1,6 @@
+func main() {
+    arena scratch {
+        var values = alloc(scratch, 0, 0);
+        array_pop(values);
+    }
+}

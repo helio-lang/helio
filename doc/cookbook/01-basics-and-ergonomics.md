@@ -408,6 +408,35 @@ Use `//` for a line comment and `/* ... */` for a block comment. Comments
 explain the code without becoming executable statements. See the
 [comments example](../examples/basics/line_and_block_comments.hlo).
 
+### Swap two values together
+
+A tuple pattern groups several bindings. The right side is evaluated before
+the assignments happen, so both old values are available for a swap.
+An underscore discards a value.
+
+```helio
+func main() {
+    var (left, (right, _)) = (1, (2, true));
+    (left, (right, _)) = (right, (left, false));
+    println(left);
+    println(right);
+}
+```
+
+```text
+2
+1
+```
+
+The inner pattern matches the inner tuple. Predict the values if you replace
+the swap with two separate assignments. Tuple leaves must be primitive values.
+Try binding the boolean instead of discarding it.
+
+**Trace the swap.** Start with `left = 1` and `right = 2`. The right side
+produces `(2, (1, false))`. The pattern stores 2 in `left`, stores 1 in
+`right` and discards the boolean. With two sequential assignments, the
+second assignment would read the already changed `left`.
+
 ## Practice and next steps
 
 - Divide 11 by 4 with and without conversion. Predict both results.

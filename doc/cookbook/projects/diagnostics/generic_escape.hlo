@@ -1,0 +1,7 @@
+func identity[T](value: T) -> T { value; }
+func main() {
+    arena scratch {
+        val xs = alloc(scratch, 1, 0);
+        identity(xs);
+    }
+}
