@@ -58,7 +58,7 @@ Track cross-document maintenance here alongside book work. Keep
 
 | ID | Priority | Status | Work | Evidence |
 | --- | --- | --- | --- | --- |
-| D01 | High | Open | Align `ROADMAP.md` with the current `doc/features.md` iteration tracker. Summarize the suggested cross-track order, include the tuple and multiple-return milestones, distinguish implemented generic functionality from remaining G1 work, and clarify that maps and sets can build on existing generics. Keep detailed priorities in `features.md`. | Pending review of both documents. |
+| D01 | High | Done | Align `ROADMAP.md` with the current `doc/features.md` iteration tracker. Summarize the suggested cross-track order, include the tuple and multiple-return milestones, distinguish implemented generic functionality from remaining G1 work, and clarify that maps and sets can build on existing generics. Keep detailed priorities in `features.md`. | [Roadmap language direction](../ROADMAP.md#language-and-standard-library-direction) reviewed against the [iteration tracker](features.md#remaining-work-in-priority-order); `make docs-check` passed. |
 
 ## Completion checklist
 

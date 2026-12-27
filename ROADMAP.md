@@ -44,11 +44,25 @@ These are research directions without an approved design or delivery order.
 ## Language and standard library direction
 
 The [prioritized backlog](doc/features.md#remaining-work-in-priority-order)
-starts with extensions on concrete receiver types, then general-purpose
-generics (including generic receivers), maps and sets, checked C
-interoperability and wider standard library coverage.
-The collection proposal builds on existing `owned[T]` handles and does
-not require user-defined generic types.
+is the authority for dependencies and iteration order. Its suggested sequence
+starts with path manipulation (S1), text tuple leaves (T1), concrete receiver
+calls (E1), and text return shapes (T2). Filesystem and time work follows,
+alongside the extension rollout. Resource and scoped-view tuple leaves come
+later, followed by maps and sets, JSON, networking, remaining generics and
+checked C interoperability. Independent work can move forward as needed.
+
+Primitive syntax-only tuple destructuring and multiple returns are implemented
+(T0), including nested patterns, wildcards and forwarding. Text, owned resources
+and scoped views still need their respective lifetime and cleanup rules (T1–T5).
+Built-in string parsing receivers are implemented (E0); general extension
+declarations and concrete and generic receivers remain open (E1–E7).
+
+Generic functions and value structs already support type parameters, explicit
+arguments and concrete defaults within the documented limits. G1 covers
+remaining constraints, generic scoped returns and scoped defaults and is
+deferred until a later milestone needs it. Maps and sets can build on existing
+generics and `owned[T]` handles, with key equality, hashing and ownership rules
+defined first (M1–M3). See the feature tracker for the full cross-track order.
 
 ## Bootstrap direction
 
