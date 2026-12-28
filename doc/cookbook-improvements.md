@@ -41,6 +41,8 @@ when they affect the same chapter.
 | B13 | Medium | Done | Teach shell-based checks for stdout, stderr, exit status and invalid input using a reproducible test script. | [Shell checks](cookbook/07-c99-and-debugging.md#check-a-program-from-the-shell); project checks passed. |
 | B14 | Medium | Done | Add prediction, tracing and worked-solution exercises throughout the book. Introduce programming terms before use and provide hints for beginners. | Prediction and tracing exercises in chapters 00, 01, 02, 04, 06 and 09. |
 | B15 | Low | Done | Review unlinked examples for useful lessons. Consider named math arguments, numeric conversions and bitwise operations. Link or adapt only where they add teaching value. | [Named math](cookbook/06-math-and-algorithms.md#choose-integer-helpers-for-exact-whole-numbers), [conversions](examples/basics/numeric_conversions_and_bitwise.hlo), [bitwise lesson](cookbook/01-basics-and-ergonomics.md#combine-flags-with-bitwise-operators). |
+| B16 | Medium | Done | Teach lexical path construction and component inspection alongside file I/O. | [Path lesson](cookbook/04-io-and-errors.md#assemble-a-path-before-opening-a-file), [example](examples/io/path_parts.hlo), and edge checks; `make test` and `make docs-check` passed. |
+| B17 | Medium | Done | Teach the qualified bundled import form for math and path, including math compatibility aliases. | [Math lesson](cookbook/06-math-and-algorithms.md#choose-integer-helpers-for-exact-whole-numbers), [module lesson](cookbook/08-local-modules.md#resolution-and-limits), [math reference](reference/concepts/math-library.md); `make test` (467 cases) and `make bootstrap-check` passed. |
 
 ## Verification and publication backlog
 

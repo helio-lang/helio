@@ -13,7 +13,7 @@ A quarter turn is π/2 radians. This prints `1`.
 import math;
 
 func main() {
-    println(sin(PI / 2.0));
+    println(math.sin(math.PI / 2.0));
 }
 ```
 

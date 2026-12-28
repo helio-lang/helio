@@ -13,7 +13,7 @@ Limit a batch to the eight items available. This prints `8`.
 import math;
 
 func main() {
-    println(min_int(12, 8));
+    println(math.min_int(12, 8));
 }
 ```
 

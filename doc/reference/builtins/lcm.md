@@ -13,7 +13,7 @@ Timers that tick every four and six seconds first coincide again after twelve se
 import math;
 
 func main() {
-    println(lcm(4, 6));
+    println(math.lcm(4, 6));
 }
 ```
 

@@ -1568,6 +1568,34 @@ no day
 12
 not an integer
 '
+if [ "${HELIO_BOOTSTRAP_SEED:-0}" != 1 ]; then
+positive path-parts "$examples/io/path_parts.hlo" 'reports/2026/summary.txt
+reports/2026
+summary.txt
+summary
+.txt
+false
+'
+positive path-edges "$examples/io/path_edges.hlo" 'true
+true
+true
+true
+true
+true
+true
+true
+true
+true
+true
+true
+'
+cat > "$suite/bundled-path.hlo" <<'PROGRAM'
+import path;
+func main() { println(path.join("dir", "file")); }
+PROGRAM
+positive bundled-path-outside-repository "$suite/bundled-path.hlo" 'dir/file
+'
+fi
 positive printing-to-stdout "$examples/io/printing_to_stdout.hlo" 'Answer: 42
 2.5
 true
@@ -1603,6 +1631,7 @@ for executable in "$suite/native output" "$suite/from-c"; do
 done
 pass process-exit-status-immediate
 
+if [ "${HELIO_BOOTSTRAP_SEED:-0}" != 1 ]; then
 positive integer-math-helpers "$examples/math/integer_math_helpers.hlo" 'abs: 7
 min: -4, max: 7
 clamp: 20
@@ -1615,6 +1644,7 @@ square root: 9, power: 256
 sin(0): 0, cos(PI): -1
 E is between 2 and 3: true
 '
+fi
 cat > "$suite/block-comments.hlo" <<'PROGRAM'
 /* Block comments end at the first */ import/* module */math;
 /**/func/* between tokens */main() {
@@ -1629,6 +1659,7 @@ positive block-comments "$suite/block-comments.hlo" '4
 /* literal */
 5
 '
+if [ "${HELIO_BOOTSTRAP_SEED:-0}" != 1 ]; then
 positive is-prime-example "$examples/algorithms/primality_by_trial_division.hlo" '-7: false
 0: false
 1: false
@@ -1654,6 +1685,7 @@ cos(angle) = -1
 pow(2, 8) = 256
 angle is PI: true
 '
+fi
 
 positive recoverable-errors-example "$examples/recoverable-errors/result_success_and_error.hlo" 'half: 21
 error: expected an even integer
@@ -1842,6 +1874,11 @@ done
 set -- "$suite"/cookbook-*.hlo
 [ -f "$1" ] || fail "no cookbook recipes found"
 for recipe do
+    # Stage 0 builds the hosted compiler but does not parse qualified module calls.
+    if [ "${HELIO_BOOTSTRAP_SEED:-0}" = 1 ] &&
+        { grep -q '^import path;' "$recipe" || grep -q 'math\.' "$recipe"; }; then
+        continue
+    fi
     label=${recipe##*/}
     # The sentinel preserves trailing newlines across command substitution.
     expected=$(cat "${recipe%.hlo}.stdout" && printf '.')
@@ -1933,6 +1970,21 @@ func main() { val PI = 3; println(sqrt(PI) + isqrt()); }
 PROGRAM
 positive math-names-opt-in "$suite/no-math-import.hlo" '9
 '
+if [ "${HELIO_BOOTSTRAP_SEED:-0}" != 1 ]; then
+cat > "$suite/qualified-math.hlo" <<'PROGRAM'
+import math;
+func main() {
+    val PI = 0.0;
+    println(math.sqrt(81.0));
+    println(math.gcd(42, 18));
+    println(math.PI > 3.0 && math.E > 2.0 && PI == 0.0);
+}
+PROGRAM
+positive qualified-math "$suite/qualified-math.hlo" '9
+6
+true
+'
+fi
 
 if [ "${HELIO_BOOTSTRAP_SEED:-0}" != 1 ]; then
 mkdir -p "$suite/modules/nested"
@@ -1993,6 +2045,12 @@ fi
 
 negative unknown-module 'import extra; func main() {}' 1:8 \
     "unknown module 'extra'" 'import extra; func main() {}' '       ^^^^^'
+if [ "${HELIO_BOOTSTRAP_SEED:-0}" != 1 ]; then
+negative math-nonexport 'import math; func main() { math.print(1); }' 1:33 \
+    "unknown export 'print'" 'import math; func main() { math.print(1); }' '                                ^^^^^'
+fi
+negative duplicate-path-import 'import path; import path; func main() {}' 1:21 \
+    'duplicate import' 'import path; import path; func main() {}' '                    ^^^^'
 negative duplicate-math-import 'import math; import math; func main() {}' 1:21 \
     'duplicate math import' 'import math; import math; func main() {}' '                    ^^^^'
 negative math-needs-import 'func main() { println(sqrt(4.0)); }' 1:23 \

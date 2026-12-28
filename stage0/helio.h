@@ -226,6 +226,7 @@ Module *find_module(Program *program, Span name);
 Type *module_type(Program *program, Span module, Span name);
 void require_new_function(Program *program, Span name);
 const char *math_constant(Program *program, Span name);
+const char *math_constant_node(Program *program, Node *node);
 void parse(Program *program, const Source *source);
 void init_program(Program *program);
 Type *named_type(Program *program, Span name);

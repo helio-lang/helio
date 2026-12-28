@@ -36,5 +36,26 @@ cmp "$work/suite.0" "$work/suite.1"
 cmp "$work/suite.1" "$work/suite.2"
 diff -r "$work/corpus.0" "$work/corpus.1"
 diff -r "$work/corpus.1" "$work/corpus.2"
+for stage in 1 2; do
+    "$work/helio_stage$stage" emit-c doc/examples/io/path_parts.hlo > "$work/path.$stage.c"
+    "$work/helio_stage$stage" run doc/examples/io/path_parts.hlo > "$work/path.$stage.stdout"
+done
+cmp "$work/path.1.c" "$work/path.2.c"
+cmp "$work/path.1.stdout" "$work/path.2.stdout"
+printf 'reports/2026/summary.txt\nreports/2026\nsummary.txt\nsummary\n.txt\nfalse\n' > "$work/path.expected"
+cmp "$work/path.expected" "$work/path.1.stdout"
+cat > "$work/qualified-math.hlo" <<'PROGRAM'
+import math;
+func main() { println(math.sqrt(81.0)); println(math.gcd(42, 18)); println(math.PI > 3.0); }
+PROGRAM
+for stage in 1 2; do
+    "$work/helio_stage$stage" emit-c "$work/qualified-math.hlo" > "$work/math.$stage.c"
+    "$work/helio_stage$stage" run "$work/qualified-math.hlo" > "$work/math.$stage.stdout"
+done
+cmp "$work/math.1.c" "$work/math.2.c"
+cmp "$work/math.1.stdout" "$work/math.2.stdout"
+printf '9\n6\ntrue\n' > "$work/math.expected"
+cmp "$work/math.expected" "$work/math.1.stdout"
 echo 'PASS: compiler C, fixture C, diagnostics and native behavior agree across Stages 0–2'
+echo 'PASS: qualified path and math imports agree across hosted Stages 1–2'
 echo 'Hosted C retained: AST, span, call slot and symbol storage, float validation, type layout, ordered C99 traversal, and process/file I/O'

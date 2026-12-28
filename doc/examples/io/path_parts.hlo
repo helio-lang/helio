@@ -1,0 +1,22 @@
+// Execute: ./helio run doc/examples/io/path_parts.hlo
+// Behavior: Build a report path and inspect its components.
+// Expected stdout:
+// reports/2026/summary.txt
+// reports/2026
+// summary.txt
+// summary
+// .txt
+// false
+// Expected stderr: (empty)
+// Expected exit status: 0
+import path;
+
+func main() {
+    val name = path.join("reports/2026", "summary.txt");
+    println(name);
+    println(path.parent(name));
+    println(path.filename(name));
+    println(path.stem(name));
+    println(path.extension(name));
+    println(path.is_absolute(name));
+}

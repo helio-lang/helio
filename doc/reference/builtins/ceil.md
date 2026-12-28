@@ -13,7 +13,7 @@ Rounding upward moves a negative number toward zero. This prints `-2`.
 import math;
 
 func main() {
-    println(ceil(-2.3));
+    println(math.ceil(-2.3));
 }
 ```
 

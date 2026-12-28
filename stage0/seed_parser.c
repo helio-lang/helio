@@ -511,6 +511,11 @@ static Node *expression(Program *p, int minimum) {
                 result->op = is(member, "min_value") ? '-' : '+';
                 left = result;
                 continue;
+            } else if (left->kind == N_NAME && is(left->span, "math") &&
+                       (is(member, "PI") || is(member, "E"))) {
+                result = node(N_NAME, member);
+                result->name = left->span;
+                break;
             } else if (is(member, "parse_int") || is(member, "parse_float")) {
                 if (accept(p, '(')) expect(p, ')');
                 result = node(N_CALL, member);

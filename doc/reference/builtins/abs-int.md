@@ -13,7 +13,7 @@ Measure the magnitude of a signed difference. This prints `7`.
 import math;
 
 func main() {
-    println(abs_int(-7));
+    println(math.abs_int(-7));
 }
 ```
 

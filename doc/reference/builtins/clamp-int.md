@@ -13,7 +13,7 @@ Keep a percentage between 0 and 100. This prints `100`.
 import math;
 
 func main() {
-    println(clamp_int(110, 0, 100));
+    println(math.clamp_int(110, 0, 100));
 }
 ```
 

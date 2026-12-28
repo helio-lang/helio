@@ -474,8 +474,20 @@ void import_path(Program *p, Span path) {
 }
 
 void import_module(Program *p, Span name) {
+    if (is(name, "path")) {
+        Import *entry = allocate(sizeof(*entry));
+        entry->owner = name.source;
+        entry->path = name;
+        entry->next = p->imports;
+        p->imports = entry;
+        load_import_module(p, entry);
+        return;
+    }
     if (!is(name, "math")) error(p, name, "unknown module '%.*s'", (int)name.len, name.data);
     if (name.source != &p->input || p->math_import.data) error(p, name, "duplicate math import");
+    for (Module *module = p->modules; module; module = module->next)
+        if (module != module_for_source(p, &p->input) && strcmp(module->alias, "math") == 0)
+            error(p, name, "ambiguous module name 'math'");
     p->math_import = name;
 }
 
@@ -491,6 +503,13 @@ const char *math_constant(Program *p, Span name) {
     if (is(name, "PI")) return "H_MATH_PI";
     if (is(name, "E")) return "H_MATH_E";
     return NULL;
+}
+
+const char *math_constant_node(Program *p, Node *node) {
+    if (node->name.data && !is(node->name, "math")) return NULL;
+    if (node->name.data && !p->math_import.data)
+        error(p, node->name, "unknown module 'math'");
+    return math_constant(p, node->span);
 }
 
 const char *spelling(int kind) {

@@ -268,6 +268,51 @@ status if `arg_count() != 1`.
 
 ## Read and write an entire file
 
+### Assemble a path before opening a file
+
+The bundled path module helps combine a directory and a filename without
+manually deciding whether to insert `/`. It also lets a program display the
+last part of a path. These functions inspect text only; they do not create a
+directory or check whether a file exists.
+
+```helio
+import path;
+
+func main() {
+    val report = path.join("reports/2026", "summary.txt");
+    println(report);
+    println(path.parent(report));
+    println(path.filename(report));
+    println(path.stem(report));
+    println(path.extension(report));
+    println(path.is_absolute(report));
+}
+```
+
+```text
+reports/2026/summary.txt
+reports/2026
+summary.txt
+summary
+.txt
+false
+```
+
+Run the [complete path example](../examples/io/path_parts.hlo) from the
+repository root with `./helio run doc/examples/io/path_parts.hlo`.
+`import path;` works from any source directory. `join` combines the directory and child;
+an absolute child becomes the result instead. `parent` gives the directory,
+`filename` gives the last component, `stem` removes its final extension, and
+`extension` returns that final suffix including the dot. `is_absolute`
+checks whether the path starts with `/`; the report above is relative. A
+leading dot in `.profile` is part of the name, not an extension. See the
+[path library reference](../reference/concepts/path-library.md)
+for roots, empty paths, and trailing separators.
+
+Practice: change the child to `"/tmp/report.csv"` and predict the result.
+Then print its parent and stem. The [edge example](../examples/io/path_edges.hlo)
+checks these cases without touching the filesystem.
+
 `read_file(path)` returns a byte string. `write_file(path, text)` creates or
 truncates the target and writes every byte, including embedded NUL bytes.
 Path errors, allocation failures, and I/O failures trap and exit with status

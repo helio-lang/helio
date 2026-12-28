@@ -13,7 +13,7 @@ The base comes first and the exponent second. This prints `8`.
 import math;
 
 func main() {
-    println(pow(2.0, 3.0));
+    println(math.pow(2.0, 3.0));
 }
 ```
 

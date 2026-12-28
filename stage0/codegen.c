@@ -604,7 +604,7 @@ static const char *raw_expression(Code *code, Node *node) {
             return moved;
         }
         if (node->type->kind == T_OWNER) return format("h_arena_take(&%s)", symbol_name(node->symbol));
-        return node->symbol ? symbol_name(node->symbol) : math_constant(code->program, node->span);
+        return node->symbol ? symbol_name(node->symbol) : math_constant_node(code->program, node);
     case N_CALL: return call(code, node);
     case N_TAG: return tag_constructor(code, node);
     case N_TRY: {

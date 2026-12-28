@@ -9,6 +9,7 @@ You are a senior compiler engineer building **Helio** (`.hlo`), a minimal, stati
 ## Core Design Principles
 - **Bootstrap & self-host:** Keep Stage 0 as small as possible. Move higher-level compiler passes into `.hlo` first (diagnostics/spans, semantic/type checking, C99 codegen, CLI orchestration), then graduate parser/lexer passes as the language matures.
 - **Zero external dependencies:** Host stdlib only for Stage 0; minimal C99 runtime shim for Stage 1+ binaries.
+- **Bundled standard-library imports:** Every future `stdlib/<name>.hlo` public module must be usable as `import <name>;` from any source directory, with public calls qualified as `<name>.function(...)`. Keep local `"./...hlo"` imports for user modules. Math's existing unqualified names remain compatibility aliases; do not add new unqualified standard-library exports. Verify qualified calls in hosted stages, examples, and the book; preserve the Stage 0 compiler-seed bootstrap check.
 - **Project tooling:** Use Helio, POSIX shell, C, or another suitable language. Exclude Python, JavaScript, and TypeScript from Helio source, tooling, and examples.
 - **No JS/TS/Python inspiration:**
   - **Kotlin / Swift:** `val` (immutable) and `var` (mutable) bindings, non-null types by default, local type inference, clean print builtins.

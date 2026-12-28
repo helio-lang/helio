@@ -13,7 +13,7 @@ Three squared fits within 15, but four squared exceeds it. This prints `3`.
 import math;
 
 func main() {
-    println(isqrt(15));
+    println(math.isqrt(15));
 }
 ```
 

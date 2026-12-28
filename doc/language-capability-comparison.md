@@ -37,9 +37,9 @@ but is not implemented; **Partial** means a more restricted facility exists.
 | Tuple destructuring and multiple returns | Partial ([nested primitive assignments and multiple returns](reference/concepts/tuple-assignment.md); text and resource leaves pending) | Manual structs | Yes (multiple returns) | Yes | Yes (tuples) | Yes |
 | Extension functions | Partial ([string parsing receiver forms and proposed conversions](features.md#extensions)) | No | Yes (methods) | Yes (methods and extensions) | No | No |
 | Standard maps and sets | Planned | No | Maps; sets via maps | Yes | Yes (maps) | Yes (maps) |
-| Source modules and public exports | Yes (local files) | Headers and translation units | Yes | Yes | Yes | Yes |
+| Source modules and public exports | Yes (local files and qualified bundled `math`/`path` imports; legacy unqualified math aliases) | Headers and translation units | Yes | Yes | Yes | Yes |
 | Standard streams and file I/O | Yes | Yes | Yes | Yes | Yes | Yes |
-| Filesystem, time, networking, and serialization APIs | Planned (basic I/O today) | Partial (standard library) | Yes | Partial (standard library) | Partial | Partial |
+| Filesystem, time, networking, and serialization APIs | Partial ([lexical path module](reference/concepts/path-library.md) and basic file I/O; directory, metadata, time, network, and serialization APIs planned) | Partial (standard library) | Yes | Partial (standard library) | Partial | Partial |
 | Public C ABI interoperability | Planned | Native | Yes (cgo) | Yes (FFI) | Yes | Yes |
 | Built-in concurrency / standard thread APIs | No | No (C99) | Yes | Yes | Yes (threads) | Yes (threads) |
 | Official package manager | No | No | Yes | Yes | Yes (build system) | No |

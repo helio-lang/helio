@@ -1,9 +1,12 @@
 # Math library
 
 Write `import math;` before the first declaration to access the bundled
-mathematical functions and the floating-point constants `PI` and `E`.
-The import makes these names available in the file's namespace; local
-bindings may shadow the constants.
+mathematical functions and the floating-point constants `math.PI` and `math.E`.
+Like `import path;`, the standard form uses a module prefix: `math.sqrt(4.0)`.
+Existing unqualified calls and constants such as `sqrt(4.0)` and `PI` remain
+available for compatibility. Those legacy names occupy the root function
+namespace, so a root function with the same name is rejected. Prefer the
+qualified form in new code. Local bindings may shadow the unqualified constants.
 
 Integer helpers and `clamp_float` are implemented in Helio in
 [stdlib/math.hlo](../../../stdlib/math.hlo). The transcendental and other
@@ -25,12 +28,12 @@ Examples: [integer helpers](../../examples/math/integer_math_helpers.hlo),
 
 ## Example
 
-The import supplies both `PI` and `cos`. A half turn gives `-1`.
+The import supplies both `math.PI` and `math.cos`. A half turn gives `-1`.
 
 ```helio
 import math;
 
 func main() {
-    println(cos(PI));
+    println(math.cos(math.PI));
 }
 ```

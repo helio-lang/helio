@@ -1,0 +1,33 @@
+// Execute: ./helio run doc/examples/io/path_edges.hlo
+// Behavior: Verify joins, roots, trailing separators, dotfiles, and extensions.
+// Expected stdout:
+// true
+// true
+// true
+// true
+// true
+// true
+// true
+// true
+// true
+// true
+// true
+// true
+// Expected stderr: (empty)
+// Expected exit status: 0
+import path;
+
+func main() {
+    println(path.join("/tmp/", "file") == "/tmp/file");
+    println(path.join("left", "/right") == "/right");
+    println(path.join("", "file") == "file");
+    println(path.join("left", "") == "left");
+    println(path.parent("/file") == "/");
+    println(path.parent("file") == ".");
+    println(path.parent("/") == "/");
+    println(path.filename("/a/b/") == "b");
+    println(path.filename("/") == "");
+    println(path.extension(".profile") == "");
+    println(path.extension("a.tar.gz") == ".gz");
+    println(path.stem("a.tar.gz") == "a.tar");
+}

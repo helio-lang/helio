@@ -13,7 +13,7 @@ Use a floating input for a fractional root. This prints `1.5`.
 import math;
 
 func main() {
-    println(sqrt(2.25));
+    println(math.sqrt(2.25));
 }
 ```
 

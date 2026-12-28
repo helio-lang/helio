@@ -13,7 +13,7 @@ Keep a remaining count from dropping below zero. This prints `0`.
 import math;
 
 func main() {
-    println(max_int(-3, 0));
+    println(math.max_int(-3, 0));
 }
 ```
 

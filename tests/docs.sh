@@ -43,7 +43,7 @@ done
 
 for name in programs-and-main bindings-and-mutability scope expressions-and-operators \
     conditionals functions-and-calls string-interpolation recoverable-errors \
-    fallible-propagation arenas-and-lifetimes ownership-and-moves views modules math-library; do
+    fallible-propagation arenas-and-lifetimes ownership-and-moves views modules math-library path-library; do
     require_page "concepts/$name.md"
 done
 

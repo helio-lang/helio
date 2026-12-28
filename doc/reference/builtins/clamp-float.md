@@ -13,7 +13,7 @@ Keep an opacity between zero and one. This prints `0`.
 import math;
 
 func main() {
-    println(clamp_float(-0.25, 0.0, 1.0));
+    println(math.clamp_float(-0.25, 0.0, 1.0));
 }
 ```
 

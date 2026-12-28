@@ -68,6 +68,7 @@ static bool valid_module_alias(const char *name) {
 
 static char *module_path(Program *p, Import *entry) {
     Span path = entry->path;
+    if (is(path, "path")) return format("%s", HELIO_ROOT "/stdlib/path.hlo");
     if (path.len < 7 || path.data[0] != '"' || path.data[path.len - 1] != '"') error(p, path, "invalid import path");
     size_t len = path.len - 2;
     char *relative = allocate(len + 1);
@@ -96,6 +97,8 @@ static Module *load_module(Program *p, Import *entry) {
     size_t alias_len = strlen(base) - 4;
     char *alias = allocate(alias_len + 1); memcpy(alias, base, alias_len);
     if (!valid_module_alias(alias)) error(p, entry->path, "invalid module basename");
+    if (strcmp(alias, "math") == 0 && p->math_import.data)
+        error(p, entry->path, "ambiguous module name 'math'");
     for (Module *module = p->modules; module; module = module->next) {
         if (module_for_source(p, &p->input) == module) continue;
         if (strcmp(module->alias, alias) == 0) error(p, entry->path, "ambiguous module name '%s'", alias);

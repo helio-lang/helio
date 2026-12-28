@@ -13,7 +13,7 @@ Use this for a floating-point distance from zero. This prints `1.25`.
 import math;
 
 func main() {
-    println(fabs(-1.25));
+    println(math.fabs(-1.25));
 }
 ```
 

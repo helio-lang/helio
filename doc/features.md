@@ -30,6 +30,12 @@ Checked items are implemented on the development branch. See the
 
 ## Memory and standard library
 
+All future bundled `stdlib/<name>.hlo` modules must support `import <name>;`
+from any source directory and expose calls as `<name>.function(...)`.
+Math's unqualified names remain compatibility aliases; new standard-library
+modules must not add unqualified exports. File-relative imports remain for
+user modules.
+
 - [x] Lexical arenas with deterministic teardown and runtime-sized buffers.
 - [x] Move-only `owned[T]`, bounds-checked read-only `view[T]`, and compile-time
   checks for moves and arena escapes.
@@ -39,8 +45,10 @@ Checked items are implemented on the development branch. See the
   arena-local growth, clear-and-reuse, and immutable copied string results.
 - [x] Standard input/output/error, command-line arguments, exit status,
   whole-file I/O, and line-oriented streaming files.
-- [x] `import math;` with basic integer helpers, floating-point math, and the
-  constants `PI` and `E`.
+- [x] `import math;` with qualified integer helpers, floating-point math, and
+  constants `math.PI` and `math.E`; unqualified names remain compatibility aliases.
+- [x] Bundled lexical path module with joining, parent, filename, stem,
+  extension, and absolute-path inspection. Use `import path;` from any source directory.
 - [x] File-relative user modules with `pub func`/`pub struct` exports and
   qualified access.
 
@@ -155,7 +163,7 @@ Compiler and runtime changes also require bootstrap checks.
 | [ ] | E5 | Generic receiver extensions | 5/5 | E3 |
 | [ ] | E6 | Mutating and consuming receivers, allocation and lifetime checks | 5/5 | E3 |
 | [ ] | E7 | Chaining and migration of builtins with compatibility checks | 3/5 | E2, E3, E6 |
-| [ ] | S1 | Path manipulation | 2/5 | — |
+| [x] | S1 | Path manipulation | 2/5 | — |
 | [ ] | S2 | Filesystem queries and directory operations | 3/5 | — |
 | [ ] | S3 | File metadata and richer file errors | 3/5 | — |
 | [ ] | S4 | Time, durations and timestamps | 3/5 | — |

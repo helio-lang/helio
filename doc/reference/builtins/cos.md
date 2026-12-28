@@ -13,7 +13,7 @@ A half turn is π radians. This prints `-1`.
 import math;
 
 func main() {
-    println(cos(PI));
+    println(math.cos(math.PI));
 }
 ```
 

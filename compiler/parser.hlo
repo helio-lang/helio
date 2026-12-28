@@ -458,6 +458,13 @@ func parse_expression(source: string, minimum: int) -> ParseNode {
                 left = result;
                 continue;
             }
+            if left.kind == "name" && receiver_name == "math" &&
+                (member_name == "PI" || member_name == "E") {
+                val result = parse_node("name", member);
+                compiler_node_name(result.id, module_start, module_width);
+                left = result;
+                continue;
+            }
             if member_name == "parse_int" || member_name == "parse_float" {
                 if parse_accept(source, "(") {
                     if !parse_at(")") { parse_error(parse_current(), "parsing extension takes no arguments"); }

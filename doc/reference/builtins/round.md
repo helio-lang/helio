@@ -13,7 +13,7 @@ The negative tie rounds away from zero. This prints `-3`.
 import math;
 
 func main() {
-    println(round(-2.5));
+    println(math.round(-2.5));
 }
 ```
 

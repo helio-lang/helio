@@ -87,6 +87,7 @@ contracts; the book shows how to use them.
 | Byte inspection | [Read and slice bytes](04-io-and-errors.md#inspect-bytes-and-slice-text) |
 | Math | [Packing and schedules](06-math-and-algorithms.md#pack-a-shipment-and-schedule-deliveries), [materials](06-math-and-algorithms.md#estimate-materials-for-a-floor), [coordinates](06-math-and-algorithms.md#locate-a-point-on-a-circle) |
 | Standard streams and file I/O | [I/O and recoverable errors](04-io-and-errors.md) |
+| Lexical path manipulation | [Assemble a path](04-io-and-errors.md#assemble-a-path-before-opening-a-file) |
 | Growable typed arrays (`array_push`, `array_pop`, `array_capacity`) | [Grow a typed array](05-arenas-and-ownership.md#grow-a-typed-array) |
 | Growable byte buffers | [Reuse a growable buffer](05-c-buffers.md#reuse-a-growable-buffer) |
 
@@ -128,6 +129,7 @@ their priorities; this book will teach them when implemented.
 | [Views](../reference/concepts/views.md) | [Observe a view after growth](05-arenas-and-ownership.md#observe-a-view-after-growth) |
 | [Modules](../reference/concepts/modules.md) | [Explore a multi-file application](08-local-modules.md#explore-a-multi-file-application) |
 | [Math library](../reference/concepts/math-library.md) | [Choose integer helpers](06-math-and-algorithms.md#choose-integer-helpers-for-exact-whole-numbers) |
+| [Path library](../reference/concepts/path-library.md) | [Assemble a path](04-io-and-errors.md#assemble-a-path-before-opening-a-file) |
 | [Version](../reference/cli/version.md), [build](../reference/cli/build.md), [run](../reference/cli/run.md) | [Build and run](00-getting-started.md#build-and-run) |
 | [Emit C](../reference/cli/emit-c.md) | [Look behind a native executable](07-c99-and-debugging.md#look-behind-a-native-executable) |
 | [Bootstrap check](../reference/cli/bootstrap-check.md) | [Understand bootstrap stages](07-c99-and-debugging.md#understand-bootstrap-stages) |

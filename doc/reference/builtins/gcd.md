@@ -13,7 +13,7 @@ The largest equal group size that divides both counts is six. This prints `6`.
 import math;
 
 func main() {
-    println(gcd(18, 24));
+    println(math.gcd(18, 24));
 }
 ```
 

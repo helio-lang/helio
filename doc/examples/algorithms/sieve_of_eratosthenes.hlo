@@ -22,7 +22,7 @@ func sieve(limit: int) {
     if limit < 2 { return; }
     arena scratch {
         var composite: owned[bool] = alloc(scratch, limit + 1, false);
-        for prime in 2..isqrt(limit) + 1 {
+        for prime in 2..math.isqrt(limit) + 1 {
             if !composite[prime] {
                 var multiple = prime * prime;
                 // A final addition may reach the exclusive end, but must not overflow.

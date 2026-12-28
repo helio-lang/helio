@@ -1,6 +1,8 @@
 # Modules
 
-`import math;` exposes the standard math API. A local import loads a
+`import math;` exposes the standard math API through `math.`; `import path;`
+exposes the bundled [path functions](path-library.md) through `path.`.
+Legacy unqualified math names remain for compatibility. A local import loads a
 file-relative `.hlo` module and exposes its `pub` declarations through a
 basename namespace. Imports are recursive but acyclic; there is no package
 manager, runtime loader, or module initialization phase.

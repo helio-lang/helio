@@ -90,7 +90,7 @@ zero. Large integer sums can overflow and trap. Floating-point values have
 limited precision, so a mean may be rounded. As practice, change the last
 value to 9 and predict the mean.
 
-Place `import math;` before the first declaration to use the math library. It exposes Helio helpers such as `abs_int`, `gcd`, `lcm`, `isqrt`, and `clamp_int`, plus float helpers and the C99 functions `sqrt`, `floor`, `ceil`, `round`, `sin`, `cos`, and `pow`. `PI` and `E` are floats.
+Place `import math;` before the first declaration to use the math library. Call its functions with `math.`, as with the path library. It exposes Helio helpers such as `abs_int`, `gcd`, `lcm`, `isqrt`, and `clamp_int`, plus float helpers and the C99 functions `sqrt`, `floor`, `ceil`, `round`, `sin`, `cos`, and `pow`. `math.PI` and `math.E` are floats. Older unqualified spellings still work, but new programs should use the prefix to avoid confusing library functions with local ones.
 
 Helio has no implicit numeric conversion: C math functions require floats, so write `sqrt(81.0)`, not `sqrt(81)`. Integer helpers trap on overflow; `isqrt` traps on a negative value. C math edge behavior follows the platform library.
 
@@ -119,13 +119,13 @@ whole quantities rather than fractional measurements.
 import math;
 
 func main() {
-    println(abs_int(-7));
-    println(min_int(7, -4));
-    println(max_int(7, -4));
-    println(clamp_int(26, low: 0, high: 20));
-    println(gcd(42, 18));
-    println(lcm(42, 18));
-    println(isqrt(50));
+    println(math.abs_int(-7));
+    println(math.min_int(7, -4));
+    println(math.max_int(7, -4));
+    println(math.clamp_int(26, low: 0, high: 20));
+    println(math.gcd(42, 18));
+    println(math.lcm(42, 18));
+    println(math.isqrt(50));
 }
 ```
 
@@ -166,18 +166,18 @@ import math;
 
 func main() {
     val radius = 2.0;
-    val area = PI * radius * radius;
+    val area = math.PI * radius * radius;
     println("area between 12 and 13: ${area > 12.0 && area < 13.0}");
-    println(fabs(-2.5));
-    println(clamp_float(1.25, low: 0.0, high: 1.0));
-    println(floor(-2.25));
-    println(ceil(-2.25));
-    println(round(-2.5));
-    println(sqrt(81.0));
-    println(pow(2.0, 8.0));
-    println(sin(0.0));
-    println(cos(PI));
-    println(E > 2.0 && E < 3.0);
+    println(math.fabs(-2.5));
+    println(math.clamp_float(1.25, low: 0.0, high: 1.0));
+    println(math.floor(-2.25));
+    println(math.ceil(-2.25));
+    println(math.round(-2.5));
+    println(math.sqrt(81.0));
+    println(math.pow(2.0, 8.0));
+    println(math.sin(0.0));
+    println(math.cos(math.PI));
+    println(math.E > 2.0 && math.E < 3.0);
 }
 ```
 
@@ -218,13 +218,13 @@ import math;
 func main() {
     val order = 26;
     val stock = 20;
-    println(min_int(order, stock));
-    println(max_int(order - stock, 0));
-    println(clamp_int(order, 0, stock - 2));
-    println(abs_int(stock - order));
-    println(gcd(18, 24));
-    println(lcm(4, 6));
-    println(isqrt(stock));
+    println(math.min_int(order, stock));
+    println(math.max_int(order - stock, 0));
+    println(math.clamp_int(order, 0, stock - 2));
+    println(math.abs_int(stock - order));
+    println(math.gcd(18, 24));
+    println(math.lcm(4, 6));
+    println(math.isqrt(stock));
 }
 ```
 
@@ -255,13 +255,13 @@ import math;
 func main() {
     val width = 3.0;
     val depth = 4.0;
-    println(sqrt(pow(width, 2.0) + pow(depth, 2.0)));
+    println(math.sqrt(math.pow(width, 2.0) + math.pow(depth, 2.0)));
     val cartons = width * depth / 2.5;
-    println(floor(cartons));
-    println(round(cartons));
-    println(ceil(cartons));
-    println(fabs(width - 3.25));
-    println(clamp_float(13.0 / (width * depth), 0.0, 1.0));
+    println(math.floor(cartons));
+    println(math.round(cartons));
+    println(math.ceil(cartons));
+    println(math.fabs(width - 3.25));
+    println(math.clamp_float(13.0 / (width * depth), 0.0, 1.0));
 }
 ```
 
@@ -289,9 +289,9 @@ radians by multiplying by `PI / 180.0`.
 import math;
 
 func main() {
-    val angle = 90.0 * PI / 180.0;
-    println(round(6.0 * cos(angle)));
-    println(round(6.0 * sin(angle)));
+    val angle = 90.0 * math.PI / 180.0;
+    println(math.round(6.0 * math.cos(angle)));
+    println(math.round(6.0 * math.sin(angle)));
 }
 ```
 
@@ -316,7 +316,7 @@ import math;
 
 func is_prime(n: int) -> bool {
     if n < 2 { return false; }
-    for divisor in 2..(isqrt(n) + 1) {
+    for divisor in 2..(math.isqrt(n) + 1) {
         if n % divisor == 0 { return false; }
     }
     true;

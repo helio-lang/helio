@@ -1,6 +1,20 @@
 #include "helio_host.h"
 #include "helio.h"
 
+static Function *qualified_math_function(Program *p, Node *node) {
+    if (!p->math_import.data) error(p, node->name, "unknown module 'math'");
+    static const char *const native[] = {
+        "sqrt", "floor", "ceil", "round", "sin", "cos", "pow", "fabs"
+    };
+    for (Function *candidate = p->functions; candidate; candidate = candidate->next) {
+        if (!same(candidate->name, node->span)) continue;
+        if (candidate->name.source == &p->math) return candidate;
+        for (size_t i = 0; i < sizeof(native) / sizeof(*native); i++)
+            if (is(candidate->name, native[i]) && candidate->native) return candidate;
+    }
+    return NULL;
+}
+
 static bool generic_function_accepts(Type *actual, Type *parameter, Function *target) {
     if (generic_value_type(actual, 0)) return true;
     return (actual->kind == T_OWNED || actual->kind == T_VIEW) &&
@@ -971,7 +985,7 @@ void h_compiler_check_restore_moves(HString bits, bool merge) {
 
 int64_t h_compiler_check_binding(int64_t handle) {
     Node *node = check_record(handle, HANDLE_NODE);
-    node->symbol = lookup(current_check()->scope, NULL, node->span);
+    node->symbol = node->name.data ? NULL : lookup(current_check()->scope, NULL, node->span);
     check_owner_access(current_check(), node);
     if (node->symbol) node->arena = node->symbol->arena;
     return node->symbol ? type_id(node->symbol->type) : 0;
@@ -1060,7 +1074,7 @@ void h_compiler_check_parameter_provenance(int64_t parameter_handle, int64_t are
 
 bool h_compiler_check_math_constant(int64_t handle) {
     Node *node = check_record(handle, HANDLE_NODE);
-    return math_constant(current_check()->program, node->span) != NULL;
+    return math_constant_node(current_check()->program, node) != NULL;
 }
 
 bool h_compiler_check_mutable(int64_t handle) {
@@ -1072,14 +1086,18 @@ int64_t h_compiler_check_target(int64_t handle) {
     Node *node = check_record(handle, HANDLE_NODE);
     Program *p = current_check()->program;
     if (node->name.data) {
-        Module *module = find_module(p, node->name);
-        for (Function *candidate = p->functions; candidate; candidate = candidate->next)
-            if (candidate->module == module && same(candidate->name, node->span)) {
-                if (!candidate->public)
-                    error(p, node->span, "private member '%.*s'", (int)node->span.len, node->span.data);
-                node->function = candidate;
-                break;
-            }
+        if (is(node->name, "math")) {
+            node->function = qualified_math_function(p, node);
+        } else {
+            Module *module = find_module(p, node->name);
+            for (Function *candidate = p->functions; candidate; candidate = candidate->next)
+                if (candidate->module == module && same(candidate->name, node->span)) {
+                    if (!candidate->public)
+                        error(p, node->span, "private member '%.*s'", (int)node->span.len, node->span.data);
+                    node->function = candidate;
+                    break;
+                }
+        }
         if (!node->function) error(p, node->span, "unknown export '%.*s'", (int)node->span.len, node->span.data);
     } else node->function = find_function(p, node->span);
     if (node->function) prepare_generic_call(p, node, node->function);
@@ -1529,13 +1547,17 @@ static Type *call(Check *ctx, Node *node) {
     Program *p = ctx->program;
     Function *target = NULL;
     if (node->name.data) {
-        Module *module = find_module(p, node->name);
-        for (Function *candidate = p->functions; candidate; candidate = candidate->next)
-            if (candidate->module == module && same(candidate->name, node->span)) {
-                target = candidate;
-                if (!target->public) error(p, node->span, "private member '%.*s'", (int)node->span.len, node->span.data);
-                break;
-            }
+        if (is(node->name, "math")) {
+            target = qualified_math_function(p, node);
+        } else {
+            Module *module = find_module(p, node->name);
+            for (Function *candidate = p->functions; candidate; candidate = candidate->next)
+                if (candidate->module == module && same(candidate->name, node->span)) {
+                    target = candidate;
+                    if (!target->public) error(p, node->span, "private member '%.*s'", (int)node->span.len, node->span.data);
+                    break;
+                }
+        }
         if (!target) error(p, node->span, "unknown export '%.*s'", (int)node->span.len, node->span.data);
     } else target = find_function(p, node->span);
     if (!target) error(p, node->span, "undefined function '%.*s'", (int)node->span.len, node->span.data);
@@ -1694,9 +1716,9 @@ static Type *value(Check *ctx, Node *node) {
         temporary_text(ctx, node);
         break;
     case N_NAME:
-        node->symbol = lookup(ctx->scope, NULL, node->span);
+        node->symbol = node->name.data ? NULL : lookup(ctx->scope, NULL, node->span);
         check_owner_access(ctx, node);
-        if (!node->symbol && math_constant(p, node->span)) {
+        if (!node->symbol && math_constant_node(p, node)) {
             type = primitive(p, T_FLOAT);
             break;
         }
@@ -2079,7 +2101,7 @@ static void check_constant(Check *ctx, Node *node) {
             check_constant(ctx, node->kind == N_STRUCT ? item->a : item);
         break;
     case N_NAME:
-        if (math_constant(p, node->span)) break;
+        if (math_constant_node(p, node)) break;
         /* fall through */
     default:
         error(p, node->span, "default value must be a constant expression");

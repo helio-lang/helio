@@ -137,8 +137,9 @@ entry point into a subdirectory and update its import to
 
 ## Resolution and limits
 
-- Imports precede declarations. `import math;` remains unqualified and fully
-  compatible.
+- Imports precede declarations. Bundled libraries use their names as prefixes:
+  `math.sqrt(4.0)` and `path.join("a", "b")` work from any directory.
+  Unqualified math names remain available for older programs.
 - Local paths start with `./` or `../`, end in `.hlo`, and resolve from the
   importing file. Their basenames must be Helio identifiers and become module
   names.
@@ -152,7 +153,7 @@ entry point into a subdirectory and update its import to
 There are intentionally no aliases, package search paths, selective imports,
 cyclic interfaces, module variables, or dynamic loading. There is no official
 package manager: local imports are paths to source files, not automatically
-downloaded dependencies. Standard math uses the special `import math;` form.
+downloaded dependencies. Bundled modules use `import math;` or `import path;`.
 See the [module reference](../reference/concepts/modules.md) for exact rules.
 
 ## Practice

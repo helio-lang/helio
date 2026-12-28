@@ -20,7 +20,7 @@ func is_prime(n: int) -> bool {
     if n == 2 { return true; }
     if n % 2 == 0 { return false; }
 
-    val limit = isqrt(n);
+    val limit = math.isqrt(n);
     var divisor = 3;
     for divisor <= limit {
         if n % divisor == 0 { return false; }
