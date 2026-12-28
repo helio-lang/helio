@@ -358,7 +358,7 @@ outside array
 outside array
 ```
 
-If you remove the check, calling `show_at(scores, 3)` traps. In [Chapter 04](04-io-and-errors.md)
+If you remove the check, calling `show_at(scores, 3)` traps. In [Chapter 04](04-a-recoverable-errors.md)
 you will learn to return `option[int]` instead of printing an error.
 
 ## Pass and return arrays in functions
@@ -658,5 +658,5 @@ limited to 128 specializations, so avoid generating unbounded combinations.
 - Create a struct for a student and store two students in an array.
 
 Next, learn how to represent values that may be absent or operations that
-may fail in [Chapter 04](04-io-and-errors.md).
+may fail in [Chapter 04](04-a-recoverable-errors.md).
 

@@ -264,7 +264,7 @@ func main() {
 [`float`](../reference/builtins/float.md) can round large integers.
 [`int`](../reference/builtins/int.md) drops the fraction toward zero.
 It traps for non-finite values or results outside the integer range.
-For a string like `"7"`, use [parse_int](04-io-and-errors.md#parse-whole-numbers).
+For a string like `"7"`, use [parse_int](04-b-io.md#parse-whole-numbers).
 
 ## Combine flags with bitwise operators
 
@@ -364,7 +364,7 @@ different string. String length counts bytes, not Unicode characters. For
 escapes and formatting rules see
 [string interpolation](../reference/concepts/string-interpolation.md).
 For safe byte inspection and numeric parsing, see
-[Chapter 04](04-io-and-errors.md).
+[Chapter 04](04-b-io.md).
 
 ### Format different kinds of values
 

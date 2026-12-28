@@ -15,7 +15,7 @@ Run all commands from the repository root. Each standalone `helio` recipe is
 followed by its exact output; `make test` verifies those pairs. Multi-file and
 interactive examples link to complete runnable programs.
 
-Find a lesson by [keyword](#keyword-index) or [builtin](#builtin-index), including [parse_int](04-io-and-errors.md#parse-whole-numbers) and [parse_float](04-io-and-errors.md#parse-measurements).
+Find a lesson by [keyword](#keyword-index) or [builtin](#builtin-index), including [parse_int](04-b-io.md#parse-whole-numbers) and [parse_float](04-b-io.md#parse-measurements).
 
 | Part | Chapter | What you will learn |
 | --- | --- | --- |
@@ -23,7 +23,8 @@ Find a lesson by [keyword](#keyword-index) or [builtin](#builtin-index), includi
 | Core language | [01 · Types, variables, and expressions](01-basics-and-ergonomics.md) | `int`, `float`, `bool`, `string`, `void`, bindings, scopes, operators, and comments. |
 | Core language | [02 · Control flow](02-control-flow.md) | Statements, expression-oriented conditionals, conditional and range loops, `break`, and `continue`. |
 | Core language | [03 · Functions and value data](03-functions-and-data.md) | Calls, recursion, named/default arguments, bounds-checked arrays, length specialization, value copies, and structs. |
-| Programs | [04 · I/O and recoverable errors](04-io-and-errors.md) | Standard streams, arguments, files, exit status, text parsing, tagged outcomes, exhaustive matching, and `?` propagation. |
+| Programs | [04A · Recoverable errors](04-a-recoverable-errors.md) | Tagged outcomes, exhaustive matching, and `?` propagation. |
+| Programs | [04B · I/O and text parsing](04-b-io.md) | Standard streams, arguments, files, exit status, and text parsing. |
 | Memory | [05A · Collections and automatic storage](05-arenas-and-ownership.md) | Choose storage, grow arrays and manage temporary text. |
 | Memory | [05B · Ownership and views](05-b-ownership.md) | Read slices, move handles and return collections safely. |
 | Memory | [05C · Byte buffers and text](05-c-buffers.md) | Assemble text and reuse storage. |
@@ -41,7 +42,7 @@ Find a lesson by [keyword](#keyword-index) or [builtin](#builtin-index), includi
 | `[T; N]` | [Fixed-size arrays](03-functions-and-data.md#understand-fixed-size-arrays) | [Arrays](../reference/types/arrays.md) |
 | `[T]` parameter | [Accept several fixed lengths](03-functions-and-data.md#accept-several-fixed-lengths) | [Arrays](../reference/types/arrays.md) |
 | User-defined structs | [Model a value with a struct](03-functions-and-data.md#model-a-value-with-a-struct) | [Structs](../reference/types/structs.md) |
-| `option[T]`, `result[T, E]` | [Expected absence or failure](04-io-and-errors.md#represent-an-expected-absence-or-failure) | [Options and results](../reference/types/tagged-types.md) |
+| `option[T]`, `result[T, E]` | [Expected absence or failure](04-a-recoverable-errors.md#represent-an-expected-absence-or-failure) | [Options and results](../reference/types/tagged-types.md) |
 | `arena`, `owned[T]`, `view[T]` | [Choose between an array, an owned handle, and a view](05-arenas-and-ownership.md#choose-between-an-array-an-owned-handle-and-a-view) | [Scoped handles](../reference/types/scoped-handles.md) |
 | `owned[buffer]` | [Build text incrementally](05-c-buffers.md#build-text-incrementally) | [Scoped handles](../reference/types/scoped-handles.md) |
 | `arena_owner`, `arena_new`, `arena_destroy` | [Transfer an arena between functions](05-d-advanced-arenas.md#transfer-an-arena-between-functions) | [Arena owners](../reference/types/arena-owner.md) |
@@ -70,9 +71,9 @@ contracts; the book shows how to use them.
 | Generic value structs and type defaults | [Make a reusable value struct](03-functions-and-data.md#make-a-reusable-value-struct) |
 | Generic owner transfer and associated scoped handles | [Move an arena with its data](05-d-advanced-arenas.md#move-an-arena-with-its-data) |
 | String interpolation and formatting | [Format different kinds of values](01-basics-and-ergonomics.md#format-different-kinds-of-values) |
-| Tagged optional and result types | [Choose option or result](04-io-and-errors.md#choose-option-or-result) |
-| Exhaustive tagged-value matching | [Choose option or result](04-io-and-errors.md#choose-option-or-result) |
-| Structured failure propagation | [Return failures early](04-io-and-errors.md#return-failures-early-with-) and [propagate a result](04-io-and-errors.md#propagate-a-result-from-one-function-to-another) |
+| Tagged optional and result types | [Choose option or result](04-a-recoverable-errors.md#choose-option-or-result) |
+| Exhaustive tagged-value matching | [Choose option or result](04-a-recoverable-errors.md#choose-option-or-result) |
+| Structured failure propagation | [Return failures early](04-a-recoverable-errors.md#return-failures-early-with-) and [propagate a result](04-a-recoverable-errors.md#propagate-a-result-from-one-function-to-another) |
 | Garbage collector-free memory management and lexical arenas | [Understand an arena](05-arenas-and-ownership.md#understand-an-arena-before-using-it), [choose where storage lives](05-arenas-and-ownership.md#choose-where-storage-lives) |
 | Scoped ownership and move checking | [Moving a handle](05-b-ownership.md#moving-a-handle-does-not-move-the-storage), [lifetime mistakes](05-b-ownership.md#lifetime-mistakes-and-scope-exits) |
 | Zero-copy nested arena relocation | [Promote a nested arena](05-d-advanced-arenas.md#promote-a-nested-arena-without-copying) |
@@ -83,11 +84,11 @@ contracts; the book shows how to use them.
 | Fresh owned results | [Return a fresh array or buffer](05-b-ownership.md#return-a-fresh-array-or-buffer) |
 | Runtime-sized typed storage | [Allocate using a runtime size](05-arenas-and-ownership.md#allocate-using-a-size-decided-at-runtime) |
 | Source modules and public exports | [Local modules](08-local-modules.md), [export a generic value type](08-local-modules.md#export-a-generic-value-type) |
-| Text parsing and validation | [Whole numbers](04-io-and-errors.md#parse-whole-numbers), [measurements](04-io-and-errors.md#parse-measurements), [terminal input](04-io-and-errors.md#read-a-count-from-the-terminal) |
-| Byte inspection | [Read and slice bytes](04-io-and-errors.md#inspect-bytes-and-slice-text) |
+| Text parsing and validation | [Whole numbers](04-b-io.md#parse-whole-numbers), [measurements](04-b-io.md#parse-measurements), [terminal input](04-b-io.md#read-a-count-from-the-terminal) |
+| Byte inspection | [Read and slice bytes](04-b-io.md#inspect-bytes-and-slice-text) |
 | Math | [Packing and schedules](06-math-and-algorithms.md#pack-a-shipment-and-schedule-deliveries), [materials](06-math-and-algorithms.md#estimate-materials-for-a-floor), [coordinates](06-math-and-algorithms.md#locate-a-point-on-a-circle) |
-| Standard streams and file I/O | [I/O and recoverable errors](04-io-and-errors.md) |
-| Lexical path manipulation | [Assemble a path](04-io-and-errors.md#assemble-a-path-before-opening-a-file) |
+| Standard streams and file I/O | [I/O and recoverable errors](04-b-io.md) |
+| Lexical path manipulation | [Assemble a path](04-b-io.md#assemble-a-path-before-opening-a-file) |
 | Growable typed arrays (`array_push`, `array_pop`, `array_capacity`) | [Grow a typed array](05-arenas-and-ownership.md#grow-a-typed-array) |
 | Growable byte buffers | [Reuse a growable buffer](05-c-buffers.md#reuse-a-growable-buffer) |
 
@@ -105,7 +106,7 @@ their priorities; this book will teach them when implemented.
 | Missing capability | What you can use today |
 | --- | --- |
 | Generic scoped returns, maps and sets | [Owner transfer](05-d-advanced-arenas.md#move-an-arena-with-its-data) and [generic value structs](03-functions-and-data.md#make-a-reusable-value-struct); implement small lookup algorithms yourself |
-| Expanded filesystem, time, networking and serialization APIs | [Existing file and stream operations](04-io-and-errors.md#read-and-write-an-entire-file) |
+| Expanded filesystem, time, networking and serialization APIs | [Existing file and stream operations](04-b-io.md#read-and-write-an-entire-file) |
 | Public foreign C calls | [Generated C99](07-c99-and-debugging.md#look-behind-a-native-executable) for inspection only |
 | Built-in concurrency or thread APIs | Sequential code and loops |
 | Official package manager | [Relative source imports](08-local-modules.md) |
@@ -122,14 +123,14 @@ their priorities; this book will teach them when implemented.
 | [Functions and calls](../reference/concepts/functions-and-calls.md) | [Define functions](03-functions-and-data.md#define-and-return-from-functions) |
 | [String interpolation](../reference/concepts/string-interpolation.md) | [Format values](01-basics-and-ergonomics.md#format-different-kinds-of-values) |
 | [Tuple assignment](../reference/concepts/tuple-assignment.md) | [Update several variables](01-basics-and-ergonomics.md#update-several-variables-at-once) |
-| [Recoverable errors](../reference/concepts/recoverable-errors.md) | [Choose option or result](04-io-and-errors.md#choose-option-or-result) |
-| [Fallible propagation](../reference/concepts/fallible-propagation.md) | [Return failures early](04-io-and-errors.md#return-failures-early-with-) |
+| [Recoverable errors](../reference/concepts/recoverable-errors.md) | [Choose option or result](04-a-recoverable-errors.md#choose-option-or-result) |
+| [Fallible propagation](../reference/concepts/fallible-propagation.md) | [Return failures early](04-a-recoverable-errors.md#return-failures-early-with-) |
 | [Arenas and lifetimes](../reference/concepts/arenas-and-lifetimes.md) | [Choose storage](05-arenas-and-ownership.md#choose-where-storage-lives) |
 | [Ownership and moves](../reference/concepts/ownership-and-moves.md) | [Moving a handle](05-b-ownership.md#moving-a-handle-does-not-move-the-storage) |
 | [Views](../reference/concepts/views.md) | [Observe a view after growth](05-arenas-and-ownership.md#observe-a-view-after-growth) |
 | [Modules](../reference/concepts/modules.md) | [Explore a multi-file application](08-local-modules.md#explore-a-multi-file-application) |
 | [Math library](../reference/concepts/math-library.md) | [Choose integer helpers](06-math-and-algorithms.md#choose-integer-helpers-for-exact-whole-numbers) |
-| [Path library](../reference/concepts/path-library.md) | [Assemble a path](04-io-and-errors.md#assemble-a-path-before-opening-a-file) |
+| [Path library](../reference/concepts/path-library.md) | [Assemble a path](04-b-io.md#assemble-a-path-before-opening-a-file) |
 | [Version](../reference/cli/version.md), [build](../reference/cli/build.md), [run](../reference/cli/run.md) | [Build and run](00-getting-started.md#build-and-run) |
 | [Emit C](../reference/cli/emit-c.md) | [Look behind a native executable](07-c99-and-debugging.md#look-behind-a-native-executable) |
 | [Bootstrap check](../reference/cli/bootstrap-check.md) | [Understand bootstrap stages](07-c99-and-debugging.md#understand-bootstrap-stages) |
@@ -150,15 +151,15 @@ Use Find in your browser or editor to look up a name. Each row links to the less
 | `if` | [Choose a branch](02-control-flow.md#choose-with-if) | [`if`](../reference/keywords/if.md) |
 | `import` | [Share functions between files](08-local-modules.md#a-small-module) | [`import`](../reference/keywords/import.md) |
 | `in` | [Count through a range](02-control-flow.md#count-through-a-range) | [`in`](../reference/keywords/in.md) |
-| `match` | [Handle missing values](04-io-and-errors.md#represent-an-expected-absence-or-failure) | [`match`](../reference/keywords/match.md) |
-| `option` | [Handle missing values](04-io-and-errors.md#represent-an-expected-absence-or-failure) | [`option`](../reference/keywords/option.md) |
+| `match` | [Handle missing values](04-a-recoverable-errors.md#represent-an-expected-absence-or-failure) | [`match`](../reference/keywords/match.md) |
+| `option` | [Handle missing values](04-a-recoverable-errors.md#represent-an-expected-absence-or-failure) | [`option`](../reference/keywords/option.md) |
 | `owned` | [Move a handle](05-b-ownership.md#moving-a-handle-does-not-move-the-storage) | [`owned`](../reference/keywords/owned.md) |
-| `?` | [Return failures early](04-io-and-errors.md#return-failures-early-with-) | [`?`](../reference/keywords/propagation.md) |
+| `?` | [Return failures early](04-a-recoverable-errors.md#return-failures-early-with-) | [`?`](../reference/keywords/propagation.md) |
 | `pub` | [Share functions between files](08-local-modules.md#a-small-module) | [`pub`](../reference/keywords/pub.md) |
-| `result` | [Explain failures](04-io-and-errors.md#choose-option-or-result) | [`result`](../reference/keywords/result.md) |
+| `result` | [Explain failures](04-a-recoverable-errors.md#choose-option-or-result) | [`result`](../reference/keywords/result.md) |
 | `return` | [Define functions](03-functions-and-data.md#define-and-return-from-functions) | [`return`](../reference/keywords/return.md) |
 | `struct` | [Group fields](03-functions-and-data.md#model-a-value-with-a-struct) | [`struct`](../reference/keywords/struct.md) |
-| `tag` | [Handle missing values](04-io-and-errors.md#represent-an-expected-absence-or-failure) | [`tag`](../reference/keywords/tag.md) |
+| `tag` | [Handle missing values](04-a-recoverable-errors.md#represent-an-expected-absence-or-failure) | [`tag`](../reference/keywords/tag.md) |
 | `true` | [Use boolean values](01-basics-and-ergonomics.md#meet-the-primitive-types) | [`true`](../reference/keywords/true.md) |
 | `val` | [Declare bindings](01-basics-and-ergonomics.md#declare-variables-using-val-and-var) | [`val`](../reference/keywords/val.md) |
 | `var` | [Declare bindings](01-basics-and-ergonomics.md#declare-variables-using-val-and-var) | [`var`](../reference/keywords/var.md) |
@@ -172,8 +173,8 @@ Use Find in your browser or editor to look up a name. Each row links to the less
 | `alloc` | [Allocate an array](05-arenas-and-ownership.md#allocate-using-a-size-decided-at-runtime) | [`alloc`](../reference/builtins/alloc.md) |
 | `arena_destroy` | [Transfer and release arenas](05-d-advanced-arenas.md#transfer-an-arena-between-functions) | [`arena_destroy`](../reference/builtins/arena-destroy.md) |
 | `arena_new` | [Transfer and release arenas](05-d-advanced-arenas.md#transfer-an-arena-between-functions) | [`arena_new`](../reference/builtins/arena-new.md) |
-| `arg_at` | [Use arguments and status](04-io-and-errors.md#pass-arguments-and-return-process-status) | [`arg_at`](../reference/builtins/arg-at.md) |
-| `arg_count` | [Use arguments and status](04-io-and-errors.md#pass-arguments-and-return-process-status) | [`arg_count`](../reference/builtins/arg-count.md) |
+| `arg_at` | [Use arguments and status](04-b-io.md#pass-arguments-and-return-process-status) | [`arg_at`](../reference/builtins/arg-at.md) |
+| `arg_count` | [Use arguments and status](04-b-io.md#pass-arguments-and-return-process-status) | [`arg_count`](../reference/builtins/arg-count.md) |
 | `array_capacity` | [Grow a typed array](05-arenas-and-ownership.md#grow-a-typed-array) | [`array_capacity`](../reference/builtins/array-capacity.md) |
 | `array_pop` | [Grow a typed array](05-arenas-and-ownership.md#grow-a-typed-array) | [`array_pop`](../reference/builtins/array-pop.md) |
 | `array_push` | [Grow a typed array](05-arenas-and-ownership.md#grow-a-typed-array) | [`array_push`](../reference/builtins/array-push.md) |
@@ -190,16 +191,16 @@ Use Find in your browser or editor to look up a name. Each row links to the less
 | `clamp_float` | [Estimate materials](06-math-and-algorithms.md#estimate-materials-for-a-floor) | [`clamp_float`](../reference/builtins/clamp-float.md) |
 | `clamp_int` | [Pack and schedule deliveries](06-math-and-algorithms.md#pack-a-shipment-and-schedule-deliveries) | [`clamp_int`](../reference/builtins/clamp-int.md) |
 | `cos` | [Calculate coordinates](06-math-and-algorithms.md#locate-a-point-on-a-circle) | [`cos`](../reference/builtins/cos.md) |
-| `eprint` | [Write diagnostics](04-io-and-errors.md#read-input-one-line-at-a-time) | [`eprint`](../reference/builtins/eprint.md) |
-| `eprintln` | [Write diagnostics](04-io-and-errors.md#read-input-one-line-at-a-time) | [`eprintln`](../reference/builtins/eprintln.md) |
-| `exit_code` | [Use arguments and status](04-io-and-errors.md#pass-arguments-and-return-process-status) | [`exit_code`](../reference/builtins/exit-code.md) |
+| `eprint` | [Write diagnostics](04-b-io.md#read-input-one-line-at-a-time) | [`eprint`](../reference/builtins/eprint.md) |
+| `eprintln` | [Write diagnostics](04-b-io.md#read-input-one-line-at-a-time) | [`eprintln`](../reference/builtins/eprintln.md) |
+| `exit_code` | [Use arguments and status](04-b-io.md#pass-arguments-and-return-process-status) | [`exit_code`](../reference/builtins/exit-code.md) |
 | `fabs` | [Estimate materials](06-math-and-algorithms.md#estimate-materials-for-a-floor) | [`fabs`](../reference/builtins/fabs.md) |
-| `file_close` | [Stream files](04-io-and-errors.md#process-lines-and-append-output) | [`file_close`](../reference/builtins/file-close.md) |
-| `file_open_append` | [Stream files](04-io-and-errors.md#process-lines-and-append-output) | [`file_open_append`](../reference/builtins/file-open-append.md) |
-| `file_open_read` | [Stream files](04-io-and-errors.md#process-lines-and-append-output) | [`file_open_read`](../reference/builtins/file-open-read.md) |
-| `file_open_write` | [Stream files](04-io-and-errors.md#process-lines-and-append-output) | [`file_open_write`](../reference/builtins/file-open-write.md) |
-| `file_read_line` | [Stream files](04-io-and-errors.md#process-lines-and-append-output) | [`file_read_line`](../reference/builtins/file-read-line.md) |
-| `file_write` | [Stream files](04-io-and-errors.md#process-lines-and-append-output) | [`file_write`](../reference/builtins/file-write.md) |
+| `file_close` | [Stream files](04-b-io.md#process-lines-and-append-output) | [`file_close`](../reference/builtins/file-close.md) |
+| `file_open_append` | [Stream files](04-b-io.md#process-lines-and-append-output) | [`file_open_append`](../reference/builtins/file-open-append.md) |
+| `file_open_read` | [Stream files](04-b-io.md#process-lines-and-append-output) | [`file_open_read`](../reference/builtins/file-open-read.md) |
+| `file_open_write` | [Stream files](04-b-io.md#process-lines-and-append-output) | [`file_open_write`](../reference/builtins/file-open-write.md) |
+| `file_read_line` | [Stream files](04-b-io.md#process-lines-and-append-output) | [`file_read_line`](../reference/builtins/file-read-line.md) |
+| `file_write` | [Stream files](04-b-io.md#process-lines-and-append-output) | [`file_write`](../reference/builtins/file-write.md) |
 | `float` | [Convert numbers](01-basics-and-ergonomics.md#convert-between-integers-and-floats) | [`float`](../reference/builtins/float.md) |
 | `floor` | [Estimate materials](06-math-and-algorithms.md#estimate-materials-for-a-floor) | [`floor`](../reference/builtins/floor.md) |
 | `gcd` | [Pack and schedule deliveries](06-math-and-algorithms.md#pack-a-shipment-and-schedule-deliveries) | [`gcd`](../reference/builtins/gcd.md) |
@@ -208,21 +209,21 @@ Use Find in your browser or editor to look up a name. Each row links to the less
 | `lcm` | [Pack and schedule deliveries](06-math-and-algorithms.md#pack-a-shipment-and-schedule-deliveries) | [`lcm`](../reference/builtins/lcm.md) |
 | `max_int` | [Pack and schedule deliveries](06-math-and-algorithms.md#pack-a-shipment-and-schedule-deliveries) | [`max_int`](../reference/builtins/max-int.md) |
 | `min_int` | [Pack and schedule deliveries](06-math-and-algorithms.md#pack-a-shipment-and-schedule-deliveries) | [`min_int`](../reference/builtins/min-int.md) |
-| `parse_float` | [Parse measurements](04-io-and-errors.md#parse-measurements) | [`parse_float`](../reference/builtins/parse-float.md) |
-| `parse_int` | [Parse whole numbers](04-io-and-errors.md#parse-whole-numbers) | [`parse_int`](../reference/builtins/parse-int.md) |
+| `parse_float` | [Parse measurements](04-b-io.md#parse-measurements) | [`parse_float`](../reference/builtins/parse-float.md) |
+| `parse_int` | [Parse whole numbers](04-b-io.md#parse-whole-numbers) | [`parse_int`](../reference/builtins/parse-int.md) |
 | `pow` | [Estimate materials](06-math-and-algorithms.md#estimate-materials-for-a-floor) | [`pow`](../reference/builtins/pow.md) |
-| `print` | [Choose an output stream](04-io-and-errors.md#standard-output-and-standard-error) | [`print`](../reference/builtins/print.md) |
-| `println` | [Choose an output stream](04-io-and-errors.md#standard-output-and-standard-error) | [`println`](../reference/builtins/println.md) |
-| `read_file` | [Work with whole files](04-io-and-errors.md#read-and-write-an-entire-file) | [`read_file`](../reference/builtins/read-file.md) |
-| `read_line` | [Read standard input](04-io-and-errors.md#read-input-one-line-at-a-time) | [`read_line`](../reference/builtins/read-line.md) |
+| `print` | [Choose an output stream](04-b-io.md#standard-output-and-standard-error) | [`print`](../reference/builtins/print.md) |
+| `println` | [Choose an output stream](04-b-io.md#standard-output-and-standard-error) | [`println`](../reference/builtins/println.md) |
+| `read_file` | [Work with whole files](04-b-io.md#read-and-write-an-entire-file) | [`read_file`](../reference/builtins/read-file.md) |
+| `read_line` | [Read standard input](04-b-io.md#read-input-one-line-at-a-time) | [`read_line`](../reference/builtins/read-line.md) |
 | `relocate` | [Promote allocations](05-d-advanced-arenas.md#promote-a-nested-arena-without-copying) | [`relocate`](../reference/builtins/relocate.md) |
 | `round` | [Estimate materials](06-math-and-algorithms.md#estimate-materials-for-a-floor) | [`round`](../reference/builtins/round.md) |
 | `sin` | [Calculate coordinates](06-math-and-algorithms.md#locate-a-point-on-a-circle) | [`sin`](../reference/builtins/sin.md) |
 | `slice` | [Read through a view](05-b-ownership.md#read-dynamic-storage-through-a-function) | [`slice`](../reference/builtins/slice.md) |
 | `sqrt` | [Estimate materials](06-math-and-algorithms.md#estimate-materials-for-a-floor) | [`sqrt`](../reference/builtins/sqrt.md) |
-| `text_byte` | [Read and slice bytes](04-io-and-errors.md#inspect-bytes-and-slice-text) | [`text_byte`](../reference/builtins/text-byte.md) |
-| `text_slice` | [Read and slice bytes](04-io-and-errors.md#inspect-bytes-and-slice-text) | [`text_slice`](../reference/builtins/text-slice.md) |
-| `write_file` | [Work with whole files](04-io-and-errors.md#read-and-write-an-entire-file) | [`write_file`](../reference/builtins/write-file.md) |
+| `text_byte` | [Read and slice bytes](04-b-io.md#inspect-bytes-and-slice-text) | [`text_byte`](../reference/builtins/text-byte.md) |
+| `text_slice` | [Read and slice bytes](04-b-io.md#inspect-bytes-and-slice-text) | [`text_slice`](../reference/builtins/text-slice.md) |
+| `write_file` | [Work with whole files](04-b-io.md#read-and-write-an-entire-file) | [`write_file`](../reference/builtins/write-file.md) |
 
 ## Find an answer quickly
 

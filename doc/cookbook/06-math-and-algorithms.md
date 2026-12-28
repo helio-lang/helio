@@ -201,7 +201,7 @@ values depending on the operation and platform. For a floating result,
 choose float operands (`2.0`, not `2`) or explicitly convert an integer with
 `float(value)`. Use `int(value)` to truncate a float toward zero; it traps if
 the result cannot fit in `int`. Numeric text parsing in
-[Chapter 04](04-io-and-errors.md) is a different operation. Bitwise integer
+[Chapter 04](04-b-io.md) is a different operation. Bitwise integer
 work uses `~`, `&`, `^`, `|`, `<<`, and `>>`; see the
 [operator reference](../reference/concepts/expressions-and-operators.md).
 
