@@ -1,6 +1,8 @@
 # `pub`
 
-Exports a top-level function or struct from a local module.
+Exports a top-level function or struct from a local module. Bundled `io` and
+`process` also use `pub native func` for checked runtime bindings; see
+[`native`](native.md).
 
 ```text
 pub func name(...) ...
@@ -25,10 +27,12 @@ Save the caller beside it in `main.hlo`. Running `helio run main.hlo` prints `8`
 The prefix `tools` comes from the imported filename.
 
 ```helio
+import io;
+
 import "./tools.hlo";
 
 func main() {
-    println(tools.twice(4));
+    io.println(tools.twice(4));
 }
 ```
 

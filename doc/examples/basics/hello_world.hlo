@@ -3,6 +3,8 @@
 // Expected output (exit 0):
 // Hello, Helio!
 
+import io;
+
 func main() {
-    println("Hello, Helio!");
+    io.println("Hello, Helio!");
 }

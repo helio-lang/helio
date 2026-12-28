@@ -14,10 +14,12 @@ slice can [copy the selected bytes into caller storage](../concepts/string-inter
 Skip the first byte and stop before byte 4. This prints `ell`. Changing the end to 6 prints `invalid range`.
 
 ```helio
+import io;
+
 func main() {
     match text_slice("Hello", 1, 4) {
-        some(part) { println(part); }
-        none { println("invalid range"); }
+        some(part) { io.println(part); }
+        none { io.println("invalid range"); }
     }
 }
 ```

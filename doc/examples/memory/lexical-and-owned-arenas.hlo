@@ -4,6 +4,8 @@
 // Day 1: 12
 // Day 2: 30
 
+import io;
+
 struct Report {
     pool: arena_owner,
     totals: owned[int] in pool
@@ -34,6 +36,6 @@ func summarize() -> Report {
 func main() {
     val report = summarize();
     for day in 0..report.totals.len {
-        println("Day ${day + 1}: ${report.totals[day]}");
+        io.println("Day ${day + 1}: ${report.totals[day]}");
     }
 } // Free the report's arena and its totals.

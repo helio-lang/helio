@@ -8,10 +8,12 @@ You do not need to understand C to use Helio, but seeing the translation
 helps explain how a compiled language works. Start with the following program:
 
 ```helio
+import io;
+
 func main() {
     val n = 5;
     val label = if n > 0 { "positive"; } else { "other"; };
-    println(label);
+    io.println(label);
 }
 ```
 

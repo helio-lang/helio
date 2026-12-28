@@ -31,9 +31,11 @@ Examples: [integer helpers](../../examples/math/integer_math_helpers.hlo),
 The import supplies both `math.PI` and `math.cos`. A half turn gives `-1`.
 
 ```helio
+import io;
+
 import math;
 
 func main() {
-    println(math.cos(math.PI));
+    io.println(math.cos(math.PI));
 }
 ```

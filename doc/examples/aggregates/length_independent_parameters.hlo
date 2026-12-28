@@ -4,6 +4,8 @@
 // 6
 // 150
 
+import io;
+
 func sum(values: [int]) -> int {
     var total = 0;
     for i in 0..values.len {
@@ -13,6 +15,6 @@ func sum(values: [int]) -> int {
 }
 
 func main() {
-    println(sum([1, 2, 3]));
-    println(sum([10, 20, 30, 40, 50]));
+    io.println(sum([1, 2, 3]));
+    io.println(sum([10, 20, 30, 40, 50]));
 }

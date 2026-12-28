@@ -3,9 +3,11 @@
 The lowercase boolean literal for falsity. Its type is `bool`, not `int`.
 
 ```helio
+import io;
+
 func main() {
     val ready: bool = false;
-    println(!ready);
+    io.println(!ready);
 }
 ```
 

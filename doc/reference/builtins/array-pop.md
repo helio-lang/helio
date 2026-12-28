@@ -17,11 +17,13 @@ an existing slice. [Runnable example](../../examples/memory/growable_arrays.hlo)
 The first push grows an empty array. Popping removes `42` but retains the slot for reuse. This prints `42`, `0` and `1` on separate lines.
 
 ```helio
+import io;
+
 func main() {
     var values = alloc(0, 0);
     array_push(values, 42);
-    println(array_pop(values));
-    println(values.len);
-    println(array_capacity(values));
+    io.println(array_pop(values));
+    io.println(values.len);
+    io.println(array_capacity(values));
 }
 ```

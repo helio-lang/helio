@@ -10,11 +10,13 @@ are immutable. Type inference uses the initializer; annotations check it.
 `step` stays fixed while `total` changes. The loop adds two three times and prints `6`.
 
 ```helio
+import io;
+
 func main() {
     val step = 2;
     var total: int = 0;
     for i in 0..3 { total += step; }
-    println(total);
+    io.println(total);
 }
 ```
 

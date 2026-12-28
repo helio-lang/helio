@@ -4,6 +4,8 @@
 // Tuesday
 // no day at that index
 
+import io;
+
 func lookup(days: [string; 3], index: int) -> option[string] {
     if index < 0 || index >= days.len {
         return tag option[string].none();
@@ -13,8 +15,8 @@ func lookup(days: [string; 3], index: int) -> option[string] {
 
 func show(day: option[string]) {
     match day {
-        some(name) { println(name); }
-        none { println("no day at that index"); }
+        some(name) { io.println(name); }
+        none { io.println("no day at that index"); }
     }
 }
 

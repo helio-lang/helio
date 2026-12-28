@@ -10,10 +10,12 @@ the same value.
 Keep a remaining count from dropping below zero. This prints `0`.
 
 ```helio
+import io;
+
 import math;
 
 func main() {
-    println(math.max_int(-3, 0));
+    io.println(math.max_int(-3, 0));
 }
 ```
 

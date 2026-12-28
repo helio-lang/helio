@@ -6,6 +6,8 @@
 // row 1
 // 9
 
+import io;
+
 func samples(n: int) -> owned[int] {
     var xs = alloc(n, 0);
     array_push(xs, 9);
@@ -16,11 +18,11 @@ func main() {
     var values = samples(2);
     val first = slice(values, 0, 2);
     values[0] = 7;
-    println(first[0]);
+    io.println(first[0]);
     for i in 0..2 {
         val b = buffer_with_capacity(8);
         buffer_append(b, "row $i");
-        println(buffer_string(b));
+        io.println(buffer_string(b));
     }
-    println(values[2]);
+    io.println(values[2]);
 }

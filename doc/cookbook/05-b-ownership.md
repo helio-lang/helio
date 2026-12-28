@@ -8,6 +8,8 @@ The following function can sum any number of integers in a view. The
 caller passes a view over part of an allocated buffer, not a fixed array.
 
 ```helio
+import io;
+
 func sum(values: view[int]) -> int {
     var total = 0;
     for i in 0..values.len {
@@ -23,8 +25,8 @@ func main() {
         numbers[1] = 20;
         numbers[2] = 30;
         val first_two: view[int] = slice(numbers, 0, 2);
-        println(sum(first_two));
-        println(numbers.len);
+        io.println(sum(first_two));
+        io.println(numbers.len);
     }
 }
 ```
@@ -48,6 +50,8 @@ slice's own first index is `0`. If the original owner updates an element,
 the view sees that change because they share the same backing allocation.
 
 ```helio
+import io;
+
 func main() {
     arena memory {
         var numbers = alloc(memory, 4, 0);
@@ -55,10 +59,10 @@ func main() {
         numbers[2] = 20;
         val middle = slice(numbers, 1, 3);
         val second = slice(middle, 1, 2);
-        println(middle.len);
-        println(middle[0]);
+        io.println(middle.len);
+        io.println(middle[0]);
         numbers[2] = 99;
-        println(second[0]);
+        io.println(second[0]);
     }
 }
 ```
@@ -87,6 +91,8 @@ free the allocation, or move its arena. A view made beforehand can remain
 valid for the arena's lifetime.
 
 ```helio
+import io;
+
 func take(values: owned[int]) -> int {
     values[0];
 }
@@ -96,9 +102,9 @@ func main() {
         var original = alloc(memory, 2, 10);
         val window = slice(original, 0, 1);
         val renamed = original;
-        println(renamed[0]);
-        println(take(renamed));
-        println(window[0]);
+        io.println(renamed[0]);
+        io.println(take(renamed));
+        io.println(window[0]);
     }
 }
 ```
@@ -125,6 +131,8 @@ contains. Wrapping an owned handle in a tag moves it, and extracting the owned
 payload consumes the move-only tagged value.
 
 ```helio
+import io;
+
 func first(optional: option[owned[int]]) -> int {
     match optional {
         some(values) { values[0]; }
@@ -136,8 +144,8 @@ func main() {
     arena memory {
         val data = alloc(memory, 1, 42);
         val wrapped = tag option[owned[int]].some(data);
-        println(first(wrapped));
-        println(first(tag option[owned[int]].none()));
+        io.println(first(wrapped));
+        io.println(first(tag option[owned[int]].none()));
     }
 }
 ```
@@ -160,6 +168,8 @@ A helper can build a new collection for the code that calls it. Write
 for a byte buffer. The caller supplies storage automatically.
 
 ```helio
+import io;
+
 func readings() -> owned[int] {
     var values = alloc(0, 0);
     array_push(values, 12);
@@ -177,8 +187,8 @@ func main() {
     array_push(values, 8);
     val heading = label();
     buffer_append(heading, ": ");
-    print(buffer_string(heading));
-    println(values[0] + values[1]);
+    io.print(buffer_string(heading));
+    io.println(values[0] + values[1]);
 }
 ```
 ```text
@@ -207,6 +217,8 @@ an existing arena as a capability (permission to allocate there) and specify
 which arena backs the returned handle with `in`.
 
 ```helio
+import io;
+
 func prepare(destination: arena, count: int) -> owned[int] in destination {
     alloc(destination, count, 14);
 }
@@ -214,8 +226,8 @@ func prepare(destination: arena, count: int) -> owned[int] in destination {
 func main() {
     arena memory {
         val values = prepare(memory, 3);
-        println(values.len);
-        println(values[2]);
+        io.println(values.len);
+        io.println(values[2]);
     }
 }
 ```
@@ -235,6 +247,8 @@ The same capability can be forwarded through helper calls. If a function
 uses an explicit return contract, that contract identifies one arena:
 
 ```helio
+import io;
+
 func build_result(scratch: arena, destination: arena) -> owned[int] in destination {
     val temporary = alloc(scratch, 2, 7);
     alloc(destination, temporary.len, temporary[0] * 3);
@@ -244,7 +258,7 @@ func main() {
     arena retained {
         arena temporary {
             val numbers = build_result(temporary, retained);
-            println(numbers[1]);
+            io.println(numbers[1]);
         }
     }
 }
@@ -276,6 +290,8 @@ rejects this escape unless you first [relocate the inner arena](05-d-advanced-ar
 It is safe to copy an ordinary integer out of the arena before it ends.
 
 ```helio
+import io;
+
 func read_sample() -> int {
     arena scratch {
         val samples = alloc(scratch, 1, 7);
@@ -284,12 +300,12 @@ func read_sample() -> int {
 }
 
 func main() {
-    println(read_sample());
+    io.println(read_sample());
     for i in 0..3 {
         arena iteration {
             val values = alloc(iteration, 1, i);
             if i == 1 { continue; }
-            println(values[0]);
+            io.println(values[0]);
         }
     }
 }

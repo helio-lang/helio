@@ -4,17 +4,19 @@
 // 2 3 5 7 11 13 17 19 23 29
 // 10 primes up to 30
 
+import io;
+
 import math;
 
 func list_primes(composite: view[bool]) -> int {
     var count = 0;
     for n in 2..composite.len {
         if !composite[n] {
-            print(if count == 0 { "$n"; } else { " $n"; });
+            io.print(if count == 0 { "$n"; } else { " $n"; });
             count += 1;
         }
     }
-    println("");
+    io.println("");
     count;
 }
 
@@ -35,7 +37,7 @@ func sieve(limit: int) {
         }
         val read_only: view[bool] = slice(composite, 0, composite.len);
         val count = list_primes(read_only);
-        println("$count primes up to $limit");
+        io.println("$count primes up to $limit");
     }
 }
 

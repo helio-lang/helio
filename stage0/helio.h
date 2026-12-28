@@ -192,7 +192,7 @@ typedef struct {
     Type *generic_params;
     unsigned type_id, symbol_id, temp_id;
     int order, depth;
-    bool internal;
+    bool internal, native_decl;
 #ifdef HELIO_HOSTED
     HBuffer check_handles;
 #endif
@@ -225,6 +225,8 @@ Module *module_for_source(Program *program, const Source *source);
 Module *find_module(Program *program, Span name);
 Type *module_type(Program *program, Span module, Span name);
 void require_new_function(Program *program, Span name);
+void native_begin(Program *program, Span name);
+void native_declaration(Program *program, Span name, Field *params, Type *result);
 const char *math_constant(Program *program, Span name);
 const char *math_constant_node(Program *program, Node *node);
 void parse(Program *program, const Source *source);

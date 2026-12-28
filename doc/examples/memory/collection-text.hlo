@@ -4,6 +4,8 @@
 // row 1
 // edited
 
+import io;
+
 func labels() -> owned[string] {
     var rows = alloc(0, "");
     for i in 0..3 {
@@ -18,6 +20,6 @@ func main() {
     val saved = first[1];
     rows[1] = "edited";
     array_pop(rows);
-    println(saved);
-    println(array_pop(rows));
+    io.println(saved);
+    io.println(array_pop(rows));
 }

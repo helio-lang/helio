@@ -1,0 +1,15 @@
+// Standard input, output, and file I/O. These native declarations bind to
+// the compiler's checked runtime intrinsics; `any` is a printable primitive.
+pub native func print(value: any);
+pub native func println(value: any);
+pub native func eprint(value: any);
+pub native func eprintln(value: any);
+pub native func read_line() -> option[string];
+pub native func read_file(path: string) -> string;
+pub native func write_file(path: string, text: string);
+pub native func file_open_read(path: string) -> int;
+pub native func file_open_write(path: string) -> int;
+pub native func file_open_append(path: string) -> int;
+pub native func file_read_line(reader: int) -> option[string];
+pub native func file_write(writer: int, text: string);
+pub native func file_close(handle: int);

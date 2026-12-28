@@ -26,10 +26,12 @@ pub func gcd(a: int, b: int) -> int {
 Import a relative path and use the basename without `.hlo` as its namespace:
 
 ```
+import io;
+
 import "./math_utils.hlo";
 
 func main() {
-    println(math_utils.gcd(12, 18));
+    io.println(math_utils.gcd(12, 18));
 }
 ```
 
@@ -54,13 +56,15 @@ pub struct Result { value: int }
 ```
 
 ```
+import io;
+
 // main.hlo
 import "./math_utils.hlo";
 
 func main() {
-    println(math_utils.gcd(12, 18));
+    io.println(math_utils.gcd(12, 18));
     val result = math_utils.Result { value: 42 };
-    println(result.value);
+    io.println(result.value);
 }
 ```
 
@@ -96,13 +100,15 @@ pub func lift[T](value: T) -> Box[T] { Box[T] { value: value }; }
 ```
 
 ```
+import io;
+
 // generic_main.hlo
 import "./generic_box.hlo";
 
 func main() {
     val number = generic_box.Box[int] { value: 5 };
-    println(number.value);
-    println(generic_box.lift("hi").value);
+    io.println(number.value);
+    io.println(generic_box.lift("hi").value);
 }
 ```
 
@@ -135,11 +141,20 @@ Imports resolve relative to the file containing the import. Move the copied
 entry point into a subdirectory and update its import to
 `../amounts.hlo`. Build it again to check the path.
 
+## Bundled native declarations
+
+The bundled `io` and `process` modules list their callable functions in
+`stdlib/io.hlo` and `stdlib/process.hlo`. A declaration such as
+`pub native func arg_count() -> int;` names a runtime function and states its
+signature. The compiler verifies that signature before compiling callers.
+This form is reserved for the bundled sources; ordinary local modules use
+`pub func` with a Helio body. See the [native reference](../reference/keywords/native.md).
+
 ## Resolution and limits
 
 - Imports precede declarations. Bundled libraries use their names as prefixes:
-  `math.sqrt(4.0)` and `path.join("a", "b")` work from any directory.
-  Unqualified math names remain available for older programs.
+  `math.sqrt(4.0)`, `path.join("a", "b")`, `io.println("Hello")`, and `process.arg_count()` work from any directory.
+  Unqualified math, I/O, and process names remain compatibility aliases for older programs.
 - Local paths start with `./` or `../`, end in `.hlo`, and resolve from the
   importing file. Their basenames must be Helio identifiers and become module
   names.
@@ -153,7 +168,7 @@ entry point into a subdirectory and update its import to
 There are intentionally no aliases, package search paths, selective imports,
 cyclic interfaces, module variables, or dynamic loading. There is no official
 package manager: local imports are paths to source files, not automatically
-downloaded dependencies. Bundled modules use `import math;` or `import path;`.
+downloaded dependencies. Bundled modules use `import math;`, `import path;`, `import io;`, or `import process;`.
 See the [module reference](../reference/concepts/modules.md) for exact rules.
 
 ## Practice

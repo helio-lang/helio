@@ -3,6 +3,8 @@
 // Expected output (exit 0):
 // 15
 
+import io;
+
 struct Point {
     x: int,
     y: int,
@@ -15,5 +17,5 @@ func main() {
     for i in 0..points.len {
         sum += points[i].x + points[i].y;
     }
-    println(sum);
+    io.println(sum);
 }

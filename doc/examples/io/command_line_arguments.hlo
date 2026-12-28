@@ -11,10 +11,14 @@
 // 0: [Helio world]
 // 1: []
 
+import process;
+
+import io;
+
 func main() {
-    val count = arg_count();
-    println("arguments: $count");
+    val count = process.arg_count();
+    io.println("arguments: $count");
     for i in 0..count {
-        println("$i: [${arg_at(i)}]");
+        io.println("$i: [${process.arg_at(i)}]");
     }
 }

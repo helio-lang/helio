@@ -505,6 +505,12 @@ static Node *expression(Program *p, int minimum) {
             break;
         case '.': {
             Span member = expect(p, ID);
+            if (left->kind == N_NAME && (is(left->span, "io") || is(left->span, "process")) && accept(p, '(')) {
+                result = node(N_CALL, member);
+                result->name = left->span;
+                result->a = arguments(p, ')', false);
+                break;
+            }
             if (left->kind == N_NAME && (is(left->span, "int") || is(left->span, "float")) &&
                 (is(member, "max_value") || is(member, "min_value"))) {
                 result = node(is(left->span, "int") ? N_INT : N_REAL, member);
@@ -723,13 +729,17 @@ static Field *fields(Program *p, int closing, bool structure) {
             if (same(field->name, name)) error(p, name, "duplicate %s", structure ? "field" : "parameter");
         expect(p, ':');
         Type *type = parse_type(p);
-        if (type->kind == T_VOID) error(p, name, "%s cannot be void", structure ? "field" : "parameter");
+        if (type->kind == T_VOID && !(p->native_decl && is(p->previous.span, "any")))
+            error(p, name, "%s cannot be void", structure ? "field" : "parameter");
         if (structure && type->kind == T_ARRAY && type->length == 0)
             error(p, name, "length-independent arrays are only allowed in function parameters");
         Field *field = allocate(sizeof(*field));
         *field = (Field){.name = name, .type = type};
         if (structure && accept(p, IN)) field->lifetime_name = expect(p, ID);
-        if (!structure && accept(p, '=')) field->default_value = expression(p, 1);
+        if (!structure && accept(p, '=')) {
+            if (p->native_decl) error(p, name, "native parameters cannot have defaults");
+            field->default_value = expression(p, 1);
+        }
         if (field->default_value && type_has_generic(type))
             error(p, name, "generic parameters cannot have defaults");
         *tail = field;
@@ -754,6 +764,14 @@ void parse(Program *p, const Source *source) {
     Function **tail = &p->functions;
     while (*tail) tail = &(*tail)->next;
     while (!at(p, END)) {
+        bool public = at(p, ID) && is(p->current.span, "pub");
+        if (public) advance(p);
+        bool native = at(p, ID) && is(p->current.span, "native");
+        if (native) {
+            Span marker = advance(p).span;
+            if (!public) error(p, marker, "native declaration must be public");
+            if (!at(p, FUNC)) error(p, p->current.span, "expected func after native");
+        }
         if (accept(p, STRUCT)) {
             Span name = expect(p, ID);
             Type *type = named_type(p, name);
@@ -771,9 +789,11 @@ void parse(Program *p, const Source *source) {
             p->generic_params = NULL;
         } else if (accept(p, FUNC)) {
             Span name = expect(p, ID);
-            require_new_function(p, name);
+            if (native) native_begin(p, name);
+            else require_new_function(p, name);
             Function *function = allocate(sizeof(*function));
             function->name = name;
+            if (native && at(p, '[')) error(p, p->current.span, "native declarations cannot be generic");
             if (accept(p, '[')) {
                 generic_parameters(p);
                 function->generic_params = p->generic_params;
@@ -781,10 +801,18 @@ void parse(Program *p, const Source *source) {
             expect(p, '(');
             function->params = fields(p, ')', false);
             function->result = accept(p, ARROW) ? (at(p, '(') ? return_type(p) : parse_type(p)) : primitive(p, T_VOID);
+            if (native) {
+                if (at(p, IN)) error(p, p->current.span, "native declarations cannot have result lifetimes");
+                expect(p, ';');
+                native_declaration(p, name, function->params, function->result);
+                p->generic_params = NULL;
+                continue;
+            }
             if (function->result->kind == T_ARRAY && function->result->length == 0)
                 error(p, function->name, "length-independent arrays are only allowed in function parameters");
             if (accept(p, IN)) function->result_lifetime_name = expect(p, ID);
             function->body = block(p);
+            function->public = public;
             p->generic_params = NULL;
             *tail = function;
             tail = &function->next;

@@ -3139,4 +3139,8 @@ status_is 2 "$compiler" --version extra
     fail "expected usage for extra arguments to --version"
 pass version
 
+sh "$root/tests/io.sh" "$compiler" "$artifacts"
+pass io-library
+sh "$root/tests/process.sh" "$compiler" "$artifacts"
+pass process-library
 printf 'PASS: %d cases\n' "$count"

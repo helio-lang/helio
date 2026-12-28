@@ -17,11 +17,13 @@ otherwise an ordinary identifier. See [recoverable errors](../concepts/recoverab
 The constructor wraps an integer. Only the `some` branch can read it. This prints `7`. Replace the initializer with `tag option[int].none()` to print `missing`.
 
 ```helio
+import io;
+
 func main() {
     val item = tag option[int].some(7);
     match item {
-        some(n) { println(n); }
-        none { println("missing"); }
+        some(n) { io.println(n); }
+        none { io.println("missing"); }
     }
 }
 ```

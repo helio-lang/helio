@@ -3,6 +3,15 @@
 Builtins are callable without an import unless marked `math`. Ordinary builtins take only
 positional arguments. The [math library](../concepts/math-library.md) also supports named calls for functions defined in Helio.
 
+For console and file operations, prefer `import io;` with qualified calls such
+as `io.println` and `io.read_file`. Their globals remain temporary compatibility
+aliases without warnings. See the [I/O library](../concepts/io-library.md).
+
+For command-line arguments and exit status, prefer `import process;` with
+`process.arg_count`, `process.arg_at`, and `process.exit_code`. Their globals
+also remain temporary compatibility aliases without warnings. See the
+[process library](../concepts/process-library.md).
+
 ## Output and process
 
 [print](print.md), [println](println.md), [eprint](eprint.md), [eprintln](eprintln.md),

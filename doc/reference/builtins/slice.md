@@ -13,11 +13,13 @@ See [growable arrays](array-push.md) for resizing and slice validity.
 The interval `[1, 3)` covers indices 1 and 2. Index 0 of the view refers to index 1 of the owner. Updating that slot through the owner makes this print `9`.
 
 ```helio
+import io;
+
 func main() {
     var values = alloc(3, 0);
     val tail: view[int] = slice(values, 1, 3);
     values[1] = 9;
-    println(tail[0]);
+    io.println(tail[0]);
 }
 ```
 

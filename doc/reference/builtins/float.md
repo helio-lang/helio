@@ -7,8 +7,10 @@ integers may be rounded because `double` has finite precision. There is no
 implicit numeric conversion.
 
 ```helio
+import io;
+
 func main() {
-    println(float(7) / 2.0);
+    io.println(float(7) / 2.0);
 }
 ```
 

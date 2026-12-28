@@ -4,6 +4,8 @@
 // answer
 // 42
 
+import io;
+
 func main() {
     var values = alloc(0, 0);
     array_push(values, 42);
@@ -12,6 +14,6 @@ func main() {
     buffer_append(message, "answer");
     val line = buffer_with_capacity(0);
     buffer_append(line, buffer_string(message));
-    println(buffer_string(line));
-    println(first[0]);
+    io.println(buffer_string(line));
+    io.println(first[0]);
 }

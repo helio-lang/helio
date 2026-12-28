@@ -9,10 +9,14 @@
 //   /tmp/process-exit-status immediate
 // Expected output: none. Expected exit status: 2 (258 reduced modulo 256).
 
+import process;
+
+import io;
+
 func main() -> int {
-    if arg_count() > 0 {
-        exit_code(258); // Exit immediately with status 2.
+    if process.arg_count() > 0 {
+        process.exit_code(258); // Exit immediately with status 2.
     }
-    println("Returning status 3 from main.");
+    io.println("Returning status 3 from main.");
     return 3;
 }

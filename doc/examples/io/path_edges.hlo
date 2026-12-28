@@ -15,19 +15,21 @@
 // true
 // Expected stderr: (empty)
 // Expected exit status: 0
+import io;
+
 import path;
 
 func main() {
-    println(path.join("/tmp/", "file") == "/tmp/file");
-    println(path.join("left", "/right") == "/right");
-    println(path.join("", "file") == "file");
-    println(path.join("left", "") == "left");
-    println(path.parent("/file") == "/");
-    println(path.parent("file") == ".");
-    println(path.parent("/") == "/");
-    println(path.filename("/a/b/") == "b");
-    println(path.filename("/") == "");
-    println(path.extension(".profile") == "");
-    println(path.extension("a.tar.gz") == ".gz");
-    println(path.stem("a.tar.gz") == "a.tar");
+    io.println(path.join("/tmp/", "file") == "/tmp/file");
+    io.println(path.join("left", "/right") == "/right");
+    io.println(path.join("", "file") == "file");
+    io.println(path.join("left", "") == "left");
+    io.println(path.parent("/file") == "/");
+    io.println(path.parent("file") == ".");
+    io.println(path.parent("/") == "/");
+    io.println(path.filename("/a/b/") == "b");
+    io.println(path.filename("/") == "");
+    io.println(path.extension(".profile") == "");
+    io.println(path.extension("a.tar.gz") == ".gz");
+    io.println(path.stem("a.tar.gz") == "a.tar");
 }

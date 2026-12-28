@@ -10,10 +10,12 @@ bounds are accepted and follow that branch order, so callers should order them.
 Keep a percentage between 0 and 100. This prints `100`.
 
 ```helio
+import io;
+
 import math;
 
 func main() {
-    println(math.clamp_int(110, 0, 100));
+    io.println(math.clamp_int(110, 0, 100));
 }
 ```
 

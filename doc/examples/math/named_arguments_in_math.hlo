@@ -11,18 +11,20 @@
 // pow(2, 8) = 256
 // angle is PI: true
 
+import io;
+
 import math;
 
 func show(x: int = 42, y: int = 30, angle: float = math.PI) {
-    println("gcd($x, $y) = ${math.gcd(x, y)}");
-    println("lcm($x, $y) = ${math.lcm(x, y)}");
-    println("clamp_int = ${math.clamp_int(x, low: 0, high: 20)}");
-    println("clamp_float = ${math.clamp_float(1.25, low: 0.0, high: 1.0)}");
-    println("sqrt(81) = ${math.sqrt(81.0)}");
-    println("sin(0) = ${math.sin(0.0)}");
-    println("cos(angle) = ${math.cos(angle)}");
-    println("pow(2, 8) = ${math.pow(2.0, 8.0)}");
-    println("angle is PI: ${angle == math.PI}");
+    io.println("gcd($x, $y) = ${math.gcd(x, y)}");
+    io.println("lcm($x, $y) = ${math.lcm(x, y)}");
+    io.println("clamp_int = ${math.clamp_int(x, low: 0, high: 20)}");
+    io.println("clamp_float = ${math.clamp_float(1.25, low: 0.0, high: 1.0)}");
+    io.println("sqrt(81) = ${math.sqrt(81.0)}");
+    io.println("sin(0) = ${math.sin(0.0)}");
+    io.println("cos(angle) = ${math.cos(angle)}");
+    io.println("pow(2, 8) = ${math.pow(2.0, 8.0)}");
+    io.println("angle is PI: ${angle == math.PI}");
 }
 
 func main() {

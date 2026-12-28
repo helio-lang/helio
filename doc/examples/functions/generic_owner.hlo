@@ -5,6 +5,8 @@
 // 2
 // 1
 
+import io;
+
 struct Dataset[T] { pool: arena_owner; data: T in pool; }
 
 func prepare() -> Dataset[owned[int]] {
@@ -21,11 +23,11 @@ func length[T](value: T) -> int { value.len; }
 func main() {
     val original = prepare();
     val received = identity(original);
-    println(received.data[0]);
+    io.println(received.data[0]);
     arena scratch {
         val items = alloc(scratch, 2, 7);
         val first = slice(items, 0, 1);
-        println(length(items));
-        println(length[view[int]](first));
+        io.println(length(items));
+        io.println(length[view[int]](first));
     }
 }

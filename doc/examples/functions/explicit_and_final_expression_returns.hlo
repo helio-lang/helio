@@ -3,6 +3,8 @@
 // Expected output (exit 0):
 // 6
 
+import io;
+
 func double_positive(value: int) -> int {
     if value <= 0 { return 0; }
     value * 2;
@@ -10,7 +12,7 @@ func double_positive(value: int) -> int {
 
 func show(value: int) {
     if value == 0 { return; }
-    println(value);
+    io.println(value);
 }
 
 func main() {

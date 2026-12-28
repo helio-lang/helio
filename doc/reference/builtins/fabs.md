@@ -10,10 +10,12 @@ zero into positive zero; NaN remains NaN on supported platforms.
 Use this for a floating-point distance from zero. This prints `1.25`.
 
 ```helio
+import io;
+
 import math;
 
 func main() {
-    println(math.fabs(-1.25));
+    io.println(math.fabs(-1.25));
 }
 ```
 

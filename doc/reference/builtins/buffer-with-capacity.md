@@ -19,10 +19,12 @@ See [local collections](../../examples/memory/local-collections.hlo).
 Reserve eight bytes, then store two. This prints `2` for the bytes in use and `8` for the space allocated.
 
 ```helio
+import io;
+
 func main() {
     val b = buffer_with_capacity(8);
     buffer_append(b, "Hi");
-    println(buffer_len(b));
-    println(buffer_capacity(b));
+    io.println(buffer_len(b));
+    io.println(buffer_capacity(b));
 }
 ```

@@ -4,16 +4,30 @@ Use the tagged outcomes from [Chapter 04A](04-a-recoverable-errors.md) to
 read input and handle expected failures.
 
 Helio programs start in `func main()` or `func main() -> int`. A normal void
-main returns process status 0. An integer main result, or `exit_code(n)`, is
+main returns process status 0. An integer main result, or `process.exit_code(n)`, is
 reduced modulo 256.
+
+## Import the I/O library
+
+Write `import io;` before your declarations, then call `io.println`,
+`io.read_file`, or another function through the `io.` prefix. The library
+works from any source directory. Console input, output, and file operations
+share this namespace; path manipulation stays in `path`. Process functions
+`process.arg_count`, `process.arg_at`, and `process.exit_code` belong to a separate
+`process` library; add `import process;` when using them.
+
+The old unqualified I/O names remain temporary compatibility aliases with
+identical behavior and no warnings. Prefer the qualified names for new code.
+This naming change does not make file errors recoverable: I/O failures still
+trap. See the [I/O library reference](../reference/concepts/io-library.md).
 
 ## Print and receive command-line arguments
 
-`print(value)` writes no newline; `println(value)` adds one. `eprint` and
-`eprintln` provide the same formatting on stderr. All four accept an `int`,
-`float`, `bool`, or `string`. `read_line()` returns `some(line)` for each stdin
-line and `none` at the end of input (EOF). `arg_count()` excludes the executable name and
-`arg_at(i)` returns a zero-based argument; invalid indices trap.
+`io.print(value)` writes no newline; `io.println(value)` adds one. `io.eprint` and
+`io.eprintln` provide the same formatting on stderr. All four accept an `int`,
+`float`, `bool`, or `string`. `io.read_line()` returns `some(line)` for each stdin
+line and `none` at the end of input (EOF). `process.arg_count()` excludes the executable name and
+`process.arg_at(i)` returns a zero-based argument; invalid indices trap.
 `helio run` supplies no program arguments, so build an executable when you
 need them. The [printing](../examples/io/printing_to_stdout.hlo) and
 [arguments](../examples/io/command_line_arguments.hlo) examples demonstrate
@@ -24,14 +38,16 @@ both forms.
 Think of a terminal program as having three streams: input (`stdin`), ordinary
 output (`stdout`), and diagnostics (`stderr`). The last two may appear in the
 same terminal, but they are independent: a shell can redirect them to different
-files. Use `print` when you want to keep writing on the same line and `println`
+files. Use `io.print` when you want to keep writing on the same line and `io.println`
 when you want to finish it.
 
 ```helio
+import io;
+
 func main() {
-    print("Count: ");
-    println(3);
-    println("Done");
+    io.print("Count: ");
+    io.println(3);
+    io.println("Done");
 }
 ```
 
@@ -42,20 +58,22 @@ Done
 
 ### Read input one line at a time
 
-The result of `read_line()` is an `option[string]`. Use `match` to distinguish
+The result of `io.read_line()` is an `option[string]`. Use `match` to distinguish
 an actual line (including an empty one) from the end of input. This example
 echoes each line to stdout and sends a message separately to stderr. Save the
 following complete program as `echo.hlo` or use the equivalent
 [standard streams example](../examples/io/standard_streams.hlo).
 
 ```
+import io;
+
 func main() {
     for true {
-        match read_line() {
+        match io.read_line() {
             some(line) {
-                println(line);
-                eprint("stderr: ");
-                eprintln(line);
+                io.println(line);
+                io.eprint("stderr: ");
+                io.eprintln(line);
             }
             none { break; }
         }
@@ -87,22 +105,36 @@ stderr: hello
 stderr: world
 ```
 
-The shell uses `>` for stdout and `2>` for stderr. `read_line` removes the line
-ending newline, so `println` adds it back. An empty input line is still
+The shell uses `>` for stdout and `2>` for stderr. `io.read_line` removes the line
+ending newline, so `io.println` adds it back. An empty input line is still
 `some("")`; `none` means clean end of input. Read failure is a runtime trap,
 not clean EOF.
 
 ### Pass arguments and return process status
 
+Add `import process;` before your declarations. `process.arg_count()` returns
+the number of arguments after the executable name; `process.arg_at(i)` reads
+one by its zero-based index. `process.exit_code(n)` terminates immediately
+with the status reduced modulo 256. These functions describe the running
+program, while `io` handles its input and output.
+
+The old `arg_count`, `arg_at`, and `exit_code` globals remain temporary
+compatibility aliases with no warnings. Prefer qualified calls in new code.
+See the [process library reference](../reference/concepts/process-library.md).
+
 Command-line arguments arrive as strings, even if they look like numbers.
 The following source is the core of the [arguments example](../examples/io/command_line_arguments.hlo).
 
 ```helio
+import process;
+
+import io;
+
 func main() {
-    val count = arg_count();
-    println("arguments: $count");
+    val count = process.arg_count();
+    io.println("arguments: $count");
     for i in 0..count {
-        println("$i: [${arg_at(i)}]");
+        io.println("$i: [${process.arg_at(i)}]");
     }
 }
 ```
@@ -144,10 +176,10 @@ Returning status 3 from main.
 status: 3
 ```
 
-Returning an integer from `main` finishes normally; `exit_code(n)` exits
+Returning an integer from `main` finishes normally; `process.exit_code(n)` exits
 immediately. Validate argument counts before indexing; for example, a program
 requiring exactly one argument can print usage to stderr and return a nonzero
-status if `arg_count() != 1`.
+status if `process.arg_count() != 1`.
 
 ## Read and write an entire file
 
@@ -159,16 +191,18 @@ last part of a path. These functions inspect text only; they do not create a
 directory or check whether a file exists.
 
 ```helio
+import io;
+
 import path;
 
 func main() {
     val report = path.join("reports/2026", "summary.txt");
-    println(report);
-    println(path.parent(report));
-    println(path.filename(report));
-    println(path.stem(report));
-    println(path.extension(report));
-    println(path.is_absolute(report));
+    io.println(report);
+    io.println(path.parent(report));
+    io.println(path.filename(report));
+    io.println(path.stem(report));
+    io.println(path.extension(report));
+    io.println(path.is_absolute(report));
 }
 ```
 
@@ -196,7 +230,7 @@ Practice: change the child to `"/tmp/report.csv"` and predict the result.
 Then print its parent and stem. The [edge example](../examples/io/path_edges.hlo)
 checks these cases without touching the filesystem.
 
-`read_file(path)` returns a byte string. `write_file(path, text)` creates or
+`io.read_file(path)` returns a byte string. `io.write_file(path, text)` creates or
 truncates the target and writes every byte, including embedded NUL bytes.
 Path errors, allocation failures, and I/O failures trap and exit with status
 1. Relative paths use the native process working directory.
@@ -209,14 +243,18 @@ memory. The following program shows the three steps: validate two paths,
 read the input bytes, and write them to the destination.
 
 ```
+import process;
+
+import io;
+
 func main() {
-    if arg_count() != 2 {
-        println("Usage: copy-whole-file INPUT OUTPUT");
+    if process.arg_count() != 2 {
+        io.println("Usage: copy-whole-file INPUT OUTPUT");
         return;
     }
-    val contents = read_file(arg_at(0));
-    write_file(arg_at(1), contents);
-    println("File copied.");
+    val contents = io.read_file(process.arg_at(0));
+    io.write_file(process.arg_at(1), contents);
+    io.println("File copied.");
 }
 ```
 
@@ -241,18 +279,18 @@ File copied.
 Bytes are identical.
 ```
 
-`write_file` replaces the destination contents, so do not experiment with a
+`io.write_file` replaces the destination contents, so do not experiment with a
 path containing data you wish to keep. Missing files and other I/O failures
 currently trap; the standard library does not yet offer a general filesystem
 API for listing directories, deleting files, or checking whether paths exist.
 
 ## Stream a file incrementally
 
-`file_open_read(path)` returns a reader identifier. `file_open_write(path)`
-creates or truncates an output file, and `file_open_append(path)` appends to an
-existing file or creates it. Call `file_read_line(reader)` until it returns
-`none`, use `file_write(writer, text)` for byte strings, and finish each handle
-with `file_close(handle)`. Lines remove `\n` only; embedded NUL bytes and a
+`io.file_open_read(path)` returns a reader identifier. `io.file_open_write(path)`
+creates or truncates an output file, and `io.file_open_append(path)` appends to an
+existing file or creates it. Call `io.file_read_line(reader)` until it returns
+`none`, use `io.file_write(writer, text)` for byte strings, and finish each handle
+with `io.file_close(handle)`. Lines remove `\n` only; embedded NUL bytes and a
 final unterminated line are preserved. A handle used after close, opened in the
 wrong direction, or encountering an I/O failure traps.
 
@@ -266,24 +304,28 @@ it; it is not the file's contents. Open once, read a line, process it, repeat
 until end-of-file, and close. The existing streaming recipe does exactly that:
 
 ```
+import process;
+
+import io;
+
 func main() {
-    if arg_count() != 2 {
-        eprintln("Usage: streaming-files INPUT OUTPUT");
-        exit_code(2);
+    if process.arg_count() != 2 {
+        io.eprintln("Usage: streaming-files INPUT OUTPUT");
+        process.exit_code(2);
     }
-    val input = file_open_read(arg_at(0));
-    val output = file_open_write(arg_at(1));
+    val input = io.file_open_read(process.arg_at(0));
+    val output = io.file_open_write(process.arg_at(1));
     for true {
-        match file_read_line(input) {
+        match io.file_read_line(input) {
             some(line) {
-                file_write(output, line);
-                file_write(output, "\n");
+                io.file_write(output, line);
+                io.file_write(output, "\n");
             }
             none { break; }
         }
     }
-    file_close(input);
-    file_close(output);
+    io.file_close(input);
+    io.file_close(output);
 }
 ```
 
@@ -311,16 +353,20 @@ reading the entire file at once. Here each line is used only during its
 iteration, so Helio releases the line storage before reading the next
 line. A single very long line can still require a large allocation.
 
-To append instead of replacing a file, open it with `file_open_append`, write
+To append instead of replacing a file, open it with `io.file_open_append`, write
 the new bytes, and close it. Save this independent program as `append.hlo`
 and build it to pass a destination argument:
 
 ```
+import process;
+
+import io;
+
 func main() {
-    if arg_count() != 1 { exit_code(2); }
-    val file = file_open_append(arg_at(0));
-    file_write(file, "new entry\n");
-    file_close(file);
+    if process.arg_count() != 1 { process.exit_code(2); }
+    val file = io.file_open_append(process.arg_at(0));
+    io.file_write(file, "new entry\n");
+    io.file_close(file);
 }
 ```
 
@@ -389,13 +435,15 @@ You can also call it as `text.parse_int` or `text.parse_int()`; both return the
 same `option[int]` as `parse_int(text)`.
 
 ```helio
+import io;
+
 func tickets(text: string) {
     match text.parse_int() {
         some(count) {
-            if count < 0 { println("negative count"); }
-            else { println("tickets: $count"); }
+            if count < 0 { io.println("negative count"); }
+            else { io.println("tickets: $count"); }
         }
-        none { println("enter a whole number"); }
+        none { io.println("enter a whole number"); }
     }
 }
 
@@ -426,10 +474,12 @@ because the exponent scales 1.25 by 100. Keep the unit out of the input.
 `parse_float(text)`. In every form, match the result before using the number.
 
 ```helio
+import io;
+
 func centimetres(text: string) {
     match text.parse_float {
-        some(metres) { println(metres * 100.0); }
-        none { println("invalid length"); }
+        some(metres) { io.println(metres * 100.0); }
+        none { io.println("invalid length"); }
     }
 }
 
@@ -458,19 +508,21 @@ arrived. The inner match in `tickets` checks what that line means. An empty
 line reaches the parser, while the end of input stops the loop.
 
 ```
+import io;
+
 func tickets(text: string) {
     match parse_int(text) {
         some(n) {
-            if n < 0 { println("negative count"); }
-            else { println("tickets: $n"); }
+            if n < 0 { io.println("negative count"); }
+            else { io.println("tickets: $n"); }
         }
-        none { println("enter a whole number"); }
+        none { io.println("enter a whole number"); }
     }
 }
 
 func main() {
     for true {
-        match read_line() {
+        match io.read_line() {
             some(line) { tickets(line); }
             none { break; }
         }
@@ -503,20 +555,22 @@ its numeric byte value, not a one-character string. The slice includes its
 start and excludes its end.
 
 ```helio
+import io;
+
 func main() {
     val text = "Helio";
-    println(text.len);
+    io.println(text.len);
     match text_byte(text, 0) {
-        some(byte) { println(byte); }
-        none { println("no byte"); }
+        some(byte) { io.println(byte); }
+        none { io.println("no byte"); }
     }
     match text_slice(text, 1, 4) {
-        some(part) { println(part); }
-        none { println("invalid slice"); }
+        some(part) { io.println(part); }
+        none { io.println("invalid slice"); }
     }
     match text_slice(text, 1, 9) {
-        some(part) { println(part); }
-        none { println("invalid slice"); }
+        some(part) { io.println(part); }
+        none { io.println("invalid slice"); }
     }
 }
 ```

@@ -10,10 +10,12 @@ traps; the maximum signed input returns `3037000499`.
 Three squared fits within 15, but four squared exceeds it. This prints `3`.
 
 ```helio
+import io;
+
 import math;
 
 func main() {
-    println(math.isqrt(15));
+    io.println(math.isqrt(15));
 }
 ```
 

@@ -1,6 +1,10 @@
-# `read_line`
+# `io.read_line`
 
-`read_line() -> option[string]`
+Use `import io;` and the qualified call. The global `read_line` remains a
+temporary compatibility alias without warnings; prefer `io.read_line` in new code.
+See the [I/O library](../concepts/io-library.md).
+
+`io.read_line() -> option[string]`
 
 Reads stdin's next line. It returns `some(line)` for data and `none` at clean
 EOF. It removes one trailing newline but preserves all other bytes, including
@@ -13,10 +17,12 @@ The returned bytes follow the [automatic text storage rules](../concepts/string-
 Enter `Ada` and press Enter to print `Hello Ada`. An empty line still reaches `some`. Closing input before any data prints `end of input`.
 
 ```helio
+import io;
+
 func main() {
-    match read_line() {
-        some(name) { println("Hello $name"); }
-        none { println("end of input"); }
+    match io.read_line() {
+        some(name) { io.println("Hello $name"); }
+        none { io.println("end of input"); }
     }
 }
 ```

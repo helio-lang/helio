@@ -69,6 +69,8 @@ static bool valid_module_alias(const char *name) {
 static char *module_path(Program *p, Import *entry) {
     Span path = entry->path;
     if (is(path, "path")) return format("%s", HELIO_ROOT "/stdlib/path.hlo");
+    if (is(path, "io")) return format("%s", HELIO_ROOT "/stdlib/io.hlo");
+    if (is(path, "process")) return format("%s", HELIO_ROOT "/stdlib/process.hlo");
     if (path.len < 7 || path.data[0] != '"' || path.data[path.len - 1] != '"') error(p, path, "invalid import path");
     size_t len = path.len - 2;
     char *relative = allocate(len + 1);
@@ -111,7 +113,36 @@ static Module *load_module(Program *p, Import *entry) {
     return module;
 }
 
-void load_import_module(Program *p, Import *entry) { entry->module = load_module(p, entry); }
+void load_import_module(Program *p, Import *entry) {
+    entry->module = load_module(p, entry);
+}
+
+void native_begin(Program *p, Span name) {
+    Module *module = module_for_source(p, name.source);
+    if (!module || (strcmp(module->path, HELIO_ROOT "/stdlib/io.hlo") != 0 &&
+                    strcmp(module->path, HELIO_ROOT "/stdlib/process.hlo") != 0))
+        error(p, name, "native declarations are restricted to bundled libraries");
+    p->native_decl = true;
+}
+
+void native_declaration(Program *p, Span name, Field *params, Type *result) {
+    Module *module = module_for_source(p, name.source);
+    Function *function = find_function(p, name);
+    if (!function || !function->native || function->math_private || function->module)
+        error(p, name, "unknown or duplicate native binding '%.*s'", (int)name.len, name.data);
+    Field *actual = params, *expected = function->params;
+    while (actual && expected) {
+        if (actual->type != expected->type || actual->default_value)
+            error(p, actual->name, "native signature does not match builtin '%.*s'", (int)name.len, name.data);
+        actual = actual->next;
+        expected = expected->next;
+    }
+    if (actual || expected || result != function->result)
+        error(p, name, "native signature does not match builtin '%.*s'", (int)name.len, name.data);
+    function->module = module;
+    function->public = true;
+    p->native_decl = false;
+}
 
 static void visit_imports(Program *p, Module *module) {
     if (module->state == 1) return;

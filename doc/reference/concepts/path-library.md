@@ -24,12 +24,14 @@ storage when needed.
 ## Example
 
 ```helio
+import io;
+
 import path;
 
 func main() {
     val report = path.join("reports", "summary.txt");
-    println(path.filename(report));
-    println(path.extension(report));
+    io.println(path.filename(report));
+    io.println(path.extension(report));
 }
 ```
 

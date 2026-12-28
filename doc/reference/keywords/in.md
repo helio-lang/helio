@@ -25,7 +25,9 @@ identifies the owner field responsible for a handle’s allocation.
 The index takes the values `1` and `2`. The upper bound `3` is excluded.
 
 ```helio
+import io;
+
 func main() {
-    for i in 1..3 { println(i); }
+    for i in 1..3 { io.println(i); }
 }
 ```

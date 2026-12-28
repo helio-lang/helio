@@ -10,10 +10,12 @@ special-value behaviour follow the platform library.
 A quarter turn is π/2 radians. This prints `1`.
 
 ```helio
+import io;
+
 import math;
 
 func main() {
-    println(math.sin(math.PI / 2.0));
+    io.println(math.sin(math.PI / 2.0));
 }
 ```
 

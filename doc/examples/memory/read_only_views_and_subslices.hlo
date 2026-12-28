@@ -6,6 +6,8 @@
 // empty length: 0
 // moved length: 4, view still reads: 8
 
+import io;
+
 func first(window: view[int]) -> int {
     window[0];
 }
@@ -18,11 +20,11 @@ func main() {
         val empty = slice(last, last.len, last.len);
 
         buffer[2] = 8;
-        println("middle length: ${middle.len}");
-        println("last value: ${first(last)}");
-        println("empty length: ${empty.len}");
+        io.println("middle length: ${middle.len}");
+        io.println("last value: ${first(last)}");
+        io.println("empty length: ${empty.len}");
 
         val moved = buffer;
-        println("moved length: ${moved.len}, view still reads: ${last[0]}");
+        io.println("moved length: ${moved.len}, view still reads: ${last[0]}");
     }
 }

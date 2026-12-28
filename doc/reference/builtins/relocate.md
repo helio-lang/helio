@@ -13,12 +13,14 @@ enclosing arena. A block borrowing an [arena owner](../types/arena-owner.md)
 can receive a relocation but cannot be its source.
 
 ```helio
+import io;
+
 func main() {
     arena retained {
         arena scratch {
             val values = alloc(scratch, 2, 7);
             relocate(scratch, retained);
-            println(values[1]);
+            io.println(values[1]);
         }
     }
 }

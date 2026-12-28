@@ -9,14 +9,16 @@
 // false
 // Expected stderr: (empty)
 // Expected exit status: 0
+import io;
+
 import path;
 
 func main() {
     val name = path.join("reports/2026", "summary.txt");
-    println(name);
-    println(path.parent(name));
-    println(path.filename(name));
-    println(path.stem(name));
-    println(path.extension(name));
-    println(path.is_absolute(name));
+    io.println(name);
+    io.println(path.parent(name));
+    io.println(path.filename(name));
+    io.println(path.stem(name));
+    io.println(path.extension(name));
+    io.println(path.is_absolute(name));
 }

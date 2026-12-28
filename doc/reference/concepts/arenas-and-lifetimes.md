@@ -46,6 +46,8 @@ Use `in name` to associate the returned handle with a specific arena
 parameter. Every return must belong to that arena.
 
 ```helio
+import io;
+
 func fill(destination: arena) -> owned[int] in destination {
     alloc(destination, 3, 14);
 }
@@ -53,7 +55,7 @@ func fill(destination: arena) -> owned[int] in destination {
 func main() {
     arena memory {
         val values = fill(memory);
-        println(values[2]);
+        io.println(values[2]);
     }
 }
 ```
@@ -87,10 +89,12 @@ released together when the block exits. The normal `string` APIs accept the
 temporary value while the arena is active.
 
 ```helio
+import io;
+
 func main() {
     arena message {
         val label = "item" + " #" + "7";
-        println("built: $label");
+        io.println("built: $label");
     }
 }
 ```

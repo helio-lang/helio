@@ -6,11 +6,13 @@
 // item 2
 // saved 2
 
+import io;
+
 func main() {
     var last = "";
     for i in 0..3 {
-        println("item $i");
+        io.println("item $i");
         last = "saved $i";
     }
-    println(last);
+    io.println(last);
 }

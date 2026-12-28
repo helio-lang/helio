@@ -6,8 +6,10 @@
 // true
 // false
 
+import io;
+
 func show_ready(ready: bool) -> void {
-    println(ready);
+    io.println(ready);
 }
 
 func main() {
@@ -18,9 +20,9 @@ func main() {
 
     {
         val count = 1;
-        println("inner count: $count");
+        io.println("inner count: $count");
     }
-    println("$count $label at rate $rate");
+    io.println("$count $label at rate $rate");
     show_ready(true);
     show_ready(false);
 }

@@ -5,6 +5,8 @@
 // Hello, guest 0!
 // Hello, guest 1!
 
+import io;
+
 func greet(name: string) -> string {
     "Hello, $name!";
 }
@@ -14,8 +16,8 @@ func main() {
     arena scratch {
         saved = greet("Helio");
     }
-    println(saved);
+    io.println(saved);
     for i in 0..2 {
-        println(greet("guest $i"));
+        io.println(greet("guest $i"));
     }
 }

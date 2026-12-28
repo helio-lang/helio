@@ -13,6 +13,8 @@ See [fallible propagation](../concepts/fallible-propagation.md) and the
 The `?` unwraps `some(n)` or returns `none` from `label` immediately. With `"12"` this prints `item 12`. With `"x"` the function skips the interpolation and `main` prints `invalid`.
 
 ```helio
+import io;
+
 func label(text: string) -> option[string] {
     val n = parse_int(text)?;
     tag option[string].some("item $n");
@@ -20,8 +22,8 @@ func label(text: string) -> option[string] {
 
 func main() {
     match label("12") {
-        some(name) { println(name); }
-        none { println("invalid"); }
+        some(name) { io.println(name); }
+        none { io.println("invalid"); }
     }
 }
 ```

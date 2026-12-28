@@ -4,6 +4,8 @@
 // half: 21
 // error: expected an even integer
 
+import io;
+
 func half_even(value: int) -> result[int, string] {
     if value % 2 == 0 {
         tag result[int, string].ok(value / 2);
@@ -20,6 +22,6 @@ func describe(result_value: result[int, string]) -> string {
 }
 
 func main() {
-    println(describe(half_even(42)));
-    println(describe(half_even(7)));
+    io.println(describe(half_even(42)));
+    io.println(describe(half_even(7)));
 }

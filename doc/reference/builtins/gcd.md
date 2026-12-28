@@ -10,10 +10,12 @@ not affect the result. A result that cannot fit in `int` traps.
 The largest equal group size that divides both counts is six. This prints `6`.
 
 ```helio
+import io;
+
 import math;
 
 func main() {
-    println(math.gcd(18, 24));
+    io.println(math.gcd(18, 24));
 }
 ```
 

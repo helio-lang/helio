@@ -9,6 +9,8 @@
 // 8
 // z
 
+import io;
+
 func first[T](items: [T; 2]) -> T { items[0]; }
 
 func any_first[T](items: [T]) -> T { items[0]; }
@@ -22,23 +24,23 @@ func duplicate[T](value: T) -> [T; 2] { [value, value]; }
 func wrap[T](value: T) -> option[T] { tag option[T].some(value); }
 
 func main() {
-    println(first([4, 5]));
+    io.println(first([4, 5]));
     val answer = keep_option(tag option[string].some("yes"));
     match answer {
-        some(text) { println(text); }
-        none { println("missing"); }
+        some(text) { io.println(text); }
+        none { io.println("missing"); }
     }
     val outcome = keep_result(tag result[int, string].ok(9));
     match outcome {
-        ok(number) { println(number); }
-        err(reason) { println(reason); }
+        ok(number) { io.println(number); }
+        err(reason) { io.println(reason); }
     }
     val copies = duplicate(6);
-    println(copies[1]);
+    io.println(copies[1]);
     match wrap(true) {
-        some(flag) { println(flag); }
-        none { println(false); }
+        some(flag) { io.println(flag); }
+        none { io.println(false); }
     }
-    println(any_first([8]));
-    println(any_first(["z", "y", "x"]));
+    io.println(any_first([8]));
+    io.println(any_first(["z", "y", "x"]));
 }

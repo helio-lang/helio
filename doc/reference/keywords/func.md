@@ -17,9 +17,11 @@ recursive or refer to later declarations. `main` takes no parameters and
 returns `void` or `int`.
 
 ```helio
+import io;
+
 func add(a: int, b: int = 1) -> int { a + b; }
 func main() {
-    println(add(4, b: 2));
+    io.println(add(4, b: 2));
 }
 ```
 

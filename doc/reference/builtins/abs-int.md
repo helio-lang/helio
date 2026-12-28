@@ -10,10 +10,12 @@ its positive magnitude cannot fit in `int`.
 Measure the magnitude of a signed difference. This prints `7`.
 
 ```helio
+import io;
+
 import math;
 
 func main() {
-    println(math.abs_int(-7));
+    io.println(math.abs_int(-7));
 }
 ```
 

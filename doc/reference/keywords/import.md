@@ -5,11 +5,13 @@ Loads a bundled standard-library module or a file-relative Helio module before d
 ```text
 import math;
 import path;
+import io;
+import process;
 import "./relative/file.hlo";
 ```
 
 Imports appear before the first declaration. Bundled modules use their
-module name as a prefix: `math.sqrt(4.0)` and `path.join("a", "b")`.
+module name as a prefix: `math.sqrt(4.0)`, `path.join("a", "b")`, `io.println("Hello")`, and `process.arg_count()`.
 Math also retains unqualified names for compatibility; see the
 [math library](../concepts/math-library.md).
 Bundled imports work from any source directory. Local paths begin with `./` or
@@ -33,10 +35,12 @@ Save the caller beside it in `main.hlo`. Running `helio run main.hlo` prints `8`
 The prefix `tools` comes from the imported filename.
 
 ```helio
+import io;
+
 import "./tools.hlo";
 
 func main() {
-    println(tools.twice(4));
+    io.println(tools.twice(4));
 }
 ```
 

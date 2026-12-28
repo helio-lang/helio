@@ -60,12 +60,14 @@ and [owner transfer](../../examples/functions/generic_owner.hlo).
 The first call uses the default and prints `5`. The second overrides `step` by name and prints `7`.
 
 ```helio
+import io;
+
 func advance(n: int, step: int = 1) -> int {
     n + step;
 }
 
 func main() {
-    println(advance(4));
-    println(advance(4, step: 3));
+    io.println(advance(4));
+    io.println(advance(4, step: 3));
 }
 ```

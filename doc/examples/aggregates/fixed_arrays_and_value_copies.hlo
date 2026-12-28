@@ -4,6 +4,8 @@
 // before: 4, after: 9, length: 3
 // 10
 
+import io;
+
 func change_first(values: [int; 3]) -> [int; 3] {
     var copy = values;
     copy[0] = 9;
@@ -13,9 +15,9 @@ func change_first(values: [int; 3]) -> [int; 3] {
 func main() {
     val scores: [int; 3] = [4, 5, 6];
     val revised = change_first(scores);
-    println("before: ${scores[0]}, after: ${revised[0]}, length: ${scores.len}");
+    io.println("before: ${scores[0]}, after: ${revised[0]}, length: ${scores.len}");
 
     var grid = [[1, 2], [3, 4]];
     grid[1][0] += 7;
-    println(grid[1][0]);
+    io.println(grid[1][0]);
 }

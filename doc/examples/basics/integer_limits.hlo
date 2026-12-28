@@ -4,7 +4,9 @@
 // -9223372036854775808
 // 9223372036854775807
 
+import io;
+
 func main() {
-    println(int.min_value);
-    println(int.max_value);
+    io.println(int.min_value);
+    io.println(int.max_value);
 }

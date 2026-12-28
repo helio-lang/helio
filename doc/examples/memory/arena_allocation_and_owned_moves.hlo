@@ -6,8 +6,10 @@
 // previous: 0
 // 9
 
+import io;
+
 func initial_value() -> int {
-    println("initializer evaluated");
+    io.println("initializer evaluated");
     7;
 }
 
@@ -20,11 +22,11 @@ func main() {
     arena scratch {
         val original = alloc(scratch, count, initial_value());
         var buffer = original;
-        println("length: ${buffer.len}, last: ${buffer[count - 1]}");
+        io.println("length: ${buffer.len}, last: ${buffer[count - 1]}");
         buffer[0] = 9;
         var destination = alloc(scratch, 1, 0);
-        println("previous: ${destination[0]}");
+        io.println("previous: ${destination[0]}");
         destination = buffer;
-        println(take(destination));
+        io.println(take(destination));
     }
 }

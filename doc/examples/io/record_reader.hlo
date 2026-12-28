@@ -4,30 +4,34 @@
 // Expected stderr: Usage: record-reader INPUT (exit 2 without arguments).
 // Exit: 0 for valid input, 1 for invalid records, 2 for incorrect usage.
 // File open, read and close failures trap in the runtime.
+import process;
+
+import io;
+
 func main() -> int {
-    if arg_count() != 1 {
-        eprintln("Usage: record-reader INPUT");
+    if process.arg_count() != 1 {
+        io.eprintln("Usage: record-reader INPUT");
         return 2;
     }
-    val input = file_open_read(arg_at(0));
+    val input = io.file_open_read(process.arg_at(0));
     var line_number = 0;
     var count = 0;
     var valid = true;
     for true {
-        match file_read_line(input) {
+        match io.file_read_line(input) {
             some(line) {
                 line_number += 1;
                 match parse_int(line) {
                     some(number) {
                         if number < 0 {
-                            eprintln("line $line_number: negative number");
+                            io.eprintln("line $line_number: negative number");
                             valid = false;
                         } else {
                             count += 1;
                         }
                     }
                     none {
-                        eprintln("line $line_number: invalid integer");
+                        io.eprintln("line $line_number: invalid integer");
                         valid = false;
                     }
                 }
@@ -35,8 +39,8 @@ func main() -> int {
             none { break; }
         }
     }
-    file_close(input);
+    io.file_close(input);
     if !valid { return 1; }
-    println("valid records: $count");
+    io.println("valid records: $count");
     return 0;
 }

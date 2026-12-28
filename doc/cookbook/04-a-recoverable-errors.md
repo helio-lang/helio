@@ -18,6 +18,8 @@ general-purpose null value. Construct variants with `tag`, then use `match`
 to handle both possibilities. The payload binding is available inside its arm.
 
 ```helio
+import io;
+
 func lookup(index: int) -> option[string] {
     val names = ["Ada", "Grace"];
     if index < 0 || index >= names.len {
@@ -29,8 +31,8 @@ func lookup(index: int) -> option[string] {
 func main() {
     val found: option[string] = lookup(1);
     match found {
-        some(name) { println(name); }
-        none { println("not found"); }
+        some(name) { io.println(name); }
+        none { io.println("not found"); }
     }
 }
 ```
@@ -51,6 +53,8 @@ why it cannot. `match` can be an expression as well as a statement, just like
 the `if` expressions you learned in Chapter 02.
 
 ```helio
+import io;
+
 func divide(a: int, b: int) -> result[int, string] {
     if b == 0 {
         return tag result[int, string].err("division by zero");
@@ -66,8 +70,8 @@ func describe(value: result[int, string]) -> string {
 }
 
 func main() {
-    println(describe(divide(12, 3)));
-    println(describe(divide(12, 0)));
+    io.println(describe(divide(12, 3)));
+    io.println(describe(divide(12, 0)));
 }
 ```
 
@@ -92,15 +96,17 @@ inner option describes the reading, while the outer result describes whether
 the query succeeded.
 
 ```helio
+import io;
+
 func show(reading: result[option[int], string]) {
     match reading {
         ok(optional) {
             match optional {
-                some(value) { println("reading: $value"); }
-                none { println("no reading"); }
+                some(value) { io.println("reading: $value"); }
+                none { io.println("no reading"); }
             }
         }
-        err(message) { println(message); }
+        err(message) { io.println(message); }
     }
 }
 
@@ -138,6 +144,8 @@ explicit result. The fallback is a normal return: it is type-checked against
 the enclosing function and performs the same arena cleanup as `return`.
 
 ```helio
+import io;
+
 func doubled(text: string) -> option[int] {
     val number = parse_int(text)?;
     tag option[int].some(number * 2);
@@ -150,20 +158,20 @@ func report(text: string) -> result[string, string] {
 
 func main() {
     match doubled("5") {
-        some(value) { println(value); }
-        none { println("no number"); }
+        some(value) { io.println(value); }
+        none { io.println("no number"); }
     }
     match doubled("five") {
-        some(value) { println(value); }
-        none { println("no number"); }
+        some(value) { io.println(value); }
+        none { io.println("no number"); }
     }
     match report("3") {
-        ok(message) { println(message); }
-        err(message) { println(message); }
+        ok(message) { io.println(message); }
+        err(message) { io.println(message); }
     }
     match report("three") {
-        ok(message) { println(message); }
-        err(message) { println(message); }
+        ok(message) { io.println(message); }
+        err(message) { io.println(message); }
     }
 }
 ```
@@ -186,6 +194,8 @@ with the success payload or return the original error. A caller at the boundary
 of your program can then decide how to present the failure.
 
 ```helio
+import io;
+
 func read_count(text: string) -> result[int, string] {
     val count = parse_int(text)? else return tag result[int, string].err("invalid count");
     tag result[int, string].ok(count);
@@ -198,8 +208,8 @@ func count_message(text: string) -> result[string, string] {
 
 func show(value: result[string, string]) {
     match value {
-        ok(message) { println(message); }
-        err(reason) { println(reason); }
+        ok(message) { io.println(message); }
+        err(reason) { io.println(reason); }
     }
 }
 

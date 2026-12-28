@@ -21,10 +21,12 @@ Pass a string such as `"41"`. The result is an [`option[int]`](../keywords/optio
 This prints `42` and then `invalid number` on separate lines.
 
 ```helio
+import io;
+
 func show(text: string) {
     match parse_int(text) {
-        some(value) { println(value + 1); }
-        none { println("invalid number"); }
+        some(value) { io.println(value + 1); }
+        none { io.println("invalid number"); }
     }
 }
 

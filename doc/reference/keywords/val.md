@@ -12,9 +12,11 @@ can its fields or array elements be mutated. A nested scope may shadow it.
 Initializing from an `owned[T]` handle moves that handle.
 
 ```helio
+import io;
+
 func main() {
     val answer: int = 42;
-    println(answer);
+    io.println(answer);
 }
 ```
 

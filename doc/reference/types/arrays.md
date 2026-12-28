@@ -54,6 +54,8 @@ tuple can add generated C code; recursive calls are supported when they reuse
 an existing concrete signature, while runaway specialization is rejected.
 
 ```helio
+import io;
+
 func changed(values: [int; 2]) -> [int; 2] {
     var copy = values;
     copy[1] = 9;
@@ -63,8 +65,8 @@ func changed(values: [int; 2]) -> [int; 2] {
 func main() {
     val original = [3, 4];
     val revised = changed(original);
-    println(original[1]);
-    println(revised[1]);
+    io.println(original[1]);
+    io.println(revised[1]);
 }
 ```
 

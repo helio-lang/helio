@@ -3,6 +3,8 @@
 // Expected output (exit 0):
 // 42
 
+import io;
+
 func allocate(memory: arena) -> owned[int] in memory {
     alloc(memory, 1, 42);
 }
@@ -12,5 +14,5 @@ func prepare(memory: arena) -> owned[int] in memory {
 }
 
 func main() {
-    arena memory { println(prepare(memory)[0]); }
+    arena memory { io.println(prepare(memory)[0]); }
 }

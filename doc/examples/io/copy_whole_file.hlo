@@ -10,13 +10,17 @@
 // File copied.
 // Expected effect: OUTPUT is an exact byte-for-byte copy of INPUT.
 
+import process;
+
+import io;
+
 func main() {
-    if arg_count() != 2 {
-        println("Usage: copy-whole-file INPUT OUTPUT");
+    if process.arg_count() != 2 {
+        io.println("Usage: copy-whole-file INPUT OUTPUT");
         return;
     }
 
-    val contents = read_file(arg_at(0));
-    write_file(arg_at(1), contents);
-    println("File copied.");
+    val contents = io.read_file(process.arg_at(0));
+    io.write_file(process.arg_at(1), contents);
+    io.println("File copied.");
 }

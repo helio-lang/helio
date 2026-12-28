@@ -15,10 +15,12 @@ without an arena argument. The caller receives the move-only handle.
 Assignment transfers the handle to `current`. This prints `5`. Trying to read `original[0]` after the transfer is a compile-time error.
 
 ```helio
+import io;
+
 func main() {
     val original: owned[int] = alloc(2, 5);
     val current = original;
-    println(current[0]);
+    io.println(current[0]);
 }
 ```
 

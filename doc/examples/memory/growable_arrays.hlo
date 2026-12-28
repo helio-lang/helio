@@ -6,17 +6,19 @@
 // 12
 // 2
 
+import io;
+
 func main() {
     arena day {
         var readings = alloc(day, 0, 0);
         for i in 1..4 {
             array_push(readings, i * 10);
         }
-        println("size ${readings.len}, capacity ${array_capacity(readings)}");
+        io.println("size ${readings.len}, capacity ${array_capacity(readings)}");
         val first = slice(readings, 0, 1);
-        println(array_pop(readings));
+        io.println(array_pop(readings));
         readings[0] = 12;
-        println(first[0]);
-        println(readings.len);
+        io.println(first[0]);
+        io.println(readings.len);
     }
 }

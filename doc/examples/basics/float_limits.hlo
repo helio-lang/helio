@@ -4,7 +4,9 @@
 // true
 // true
 
+import io;
+
 func main() {
-    println(float.min_value < 0.0);
-    println(float.max_value > 0.0 && float.min_value == -float.max_value);
+    io.println(float.min_value < 0.0);
+    io.println(float.max_value > 0.0 && float.min_value == -float.max_value);
 }

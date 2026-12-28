@@ -5,19 +5,21 @@
 // bring a jacket
 // nonzero reading
 
+import io;
+
 func main() {
     val temperature = 18;
     if temperature < 0 {
-        println("freezing");
+        io.println("freezing");
     } else if temperature < 20 {
-        println("cool");
+        io.println("cool");
     } else {
-        println("warm");
+        io.println("warm");
     }
 
     val jacket = if temperature < 20 { "bring a jacket"; } else { "leave it at home"; };
-    println(jacket);
+    io.println(jacket);
     if temperature != 0 {
-        println("nonzero reading");
+        io.println("nonzero reading");
     }
 }

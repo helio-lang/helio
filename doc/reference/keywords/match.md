@@ -13,11 +13,13 @@ on arms that reach its join. Matching a value containing an owned handle
 consumes that value.
 
 ```helio
+import io;
+
 func main() {
     val value = tag option[int].some(42);
     match value {
-        some(n) { println(n); }
-        none { println("missing"); }
+        some(n) { io.println(n); }
+        none { io.println("missing"); }
     }
 }
 ```

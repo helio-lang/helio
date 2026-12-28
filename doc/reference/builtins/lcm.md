@@ -10,10 +10,12 @@ returns zero. A result outside the signed 64-bit range traps.
 Timers that tick every four and six seconds first coincide again after twelve seconds. This prints `12`.
 
 ```helio
+import io;
+
 import math;
 
 func main() {
-    println(math.lcm(4, 6));
+    io.println(math.lcm(4, 6));
 }
 ```
 

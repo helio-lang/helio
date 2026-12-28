@@ -255,6 +255,14 @@ void h_compiler_field_lifetime(int64_t id, int64_t start, int64_t width) {
 void h_compiler_require_new_function(int64_t start, int64_t width) {
     require_new_function(bridge->program, compiler_span(start, width));
 }
+void h_compiler_native_begin(int64_t start, int64_t width) {
+    native_begin(bridge->program, compiler_span(start, width));
+}
+void h_compiler_native_function(int64_t start, int64_t width, int64_t params, int64_t result) {
+    native_declaration(bridge->program, compiler_span(start, width),
+                       record(params, HANDLE_FIELD),
+                       result ? record(result, HANDLE_TYPE) : primitive(bridge->program, T_VOID));
+}
 
 void h_compiler_import(int64_t start, int64_t width) {
     import_module(bridge->program, compiler_span(start, width));

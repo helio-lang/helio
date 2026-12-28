@@ -15,9 +15,11 @@ or expression determines the terminator. For example, inside a call the `if`
 expression is followed directly by the argument separator or closing `)`.
 
 ```helio
+import io;
+
 func main() {
     val n = 3;
-    println(if n > 0 { "positive"; } else { "not positive"; });
+    io.println(if n > 0 { "positive"; } else { "not positive"; });
 }
 ```
 

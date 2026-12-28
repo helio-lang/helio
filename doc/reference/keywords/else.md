@@ -12,9 +12,11 @@ earlier conditions were false. A chain used as a value must cover the final
 false case.
 
 ```helio
+import io;
+
 func main() {
     val n = 0;
-    println(if n > 0 { "positive"; } else { "zero or negative"; });
+    io.println(if n > 0 { "positive"; } else { "zero or negative"; });
 }
 ```
 

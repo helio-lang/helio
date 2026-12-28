@@ -20,16 +20,18 @@ Here is a program that declares and prints one value of each usable primitive
 type. The function itself returns no value.
 
 ```helio
+import io;
+
 func main() -> void {
     val quantity: int = 3;
     val price: float = 2.5;
     val available: bool = true;
     val product: string = "Notebook";
 
-    println(quantity);
-    println(price);
-    println(available);
-    println(product);
+    io.println(quantity);
+    io.println(price);
+    io.println(available);
+    io.println(product);
 }
 ```
 
@@ -53,11 +55,13 @@ you can start with the smallest integer and replace it whenever you find
 a larger one. The bounds are finite, and adding one to the maximum traps.
 
 ```helio
+import io;
+
 func main() {
     val largest = int.max_value;
     val smallest = int.min_value;
-    println(smallest);
-    println(largest);
+    io.println(smallest);
+    io.println(largest);
 }
 ```
 
@@ -75,9 +79,11 @@ the most negative finite value and `float.max_value` for the largest.
 The minimum is negative. It is not the smallest positive floating-point value.
 
 ```helio
+import io;
+
 func main() {
-    println(float.min_value < 0.0);
-    println(float.max_value > 0.0 && float.min_value == -float.max_value);
+    io.println(float.min_value < 0.0);
+    io.println(float.max_value > 0.0 && float.min_value == -float.max_value);
 }
 ```
 
@@ -101,6 +107,8 @@ as `int`, and initializes it with `3`.
   Inference is not dynamic typing: the chosen type remains fixed.
 
 ```helio
+import io;
+
 func main() {
     val name = "Helio";
     var count: int = 2;
@@ -108,9 +116,9 @@ func main() {
     count += 1;
     ready = true;
 
-    println(name);
-    println(count);
-    println(ready);
+    io.println(name);
+    io.println(count);
+    io.println(ready);
 }
 ```
 
@@ -136,11 +144,13 @@ bindings. Use `var` for names you intend to update. Use `_` for an unwanted
 position; its expression still runs.
 
 ```helio
+import io;
+
 func main() {
     var (left, (right, _)) = (1, (2, 99));
     (left, (right, _)) = (right, (left, 0));
-    println(left);
-    println(right);
+    io.println(left);
+    io.println(right);
 }
 ```
 
@@ -167,13 +177,15 @@ Names are visible within the block that declares them. An inner block can
 introduce its own name without changing an outer binding with that name.
 
 ```helio
+import io;
+
 func main() {
     val count = 3;
     {
         val count = 1;
-        println(count);
+        io.println(count);
     }
-    println(count);
+    io.println(count);
 }
 ```
 
@@ -199,13 +211,15 @@ Use arithmetic to calculate values and comparisons to produce booleans.
 | Assignment | `=`, `+=`, `-=` | `count += 1;` updates a mutable binding |
 
 ```helio
+import io;
+
 func main() {
     val total = 7;
     val people = 2;
-    println(total / people);
-    println(total % people);
-    println(7.0 / 2.0);
-    println(total > people && people > 0);
+    io.println(total / people);
+    io.println(total % people);
+    io.println(7.0 / 2.0);
+    io.println(total > people && people > 0);
 }
 ```
 
@@ -246,12 +260,14 @@ both counts before dividing. If you convert after integer division, you
 have already lost the fraction.
 
 ```helio
+import io;
+
 func main() {
     val litres = 7;
     val containers = 2;
-    println(float(litres) / float(containers));
-    println(float(litres / containers));
-    println(int(-3.9));
+    io.println(float(litres) / float(containers));
+    io.println(float(litres / containers));
+    io.println(int(-3.9));
 }
 ```
 
@@ -274,17 +290,19 @@ places gives 4. Give each setting its own place so that turning one on
 leaves the other settings alone.
 
 ```helio
+import io;
+
 func main() {
     val sound = 1;
     val captions = 1 << 1;
     val hints = 1 << 2;
     var settings = sound | hints;
-    println(settings);
-    println((settings & captions) != 0);
+    io.println(settings);
+    io.println((settings & captions) != 0);
     settings = settings ^ captions;
     settings = settings & ~sound;
-    println(settings);
-    println((settings & hints) >> 2);
+    io.println(settings);
+    io.println((settings & hints) >> 2);
 }
 ```
 
@@ -310,12 +328,14 @@ true. In either case the compiler evaluates the left operand first and only
 evaluates the right operand if needed. This is called *short-circuiting*.
 
 ```helio
+import io;
+
 func main() {
     val divisor = 0;
     val safe = divisor != 0 && 10 / divisor > 1;
-    println(safe);
-    println(divisor == 0 || 10 / divisor > 1);
-    println(!safe);
+    io.println(safe);
+    io.println(divisor == 0 || 10 / divisor > 1);
+    io.println(!safe);
 }
 ```
 
@@ -338,16 +358,18 @@ manually converting it to text: use `$name` for a binding and
 `${expression}` for a computed value.
 
 ```helio
+import io;
+
 func main() {
     val product = "Notebook";
     val quantity = 3;
     val price = 2.5;
 
-    println("Product: " + product);
-    println("$quantity copies of $product");
-    println("Total: ${price * 3.0}");
-    println("\$product is literal");
-    println("Bytes: ${product.len}");
+    io.println("Product: " + product);
+    io.println("$quantity copies of $product");
+    io.println("Total: ${price * 3.0}");
+    io.println("\$product is literal");
+    io.println("Bytes: ${product.len}");
 }
 ```
 
@@ -375,15 +397,17 @@ backslash. Unlike a template engine, interpolation runs as part of the
 compiled program and uses the actual values of its bindings.
 
 ```helio
+import io;
+
 func main() {
     val name = "Ada";
     val count = 4;
     val price = 1.5;
     val ready = true;
-    println("$name: $count items at $price; ready=$ready");
-    println("Total: ${count == 4} / ${price * 4.0}");
-    println("Cost in dollars: \$6");
-    println("C:\\data");
+    io.println("$name: $count items at $price; ready=$ready");
+    io.println("Total: ${count == 4} / ${price * 4.0}");
+    io.println("Cost in dollars: \$6");
+    io.println("C:\\data");
 }
 ```
 
@@ -415,11 +439,13 @@ the assignments happen, so both old values are available for a swap.
 An underscore discards a value.
 
 ```helio
+import io;
+
 func main() {
     var (left, (right, _)) = (1, (2, true));
     (left, (right, _)) = (right, (left, false));
-    println(left);
-    println(right);
+    io.println(left);
+    io.println(right);
 }
 ```
 

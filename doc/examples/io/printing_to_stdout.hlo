@@ -6,10 +6,12 @@
 // true
 // <blank line>
 
+import io;
+
 func main() {
-    print("Answer: ");
-    println(42);
-    println(2.5);
-    println(true);
-    println("");
+    io.print("Answer: ");
+    io.println(42);
+    io.println(2.5);
+    io.println(true);
+    io.println("");
 }

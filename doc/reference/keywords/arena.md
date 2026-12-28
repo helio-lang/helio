@@ -13,10 +13,12 @@ backing allocations are reclaimed when its block exits normally or through
 would outlive its arena.
 
 ```helio
+import io;
+
 func main() {
     arena scratch {
         val values = alloc(scratch, 1, 7);
-        println(values[0]);
+        io.println(values[0]);
     }
 }
 ```

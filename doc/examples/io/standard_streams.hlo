@@ -5,13 +5,15 @@
 // Expected stderr:
 // stderr: hello
 
+import io;
+
 func main() {
     for true {
-        match read_line() {
+        match io.read_line() {
             some(line) {
-                println(line);
-                eprint("stderr: ");
-                eprintln(line);
+                io.println(line);
+                io.eprint("stderr: ");
+                io.eprintln(line);
             }
             none { break; }
         }

@@ -8,6 +8,8 @@ Binary search then repeatedly halves the remaining range. It requires sorted
 input and can return any matching position when values repeat.
 
 ```helio
+import io;
+
 func find(values: [int; 5], target: int) -> option[int] {
     var low = 0;
     var high = values.len;
@@ -31,14 +33,14 @@ func main() {
         }
         values[j] = current;
     }
-    for i in 0..values.len { println(values[i]); }
+    for i in 0..values.len { io.println(values[i]); }
     match find(values, 4) {
-        some(index) { println(index); }
-        none { println("missing"); }
+        some(index) { io.println(index); }
+        none { io.println("missing"); }
     }
     match find(values, 8) {
-        some(index) { println(index); }
-        none { println("missing"); }
+        some(index) { io.println(index); }
+        none { io.println("missing"); }
     }
 }
 ```
@@ -71,12 +73,14 @@ Use floats for the division when you need a fractional answer. This example
 uses small values so the integer sum fits in the signed range.
 
 ```helio
+import io;
+
 func main() {
     val values = [2, 4, 6, 8];
     var total = 0;
     for i in 0..values.len { total += values[i]; }
-    println(total);
-    println(float(total) / float(values.len));
+    io.println(total);
+    io.println(float(total) / float(values.len));
 }
 ```
 
@@ -116,16 +120,18 @@ whole quantities rather than fractional measurements.
 | `isqrt(n)` | Floor of the square root of a nonnegative integer |
 
 ```helio
+import io;
+
 import math;
 
 func main() {
-    println(math.abs_int(-7));
-    println(math.min_int(7, -4));
-    println(math.max_int(7, -4));
-    println(math.clamp_int(26, low: 0, high: 20));
-    println(math.gcd(42, 18));
-    println(math.lcm(42, 18));
-    println(math.isqrt(50));
+    io.println(math.abs_int(-7));
+    io.println(math.min_int(7, -4));
+    io.println(math.max_int(7, -4));
+    io.println(math.clamp_int(26, low: 0, high: 20));
+    io.println(math.gcd(42, 18));
+    io.println(math.lcm(42, 18));
+    io.println(math.isqrt(50));
 }
 ```
 
@@ -162,22 +168,24 @@ printed result looks like a whole number.
 | `PI`, `E` | Mathematical constants of type `float` |
 
 ```helio
+import io;
+
 import math;
 
 func main() {
     val radius = 2.0;
     val area = math.PI * radius * radius;
-    println("area between 12 and 13: ${area > 12.0 && area < 13.0}");
-    println(math.fabs(-2.5));
-    println(math.clamp_float(1.25, low: 0.0, high: 1.0));
-    println(math.floor(-2.25));
-    println(math.ceil(-2.25));
-    println(math.round(-2.5));
-    println(math.sqrt(81.0));
-    println(math.pow(2.0, 8.0));
-    println(math.sin(0.0));
-    println(math.cos(math.PI));
-    println(math.E > 2.0 && math.E < 3.0);
+    io.println("area between 12 and 13: ${area > 12.0 && area < 13.0}");
+    io.println(math.fabs(-2.5));
+    io.println(math.clamp_float(1.25, low: 0.0, high: 1.0));
+    io.println(math.floor(-2.25));
+    io.println(math.ceil(-2.25));
+    io.println(math.round(-2.5));
+    io.println(math.sqrt(81.0));
+    io.println(math.pow(2.0, 8.0));
+    io.println(math.sin(0.0));
+    io.println(math.cos(math.PI));
+    io.println(math.E > 2.0 && math.E < 3.0);
 }
 ```
 
@@ -213,18 +221,20 @@ Use `max_int` to keep the shortage at zero if you have extra stock.
 When both limits matter, `clamp_int` keeps a request inside a range.
 
 ```helio
+import io;
+
 import math;
 
 func main() {
     val order = 26;
     val stock = 20;
-    println(math.min_int(order, stock));
-    println(math.max_int(order - stock, 0));
-    println(math.clamp_int(order, 0, stock - 2));
-    println(math.abs_int(stock - order));
-    println(math.gcd(18, 24));
-    println(math.lcm(4, 6));
-    println(math.isqrt(stock));
+    io.println(math.min_int(order, stock));
+    io.println(math.max_int(order - stock, 0));
+    io.println(math.clamp_int(order, 0, stock - 2));
+    io.println(math.abs_int(stock - order));
+    io.println(math.gcd(18, 24));
+    io.println(math.lcm(4, 6));
+    io.println(math.isqrt(stock));
 }
 ```
 
@@ -250,18 +260,20 @@ divided by coverage tells you how many cartons you would use if you
 could buy part of a carton.
 
 ```helio
+import io;
+
 import math;
 
 func main() {
     val width = 3.0;
     val depth = 4.0;
-    println(math.sqrt(math.pow(width, 2.0) + math.pow(depth, 2.0)));
+    io.println(math.sqrt(math.pow(width, 2.0) + math.pow(depth, 2.0)));
     val cartons = width * depth / 2.5;
-    println(math.floor(cartons));
-    println(math.round(cartons));
-    println(math.ceil(cartons));
-    println(math.fabs(width - 3.25));
-    println(math.clamp_float(13.0 / (width * depth), 0.0, 1.0));
+    io.println(math.floor(cartons));
+    io.println(math.round(cartons));
+    io.println(math.ceil(cartons));
+    io.println(math.fabs(width - 3.25));
+    io.println(math.clamp_float(13.0 / (width * depth), 0.0, 1.0));
 }
 ```
 
@@ -286,12 +298,14 @@ counterclockwise from the positive horizontal axis. Convert degrees to
 radians by multiplying by `PI / 180.0`.
 
 ```helio
+import io;
+
 import math;
 
 func main() {
     val angle = 90.0 * math.PI / 180.0;
-    println(math.round(6.0 * math.cos(angle)));
-    println(math.round(6.0 * math.sin(angle)));
+    io.println(math.round(6.0 * math.cos(angle)));
+    io.println(math.round(6.0 * math.sin(angle)));
 }
 ```
 
@@ -312,6 +326,8 @@ divisors up to the integer square root. If a number has a factor larger than
 its square root, it also has a factor no larger than that square root.
 
 ```helio
+import io;
+
 import math;
 
 func is_prime(n: int) -> bool {
@@ -324,7 +340,7 @@ func is_prime(n: int) -> bool {
 
 func main() {
     for number in 10..20 {
-        if is_prime(number) { println(number); }
+        if is_prime(number) { io.println(number); }
     }
 }
 ```

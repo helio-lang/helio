@@ -16,8 +16,10 @@ Temporary text used only by one iteration follows the
 [iteration storage rules](../concepts/string-interpolation.md#iteration-storage).
 
 ```helio
+import io;
+
 func main() {
-    for i in 0..3 { println(i);
+    for i in 0..3 { io.println(i);
     }
 }
 ```

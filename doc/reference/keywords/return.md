@@ -14,9 +14,11 @@ An owned return requires a [fresh result](../concepts/arenas-and-lifetimes.md#re
 or an explicit `in` contract. A returned view needs an explicit contract.
 
 ```helio
+import io;
+
 func pick(ok: bool) -> int { if ok { return 1; } return 2; }
 func main() {
-    println(pick(false));
+    io.println(pick(false));
 }
 ```
 

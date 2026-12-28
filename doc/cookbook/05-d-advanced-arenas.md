@@ -18,6 +18,8 @@ allocations. This lets existing owned handles and views survive the original
 inner block when transferred to an appropriate outer binding.
 
 ```helio
+import io;
+
 func main() {
     arena retained {
         var result = alloc(retained, 1, 0);
@@ -26,8 +28,8 @@ func main() {
             relocate(scratch, retained);
             result = prepared;
         }
-        println(result.len);
-        println(result[2]);
+        io.println(result.len);
+        io.println(result[2]);
     }
 }
 ```
@@ -61,10 +63,12 @@ release its storage. Use an `arena_owner` to pass that responsibility along.
 A borrow gives a block temporary access to the storage.
 
 ```helio
+import io;
+
 func prepare(pool: arena_owner) -> arena_owner {
     arena work in pool {
         val values = alloc(work, 2, 21);
-        println(values[0] + values[1]);
+        io.println(values[0] + values[1]);
     }
     pool;
 }
@@ -74,7 +78,7 @@ func main() {
     val second = arena_new();
     arena_destroy(first);
     arena work in second {
-        println("still alive");
+        io.println("still alive");
     }
 }
 ```
@@ -106,6 +110,8 @@ alone keeps the bytes alive but loses the array handle. Put both in a
 struct so they travel together.
 
 ```helio
+import io;
+
 
 struct Dataset {
     pool: arena_owner,
@@ -125,15 +131,15 @@ func prepare() -> Dataset {
 }
 
 func inspect(batch: Dataset) -> Dataset {
-    println(batch.data[1]);
-    println(batch.first[0]);
+    io.println(batch.data[1]);
+    io.println(batch.first[0]);
     batch;
 }
 
 func main() {
     val original = prepare();
     val received = inspect(original);
-    println(received.data.len);
+    io.println(received.data.len);
 }
 ```
 
@@ -180,6 +186,8 @@ while calculating that day's total. The totals must survive the call to
 `summarize` so that `main` can print the report.
 
 ```helio
+import io;
+
 struct Report {
     pool: arena_owner,
     totals: owned[int] in pool
@@ -210,7 +218,7 @@ func summarize() -> Report {
 func main() {
     val report = summarize();
     for day in 0..report.totals.len {
-        println("Day ${day + 1}: ${report.totals[day]}");
+        io.println("Day ${day + 1}: ${report.totals[day]}");
     }
 } // Free the report's arena and its totals.
 ```

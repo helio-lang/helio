@@ -17,10 +17,12 @@ ordinary function moves it. See [local collections](../../examples/memory/local-
 Push a single byte (`72` encodes `H`), then append a whole string. The same buffer now holds `Hello`, which the last line prints.
 
 ```helio
+import io;
+
 func main() {
     val word = buffer_new();
     buffer_push(word, 72);
     buffer_append(word, "ello");
-    println(buffer_string(word));
+    io.println(buffer_string(word));
 }
 ```

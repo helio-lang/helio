@@ -35,9 +35,11 @@ explicit arena is in scope, the function gets a private arena for those
 messages. The two calls below share it. Returning from `report` releases it.
 
 ```helio
+import io;
+
 func report(id: int) {
-    println("Processing $id");
-    println("Finished $id");
+    io.println("Processing $id");
+    io.println("Finished $id");
 }
 
 func main() {
@@ -67,6 +69,8 @@ below survives the end of `scratch`. The other two are used only during
 their own loop iterations.
 
 ```helio
+import io;
+
 func greet(name: string) -> string {
     "Hello, $name!";
 }
@@ -76,9 +80,9 @@ func main() {
     arena scratch {
         saved = greet("Helio");
     }
-    println(saved);
+    io.println(saved);
     for i in 0..2 {
-        println(greet("guest $i"));
+        io.println(greet("guest $i"));
     }
 }
 ```
@@ -103,13 +107,15 @@ printed immediately. The second goes into `last`, a variable declared
 outside the loop.
 
 ```helio
+import io;
+
 func main() {
     var last = "";
     for i in 0..3 {
-        println("item $i");
+        io.println("item $i");
         last = "saved $i";
     }
-    println(last);
+    io.println(last);
 }
 ```
 
@@ -161,6 +167,8 @@ caller receives the owner and can read the data after `samples` returns.
 The second helper allocates in the caller's arena instead.
 
 ```helio
+import io;
+
 func samples() -> owned[int] {
     var values = alloc(1, 0);
     array_push(values, 9);
@@ -173,10 +181,10 @@ func fill(destination: arena) -> owned[int] in destination {
 
 func main() {
     val values = samples();
-    println(values[1]);
+    io.println(values[1]);
     arena scratch {
         val shared = fill(scratch);
-        println(shared[0]);
+        io.println(shared[0]);
     }
 }
 ```
@@ -202,6 +210,8 @@ When you need a list only inside one function, let Helio provide the arena.
 Start with an empty list, add a number, then build a label from bytes.
 
 ```helio
+import io;
+
 func main() {
     var values = alloc(0, 0);
     array_push(values, 42);
@@ -210,8 +220,8 @@ func main() {
     buffer_append(message, "answer");
     val line = buffer_with_capacity(0);
     buffer_append(line, buffer_string(message));
-    println(buffer_string(line));
-    println(first[0]);
+    io.println(buffer_string(line));
+    io.println(first[0]);
 }
 ```
 ```text
@@ -244,6 +254,8 @@ Imagine saving a label before editing a list. A slice follows changes
 to the slots it covers. Reading one slot gives you a value you can keep.
 
 ```helio
+import io;
+
 func labels() -> owned[string] {
     var rows = alloc(0, "");
     for i in 0..3 {
@@ -258,8 +270,8 @@ func main() {
     val saved = first[1];
     rows[1] = "edited";
     array_pop(rows);
-    println(saved);
-    println(array_pop(rows));
+    io.println(saved);
+    io.println(array_pop(rows));
 }
 ```
 ```text
@@ -285,6 +297,8 @@ Suppose you process one row at a time. Each row needs a list of numbers
 and a label. You want to remember just the final label.
 
 ```helio
+import io;
+
 func main() {
     var last = "";
     for row in 0..3 {
@@ -293,9 +307,9 @@ func main() {
         val label = buffer_new();
         buffer_append(label, "row $row");
         last = buffer_string(label);
-        println(numbers[0]);
+        io.println(numbers[0]);
     }
-    println(last);
+    io.println(last);
 }
 ```
 ```text
@@ -329,14 +343,16 @@ count. The initial value tells Helio what its element type is. Use
 `array_push` and `array_pop` to change the length later.
 
 ```helio
+import io;
+
 func samples(count: int) {
     arena scratch {
         var readings = alloc(scratch, count, 0);
         for i in 0..readings.len {
             readings[i] = i * 10;
         }
-        println("length: ${readings.len}");
-        for i in 0..readings.len { println(readings[i]); }
+        io.println("length: ${readings.len}");
+        for i in 0..readings.len { io.println(readings[i]); }
     }
 }
 
@@ -369,18 +385,20 @@ Start with an empty array and push (add) each reading at the end. Here a
 loop stands in for the sensor.
 
 ```helio
+import io;
+
 func main() {
     arena day {
         var readings = alloc(day, 0, 0);
         for i in 1..4 {
             array_push(readings, i * 10);
         }
-        println("size ${readings.len}, capacity ${array_capacity(readings)}");
+        io.println("size ${readings.len}, capacity ${array_capacity(readings)}");
         val first = slice(readings, 0, 1);
-        println(array_pop(readings));
+        io.println(array_pop(readings));
         readings[0] = 12;
-        println(first[0]);
-        println(readings.len);
+        io.println(first[0]);
+        io.println(readings.len);
     }
 }
 ```
@@ -420,13 +438,15 @@ also saves a string before replacing and popping elements. The saved
 string keeps its value. Bytes can remain allocated until the arena ends.
 
 ```helio
+import io;
+
 func main() {
     var values = alloc(2, 7);
     val old = slice(values, 0, 2);
     array_push(values, 9);
-    println(old.len);
-    println(old[0]);
-    println(values.len);
+    io.println(old.len);
+    io.println(old[0]);
+    io.println(values.len);
 }
 ```
 

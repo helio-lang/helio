@@ -8,8 +8,10 @@
 // 0
 // 7
 
+import io;
+
 func test(label: string, outcome: bool) -> bool {
-    println(label);
+    io.println(label);
     outcome;
 }
 
@@ -24,20 +26,20 @@ func nonnegative(value: int) -> int {
 
 func main() {
     val selected = if test("first", false) {
-        println("selected first");
+        io.println("selected first");
         10;
     } else if test("second", true) {
         val base = 15;
-        println("selected second");
+        io.println("selected second");
         base + (if true { 5; } else { 0; });
     } else if test("third", true) {
-        println("selected third");
+        io.println("selected third");
         30;
     } else {
-        println("selected fallback");
+        io.println("selected fallback");
         40;
     };
-    println(selected);
-    println(nonnegative(-5));
-    println(nonnegative(7));
+    io.println(selected);
+    io.println(nonnegative(-5));
+    io.println(nonnegative(7));
 }

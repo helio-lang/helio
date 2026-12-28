@@ -24,7 +24,7 @@ require_page() {
 }
 
 for name in val var func struct if else for in break continue return true false arena match \
-    import pub owned view option result tag propagation; do
+    import pub native owned view option result tag propagation; do
     require_page "keywords/$name.md"
 done
 
@@ -43,7 +43,7 @@ done
 
 for name in programs-and-main bindings-and-mutability scope expressions-and-operators \
     conditionals functions-and-calls string-interpolation recoverable-errors \
-    fallible-propagation arenas-and-lifetimes ownership-and-moves views modules math-library path-library; do
+    fallible-propagation arenas-and-lifetimes ownership-and-moves views modules math-library path-library io-library process-library; do
     require_page "concepts/$name.md"
 done
 

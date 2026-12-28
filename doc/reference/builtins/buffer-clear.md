@@ -10,14 +10,16 @@ It borrows the handle and does not erase or free backing storage.
 Take a snapshot before reusing the storage. This prints `old` followed by `new` because clearing the buffer leaves the saved string intact.
 
 ```helio
+import io;
+
 func main() {
     val b = buffer_new();
     buffer_append(b, "old");
     val saved = buffer_string(b);
     buffer_clear(b);
     buffer_append(b, "new");
-    println(saved);
-    println(buffer_string(b));
+    io.println(saved);
+    io.println(buffer_string(b));
 }
 ```
 

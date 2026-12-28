@@ -10,10 +10,12 @@ from zero. The result remains a `float`.
 The negative tie rounds away from zero. This prints `-3`.
 
 ```helio
+import io;
+
 import math;
 
 func main() {
-    println(math.round(-2.5));
+    io.println(math.round(-2.5));
 }
 ```
 

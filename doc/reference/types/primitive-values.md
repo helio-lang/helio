@@ -73,11 +73,13 @@ See also [expressions and operators](../concepts/expressions-and-operators.md).
 This prints `tea: 3, paid=true`. `$item` inserts a binding directly. Braces let you evaluate an expression, including the explicit conversion from `int` to `float`.
 
 ```helio
+import io;
+
 func main() {
     val item: string = "tea";
     val count: int = 2;
     val price: float = 1.5;
     val paid: bool = true;
-    println("$item: ${float(count) * price}, paid=$paid");
+    io.println("$item: ${float(count) * price}, paid=$paid");
 }
 ```

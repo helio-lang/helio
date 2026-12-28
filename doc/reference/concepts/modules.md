@@ -2,7 +2,9 @@
 
 `import math;` exposes the standard math API through `math.`; `import path;`
 exposes the bundled [path functions](path-library.md) through `path.`.
-Legacy unqualified math names remain for compatibility. A local import loads a
+`import io;` exposes the [I/O library](io-library.md) through `io.`.
+`import process;` exposes the [process library](process-library.md) through `process.`.
+Legacy unqualified I/O, process, and math names remain for compatibility. A local import loads a
 file-relative `.hlo` module and exposes its `pub` declarations through a
 basename namespace. Imports are recursive but acyclic; there is no package
 manager, runtime loader, or module initialization phase.
@@ -21,10 +23,12 @@ Save the caller beside it in `main.hlo`. Running `helio run main.hlo` prints `8`
 The prefix `tools` comes from the imported filename.
 
 ```helio
+import io;
+
 import "./tools.hlo";
 
 func main() {
-    println(tools.twice(4));
+    io.println(tools.twice(4));
 }
 ```
 

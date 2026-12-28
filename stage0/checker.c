@@ -317,6 +317,8 @@ void install_builtins(Program *p) {
         {"compiler_field_default", "h_compiler_field_default", T_VOID, 2, {T_INT, T_INT}, true},
         {"compiler_field_lifetime", "h_compiler_field_lifetime", T_VOID, 3, {T_INT, T_INT, T_INT}, true},
         {"compiler_require_new_function", "h_compiler_require_new_function", T_VOID, 2, {T_INT, T_INT}, true},
+        {"compiler_native_begin", "h_compiler_native_begin", T_VOID, 2, {T_INT, T_INT}, true},
+        {"compiler_native_function", "h_compiler_native_function", T_VOID, 4, {T_INT, T_INT, T_INT, T_INT}, true},
         {"compiler_import_path", "h_compiler_import_path", T_VOID, 2, {T_INT, T_INT}, true},
         {"compiler_import", "h_compiler_import", T_VOID, 2, {T_INT, T_INT}, true},
         {"compiler_function", "h_compiler_function", T_VOID, 7, {T_INT, T_INT, T_INT, T_INT, T_INT, T_INT, T_BOOL}, true},

@@ -12,10 +12,12 @@ array elements must be rooted in a `var`. Rebinding an owned handle moves its
 source.
 
 ```helio
+import io;
+
 func main() {
     var count = 1;
     count += 2;
-    println(count);
+    io.println(count);
 }
 ```
 

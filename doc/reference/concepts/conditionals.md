@@ -26,11 +26,13 @@ semicolon outside its braces. The expression at the end of each branch still
 requires `;`.
 
 ```helio
+import io;
+
 func main() {
     val n = 3;
-    if n > 0 { println("positive"); }
+    if n > 0 { io.println("positive"); }
     val magnitude = if n < 0 { -n; } else { n; };
-    println(if magnitude > 0 { "nonzero"; } else { "zero"; });
+    io.println(if magnitude > 0 { "nonzero"; } else { "zero"; });
 }
 ```
 

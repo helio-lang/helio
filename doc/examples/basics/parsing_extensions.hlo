@@ -10,17 +10,19 @@
 // once
 // 7
 
+import io;
+
 func source() -> string {
-    println("once");
+    io.println("once");
     "7";
 }
 
 func main() {
-    match "12".parse_int { some(value) { println(value); } none { println("invalid"); } }
-    match "134".parse_int() { some(value) { println(value); } none { println("invalid"); } }
-    match "0.45".parse_float { some(value) { println(value); } none { println("invalid"); } }
-    match "0287.90".parse_float() { some(value) { println(value); } none { println("invalid"); } }
-    match "oops".parse_int { some(value) { println(value); } none { println("invalid"); } }
-    match parse_int("12") { some(value) { println(value); } none { println("invalid"); } }
-    match source().parse_int { some(value) { println(value); } none { println("invalid"); } }
+    match "12".parse_int { some(value) { io.println(value); } none { io.println("invalid"); } }
+    match "134".parse_int() { some(value) { io.println(value); } none { io.println("invalid"); } }
+    match "0.45".parse_float { some(value) { io.println(value); } none { io.println("invalid"); } }
+    match "0287.90".parse_float() { some(value) { io.println(value); } none { io.println("invalid"); } }
+    match "oops".parse_int { some(value) { io.println(value); } none { io.println("invalid"); } }
+    match parse_int("12") { some(value) { io.println(value); } none { io.println("invalid"); } }
+    match source().parse_int { some(value) { io.println(value); } none { io.println("invalid"); } }
 }

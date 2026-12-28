@@ -1,6 +1,10 @@
-# `read_file`
+# `io.read_file`
 
-`read_file(path: string) -> string`
+Use `import io;` and the qualified call. The global `read_file` remains a
+temporary compatibility alias without warnings; prefer `io.read_file` in new code.
+See the [I/O library](../concepts/io-library.md).
+
+`io.read_file(path: string) -> string`
 
 Reads a whole binary file. The result preserves NUL bytes and uses
 [automatic text storage](../concepts/string-interpolation.md#automatic-text-storage).
@@ -12,9 +16,11 @@ failure traps. Relative paths use the process working directory.
 Run in a scratch directory. This creates or replaces `note.txt` and prints `hello`. The file already contains a newline, so `print` avoids adding another.
 
 ```helio
+import io;
+
 func main() {
-    write_file("note.txt", "hello\n");
-    print(read_file("note.txt"));
+    io.write_file("note.txt", "hello\n");
+    io.print(io.read_file("note.txt"));
 }
 ```
 

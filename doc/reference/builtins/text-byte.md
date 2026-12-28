@@ -10,10 +10,12 @@ negative or one-past-end positions and preserves embedded NUL as `0`.
 Index 1 selects the second byte. This prints `66`, the byte value of `B`. An index of 2 would take the `none` branch.
 
 ```helio
+import io;
+
 func main() {
     match text_byte("AB", 1) {
-        some(byte) { println(byte); }
-        none { println("outside text"); }
+        some(byte) { io.println(byte); }
+        none { io.println("outside text"); }
     }
 }
 ```

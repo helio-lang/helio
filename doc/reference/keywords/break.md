@@ -10,10 +10,12 @@ It is valid only inside a loop, has no label or value, and requires a
 semicolon. Arenas crossed by the transfer are torn down.
 
 ```helio
+import io;
+
 func main() {
     for i in 0..3 {
         if i == 1 { break; }
-        println(i);
+        io.println(i);
     }
 }
 ```

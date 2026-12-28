@@ -4,10 +4,12 @@
 // 42
 // still alive
 
+import io;
+
 func prepare(pool: arena_owner) -> arena_owner {
     arena work in pool {
         val values = alloc(work, 2, 21);
-        println(values[0] + values[1]);
+        io.println(values[0] + values[1]);
     }
     pool;
 }
@@ -17,6 +19,6 @@ func main() {
     val second = arena_new();
     arena_destroy(first);
     arena work in second {
-        println("still alive");
+        io.println("still alive");
     }
 }

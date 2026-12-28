@@ -9,12 +9,14 @@
 // cake and tea
 // 2
 
+import io;
+
 func label(name: string = "world", count: int = 2 + 1) -> string {
     "$name (${count})";
 }
 
 func announced(name: string) -> string {
-    println("evaluated $name");
+    io.println("evaluated $name");
     name;
 }
 
@@ -27,9 +29,9 @@ func default_servings(servings: int = if true { [2, 4][0]; } else { 1; }) -> int
 }
 
 func main() {
-    println(label());
-    println(label("Helio", count: 2));
-    println(label(count: 5, name: "recipe"));
-    println(pairing(second: announced("tea"), first: announced("cake")));
-    println(default_servings());
+    io.println(label());
+    io.println(label("Helio", count: 2));
+    io.println(label(count: 5, name: "recipe"));
+    io.println(pairing(second: announced("tea"), first: announced("cake")));
+    io.println(default_servings());
 }

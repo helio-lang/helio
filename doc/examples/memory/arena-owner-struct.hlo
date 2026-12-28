@@ -5,6 +5,8 @@
 // 7
 // 3
 
+import io;
+
 struct Dataset {
     pool: arena_owner,
     data: owned[int] in pool,
@@ -23,13 +25,13 @@ func prepare() -> Dataset {
 }
 
 func inspect(batch: Dataset) -> Dataset {
-    println(batch.data[1]);
-    println(batch.first[0]);
+    io.println(batch.data[1]);
+    io.println(batch.first[0]);
     batch;
 }
 
 func main() {
     val original = prepare();
     val received = inspect(original);
-    println(received.data.len);
+    io.println(received.data.len);
 }

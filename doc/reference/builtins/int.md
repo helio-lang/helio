@@ -8,8 +8,10 @@ values or values outside the signed 64-bit `int` range. There is no implicit
 numeric conversion.
 
 ```helio
+import io;
+
 func main() {
-    println(int(-3.9));
+    io.println(int(-3.9));
 }
 ```
 

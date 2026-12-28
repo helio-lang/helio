@@ -7,7 +7,7 @@ chapter gets a program running; the next chapters explain the language it uses.
 ## Build and run
 
 **Before you run a program.** Read the statements inside `main` from top
-to bottom. Each `println` writes its value followed by a newline, which
+to bottom. Each `io.println` writes its value followed by a newline, which
 starts a new line of output. For two calls printing `Hello` and `Helio`,
 predict two lines in that order. Try changing the first word and run again
 to check your prediction.
@@ -28,20 +28,28 @@ Every Helio program starts in `main`, which takes no parameters.
 [hello_world.hlo](../examples/basics/hello_world.hlo) declares `func main()`. This is
 equivalent to `func main() -> void` and gives exit status 0 on normal
 completion. Use `func main() -> int` to return a process status. The
-returned integer is reduced modulo 256. Read arguments with `arg_count()`
-and `arg_at(i)` from inside the program. The [process examples](../examples/README.md#input-output-and-process-status)
+returned integer is reduced modulo 256. Use `import process;`, then read arguments with `process.arg_count()`
+and `process.arg_at(i)` from inside the program. The [process examples](../examples/README.md#input-output-and-process-status)
 show how to pass arguments and inspect the resulting exit status.
 
 ### Write your first program
 
+`import io;` makes the standard input/output library available. The prefix
+`io.` selects a function from that library: `io.println` prints a value and
+starts a new line. Imports go before function declarations. Older programs
+may use `println` without an import; that spelling remains a temporary
+compatibility alias. Use qualified calls in new programs.
+
 Create a plain text file called `hello.hlo` and enter the following code.
 The word `func` introduces a function (a named piece of code), `main` names
-the starting point, and the braces enclose its body. `println` displays a
+the starting point, and the braces enclose its body. `io.println` displays a
 value followed by a newline; the semicolon finishes the call.
 
 ```helio
+import io;
+
 func main() {
-    println("Hello, Helio!");
+    io.println("Hello, Helio!");
 }
 ```
 

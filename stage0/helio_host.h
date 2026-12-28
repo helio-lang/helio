@@ -41,6 +41,8 @@ void h_compiler_field_link(int64_t id, int64_t next);
 void h_compiler_field_default(int64_t id, int64_t value);
 void h_compiler_field_lifetime(int64_t id, int64_t start, int64_t width);
 void h_compiler_require_new_function(int64_t start, int64_t width);
+void h_compiler_native_begin(int64_t start, int64_t width);
+void h_compiler_native_function(int64_t start, int64_t width, int64_t params, int64_t result);
 void h_compiler_import(int64_t start, int64_t width);
 void h_compiler_import_path(int64_t start, int64_t width);
 int64_t h_compiler_module_type(int64_t module_start, int64_t module_width, int64_t name_start, int64_t name_width);

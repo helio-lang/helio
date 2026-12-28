@@ -10,13 +10,15 @@ relevant scopes. Arena-backed values additionally obey lifetime-depth rules.
 Inside the branch the new `name` hides the outer one. The two lines print `inner` then `outer`.
 
 ```helio
+import io;
+
 func main() {
     val name = "outer";
     if true {
         val name = "inner";
-        println(name);
+        io.println(name);
     }
-    println(name);
+    io.println(name);
 }
 ```
 

@@ -6,6 +6,8 @@
 // 12
 // not an integer
 
+import io;
+
 func lookup(days: [string; 2], index: int) -> option[string] {
     if index < 0 || index >= days.len { return tag option[string].none(); }
     tag option[string].some(days[index]);
@@ -26,19 +28,19 @@ func parse_positive(text: string) -> result[int, string] {
 func main() {
     val days = ["Monday", "Tuesday"];
     match headline(days, 1) {
-        some(text) { println(text); }
-        none { println("no day"); }
+        some(text) { io.println(text); }
+        none { io.println("no day"); }
     }
     match headline(days, 3) {
-        some(text) { println(text); }
-        none { println("no day"); }
+        some(text) { io.println(text); }
+        none { io.println("no day"); }
     }
     match parse_positive("12") {
-        ok(number) { println(number); }
-        err(message) { println(message); }
+        ok(number) { io.println(number); }
+        err(message) { io.println(message); }
     }
     match parse_positive("no") {
-        ok(number) { println(number); }
-        err(message) { println(message); }
+        ok(number) { io.println(number); }
+        err(message) { io.println(message); }
     }
 }

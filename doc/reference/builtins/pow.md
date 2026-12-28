@@ -10,10 +10,12 @@ including NaN and infinity, follow the platform library rather than Helio traps.
 The base comes first and the exponent second. This prints `8`.
 
 ```helio
+import io;
+
 import math;
 
 func main() {
-    println(math.pow(2.0, 3.0));
+    io.println(math.pow(2.0, 3.0));
 }
 ```
 

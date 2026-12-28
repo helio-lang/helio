@@ -131,6 +131,8 @@ their priorities; this book will teach them when implemented.
 | [Modules](../reference/concepts/modules.md) | [Explore a multi-file application](08-local-modules.md#explore-a-multi-file-application) |
 | [Math library](../reference/concepts/math-library.md) | [Choose integer helpers](06-math-and-algorithms.md#choose-integer-helpers-for-exact-whole-numbers) |
 | [Path library](../reference/concepts/path-library.md) | [Assemble a path](04-b-io.md#assemble-a-path-before-opening-a-file) |
+| [I/O library](../reference/concepts/io-library.md) | [Import the I/O library](04-b-io.md#import-the-io-library) |
+| [Process library](../reference/concepts/process-library.md) | [Use arguments and status](04-b-io.md#pass-arguments-and-return-process-status) |
 | [Version](../reference/cli/version.md), [build](../reference/cli/build.md), [run](../reference/cli/run.md) | [Build and run](00-getting-started.md#build-and-run) |
 | [Emit C](../reference/cli/emit-c.md) | [Look behind a native executable](07-c99-and-debugging.md#look-behind-a-native-executable) |
 | [Bootstrap check](../reference/cli/bootstrap-check.md) | [Understand bootstrap stages](07-c99-and-debugging.md#understand-bootstrap-stages) |
@@ -151,6 +153,7 @@ Use Find in your browser or editor to look up a name. Each row links to the less
 | `if` | [Choose a branch](02-control-flow.md#choose-with-if) | [`if`](../reference/keywords/if.md) |
 | `import` | [Share functions between files](08-local-modules.md#a-small-module) | [`import`](../reference/keywords/import.md) |
 | `in` | [Count through a range](02-control-flow.md#count-through-a-range) | [`in`](../reference/keywords/in.md) |
+| `native` | [Bundled native declarations](08-local-modules.md#bundled-native-declarations) | [`native`](../reference/keywords/native.md) |
 | `match` | [Handle missing values](04-a-recoverable-errors.md#represent-an-expected-absence-or-failure) | [`match`](../reference/keywords/match.md) |
 | `option` | [Handle missing values](04-a-recoverable-errors.md#represent-an-expected-absence-or-failure) | [`option`](../reference/keywords/option.md) |
 | `owned` | [Move a handle](05-b-ownership.md#moving-a-handle-does-not-move-the-storage) | [`owned`](../reference/keywords/owned.md) |
@@ -173,8 +176,8 @@ Use Find in your browser or editor to look up a name. Each row links to the less
 | `alloc` | [Allocate an array](05-arenas-and-ownership.md#allocate-using-a-size-decided-at-runtime) | [`alloc`](../reference/builtins/alloc.md) |
 | `arena_destroy` | [Transfer and release arenas](05-d-advanced-arenas.md#transfer-an-arena-between-functions) | [`arena_destroy`](../reference/builtins/arena-destroy.md) |
 | `arena_new` | [Transfer and release arenas](05-d-advanced-arenas.md#transfer-an-arena-between-functions) | [`arena_new`](../reference/builtins/arena-new.md) |
-| `arg_at` | [Use arguments and status](04-b-io.md#pass-arguments-and-return-process-status) | [`arg_at`](../reference/builtins/arg-at.md) |
-| `arg_count` | [Use arguments and status](04-b-io.md#pass-arguments-and-return-process-status) | [`arg_count`](../reference/builtins/arg-count.md) |
+| `process.arg_at` | [Use arguments and status](04-b-io.md#pass-arguments-and-return-process-status) | [`process.arg_at`](../reference/builtins/arg-at.md) |
+| `process.arg_count` | [Use arguments and status](04-b-io.md#pass-arguments-and-return-process-status) | [`process.arg_count`](../reference/builtins/arg-count.md) |
 | `array_capacity` | [Grow a typed array](05-arenas-and-ownership.md#grow-a-typed-array) | [`array_capacity`](../reference/builtins/array-capacity.md) |
 | `array_pop` | [Grow a typed array](05-arenas-and-ownership.md#grow-a-typed-array) | [`array_pop`](../reference/builtins/array-pop.md) |
 | `array_push` | [Grow a typed array](05-arenas-and-ownership.md#grow-a-typed-array) | [`array_push`](../reference/builtins/array-push.md) |
@@ -193,7 +196,7 @@ Use Find in your browser or editor to look up a name. Each row links to the less
 | `cos` | [Calculate coordinates](06-math-and-algorithms.md#locate-a-point-on-a-circle) | [`cos`](../reference/builtins/cos.md) |
 | `eprint` | [Write diagnostics](04-b-io.md#read-input-one-line-at-a-time) | [`eprint`](../reference/builtins/eprint.md) |
 | `eprintln` | [Write diagnostics](04-b-io.md#read-input-one-line-at-a-time) | [`eprintln`](../reference/builtins/eprintln.md) |
-| `exit_code` | [Use arguments and status](04-b-io.md#pass-arguments-and-return-process-status) | [`exit_code`](../reference/builtins/exit-code.md) |
+| `process.exit_code` | [Use arguments and status](04-b-io.md#pass-arguments-and-return-process-status) | [`process.exit_code`](../reference/builtins/exit-code.md) |
 | `fabs` | [Estimate materials](06-math-and-algorithms.md#estimate-materials-for-a-floor) | [`fabs`](../reference/builtins/fabs.md) |
 | `file_close` | [Stream files](04-b-io.md#process-lines-and-append-output) | [`file_close`](../reference/builtins/file-close.md) |
 | `file_open_append` | [Stream files](04-b-io.md#process-lines-and-append-output) | [`file_open_append`](../reference/builtins/file-open-append.md) |

@@ -10,34 +10,36 @@
 // float: 125
 // not a float
 
+import io;
+
 func print_int(text: string) {
     match parse_int(text) {
-        some(value) { println("int: $value"); }
-        none { println("not an int"); }
+        some(value) { io.println("int: $value"); }
+        none { io.println("not an int"); }
     }
 }
 
 func print_float(text: string) {
     match parse_float(text) {
-        some(value) { println("float: $value"); }
-        none { println("not a float"); }
+        some(value) { io.println("float: $value"); }
+        none { io.println("not a float"); }
     }
 }
 
 func main() {
     val text = "A\0z";
-    println("bytes: ${text.len}");
+    io.println("bytes: ${text.len}");
     match text_byte(text, 1) {
-        some(value) { println("middle byte: $value"); }
-        none { println("missing byte"); }
+        some(value) { io.println("middle byte: $value"); }
+        none { io.println("missing byte"); }
     }
     match text_slice(text, 1, text.len) {
-        some(part) { println("tail bytes: ${part.len}"); }
-        none { println("invalid slice"); }
+        some(part) { io.println("tail bytes: ${part.len}"); }
+        none { io.println("invalid slice"); }
     }
     match text_slice(text, 2, 1) {
-        some(part) { println(part); }
-        none { println("invalid slice"); }
+        some(part) { io.println(part); }
+        none { io.println("invalid slice"); }
     }
     print_int("-42");
     print_int("42x");

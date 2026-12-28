@@ -20,10 +20,12 @@ Use [`match`](../keywords/match.md) to get the `float` before multiplying it. Th
 This prints `250` and then `invalid number` on separate lines.
 
 ```helio
+import io;
+
 func show(text: string) {
     match parse_float(text) {
-        some(value) { println(value * 2.0); }
-        none { println("invalid number"); }
+        some(value) { io.println(value * 2.0); }
+        none { io.println("invalid number"); }
     }
 }
 

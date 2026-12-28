@@ -4,9 +4,11 @@
 // Processing 7
 // Finished 7
 
+import io;
+
 func report(id: int) {
-    println("Processing $id");
-    println("Finished $id");
+    io.println("Processing $id");
+    io.println("Finished $id");
 }
 
 func main() {

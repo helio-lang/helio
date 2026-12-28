@@ -4,6 +4,8 @@
 // 3
 // 5
 
+import io;
+
 func fill(first: arena, second: arena) -> owned[int] in first {
     val temporary = alloc(second, 1, 4);
     alloc(first, 3, temporary[0] + 1);
@@ -12,7 +14,7 @@ func fill(first: arena, second: arena) -> owned[int] in first {
 func main() {
     arena memory {
         val values = fill(memory, memory);
-        println(values.len);
-        println(values[2]);
+        io.println(values.len);
+        io.println(values[2]);
     }
 }

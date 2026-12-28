@@ -10,10 +10,12 @@ inputs may yield NaN; special-value behaviour follows the platform library.
 Use a floating input for a fractional root. This prints `1.5`.
 
 ```helio
+import io;
+
 import math;
 
 func main() {
-    println(math.sqrt(2.25));
+    io.println(math.sqrt(2.25));
 }
 ```
 

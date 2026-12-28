@@ -35,20 +35,22 @@ appends a whole string, `buffer_len` gives used bytes, and `buffer_capacity`
 gives allocated capacity.
 
 ```helio
+import io;
+
 func main() {
     arena memory {
         val buffer = buffer_with_capacity(memory, 2);
         buffer_push(buffer, 72);
         buffer_append(buffer, "elio");
-        println(buffer_len(buffer));
-        println(buffer_capacity(buffer) >= buffer_len(buffer));
+        io.println(buffer_len(buffer));
+        io.println(buffer_capacity(buffer) >= buffer_len(buffer));
         val saved = buffer_string(buffer);
-        println(buffer_pop(buffer));
-        println(buffer_string(buffer));
+        io.println(buffer_pop(buffer));
+        io.println(buffer_string(buffer));
         buffer_clear(buffer);
         buffer_append(buffer, "reused");
-        println(buffer_string(buffer));
-        println(saved);
+        io.println(buffer_string(buffer));
+        io.println(saved);
     }
 }
 ```
@@ -81,11 +83,13 @@ task. You can print them or pass them to ordinary string parameters while the
 arena is active; the compiler prevents saving them outside it.
 
 ```helio
+import io;
+
 func main() {
     arena message {
         val name = "Helio";
         val greeting = "hello, " + name;
-        println("$greeting!");
+        io.println("$greeting!");
     }
 }
 ```

@@ -7,12 +7,14 @@
 // gcd: 6, lcm: 126
 // integer square root: 7
 
+import io;
+
 import math;
 
 func main() {
-    println("abs: ${math.abs_int(-7)}");
-    println("min: ${math.min_int(7, -4)}, max: ${math.max_int(7, -4)}");
-    println("clamp: ${math.clamp_int(26, low: 0, high: 20)}");
-    println("gcd: ${math.gcd(42, 18)}, lcm: ${math.lcm(42, 18)}");
-    println("integer square root: ${math.isqrt(50)}");
+    io.println("abs: ${math.abs_int(-7)}");
+    io.println("min: ${math.min_int(7, -4)}, max: ${math.max_int(7, -4)}");
+    io.println("clamp: ${math.clamp_int(26, low: 0, high: 20)}");
+    io.println("gcd: ${math.gcd(42, 18)}, lcm: ${math.lcm(42, 18)}");
+    io.println("integer square root: ${math.isqrt(50)}");
 }

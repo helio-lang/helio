@@ -123,6 +123,7 @@ void init_program(Program *p) {
 }
 
 Type *named_type(Program *p, Span name) {
+    if (p->native_decl && is(name, "any")) return primitive(p, T_VOID);
     for (Type *type = p->generic_params; type; type = type->next)
         if (same(type->name, name)) return type;
     if (same(p->owner_type.name, name)) return &p->owner_type;
@@ -474,7 +475,7 @@ void import_path(Program *p, Span path) {
 }
 
 void import_module(Program *p, Span name) {
-    if (is(name, "path")) {
+    if (is(name, "path") || is(name, "io") || is(name, "process")) {
         Import *entry = allocate(sizeof(*entry));
         entry->owner = name.source;
         entry->path = name;

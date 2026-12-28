@@ -10,10 +10,12 @@ negative infinity. IEEE special-value behaviour follows the platform library.
 Rounding downward moves a negative number away from zero. This prints `-3`.
 
 ```helio
+import io;
+
 import math;
 
 func main() {
-    println(math.floor(-2.3));
+    io.println(math.floor(-2.3));
 }
 ```
 

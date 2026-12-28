@@ -17,11 +17,13 @@ is called an **expression-oriented conditional**. It is one of the most useful
 ways to write idiomatic Helio.
 
 ```helio
+import io;
+
 func main() {
     val temperature = 12;
-    if temperature < 10 { println("cold"); } else { println("mild"); }
+    if temperature < 10 { io.println("cold"); } else { io.println("mild"); }
     val advice = if temperature < 15 { "bring a jacket"; } else { "enjoy the day"; };
-    println(advice);
+    io.println(advice);
 }
 ```
 
@@ -47,6 +49,8 @@ initialize a mutable variable and then assign to it in a conditional. In an
 expression-oriented style, you can calculate the fee when declaring it.
 
 ```helio
+import io;
+
 func main() {
     val order_total = 120;
 
@@ -63,8 +67,8 @@ func main() {
         10;
     };
 
-    println(delivery_fee);
-    println(fee);
+    io.println(delivery_fee);
+    io.println(fee);
 }
 ```
 
@@ -87,20 +91,22 @@ local variables, perform calculations, or call functions within it. The final
 expression supplies the branch's result; it does not automatically print it.
 
 ```helio
+import io;
+
 func main() {
     val subtotal = 120;
     val premium = true;
 
     val price = if premium {
         val discount = 20;
-        println("Applying discount");
+        io.println("Applying discount");
         subtotal - discount;
     } else {
-        println("Regular price");
+        io.println("Regular price");
         subtotal;
     };
 
-    println("Final price: $price");
+    io.println("Final price: $price");
 }
 ```
 
@@ -128,6 +134,8 @@ string selected from four alternatives. Conditions are tried in order, so
 place the highest threshold first.
 
 ```helio
+import io;
+
 func main() {
     val score = 78;
     val grade = if score >= 90 {
@@ -140,7 +148,7 @@ func main() {
         "Needs improvement";
     };
 
-    println(grade);
+    io.println(grade);
 }
 ```
 
@@ -159,6 +167,8 @@ then on whether the customer wants express delivery. You can nest an `if`
 expression within another branch.
 
 ```helio
+import io;
+
 func main() {
     val order_total = 50;
     val express = true;
@@ -173,7 +183,7 @@ func main() {
         };
     };
 
-    println(fee);
+    io.println(fee);
 }
 ```
 
@@ -192,13 +202,15 @@ a function argument or as part of an arithmetic expression. Parentheses make
 the intended grouping especially clear in arithmetic.
 
 ```helio
+import io;
+
 func main() {
     val score = 82;
     val weekend = true;
 
-    println(if score >= 50 { "Pass"; } else { "Fail"; });
+    io.println(if score >= 50 { "Pass"; } else { "Fail"; });
     val total = 100 + (if weekend { 15; } else { 5; });
-    println(total);
+    io.println(total);
 }
 ```
 
@@ -218,6 +230,8 @@ can be very concise. A branch can also return early from the surrounding
 function, rather than produce a value for the expression.
 
 ```helio
+import io;
+
 func max(a: int, b: int) -> int {
     if a >= b {
         a;
@@ -236,10 +250,10 @@ func validated_score(score: int) -> int {
 }
 
 func main() {
-    println(max(17, 9));
-    println(max(3, 8));
-    println(validated_score(-4));
-    println(validated_score(75));
+    io.println(max(17, 9));
+    io.println(max(3, 8));
+    io.println(validated_score(-4));
+    io.println(validated_score(75));
 }
 ```
 
@@ -289,6 +303,8 @@ Try the following in separate programs before reading the worked solution.
    final result. The solution below is one approach.
 
 ```helio
+import io;
+
 func clamp(value: int, low: int, high: int) -> int {
     if value < low {
         low;
@@ -300,9 +316,9 @@ func clamp(value: int, low: int, high: int) -> int {
 }
 
 func main() {
-    println(clamp(-3, 0, 10));
-    println(clamp(7, 0, 10));
-    println(clamp(15, 0, 10));
+    io.println(clamp(-3, 0, 10));
+    io.println(clamp(7, 0, 10));
+    io.println(clamp(15, 0, 10));
 }
 ```
 
@@ -325,13 +341,15 @@ When it is false, the right side is skipped. For `||`, a true left side
 skips the right side.
 
 ```helio
-func mark(n: int) -> int { println(n); n; }
+import io;
+
+func mark(n: int) -> int { io.println(n); n; }
 func pair(first: int, second: int = 3) -> int { first + second; }
 func main() {
-    println(false && mark(1) > 0);
-    println(true || mark(2) > 0);
-    println(pair(second: mark(4), first: mark(5)));
-    println(pair(mark(6)));
+    io.println(false && mark(1) > 0);
+    io.println(true || mark(2) > 0);
+    io.println(pair(second: mark(4), first: mark(5)));
+    io.println(pair(mark(6)));
 }
 ```
 
@@ -358,10 +376,12 @@ before each iteration. `for true` is an intentional infinite loop; use a
 `break;` on a reachable path to leave it.
 
 ```helio
+import io;
+
 func main() {
     var remaining = 3;
     for remaining > 0 {
-        println(remaining);
+        io.println(remaining);
         remaining -= 1;
     }
 }
@@ -382,12 +402,14 @@ times. Both bounds are evaluated once, left to right, before the first
 iteration; changing a bound variable in the body does not change the loop.
 
 ```helio
+import io;
+
 func main() {
     var total = 0;
     for i in 1..5 {
         total += i;
     }
-    println(total);
+    io.println(total);
 }
 ```
 
@@ -406,11 +428,13 @@ loop entirely. Neither takes a label or a value. In nested loops they affect
 only the innermost loop.
 
 ```helio
+import io;
+
 func main() {
     for i in 0..6 {
         if i % 2 == 0 { continue; }
         if i > 3 { break; }
-        println(i);
+        io.println(i);
     }
 }
 ```

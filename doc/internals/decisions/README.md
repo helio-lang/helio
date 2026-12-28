@@ -30,5 +30,8 @@ These retrospective ADRs record durable decisions evidenced by the repository. T
 | [0023](0023-generic-value-structs.md) | Accepted, resource restriction superseded by [0024](0024-explicit-and-owned-generics.md) | Compose type parameters through arrays, tags and value structs. |
 | [0024](0024-explicit-and-owned-generics.md) | Accepted | Add explicit and defaulted type arguments with guarded owner and scoped handle specialization. |
 | [0025](0025-syntax-only-multiple-returns.md) | Accepted for primitive leaves | Use signature-only return shapes and shape-specific C99 result structs. |
+| [0026](0026-qualified-io.md) | Accepted; export mechanism superseded by [0028](0028-native-bindings.md) | Expose console and file I/O through `import io;`, retaining temporary global compatibility aliases. |
+| [0027](0027-qualified-process.md) | Accepted; export mechanism superseded by [0028](0028-native-bindings.md) | Expose arguments and exit status through `import process;`, retaining temporary global compatibility aliases. |
+| [0028](0028-native-bindings.md) | Accepted | Declare and validate bundled native bindings in Helio source. |
 
 When a decision materially changes, add a new ADR that supersedes the old one; do not rewrite accepted history.

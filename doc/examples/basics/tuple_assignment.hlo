@@ -9,18 +9,20 @@
 // 1
 // true
 // 5
+import io;
+
 func mark(value: int) -> int {
-    println(value);
+    io.println(value);
     value;
 }
 
 func main() {
     var (left, (right, _)) = (mark(1), (mark(2), mark(3)));
     (left, (right, _)) = (right, ((left), mark(4)));
-    println(left);
-    println(right);
+    io.println(left);
+    io.println(right);
 
     val (ready, count) = (true, 5);
-    println(ready);
-    println(count);
+    io.println(ready);
+    io.println(count);
 }

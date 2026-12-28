@@ -14,12 +14,14 @@ immutable. Omit `-> result` for `void`. A non-void function may use
 may refer to functions declared later in the file.
 
 ```helio
+import io;
+
 func twice(value: int) -> int {
     value * 2;
 }
 
 func main() {
-    println(twice(21));
+    io.println(twice(21));
 }
 ```
 
@@ -38,6 +40,8 @@ shape. The caller uses a matching pattern to give each result a name. A nested
 shape groups related results; `_` discards a result you do not need.
 
 ```helio
+import io;
+
 func measure(n: int) -> (int, (bool, float)) {
     return (n + 1, (n > 0, 3.5));
 }
@@ -48,8 +52,8 @@ func forward(n: int) -> (int, (bool, float)) {
 
 func main() {
     val (count, (ready, _)) = forward(4);
-    println(count);
-    println(ready);
+    io.println(count);
+    io.println(ready);
 }
 ```
 
@@ -76,14 +80,16 @@ you pass when calling it. Calls have their own local bindings. Recursion is a
 function calling itself, with a base case that eventually stops the calls.
 
 ```helio
+import io;
+
 func factorial(n: int) -> int {
     if n <= 1 { return 1; }
     n * factorial(n - 1);
 }
 
 func main() {
-    println(factorial(0));
-    println(factorial(5));
+    io.println(factorial(0));
+    io.println(factorial(5));
 }
 ```
 
@@ -105,13 +111,15 @@ in square brackets after the function name. `T` stands for the type inferred
 from the argument at each call:
 
 ```helio
+import io;
+
 func identity[T](value: T) -> T {
     value;
 }
 
 func main() {
-    println(identity(42));
-    println(identity("hello"));
+    io.println(identity(42));
+    io.println(identity("hello"));
 }
 ```
 
@@ -126,11 +134,13 @@ appears in two parameter positions, both arguments must have exactly the
 same type. The compiler can also infer `T` from a fixed array:
 
 ```helio
+import io;
+
 func first[T](values: [T; 2]) -> T { values[0]; }
 
 func main() {
-    println(first([5, 6]));
-    println(first(["red", "blue"]));
+    io.println(first([5, 6]));
+    io.println(first(["red", "blue"]));
 }
 ```
 
@@ -147,13 +157,15 @@ arguments at a call when you want to choose them yourself. You can give a
 trailing type parameter a default:
 
 ```helio
+import io;
+
 func seven[T = int]() -> T { 7; }
 func identity[T](value: T) -> T { value; }
 
 func main() {
-    println(seven());
-    println(seven[int]());
-    println(identity[string]("hello"));
+    io.println(seven());
+    io.println(seven[int]());
+    io.println(identity[string]("hello"));
 }
 ```
 
@@ -190,21 +202,23 @@ either a value or nothing. A result holds either a value or an error.
 The following program uses a two-element array, an option and a result.
 
 ```helio
+import io;
+
 func first[T](items: [T; 2]) -> T { items[0]; }
 func keep_option[T](value: option[T]) -> option[T] { value; }
 func keep_result[T](value: result[T, string]) -> result[T, string] { value; }
 
 func main() {
-    println(first([4, 5]));
+    io.println(first([4, 5]));
     val answer = keep_option(tag option[string].some("yes"));
     match answer {
-        some(text) { println(text); }
-        none { println("missing"); }
+        some(text) { io.println(text); }
+        none { io.println("missing"); }
     }
     val outcome = keep_result(tag result[int, string].ok(9));
     match outcome {
-        ok(number) { println(number); }
-        err(reason) { println(reason); }
+        ok(number) { io.println(number); }
+        err(reason) { io.println(reason); }
     }
 }
 ```
@@ -230,13 +244,15 @@ arguments run once in source order, then omitted defaults run in declaration
 order. Defaults cannot call a function or capture a parameter or local name.
 
 ```helio
+import io;
+
 func greeting(name: string = "world", count: int = 1) -> string {
     "hello $name ($count)";
 }
 
 func main() {
-    println(greeting());
-    println(greeting(count: 2, name: "Helio"));
+    io.println(greeting());
+    io.println(greeting(count: 2, name: "Helio"));
 }
 ```
 
@@ -255,14 +271,16 @@ prevent confusion. A default is a fallback value used only if that argument
 is omitted. Positional and named arguments can also be combined.
 
 ```helio
+import io;
+
 func rectangle(width: int, height: int = 10) -> int {
     width * height;
 }
 
 func main() {
-    println(rectangle(3));
-    println(rectangle(3, height: 4));
-    println(rectangle(height: 5, width: 2));
+    io.println(rectangle(3));
+    io.println(rectangle(3, height: 4));
+    io.println(rectangle(height: 5, width: 2));
 }
 ```
 
@@ -305,13 +323,15 @@ three-element array are `0`, `1`, and `2`. An invalid index stops the program
 with a runtime diagnostic.
 
 ```helio
+import io;
+
 func main() {
     var scores: [int; 3] = [3, 4, 5];
     scores[1] = 9;
     for i in 0..scores.len {
-        println(scores[i]);
+        io.println(scores[i]);
     }
-    println(scores.len);
+    io.println(scores.len);
 }
 ```
 
@@ -336,11 +356,13 @@ unrelated memory. To handle a possibly invalid index without trapping, check
 it first.
 
 ```helio
+import io;
+
 func show_at(values: [int; 3], index: int) {
     if index >= 0 && index < values.len {
-        println(values[index]);
+        io.println(values[index]);
     } else {
-        println("outside array");
+        io.println("outside array");
     }
 }
 
@@ -367,6 +389,8 @@ Use exactly the same array type syntax in a parameter or return type as in
 a binding. The caller must provide a matching element type and length.
 
 ```helio
+import io;
+
 func sum(values: [int; 3]) -> int {
     var total = 0;
     for i in 0..values.len {
@@ -384,9 +408,9 @@ func replace_first(values: [int; 3], replacement: int) -> [int; 3] {
 func main() {
     val numbers = [10, 20, 30];
     val revised = replace_first(numbers, 99);
-    println(sum(numbers));
-    println(numbers[0]);
-    println(revised[0]);
+    io.println(sum(numbers));
+    io.println(numbers[0]);
+    io.println(revised[0]);
 }
 ```
 
@@ -416,6 +440,8 @@ just as predictable as `[T; N]`; it does not turn the parameter into a view or
 runtime-sized collection.
 
 ```helio
+import io;
+
 func show_total(values: [int]) -> int {
     var total = 0;
     for i in 0..values.len { total += values[i]; }
@@ -423,8 +449,8 @@ func show_total(values: [int]) -> int {
 }
 
 func main() {
-    println(show_total([1, 2, 3]));
-    println(show_total([10, 20, 30, 40]));
+    io.println(show_total([1, 2, 3]));
+    io.println(show_total([10, 20, 30, 40]));
 }
 ```
 
@@ -455,12 +481,14 @@ Think of a two-dimensional array as an array whose elements are themselves
 arrays. `grid[1][0]` selects the first element in the second row.
 
 ```helio
+import io;
+
 func main() {
     var grid: [[int; 2]; 3] = [[1, 2], [3, 4], [5, 6]];
     grid[1][0] += 7;
-    println(grid.len);
-    println(grid[0].len);
-    println(grid[1][0]);
+    io.println(grid.len);
+    io.println(grid[0].len);
+    io.println(grid[1][0]);
 }
 ```
 
@@ -481,6 +509,8 @@ type, which you can then use in variable declarations, parameters, arrays,
 and return types.
 
 ```helio
+import io;
+
 struct Product {
     name: string,
     quantity: int,
@@ -490,9 +520,9 @@ struct Product {
 func main() {
     var item: Product = Product { name: "Notebook", quantity: 2, available: true };
     item.quantity += 1;
-    println(item.name);
-    println(item.quantity);
-    println(item.available);
+    io.println(item.name);
+    io.println(item.quantity);
+    io.println(item.available);
 }
 ```
 
@@ -514,6 +544,8 @@ copy a reference to an object. A struct assignment copies its fields. Changing
 one copy does not change the other.
 
 ```helio
+import io;
+
 struct Point { x: int, y: int }
 
 func shifted(point: Point) -> Point {
@@ -525,8 +557,8 @@ func shifted(point: Point) -> Point {
 func main() {
     val original = Point { x: 1, y: 2 };
     val moved_point = shifted(original);
-    println(original.x);
-    println(moved_point.x);
+    io.println(original.x);
+    io.println(moved_point.x);
 }
 ```
 
@@ -545,6 +577,8 @@ actual type in brackets when constructing it. A function can then infer that
 type from a boxed value:
 
 ```helio
+import io;
+
 struct Box[T] { value: T }
 
 func unbox[T](box: Box[T]) -> T { box.value; }
@@ -552,8 +586,8 @@ func unbox[T](box: Box[T]) -> T { box.value; }
 func main() {
     val count = Box[int] { value: 12 };
     val color = Box[string] { value: "blue" };
-    println(unbox(count));
-    println(unbox(color));
+    io.println(unbox(count));
+    io.println(unbox(color));
 }
 ```
 
@@ -581,12 +615,14 @@ As practice, define `Pair[A, B]` with two fields, then construct
 ## Combine arrays and structs
 
 ```helio
+import io;
+
 struct Point { x: int, y: int }
 
 func main() {
     val points: [Point; 2] = [Point { x: 1, y: 2 }, Point { x: 3, y: 4 }];
-    println(points[1].x);
-    println(points[1].y);
+    io.println(points[1].x);
+    io.println(points[1].y);
 }
 ```
 
@@ -609,8 +645,10 @@ function can forward that shape unchanged. Destructuring a call evaluates it
 once, even when you bind several leaves.
 
 ```helio
+import io;
+
 func measure(n: int) -> (int, (bool, float)) {
-    println(n);
+    io.println(n);
     return (n + 1, (n > 0, 3.5));
 }
 func forward(n: int) -> (int, (bool, float)) {
@@ -618,8 +656,8 @@ func forward(n: int) -> (int, (bool, float)) {
 }
 func main() {
     val (count, (positive, _)) = forward(4);
-    println(count);
-    println(positive);
+    io.println(count);
+    io.println(positive);
 }
 ```
 

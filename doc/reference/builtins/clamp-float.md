@@ -10,10 +10,12 @@ bounds are not diagnosed. A NaN input passes through because comparisons fail.
 Keep an opacity between zero and one. This prints `0`.
 
 ```helio
+import io;
+
 import math;
 
 func main() {
-    println(math.clamp_float(-0.25, 0.0, 1.0));
+    io.println(math.clamp_float(-0.25, 0.0, 1.0));
 }
 ```
 

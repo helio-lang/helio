@@ -19,8 +19,10 @@ also trap. Right shift is arithmetic: it preserves the sign bit.
 The left side of `&&` is false, so Helio skips the division by zero and prints `false`.
 
 ```helio
+import io;
+
 func main() {
     val count = 0;
-    println(count != 0 && 12 / count > 1);
+    io.println(count != 0 && 12 / count > 1);
 }
 ```

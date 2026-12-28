@@ -10,10 +10,12 @@ the same value.
 Limit a batch to the eight items available. This prints `8`.
 
 ```helio
+import io;
+
 import math;
 
 func main() {
-    println(math.min_int(12, 8));
+    io.println(math.min_int(12, 8));
 }
 ```
 

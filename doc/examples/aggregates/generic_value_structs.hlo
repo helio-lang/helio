@@ -9,6 +9,8 @@
 // red
 // 2
 
+import io;
+
 struct Box[T] { value: T; }
 struct Pair[A, B] { first: A; second: B; }
 struct MaybeBox[T] { item: option[T]; }
@@ -22,17 +24,17 @@ func swap[A, B](pair: Pair[A, B]) -> Pair[B, A] {
 func main() {
     val number = Box[int] { value: 12 };
     val color = Box[string] { value: "blue" };
-    println(unbox(number));
-    println(unbox(color));
+    io.println(unbox(number));
+    io.println(unbox(color));
     val pair = Pair[int, Box[int]] { first: 1, second: Box[int] { value: 3 } };
-    println(pair.second.value);
+    io.println(pair.second.value);
     val maybe = MaybeBox[int] { item: tag option[int].some(5) };
     match maybe.item {
-        some(value) { println(value); }
-        none { println(0); }
+        some(value) { io.println(value); }
+        none { io.println(0); }
     }
-    println(boxed(7).value);
+    io.println(boxed(7).value);
     val reversed = swap(Pair[int, string] { first: 2, second: "red" });
-    println(reversed.first);
-    println(reversed.second);
+    io.println(reversed.first);
+    io.println(reversed.second);
 }

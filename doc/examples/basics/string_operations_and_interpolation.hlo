@@ -9,15 +9,17 @@
 // one<TAB>two
 // three<CR>
 
+import io;
+
 func main() {
     val item = "notebook";
     val quantity = 3;
     val price = 2.5;
     val in_stock = true;
-    println("Order: " + item);
-    println("$quantity copies of \"$item\" at \$${price} each. In stock: $in_stock");
-    println("\$item is literal here; \\ is one backslash.");
-    println("byte order: ${"apple" < "banana"}, equal: ${item == "notebook"}");
-    println("embedded NUL is part of the string: ${"a\0b" != "a"}");
-    print("one\ttwo\nthree\r\n");
+    io.println("Order: " + item);
+    io.println("$quantity copies of \"$item\" at \$${price} each. In stock: $in_stock");
+    io.println("\$item is literal here; \\ is one backslash.");
+    io.println("byte order: ${"apple" < "banana"}, equal: ${item == "notebook"}");
+    io.println("embedded NUL is part of the string: ${"a\0b" != "a"}");
+    io.print("one\ttwo\nthree\r\n");
 }

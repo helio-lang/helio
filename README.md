@@ -16,18 +16,27 @@ bootstrapping a compiler written increasingly in its own language. It was
 built primarily with AI coding agents under human direction.
 
 ```helio
+import io;
+
 func greet(name: string = "world") -> string {
     "Hello, $name!";
 }
 
 func main() {
-    println(greet(name: "Helio"));
+    io.println(greet(name: "Helio"));
 }
 ```
 
 ```text
 Hello, Helio!
 ```
+
+Console and file I/O use the bundled `io` library, including `io.println` and
+`io.read_file`. Existing global I/O names remain temporary compatibility aliases;
+new programs should use qualified calls. See the [I/O reference](doc/reference/concepts/io-library.md).
+Use `import process;` for `process.arg_count`, `process.arg_at`, and
+`process.exit_code`; their global spellings also remain compatibility aliases.
+See the [process reference](doc/reference/concepts/process-library.md).
 
 ## Website
 
@@ -90,6 +99,8 @@ storage. Callers also provide storage for [fresh owned results](doc/examples/mem
 exact destination, as in this example.
 
 ```helio
+import io;
+
 func fill(memory: arena) -> owned[int] in memory {
     alloc(memory, 3, 14);
 }
@@ -98,7 +109,7 @@ func main() {
     arena scratch {
         val values = fill(scratch);
         val window = slice(values, 0, 2);
-        println(window[0]);
+        io.println(window[0]);
     }
 }
 ```

@@ -15,6 +15,8 @@ once by name; field order in the literal need not match the declaration.
 Access a field using `value.field`.
 
 ```helio
+import io;
+
 struct Point { x: int, y: int }
 
 func shift(point: Point) -> Point {
@@ -26,7 +28,7 @@ func shift(point: Point) -> Point {
 func main() {
     val start = Point { x: 2, y: 3 };
     val end = shift(start);
-    println(end.x);
+    io.println(end.x);
 }
 ```
 
@@ -41,11 +43,13 @@ Structs have no equality operators. Use individual fields for comparisons.
 A struct may declare up to eight type parameters:
 
 ```helio
+import io;
+
 struct Box[T] { value: T }
 
 func main() {
     val number = Box[int] { value: 12 };
-    println(number.value);
+    io.println(number.value);
 }
 ```
 
@@ -80,6 +84,8 @@ field name, independent of declaration order. Only these handle fields
 accept an `in` clause. Unassociated scoped fields remain invalid.
 
 ```helio
+import io;
+
 struct Dataset { pool: arena_owner, data: owned[int] in pool }
 
 func prepare() -> Dataset {
@@ -92,7 +98,7 @@ func prepare() -> Dataset {
 
 func main() {
     val batch = prepare();
-    println(batch.data[1]);
+    io.println(batch.data[1]);
 }
 ```
 

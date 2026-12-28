@@ -75,6 +75,8 @@ class Main {
 ### Helio
 
 ```helio
+import io;
+
 func sum(limit: int) -> int {
     var total = 0;
     for i in 1..limit {
@@ -84,7 +86,7 @@ func sum(limit: int) -> int {
 }
 func main() {
     val limit = 5;
-    println(sum(limit));
+    io.println(sum(limit));
 }
 ```
 

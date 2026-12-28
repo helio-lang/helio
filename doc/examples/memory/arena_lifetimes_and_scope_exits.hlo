@@ -4,6 +4,8 @@
 // 7
 // 2
 
+import io;
+
 func first_sample() -> int {
     arena scratch {
         val samples = alloc(scratch, 1, 7);
@@ -13,7 +15,7 @@ func first_sample() -> int {
 }
 
 func main() {
-    println(first_sample());
+    io.println(first_sample());
     var total = 0;
     for i in 0..4 {
         arena iteration {
@@ -23,5 +25,5 @@ func main() {
             total += sample[0];
         }
     }
-    println(total);
+    io.println(total);
 }

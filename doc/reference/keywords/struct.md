@@ -14,10 +14,12 @@ field [moves as a unit](../types/structs.md#move-only-owner-structs) and
 can contain handles associated with that owner.
 
 ```helio
+import io;
+
 struct Point { x: int, y: int }
 func main() {
     val point = Point { x: 2, y: 3 };
-    println(point.x);
+    io.println(point.x);
 }
 ```
 

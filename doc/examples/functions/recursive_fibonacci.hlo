@@ -3,10 +3,12 @@
 // Expected output (exit 0):
 // 55
 
+import io;
+
 func fib(n: int) -> int {
     if n < 2 { n; } else { fib(n - 1) + fib(n - 2); };
 }
 
 func main() {
-    println(fib(10));
+    io.println(fib(10));
 }

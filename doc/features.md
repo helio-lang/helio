@@ -47,6 +47,14 @@ user modules.
   whole-file I/O, and line-oriented streaming files.
 - [x] `import math;` with qualified integer helpers, floating-point math, and
   constants `math.PI` and `math.E`; unqualified names remain compatibility aliases.
+- [x] Bundled `io` module with qualified console, whole-file, and streaming I/O.
+  Existing globals remain temporary compatibility aliases without warnings;
+  new code uses `import io;`. Native bindings preserve type and storage rules.
+- [x] Bundled `process` module with qualified `arg_count`, `arg_at`, and
+  `exit_code` calls. Existing globals remain temporary compatibility aliases
+  without warnings; new code uses `import process;`.
+- [x] Bundled `io` and `process` declare their native exports and signatures
+  in `.hlo` files; the compiler validates them against runtime intrinsics.
 - [x] Bundled lexical path module with joining, parent, filename, stem,
   extension, and absolute-path inspection. Use `import path;` from any source directory.
 - [x] File-relative user modules with `pub func`/`pub struct` exports and
@@ -70,8 +78,8 @@ user modules.
 - [x] **Fallible early return.** Postfix `?` propagates `none` or a compatible
   `err`; `? else return value` supplies an explicit failure return. This is
   structured control flow, not stack-unwinding exceptions.
-- [x] **Standard streams.** `read_line()` reads stdin line by line as
-  `option[string]`; `print`/`println` write stdout and `eprint`/`eprintln`
+- [x] **Standard streams.** `io.read_line()` reads stdin line by line as
+  `option[string]`; `io.print`/`io.println` write stdout and `io.eprint`/`io.eprintln`
   write stderr.
 - [x] **Streaming files.** Open binary files for line-by-line reads or
   incremental writes, then close them explicitly.

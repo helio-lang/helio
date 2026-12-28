@@ -10,10 +10,12 @@ special-value behaviour follow the platform library.
 A half turn is π radians. This prints `-1`.
 
 ```helio
+import io;
+
 import math;
 
 func main() {
-    println(math.cos(math.PI));
+    io.println(math.cos(math.PI));
 }
 ```
 

@@ -701,7 +701,7 @@ func parse_block(source: string) -> int {
     result.id;
 }
 
-func parse_fields(source: string, closing: string, structure: bool) -> int {
+func parse_fields(source: string, closing: string, structure: bool, native: bool) -> int {
     var list = parse_empty_list();
     val label = if structure { "field"; } else { "parameter"; };
     for !parse_at(closing) {
@@ -710,17 +710,22 @@ func parse_fields(source: string, closing: string, structure: bool) -> int {
             parse_error(name, "duplicate " + label);
         }
         parse_expect(source, ":");
+        val type_token = parse_current();
         val field_type = parse_type(source);
         if structure && compiler_parse_is_open_array(field_type) {
             parse_error(name, "length-independent arrays are only allowed in function parameters");
         }
-        if compiler_type_is_void(field_type) { parse_error(name, label + " cannot be void"); }
+        if compiler_type_is_void(field_type) && !(native &&
+            compiler_text_slice(source, type_token.start, type_token.start + type_token.width) == "any") {
+            parse_error(name, label + " cannot be void");
+        }
         val field = compiler_field(name.start, name.width, field_type);
         if structure && parse_accept(source, "in") {
             val owner = parse_expect(source, "identifier");
             compiler_field_lifetime(field, owner.start, owner.width);
         }
         if !structure && parse_accept(source, "=") {
+            if native { parse_error(name, "native parameters cannot have defaults"); }
             if compiler_parse_has_generic(field_type) { parse_error(name, "generic parameters cannot have defaults"); }
             compiler_field_default(field, parse_expression(source, 1).id);
         }
@@ -747,6 +752,13 @@ func parse_source(source: string) {
     for !parse_at("end of file") {
         val exported = if parse_at("identifier") && compiler_text_slice(source, parse_current().start,
             parse_current().start + parse_current().width) == "pub" { parse_advance(source); true; } else { false; };
+        val native = if parse_at("identifier") && compiler_text_slice(source, parse_current().start,
+            parse_current().start + parse_current().width) == "native" {
+            val marker = parse_advance(source);
+            if !exported { parse_error(marker, "native declaration must be public"); }
+            true;
+        } else { false; };
+        if native && !parse_at("func") { parse_error(parse_current(), "expected func after native"); }
         if parse_accept(source, "struct") {
             val name = parse_expect(source, "identifier");
             val type_id = parse_named_type(name);
@@ -758,17 +770,19 @@ func parse_source(source: string) {
                 compiler_type_generic_params(type_id);
             }
             parse_expect(source, "{");
-            val fields = parse_fields(source, "}", true);
+            val fields = parse_fields(source, "}", true, false);
             if fields == 0 { parse_error(name, "struct must have at least one field"); }
             compiler_type_fields(type_id, fields);
         } else if parse_accept(source, "func") {
             val name = parse_expect(source, "identifier");
-            compiler_require_new_function(name.start, name.width);
+            if native { compiler_native_begin(name.start, name.width); }
+            else { compiler_require_new_function(name.start, name.width); }
+            if native && parse_at("[") { parse_error(parse_current(), "native declarations cannot be generic"); }
             if parse_accept(source, "[") {
                 parse_generic_parameters(source);
             }
             parse_expect(source, "(");
-            val params = parse_fields(source, ")", false);
+            val params = parse_fields(source, ")", false, native);
             val result = if parse_accept(source, "->") {
                 if parse_at("(") { parse_return_shape(source); } else { parse_type(source); };
             } else { 0; };
@@ -778,13 +792,19 @@ func parse_source(source: string) {
             var lifetime_start = 0;
             var lifetime_width = 0;
             if parse_accept(source, "in") {
+                if native { parse_error(parse_current(), "native declarations cannot have result lifetimes"); }
                 val capability = parse_expect(source, "identifier");
                 lifetime_start = capability.start;
                 lifetime_width = capability.width;
             }
-            val body = parse_block(source);
-            compiler_function(name.start, name.width, params, result,
-                lifetime_start * 4294967296 + lifetime_width, body, exported);
+            if native {
+                parse_expect(source, ";");
+                compiler_native_function(name.start, name.width, params, result);
+            } else {
+                val body = parse_block(source);
+                compiler_function(name.start, name.width, params, result,
+                    lifetime_start * 4294967296 + lifetime_width, body, exported);
+            }
         } else {
             parse_error(parse_current(), "expected func or struct declaration");
         }
