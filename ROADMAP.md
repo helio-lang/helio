@@ -38,6 +38,10 @@ These are research directions without an approved design or delivery order.
 - **Independent lifetimes.** What cleanup model would support individually
   removable cache entries or external resources? Existing transferable
   arenas already support bulk cleanup. File streams still need explicit close.
+- **Cache entry lifetimes.** `arena_destroy(owner)` already supports early
+  closure of a whole arena. Define containers and access rules for independently
+  owned entries that can be evicted without leaving dangling handles or views.
+  See A1 in the feature backlog.
 - **Collection abstractions.** How should generic collections express
   allocation, element ownership and view validity across growth?
 

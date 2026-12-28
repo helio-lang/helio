@@ -174,6 +174,8 @@ Compiler and runtime changes also require bootstrap checks.
 | [ ] | M2 | Typed map implementation | 4/5 | M1 |
 | [ ] | M3 | Typed sets using the map implementation | 3/5 | M2 |
 | [ ] | G1 | Remaining generic constraints and scoped returns/defaults | 5/5 | — |
+| [ ] | A1 | Independently evictable arena-backed entries | 5/5 | — |
+| [ ] | F1 | Function expressions and callable values | 5/5 | — |
 | [ ] | C1 | Foreign declaration and ABI design | 4/5 | — |
 | [ ] | C2 | Checked C bindings and verification | 5/5 | C1 |
 
@@ -186,6 +188,7 @@ particular chunk. For S5, evaluate text ownership and collection needs when
 choosing the JSON API. For networking, establish socket ownership and error
 contracts within S6. G1 is deferred until needed by a later milestone.
 Split chunks further if implementation reveals new dependencies.
+A1 and F1 are design candidates without a delivery order yet.
 
 ### Feature milestones
 
@@ -208,6 +211,18 @@ Split chunks further if implementation reveals new dependencies.
   receivers using the current generic type support where practical. Keep existing
   function forms available until equivalent extensions pass behavior and
   compatibility tests; only then consider retiring single-purpose forms.
+- [ ] **Independently evictable arena-backed entries.** `arena_destroy(owner)`
+  already closes an owned arena early and rejects reuse of its moved owner.
+  Design a container that can hold independently owned entry arenas and release
+  one on eviction. Define safe access to an entry's handles and views after
+  eviction, including whether access uses scoped borrows or checked stable IDs.
+  Keep cleanup correct on removal, replacement, and container teardown.
+- [ ] **Function expressions and callable values.** Explore Kotlin-style
+  anonymous functions and lambdas that can be assigned, passed, returned, and
+  called. Define expression-body syntax, type inference, captures and closure
+  storage, especially when captured values own arenas or have scoped lifetimes.
+  Specify whether named functions can also be used as values and how calls
+  interact with overloads, generics, and C99 lowering.
 - [ ] **Maps and sets.** Add practical typed associative and membership
   collections, preferably implemented in Helio using the current collection
   and generic facilities. Define key equality, hashing, and memory ownership.
