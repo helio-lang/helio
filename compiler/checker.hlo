@@ -235,7 +235,9 @@ func check_call(node: int, context: CheckContext) -> int {
         return check_array_call(node, name, context);
     }
     if compiler_check_native(target) {
-        if name == "alloc" || name == "slice" { return check_memory_call(node, name == "alloc", context); }
+        if name == "alloc" || (name == "slice" && !compiler_check_receiver(node)) {
+            return check_memory_call(node, name == "alloc", context);
+        }
         val arg = compiler_check_child(node, 0);
         if (name == "buffer_new" && arg == 0) ||
             (name == "buffer_with_capacity" && arg != 0 && compiler_check_child(arg, 3) == 0 && compiler_check_kind(arg) != "named_arg") {
@@ -309,7 +311,7 @@ func check_call(node: int, context: CheckContext) -> int {
     // The host interns a copy of an open-array template for this type tuple.
     val specialized = compiler_check_specialize_call(node);
     compiler_check_call_provenance(node);
-    if name == "text_slice" {
+    if name == "text_slice" || (name == "slice" && compiler_check_receiver(node)) {
         val source = compiler_check_child(node, 0);
         compiler_check_set_provenance(node, source);
         compiler_check_set_origin(node, compiler_check_origin(source));

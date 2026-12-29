@@ -20,9 +20,24 @@ Slicing retains the source string's storage lifetime. See
 [integer parsing](../builtins/parse-int.md), and
 [float parsing](../builtins/parse-float.md).
 
-String parsing receivers such as `"42".parse_int()` remain language-supported
-syntax and do not require `import text;`. This exception does not make the
-unqualified function `parse_int(...)` available. Numeric conversions use
-`math.to_int` and `math.to_float`, not text parsing.
+Built-in receiver calls are also language syntax:
+
+- `"AB".byte(1)` is equivalent to `text.text_byte("AB", 1)`.
+- `"Hello".slice(1, 4)` is equivalent to `text.text_slice("Hello", 1, 4)`.
+- `"42".parse_int`, `"42".parse_int()`, and `"4.5".parse_float` select the
+  parsing forms described on their reference pages.
+
+The byte and slice receiver forms require explicit parentheses and do not
+require `import text;`. Receiver expressions are evaluated once, before their
+explicit arguments. These built-in forms do not make unqualified `byte`,
+`slice`, `parse_int`, or `parse_float` functions available. The qualified
+library functions remain available after `import text;`. A local binding named
+`array` also works as a string receiver; without such a binding,
+`array.slice(...)` remains the qualified array-library call. Numeric
+conversions use `math.to_int` and `math.to_float`, not text parsing.
+
+User-defined extension declarations, mutating or consuming receivers, and
+collection receiver forms are still planned. See
+[extension functions](../../features.md#extensions).
 
 [Complete example](../../examples/memory/qualified-libraries.hlo).

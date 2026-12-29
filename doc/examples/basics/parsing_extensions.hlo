@@ -1,5 +1,5 @@
 // Execute: ./helio run doc/examples/basics/parsing_extensions.hlo
-// Behavior: The string parsing extensions and original functions return the same option values.
+// Behavior: Built-in text receiver forms for parsing, byte access and slicing return option values; explicit parentheses are required and the receiver is evaluated once.
 // Expected output (exit 0):
 // 12
 // 134
@@ -9,6 +9,15 @@
 // 12
 // once
 // 7
+// 66
+// invalid
+// ell
+// invalid
+// ell
+// once
+// 7
+// once
+// 55
 
 import text;
 
@@ -27,4 +36,11 @@ func main() {
     match "oops".parse_int { some(value) { io.println(value); } none { io.println("invalid"); } }
     match text.parse_int("12") { some(value) { io.println(value); } none { io.println("invalid"); } }
     match source().parse_int { some(value) { io.println(value); } none { io.println("invalid"); } }
+    match "AB".byte(1) { some(value) { io.println(value); } none { io.println("invalid"); } }
+    match "A".byte(2) { some(value) { io.println(value); } none { io.println("invalid"); } }
+    match "Hello".slice(1, 4) { some(part) { io.println(part); } none { io.println("invalid"); } }
+    match "Hello".slice(4, 1) { some(part) { io.println(part); } none { io.println("invalid"); } }
+    match text.text_slice("Hello", 1, 4) { some(part) { io.println(part); } none { io.println("invalid"); } }
+    match source().slice(0, 1) { some(part) { io.println(part); } none { io.println("invalid"); } }
+    match source().byte(0) { some(value) { io.println(value); } none { io.println("invalid"); } }
 }

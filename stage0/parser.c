@@ -127,6 +127,9 @@ void h_compiler_call_type_arg(int64_t call_id, int64_t type_id) {
 bool h_compiler_parse_generic_struct(int64_t start, int64_t width) {
     return find_generic_struct(bridge->program, compiler_span(start, width)) != NULL;
 }
+bool h_compiler_parse_local_module(int64_t start, int64_t width) {
+    return local_module_import(bridge->program, compiler_span(start, width));
+}
 int64_t h_compiler_type_generic_arity(int64_t id) {
     Type *type = record(id, HANDLE_TYPE);
     int64_t count = 0;

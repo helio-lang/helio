@@ -274,8 +274,10 @@ func main() {
 The parser produces `some(42)`, so the program adds one and prints `43`.
 Try replacing `"42"` with `"hello"` and predict the other branch's output.
 `text.text_byte` and `text.text_slice` similarly return options for invalid
-indices. The receiver spelling `"42".parse_int()` also works and does not
-require the import. The old global call `parse_int("42")` is rejected.
+indices. Receiver spellings such as `"42".parse_int()` and `"Helio".slice(1, 4)`
+also work and do not require the import. Byte and slice receivers take explicit
+arguments; see [calling text receivers](04-b-io.md#call-text-receivers-with-explicit-arguments).
+The old global call `parse_int("42")` is rejected.
 
 Parsing text is different from converting a number: use `math.to_int` for a
 float and `math.to_float` for an integer after `import math;`. Conversion does

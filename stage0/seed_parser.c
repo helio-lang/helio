@@ -508,7 +508,10 @@ static Node *expression(Program *p, int minimum) {
             break;
         case '.': {
             Span member = expect(p, ID);
-            if (left->kind == N_NAME && (is(left->span, "io") || is(left->span, "process") || is(left->span, "text")) && accept(p, '(')) {
+            if (left->kind == N_NAME &&
+                (is(left->span, "io") || is(left->span, "process") || is(left->span, "text")) &&
+                !is(member, "byte") && !is(member, "slice") &&
+                accept(p, '(')) {
                 result = node(N_CALL, member);
                 result->name = left->span;
                 result->a = arguments(p, ')', false);
@@ -525,6 +528,19 @@ static Node *expression(Program *p, int minimum) {
                 result = node(N_NAME, member);
                 result->name = left->span;
                 break;
+            } else if ((is(member, "byte") || is(member, "slice")) &&
+                       !(left->kind == N_NAME && is(left->span, "array") && is(member, "slice")) &&
+                       !(left->kind == N_NAME && local_module_import(p, left->span)) &&
+                       accept(p, '(')) {
+                Node *args = arguments(p, ')', false);
+                result = node(N_CALL, member);
+                result->parsing_receiver = true;
+                result->a = left;
+                if (args) {
+                    Node **tail = &result->a;
+                    while ((*tail)->next) tail = &(*tail)->next;
+                    (*tail)->next = args;
+                }
             } else if (is(member, "parse_int") || is(member, "parse_float")) {
                 if (accept(p, '(')) expect(p, ')');
                 result = node(N_CALL, member);

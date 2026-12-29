@@ -27,7 +27,7 @@ to find which module to import for each task and how to qualify its calls.
 | Core language | [02 · Control flow](02-control-flow.md) | Statements, expression-oriented conditionals, conditional and range loops, `break`, and `continue`. |
 | Core language | [03 · Functions and value data](03-functions-and-data.md) | Calls, recursion, named/default arguments, bounds-checked arrays, length specialization, value copies, and structs. |
 | Programs | [04A · Recoverable errors](04-a-recoverable-errors.md) | Tagged outcomes, exhaustive matching, and `?` propagation. |
-| Programs | [04B · I/O and text parsing](04-b-io.md) | Standard streams, arguments, files, exit status, and text parsing. |
+| Programs | [04B · I/O and text parsing](04-b-io.md) | Standard streams, arguments, files, exit status, text parsing, and receiver calls. |
 | Memory | [05A · Collections and automatic storage](05-arenas-and-ownership.md) | Choose storage, grow arrays and manage temporary text. |
 | Memory | [05B · Ownership and views](05-b-ownership.md) | Read slices, move handles and return collections safely. |
 | Memory | [05C · Byte buffers and text](05-c-buffers.md) | Assemble text and reuse storage. |
@@ -89,6 +89,7 @@ contracts; the book shows how to use them.
 | Source modules and public exports | [Local modules](08-local-modules.md), [export a generic value type](08-local-modules.md#export-a-generic-value-type) |
 | Text parsing and validation | [Whole numbers](04-b-io.md#parse-whole-numbers), [measurements](04-b-io.md#parse-measurements), [terminal input](04-b-io.md#read-a-count-from-the-terminal) |
 | Byte inspection | [Read and slice bytes](04-b-io.md#inspect-bytes-and-slice-text) |
+| Built-in text receiver calls | [Call text receivers with explicit arguments](04-b-io.md#call-text-receivers-with-explicit-arguments) |
 | Math | [Packing and schedules](06-math-and-algorithms.md#pack-a-shipment-and-schedule-deliveries), [materials](06-math-and-algorithms.md#estimate-materials-for-a-floor), [coordinates](06-math-and-algorithms.md#locate-a-point-on-a-circle) |
 | Standard streams and file I/O | [I/O and recoverable errors](04-b-io.md) |
 | Lexical path manipulation | [Assemble a path](04-b-io.md#assemble-a-path-before-opening-a-file) |
@@ -111,6 +112,7 @@ their priorities; this book will teach them when implemented.
 | Generic scoped returns, maps and sets | [Owner transfer](05-d-advanced-arenas.md#move-an-arena-with-its-data) and [generic value structs](03-functions-and-data.md#make-a-reusable-value-struct); implement small lookup algorithms yourself |
 | Expanded filesystem, time, networking and serialization APIs | [Existing file and stream operations](04-b-io.md#read-and-write-an-entire-file) |
 | Text return shapes and owned-resource or view tuple leaves | [Tuple assignment with string leaves](01-basics-and-ergonomics.md#update-several-variables-at-once) and [structs](03-functions-and-data.md#model-a-value-with-a-struct) for named structured data |
+| User-defined extension declarations, and mutating or collection receiver forms | Qualified library functions and the built-in text receiver forms |
 | Public foreign C calls | [Generated C99](07-c99-and-debugging.md#look-behind-a-native-executable) for inspection only |
 | Built-in concurrency or thread APIs | Sequential code and loops |
 | Official package manager | [Relative source imports](08-local-modules.md) |

@@ -345,6 +345,18 @@ Module *find_module(Program *p, Span name) {
     return found;
 }
 
+// Local module basenames take qualified-call precedence over built-in text
+// receiver names when a source file imports them on the left of a dot.
+bool local_module_import(Program *p, Span name) {
+    for (Import *entry = p->imports; entry; entry = entry->next) {
+        if (entry->owner != name.source || !entry->module) continue;
+        if (entry->path.len == 0 || entry->path.data[0] != '"') continue;
+        Span alias = {.data = entry->module->alias, .len = strlen(entry->module->alias)};
+        if (same(alias, name)) return true;
+    }
+    return false;
+}
+
 Type *module_type(Program *p, Span module_name, Span name) {
     Module *module = find_module(p, module_name);
     for (Type *type = p->types; type; type = type->next)

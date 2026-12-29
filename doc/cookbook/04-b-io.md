@@ -589,9 +589,87 @@ Helio strings hold bytes, including embedded NUL bytes. `text.len` counts
 bytes, not necessarily human-visible characters. A slice can split a Unicode
 encoding; there is no higher-level Unicode character operation here.
 
+#### Call text receivers with explicit arguments
+
+The same read-only operations have receiver forms with explicit arguments:
+`text.byte(index)` and `text.slice(start, end)`. The expression before the dot
+acts as the first argument, so `text.byte(i)` means `text.text_byte(text, i)`.
+These receiver calls need explicit parentheses and do not require
+`import text;`. They return the same `option` values as the qualified library
+calls.
+
+The receiver expression is evaluated once, before its explicit arguments are
+evaluated left to right. In the next program, `label()` prints
+`evaluating receiver` once for the `slice` call, not once for each bound. A
+`val` string can be a receiver because these operations only read it.
+
+```helio
+import io;
+
+func label() -> string {
+    io.println("evaluating receiver");
+    "Helio";
+}
+
+func main() {
+    val text = "A\0BC";
+    io.println(text.len);
+    match text.byte(1) {
+        some(byte) { io.println(byte); }
+        none { io.println("no byte"); }
+    }
+    match text.byte(4) {
+        some(byte) { io.println(byte); }
+        none { io.println("no byte"); }
+    }
+    match text.slice(2, 4) {
+        some(part) { io.println(part); }
+        none { io.println("invalid slice"); }
+    }
+    match text.slice(4, 2) {
+        some(part) { io.println(part); }
+        none { io.println("invalid slice"); }
+    }
+    match label().slice(0, 1) {
+        some(part) { io.println(part); }
+        none { io.println("invalid slice"); }
+    }
+}
+```
+
+```text
+4
+0
+no byte
+BC
+invalid slice
+evaluating receiver
+H
+```
+
+A local binding named `text` is still an ordinary string receiver, as shown
+above; the receiver form does not conflict with the library name. A local
+binding named `array` works the same way: if `array` is a string,
+`array.slice(0, 2)` slices that string; without such a binding,
+`array.slice(buffer, start, end)` is still the array-library function. The
+slice borrows its source, so normal text-storage rules keep the source alive
+when a slice is retained or returned. Invalid bounds are runtime `none` values,
+while a wrong argument count, wrong argument type, or non-string receiver is a
+compile error reported before C compilation. Writing `text.byte` or
+`text.slice` without parentheses is ordinary field access, not a call; for a
+string it is rejected as an unknown field. Qualified `text.text_byte` and
+`text.text_slice` remain available after `import text;`. Collection receiver
+forms and user-defined extensions are not implemented yet.
+
+See [byte access](../reference/builtins/text-byte.md),
+[slicing](../reference/builtins/text-slice.md), and the
+[receiver rules](../reference/concepts/functions-and-calls.md#receiver-calls).
+
 ## Practice
 
 - Read measurements until the end of input. Print centimetres for valid lines and count invalid lines separately.
 - Build the arguments program and try zero, one, and several arguments.
 - Adapt the streaming program to count lines, then close the file before
   printing the count.
+- Use receiver calls to print each byte value in `"Helio"` and extract its first
+  and last bytes with `slice`.

@@ -33,7 +33,7 @@ These retrospective ADRs record durable decisions evidenced by the repository. T
 | [0026](0026-qualified-io.md) | Accepted; export mechanism superseded by [0028](0028-native-bindings.md) | Expose console and file I/O through `import io;`, aliases superseded by [0029](0029-qualified-standard-libraries.md). |
 | [0027](0027-qualified-process.md) | Accepted; export mechanism superseded by [0028](0028-native-bindings.md) | Expose arguments and exit status through `import process;`, aliases superseded by [0029](0029-qualified-standard-libraries.md). |
 | [0028](0028-native-bindings.md) | Accepted | Declare and validate bundled native bindings in Helio source. |
+| [0029](0029-qualified-standard-libraries.md) | Accepted | Require qualified library calls and remove the compatibility globals from 0026–0028. |
+| [0030](0030-builtin-concrete-receiver-calls.md) | Accepted | Add explicit-argument receiver forms for read-only text byte access and slicing while preserving qualified `text` functions. |
 
 When a decision materially changes, add a new ADR that supersedes the old one; do not rewrite accepted history.
-
-| [0029](0029-qualified-standard-libraries.md) | Accepted | Require qualified library calls and remove the compatibility globals from 0026–0028. |

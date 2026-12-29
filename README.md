@@ -77,8 +77,9 @@ is captured at build time; rebuild if you move the checkout.
   compile-time specialization of length-independent array parameters.
 - Expression-oriented conditionals, range and condition loops, and recursion.
 - Nested tuple assignment and multiple returns for `int`, `float`, and `bool`, with `string` leaves in tuple literals and destructuring.
-- Strings, interpolation, and recoverable errors using `option`, `result`,
-  `match`, and postfix `?`.
+- Strings, interpolation, recoverable errors using `option`, `result`,
+  `match`, and postfix `?`, and built-in read-only text receiver calls such as
+  `value.byte(i)` and `value.slice(a, b)`.
 - Automatic storage for local, per-iteration and returned text.
 - Lexical arenas, move-only `owned[T]` handles, read-only `view[T]` aliases,
   caller-provided arena capabilities, and zero-copy nested arena relocation.

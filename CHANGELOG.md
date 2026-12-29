@@ -16,6 +16,12 @@ snapshot.
   escape checks; tuple return shapes remain primitive for now.
 - String parsing accepts `text.parse_int` and `text.parse_float`, with or
   without empty parentheses. Function forms require the `text` import and prefix.
+- Read-only text byte access and slicing accept concrete receiver calls with
+  explicit arguments: `value.byte(index)` and `value.slice(start, end)`. The
+  receiver is evaluated once, slice lifetime follows the receiver, a local
+  binding named `array` works as a string receiver, and qualified
+  `array.slice` plus the `text.text_byte` and `text.text_slice` functions remain
+  unchanged.
 - Automatic arrays preserve strings inside structs, fixed arrays, options and results across writes, reads and removal.
 - Helpers can return fresh `owned[T]` arrays and
   `owned[buffer]` values. Callers supply storage automatically.

@@ -15,14 +15,24 @@ static Function *qualified_math_function(Program *p, Node *node) {
     return NULL;
 }
 
-// Public intrinsics are reached through their imported module. String parsing
-// receiver syntax remains a language form and resolves the same checked native.
+// Public intrinsics are reached through their imported module. Receiver
+// syntax remains a language form and resolves the same checked native.
+static const char *receiver_function_name(Span member) {
+    if (is(member, "parse_int")) return "parse_int";
+    if (is(member, "parse_float")) return "parse_float";
+    if (is(member, "byte")) return "text_byte";
+    if (is(member, "slice")) return "text_slice";
+    return NULL;
+}
+
 static Function *unqualified_call(Program *p, Node *node) {
-    Function *target = find_function(p, node->span);
+    const char *receiver = node->parsing_receiver ? receiver_function_name(node->span) : NULL;
+    Function *target = receiver ?
+        find_function(p, (Span){.data = receiver, .len = strlen(receiver)}) :
+        find_function(p, node->span);
     if (!target) return NULL;
     if (node->span.source == &p->math) return target;
-    if (target->native && (is(node->span, "parse_int") || is(node->span, "parse_float")) &&
-        node->parsing_receiver) return target;
+    if (target->native && receiver) return target;
     if (target->native && strncmp(target->native, "h_compiler_", 11) != 0 &&
         !(p->internal && node->span.len >= 9 && strncmp(node->span.data, "compiler_", 9) == 0))
         return NULL;
@@ -70,9 +80,30 @@ typedef struct {
     unsigned expression_depth;
 } Check;
 
+// Resolve receiver syntax that shares a spelling with a module-qualified call.
+// A local binding named `array` makes `array.slice(...)` a text receiver unless
+// a local module owns the basename; otherwise it remains the array library call.
+static void resolve_array_slice_receiver(Check *ctx, Node *node) {
+    if (!is(node->name, "array") || !is(node->span, "slice") ||
+        local_module_import(ctx->program, node->name)) return;
+    for (Symbol *symbol = ctx->scope; symbol; symbol = symbol->next) {
+        if (!same(symbol->name, node->name)) continue;
+        Node *receiver = allocate(sizeof(*receiver));
+        receiver->kind = N_NAME;
+        receiver->span = node->name;
+        receiver->parent = node;
+        receiver->next = node->a;
+        node->a = receiver;
+        node->name = (Span){0};
+        node->parsing_receiver = true;
+        return;
+    }
+}
+
 // A local string named text retains its zero-argument parsing receiver form.
 // An explicit argument always denotes the qualified library function.
 static void resolve_text_receiver(Check *ctx, Node *node) {
+    resolve_array_slice_receiver(ctx, node);
     if (!is(node->name, "text") || node->a ||
         !(is(node->span, "parse_int") || is(node->span, "parse_float"))) return;
     for (Symbol *symbol = ctx->scope; symbol; symbol = symbol->next) {
@@ -327,6 +358,7 @@ void install_builtins(Program *p) {
         {"compiler_generic_default", "h_compiler_generic_default", T_VOID, 1, {T_INT}, true},
         {"compiler_call_type_arg", "h_compiler_call_type_arg", T_VOID, 2, {T_INT, T_INT}, true},
         {"compiler_parse_generic_struct", "h_compiler_parse_generic_struct", T_BOOL, 2, {T_INT, T_INT}, true},
+        {"compiler_parse_local_module", "h_compiler_parse_local_module", T_BOOL, 2, {T_INT, T_INT}, true},
         {"compiler_type_generic_arity", "h_compiler_type_generic_arity", T_INT, 1, {T_INT}, true},
         {"compiler_type_generic_params", "h_compiler_type_generic_params", T_VOID, 1, {T_INT}, true},
         {"compiler_generic_begin", "h_compiler_generic_begin", T_INT, 3, {T_INT, T_INT, T_INT}, true},
@@ -395,6 +427,7 @@ void install_builtins(Program *p) {
         {"compiler_check_result", "h_compiler_check_result", T_INT, 1, {T_INT}, true},
         {"compiler_check_result_lifetime", "h_compiler_check_result_lifetime", T_INT, 1, {T_INT}, true},
         {"compiler_check_native", "h_compiler_check_native", T_BOOL, 1, {T_INT}, true},
+        {"compiler_check_receiver", "h_compiler_check_receiver", T_BOOL, 1, {T_INT}, true},
         {"compiler_check_fields", "h_compiler_check_fields", T_INT, 1, {T_INT}, true},
         {"compiler_check_field_next", "h_compiler_check_field_next", T_INT, 1, {T_INT}, true},
         {"compiler_check_field_type", "h_compiler_check_field_type", T_INT, 1, {T_INT}, true},
@@ -1161,6 +1194,11 @@ bool h_compiler_check_native(int64_t handle) {
     return function->native != NULL;
 }
 
+bool h_compiler_check_receiver(int64_t handle) {
+    Node *node = check_record(handle, HANDLE_NODE);
+    return node->parsing_receiver;
+}
+
 int64_t h_compiler_check_fields(int64_t handle) {
     Type *type = check_record(handle, HANDLE_TYPE);
     return field_id(type->fields);
@@ -1603,7 +1641,7 @@ static Type *call(Check *ctx, Node *node) {
     prepare_generic_call(p, node, target);
     if (target->native && (is(node->span, "array_push") || is(node->span, "array_pop") ||
                            is(node->span, "array_capacity"))) return array_call(ctx, node);
-    if (target->native && (is(node->span, "alloc") || is(node->span, "slice")))
+    if (target->native && (is(node->span, "alloc") || (is(node->span, "slice") && !node->parsing_receiver)))
         return memory_call(ctx, node, is(node->span, "alloc"));
     Node *arg = node->a;
     if (target->native && ((!arg && is(node->span, "buffer_new")) ||
@@ -1686,7 +1724,7 @@ static Type *call(Check *ctx, Node *node) {
         node->arena = arena->arena;
         node->origin_depth = arena->origin_depth;
     }
-    if (is(node->span, "text_slice")) {
+    if (is(node->span, "text_slice") || (node->parsing_receiver && is(node->span, "slice"))) {
         node->arena = node->arguments[0]->arena;
         node->origin_depth = node->arguments[0]->origin_depth;
     }

@@ -72,6 +72,8 @@ user modules.
   `match` for fallible operations.
 - [x] **Text and parsing.** Byte length, checked byte access and slicing, and
   fallible integer and float parsing through `option[T]` and exhaustive `match`.
+  Read-only byte and slice operations also accept concrete receiver calls with
+  explicit arguments (`value.byte(i)`, `value.slice(a, b)`).
 - [x] **Fallible early return.** Postfix `?` propagates `none` or a compatible
   `err`; `? else return value` supplies an explicit failure return. This is
   structured control flow, not stack-unwinding exceptions.
@@ -162,7 +164,7 @@ Compiler and runtime changes also require bootstrap checks.
 | [ ] | T4 | Resource cleanup, wildcard disposal and parallel reassignment | 5/5 | T3 |
 | [ ] | T5 | Scoped view leaves and escape checks | 5/5 | — |
 | [x] | E0 | Built-in string parsing receiver forms | 2/5 | — |
-| [ ] | E1 | Concrete receiver calls with explicit arguments | 3/5 | — |
+| [x] | E1 | Concrete receiver calls with explicit arguments | 3/5 | — |
 | [ ] | E2 | Parenthesis-free zero argument calls | 2/5 | E1 |
 | [ ] | E3 | User-defined declarations and overload resolution | 4/5 | E1 |
 | [ ] | E4 | Imports, visibility and name conflicts | 4/5 | E3 |
@@ -185,8 +187,8 @@ Compiler and runtime changes also require bootstrap checks.
 | [ ] | C1 | Foreign declaration and ABI design | 4/5 | — |
 | [ ] | C2 | Checked C bindings and verification | 5/5 | C1 |
 
-S0, T0, and T1 are complete. The next priority is E1, followed by T2,
-S2, S4, S3, E2, E3, E4, E6, E5, E7, T3, T4, T5, M1, M2, M3,
+S0, T0, T1, and E1 are complete. The next priority is T2, followed by S2,
+S4, S3, E2, E3, E4, E6, E5, E7, T3, T4, T5, M1, M2, M3,
 S5, S6, S7, G1, C1, C2.
 This favors small independent work and useful foundations while scheduling
 the harder ownership work later. Reorder as needed when a feature needs a
@@ -238,6 +240,24 @@ A1 and F1 are design candidates without a delivery order yet.
   - [ ] **Remaining typed leaves (T3–T5).** Add owned resource leaves and move
     tracking (T3), resource cleanup and wildcard disposal during parallel
     reassignment (T4), and scoped view leaves with escape checks (T5).
+- [x] **E1. Concrete receiver calls with explicit arguments.** Built-in
+  read-only string operations accept receiver syntax with explicit positional
+  arguments: `value.byte(index)` and `value.slice(start, end)`. Qualified
+  `text.text_byte` and `text.text_slice` and the zero-argument parsing receiver
+  forms remain unchanged. Receiver expressions evaluate once before explicit
+  arguments, slice provenance follows the receiver, parentheses are required,
+  and no `text` import is needed. A local binding named `array` resolves as a
+  string receiver for `array.slice(...)`, while qualified `array.slice(...)`
+  calls and imported local-module basenames keep their qualified meaning. Both
+  parsers, checkers, and the C bridge carry the receiver marker so diagnostics,
+  generated C and native behavior agree across Stages 0–2. General read-only
+  builtin migrations, parenthesis-free
+  calls, mutating or consuming receivers, collection receiver APIs and
+  user-defined extensions remain in E2–E7. Verified with `make test`
+  (491 cases plus storage placement and book project/diagnostic
+  checks), `make docs-check`, and `make bootstrap-check` (466 cases
+  per stage; compiler C, fixture C, diagnostics, and native behavior agree
+  across Stages 0–2).
 - [ ] **Extension functions.** Allow functions declared outside a type to
   be called with receiver syntax such as `value.transform()`. Start with
   concrete receiver types and resolve calls at compile time. Define how imports
@@ -290,22 +310,27 @@ Extensions are ordinary functions associated with a receiver type, providing
 receiver-oriented syntax without requiring classes, inheritance, or dynamic
 dispatch.
 
-Only the string parsing receiver forms in the first row are currently
-implemented; the other spellings are proposed. Existing function calls remain
-available throughout the extension rollout. Retire a single-purpose function
-only after its extension has matching checked behavior,
-including errors, evaluation order, mutability, moves and lifetimes, and the
-compatibility transition has been documented.
+The implemented slice covers built-in read-only string receivers: zero-argument
+parsing forms and explicit-argument byte access and slicing. The other
+spellings in the table are proposed. Existing function calls remain available
+throughout the extension rollout. Retire a single-purpose function only after
+its extension has matching checked behavior, including errors, evaluation
+order, mutability, moves and lifetimes, and the compatibility transition has
+been documented.
 
-The first slice is built-in parsing shorthand. General extension declarations,
-static member resolution and conflict handling remain open. In particular,
-`parse_int` and `parse_float` after a dot currently select the parsing builtin,
-so those names should not be used for struct fields or module exports yet.
+The built-in parsing and byte/slice receiver forms are language syntax, not
+user-defined extension declarations. Explicit parentheses are required for
+`.byte(...)` and `.slice(...)`; writing `.byte` or `.slice` without a call is
+ordinary member access. General extension declarations, static member
+resolution, collection receiver APIs and conflict handling remain open. In
+particular, `parse_int`, `parse_float`, `byte` and `slice` after a dot with
+call syntax select these built-ins, so avoid calling struct members with those
+names until general extension resolution is implemented.
 
 | Existing function | Proposed receiver syntax |
 | --- | --- |
-| `text.parse_int(text)`, `text.parse_float(text)` | Implemented: `text.parse_int`, `text.parse_float` (also `()`) |
-| `text.text_byte(text, i)`, `text.text_slice(text, a, b)` | `text.byte(i)`, `text.slice(a, b)` |
+| `text.parse_int(text)`, `text.parse_float(text)` | Implemented: `value.parse_int`, `value.parse_float` (also `()`) |
+| `text.text_byte(text, i)`, `text.text_slice(text, a, b)` | Implemented: `value.byte(i)`, `value.slice(a, b)` (explicit parentheses) |
 | `array.array_push(xs, value)`, `array.array_pop(xs)`, `array.array_capacity(xs)` | `xs.push(value)`, `xs.pop`, `xs.capacity` |
 | `array.slice(xs, a, b)` | `xs.slice(a, b)` |
 | `buffer_len`, `buffer_capacity`, `buffer_clear`, `buffer_pop`, `buffer_push`, `buffer_append`, `buffer_string` | `buf.len`, `buf.capacity`, `buf.clear`, `buf.pop`, `buf.push(byte)`, `buf.append(text)`, `buf.string` |
@@ -322,6 +347,9 @@ Constructors, process I/O, and arena relocation need separate design decisions.
       including primitives, strings, arrays, structs, and collections.
 - [x] Support both string parsing receiver forms, including parenthesis-free
       calls, with the existing `option[int]` and `option[float]` results.
+- [x] Support built-in read-only string receiver calls with explicit arguments:
+      `value.byte(index)` and `value.slice(start, end)`, preserving qualified
+      forms, slice provenance, and receiver-first evaluation order.
 - [ ] Support extensions with zero or more explicitly declared parameters.
 - [ ] Invoke extensions using dot notation:
       - `numbers.len`

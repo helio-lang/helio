@@ -224,6 +224,7 @@ void import_path(Program *program, Span path);
 void load_import_module(Program *program, Import *entry);
 Module *module_for_source(Program *program, const Source *source);
 Module *find_module(Program *program, Span name);
+bool local_module_import(Program *program, Span name);
 Type *module_type(Program *program, Span module, Span name);
 void require_new_function(Program *program, Span name);
 void native_begin(Program *program, Span name);

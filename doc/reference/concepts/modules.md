@@ -7,7 +7,9 @@ exposes the bundled [path functions](path-library.md) through `path.`.
 `arena`, `array`, `buffer`, and `text` also require imports and qualified calls. Global standard-library aliases have been removed. A local import loads a
 file-relative `.hlo` module and exposes its `pub` declarations through a
 basename namespace. Imports are recursive but acyclic; there is no package
-manager, runtime loader, or module initialization phase.
+manager, runtime loader, or module initialization phase. Qualified calls on a
+local module basename take precedence over built-in receiver names, so
+`tools.byte(1)` calls the imported module export.
 
 ## Example
 

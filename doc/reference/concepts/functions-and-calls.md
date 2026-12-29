@@ -23,6 +23,33 @@ Functions can also return [multiple primitive results](tuple-assignment.md)
 with a nested return shape. A caller destructures the whole call, and a
 matching function can forward it with `return other();`.
 
+## Receiver calls
+
+Concrete read-only text operations support receiver notation as an alternative
+to their qualified functions. `value.byte(index)` matches
+`text.text_byte(value, index)`, and `value.slice(start, end)` matches
+`text.text_slice(value, start, end)`. The receiver is any string expression; it
+is evaluated once, before explicit arguments are evaluated left to right.
+Explicit arguments are positional only. The operations are read-only, so they
+work on both `val` and `var` string bindings.
+
+The byte and slice forms require parentheses. Writing `value.byte` or
+`value.slice` without a call is ordinary member access, not a receiver call.
+Receiver calls do not require `import text;` and do not add unqualified
+functions; the qualified forms still require their import. A local binding
+named `text` or `array` works as a string receiver, so
+`val array = "ABC"; array.slice(0, 2)` slices that local string. Without such a
+binding, `array.slice(buffer, start, end)` remains the qualified array-library
+call and still requires `import array;`; imported local module basenames keep
+qualified-call precedence. The receiver-based parsing forms `value.parse_int`,
+`value.parse_int()`, and `value.parse_float` remain available with their
+existing rules.
+
+User-defined extensions, chaining, mutating or consuming receivers, and
+collection receiver forms are not implemented yet. Keep using qualified
+functions for those operations. See the [extension backlog](../../features.md#extensions),
+[byte access](../builtins/text-byte.md), and [slicing](../builtins/text-slice.md).
+
 ## Generic functions
 
 A function may declare up to eight type parameters after its name:

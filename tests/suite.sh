@@ -324,6 +324,15 @@ invalid
 12
 once
 7
+66
+invalid
+ell
+invalid
+ell
+once
+7
+once
+55
 '
 positive if-statements-and-expressions "$examples/control-flow/if_statements_and_expressions.hlo" 'cool
 bring a jacket
@@ -1922,6 +1931,111 @@ positive text-parsing-boundaries "$suite/text-parsing-boundaries.hlo" '0
 -1
 -1
 '
+
+cat > "$suite/text-receiver-calls.hlo" <<'PROGRAM'
+import array;
+import io;
+
+struct Fields { byte: int, slice: string }
+
+func source(label: string) -> string {
+    io.println("recv $label");
+    label;
+}
+func index(value: int) -> int {
+    io.println("idx $value");
+    value;
+}
+func slice_of(n: int) -> option[string] {
+    val held = "x${n}\0tail";
+    held.slice(1, 7);
+}
+func slice_of_named_array(n: int) -> option[string] {
+    val array = "x${n}\0tail";
+    array.slice(1, 7);
+}
+func array_parameter(array: string) -> option[string] {
+    array.slice(0, 2);
+}
+func shadowed_receivers() -> int {
+    val fields = Fields { byte: 65, slice: "field" };
+    io.println(fields.byte);
+    io.println(fields.slice);
+    val array = source("array");
+    match array.slice(0, 1) { some(part) { io.println(part); } none { io.println("invalid"); } }
+    val io = "AB";
+    match io.byte(1) { some(value) { return value; } none { return -1; } }
+}
+func main() {
+    val text = "A\0BC";
+    match text.byte(1) { some(value) { io.println(value); } none { io.println(-1); } }
+    match text.byte(-1) { some(value) { io.println(value); } none { io.println(-1); } }
+    match text.byte(5) { some(value) { io.println(value); } none { io.println(-1); } }
+    match text.slice(2, 4) { some(part) { io.println(part.len); } none { io.println(-1); } }
+    match text.slice(4, 2) { some(part) { io.println(part); } none { io.println("invalid"); } }
+    match text.slice(0, 5) { some(part) { io.println(part); } none { io.println("invalid"); } }
+    match "AB".slice(1, 1) { some(part) { io.println(part.len); } none { io.println("invalid"); } }
+    match source("byte").byte(index(1)) { some(value) { io.println(value); } none { io.println(-1); } }
+    match source("slice").slice(index(1), index(4)) { some(part) { io.println(part); } none { io.println("invalid"); } }
+    match "Hello".slice(1, 4) { some(part) { io.println(part); } none { io.println("invalid"); } }
+    match slice_of(3) { some(part) { io.println(part.len); match part.byte(0) { some(value) { io.println(value); } none { io.println(-1); } } } none { io.println("none"); } }
+    var saved = "";
+    for i in 0..2 {
+        val row = "row $i";
+        match row.slice(0, 5) { some(part) { saved = part; } none {} }
+    }
+    io.println(saved);
+    var named = "";
+    for i in 0..2 {
+        val array = "named $i";
+        match array.slice(0, 7) { some(part) { named = part; } none {} }
+    }
+    io.println(named);
+    match slice_of_named_array(3) { some(part) { io.println(part.len); match part.byte(0) { some(value) { io.println(value); } none { io.println(-1); } } } none { io.println("none"); } }
+    match array_parameter("ABC") { some(part) { io.println(part); } none { io.println("invalid"); } }
+    io.println(shadowed_receivers());
+    var values = array.alloc(2, 7);
+    val view = array.slice(values, 0, 1);
+    io.println(view[0]);
+}
+PROGRAM
+positive text-receiver-calls "$suite/text-receiver-calls.hlo" '0
+-1
+-1
+2
+invalid
+invalid
+0
+recv byte
+idx 1
+121
+recv slice
+idx 1
+idx 4
+lic
+ell
+6
+51
+row 1
+named 1
+6
+51
+AB
+65
+field
+recv array
+a
+66
+7
+'
+
+negative receiver-byte-parentheses-free 'func main() { "A".byte; }' 1:19 "unknown field 'byte'" 'func main() { "A".byte; }' '                  ^^^^'
+negative receiver-slice-parentheses-free 'func main() { "A".slice; }' 1:19 "unknown field 'slice'" 'func main() { "A".slice; }' '                  ^^^^^'
+negative receiver-byte-arity 'func main() { "A".byte(); }' 1:19 'wrong argument count' 'func main() { "A".byte(); }' '                  ^^^^'
+negative receiver-slice-arity 'func main() { "A".slice(0); }' 1:19 'wrong argument count' 'func main() { "A".slice(0); }' '                  ^^^^^'
+negative receiver-byte-type 'func main() { "A".byte("x"); }' 1:24 'type mismatch: expected int, got string' 'func main() { "A".byte("x"); }' '                       ^^^'
+negative receiver-slice-type 'func main() { "A".slice(0, "x"); }' 1:28 'type mismatch: expected int, got string' 'func main() { "A".slice(0, "x"); }' '                           ^^^'
+negative receiver-byte-non-string 'func main() { 1.byte(0); }' 1:15 'type mismatch: expected string, got int' 'func main() { 1.byte(0); }' '              ^'
 
 cat > "$suite/tagged-values.hlo" <<'PROGRAM'
 import io;

@@ -17,15 +17,59 @@ import io;
 func read(text: string) -> int {
     match text.parse_int() { some(n) { n; } none { -1; } };
 }
+func label() -> string {
+    io.println("receiver once");
+    "Q";
+}
 func main() {
     io.println(read("42"));
     match "3". /* receiver spacing */ parse_int() { some(n) { io.println(n); } none {} }
     val text = "2.5";
     match text.parse_float { some(n) { io.println(n); } none {} }
+    match "AB".byte(1) { some(value) { io.println(value); } none {} }
+    match "Hello".slice(1, 4) { some(part) { io.println(part); } none {} }
+    match text.byte(0) { some(value) { io.println(value); } none {} }
+    match text.slice(0, 3) { some(part) { io.println(part); } none {} }
+    match label().byte(0) { some(value) { io.println(value); } none {} }
 }
 HLO
 "$compiler" run "$work/receivers.hlo" > "$work/out"
-printf '42\n3\n2.5\n' > "$work/expected"
+printf '42\n3\n2.5\n66\nell\n50\n2.5\nreceiver once\n81\n' > "$work/expected"
+cmp "$work/expected" "$work/out"
+cat > "$work/qualified-receivers.hlo" <<'HLO'
+import array;
+import io;
+import text;
+func array_receiver() {
+    val array = "ABC";
+    match array.slice(0, 2) { some(part) { io.println(part); } none {} }
+}
+func main() {
+    match text.text_byte("AB", 0) { some(value) { io.println(value); } none {} }
+    match text.text_slice("Hello", 1, 4) { some(part) { io.println(part); } none {} }
+    val text = "42";
+    match text.parse_int() { some(value) { io.println(value); } none {} }
+    match text.parse_int("7") { some(value) { io.println(value); } none {} }
+    match text.byte(0) { some(value) { io.println(value); } none {} }
+    match text.slice(0, 2) { some(part) { io.println(part); } none {} }
+    array_receiver();
+    var values = array.alloc(2, 1);
+    val view = array.slice(values, 0, 1);
+    io.println(view[0]);
+}
+HLO
+"$compiler" run "$work/qualified-receivers.hlo" > "$work/out"
+printf '65\nell\n42\n7\n52\n42\nAB\n1\n' > "$work/expected"
+cmp "$work/expected" "$work/out"
+cat > "$work/array-named-receiver.hlo" <<'HLO'
+import io;
+func main() {
+    val array = "ABC";
+    match array.slice(0, 2) { some(s) { io.println(s); } none {} }
+}
+HLO
+"$compiler" run "$work/array-named-receiver.hlo" > "$work/out"
+printf 'AB\n' > "$work/expected"
 cmp "$work/expected" "$work/out"
 cat > "$work/forbidden-cc" <<'SHIM'
 #!/bin/sh
@@ -41,7 +85,7 @@ reject() {
     grep -E 'bad.hlo:[0-9]+:[0-9]+: error:' "$work/err" > /dev/null
     grep '\^' "$work/err" > /dev/null
 }
-for name in print println eprint eprintln read_line read_file write_file file_open_read file_open_write file_open_append file_read_line file_write file_close arg_count arg_at exit_code arena_new arena_destroy relocate alloc slice array_push array_pop array_capacity buffer_new buffer_with_capacity buffer_len buffer_capacity buffer_clear buffer_pop buffer_push buffer_append buffer_string text_byte text_slice parse_int parse_float int float to_int to_float sqrt floor ceil round sin cos pow fabs abs_int min_int max_int clamp_int gcd lcm isqrt clamp_float; do
+for name in print println eprint eprintln read_line read_file write_file file_open_read file_open_write file_open_append file_read_line file_write file_close arg_count arg_at exit_code arena_new arena_destroy relocate alloc slice byte array_push array_pop array_capacity buffer_new buffer_with_capacity buffer_len buffer_capacity buffer_clear buffer_pop buffer_push buffer_append buffer_string text_byte text_slice parse_int parse_float int float to_int to_float sqrt floor ceil round sin cos pow fabs abs_int min_int max_int clamp_int gcd lcm isqrt clamp_float; do
     reject "func main() { $name(); }" "undefined function '$name'"
     reject "import arena; import array; import buffer; import text; import io; import process; import math; func main() { $name(); }" "undefined function '$name'"
 done
@@ -59,6 +103,16 @@ reject 'import math; func main() { math.to_int(1); }' 'type mismatch: expected f
 reject 'import math; func main() { math.to_float(1.0); }' 'type mismatch: expected int, got float'
 reject 'import text; func main() { text.parse_int(); }' 'wrong argument count'
 reject 'import arena; func main() { val owner = arena.arena_new(); arena.arena_destroy(owner); arena.arena_destroy(owner); }' 'use of moved arena owner'
+reject 'func main() { "A".byte; }' "unknown field 'byte'"
+reject 'func main() { "A".slice; }' "unknown field 'slice'"
+reject 'func main() { "A".byte(); }' 'wrong argument count'
+reject 'func main() { "A".slice(0); }' 'wrong argument count'
+reject 'func main() { "A".byte("x"); }' 'type mismatch: expected int, got string'
+reject 'func main() { "A".slice(0, "x"); }' 'type mismatch: expected int, got string'
+reject 'func main() { 1.byte(0); }' 'type mismatch: expected string, got int'
+reject 'func main() { true.slice(0, 1); }' 'type mismatch: expected string, got bool'
+reject 'func main() { val array = "A"; array.slice(0); }' 'wrong argument count'
+reject 'func main() { val array = 1; array.slice(0, 2); }' 'type mismatch: expected string, got int'
 if [ "${HELIO_BOOTSTRAP_SEED:-0}" != 1 ]; then
     cat > "$work/helper.hlo" <<'HLO'
 import math;
@@ -82,5 +136,16 @@ HLO
     reject 'import "./helper.hlo"; func main() { text.parse_int("1"); }' "unknown module 'text'"
     reject 'import "./helper.hlo"; func main() { math.to_int(1.0); }' "unknown module 'math'"
     reject 'import "./helper.hlo"; func main() { val pi = math.PI; }' "unknown module 'math'"
+    cat > "$work/byte_tools.hlo" <<'HLO'
+pub func byte(value: int) -> int { value + 5; }
+HLO
+    cat > "$work/byte_module.hlo" <<'HLO'
+import io;
+import "./byte_tools.hlo";
+func main() { io.println(byte_tools.byte(1)); }
+HLO
+    "$compiler" run "$work/byte_module.hlo" > "$work/out"
+    printf '6\n' > "$work/expected"
+    cmp "$work/expected" "$work/out"
 fi
 printf 'PASS: qualified libraries, removed global aliases, conversions, parsing receivers\n'

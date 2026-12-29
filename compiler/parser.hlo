@@ -520,6 +520,19 @@ func parse_expression(source: string, minimum: int) -> ParseNode {
                 left = result;
                 continue;
             }
+            if (member_name == "byte" || member_name == "slice") &&
+                !(left.kind == "name" && receiver_name == "array" && member_name == "slice") &&
+                !(left.kind == "name" && compiler_parse_local_module(left.start, left.width)) &&
+                parse_at("(") {
+                parse_expect(source, "(");
+                val args = parse_arguments(source, ")");
+                val result = parse_node("call", member);
+                compiler_node_receiver(result.id);
+                compiler_node_children(result.id, left.id, 0, 0);
+                if args != 0 { compiler_node_link(left.id, args); }
+                left = result;
+                continue;
+            }
             if (member_name == "parse_int" || member_name == "parse_float") &&
                 (receiver_name != "text" || !parse_at("(")) {
                 if parse_accept(source, "(") {
