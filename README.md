@@ -76,7 +76,7 @@ is captured at build time; rebuild if you move the checkout.
 - Value structs, fixed-size arrays, checked indexing, integer arithmetic, and
   compile-time specialization of length-independent array parameters.
 - Expression-oriented conditionals, range and condition loops, and recursion.
-- Nested tuple assignment and multiple returns for `int`, `float`, and `bool`.
+- Nested tuple assignment and multiple returns for `int`, `float`, and `bool`, with `string` leaves in tuple literals and destructuring.
 - Strings, interpolation, and recoverable errors using `option`, `result`,
   `match`, and postfix `?`.
 - Automatic storage for local, per-iteration and returned text.
@@ -183,10 +183,10 @@ See the [memory roadmap](ROADMAP.md#memory-management) and
 
 ## Contributing and authorship
 
-Helio is an experiment in human-directed, AI-assisted language development.
-The human maintainer defines the design, constraints, and release decisions;
-AI coding agents (including Codex and Gemini) contributed primarily to the
-implementation, tests, documentation, and specification iterations.
+Helio began through discussions with Gemini. The human maintainer reviews the
+work and has final say on design and release decisions. Codex has served as
+lead architect and developer, with Gemini as an occasional brainstorming
+helper. DeepSeek also contributes as a developer, with Codex reviewing its work.
 
 Feedback on the language design, compiler architecture, memory model, and
 diagnostics is welcome. See the [contribution guide](CONTRIBUTING.md).
