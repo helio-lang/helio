@@ -3277,9 +3277,15 @@ status_is 1 env TMPDIR="$suite/private-tmp" CC="$suite/missing-cc" \
 pass temp-cleanup
 
 version=$(sed -n 's/^#define HELIO_VERSION "\([^"]*\)"$/\1/p' "$root/stage0/version.h")
+codename=$(sed -n 's/^#define HELIO_CODENAME "\([^"]*\)"$/\1/p' "$root/stage0/version.h")
 printf '%s\n' "$version" | grep -Eq '^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-dev)?$' ||
     fail "expected a major.minor.patch version with optional -dev in stage0/version.h"
-printf 'helio %s\n' "$version" > "$suite/expected"
+case "$version" in
+    0.*) [ "$codename" = Luna ] || fail "0.x releases must use the Luna codename" ;;
+    1.*) [ "$codename" = Terra ] || fail "1.x releases must use the Terra codename" ;;
+    *) [ -n "$codename" ] || fail "missing release codename" ;;
+esac
+printf 'Helio %s (%s)\n' "$version" "$codename" > "$suite/expected"
 status_is 0 env CC="$suite/missing-cc" "$compiler" --version
 cmp -s "$suite/expected" "$suite/stdout" && [ ! -s "$suite/stderr" ] ||
     fail "compiler version output differs from the release version"

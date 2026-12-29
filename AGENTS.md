@@ -40,7 +40,7 @@ Expected repository layout:
 - `tests/` — Autonomous test suite (unit, E2E execution, negative compile-error tests, bootstrap parity).
 
 ## CLI Contract
-- `helio --version` — Print the language and compiler release version from `stage0/version.h`.
+- `helio --version` — Print the language and compiler version and codename from `stage0/version.h`. Keep Luna for every release from `0.3.0-dev` through the rest of `0.x.x`; change to Terra at `1.0.0`. Minor, patch, and development version increments within a phase do not change the codename.
 - `helio build <file.hlo> -o <out>` — Compile `.hlo` to a native binary.
 - `helio run <file.hlo>` — Compile to a temp binary, run it, and clean up.
 - `helio emit-c <file.hlo>` — Print generated C99 to stdout.

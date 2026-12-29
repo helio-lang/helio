@@ -5,7 +5,7 @@ releases. The version reported by the compiler comes from
 [stage0/version.h](stage0/version.h); the Git tag identifies the exact release
 snapshot.
 
-## Unreleased (after v0.2.0)
+## 0.3.0-dev (unreleased; after v0.2.0)
 
 - Breaking: public library calls now require imports and module prefixes. Added
   `arena`, `array`, `buffer`, and `text`; removed global I/O, process, storage,
@@ -57,4 +57,8 @@ snapshot.
 Development versions use the `-dev` suffix and releases use
 `MAJOR.MINOR.PATCH`. During the pre-1.0 series, bump the minor version for
 language or CLI changes and the patch version for compatible fixes. The
+[stage0 version header](stage0/version.h) keeps the version and codename as
+separate values. Luna begins with `0.3.0-dev` and continues through all later
+`0.x.x` development and stable releases. Terra begins at `1.0.0`. Minor,
+patch, and development releases within a phase keep its codename. The
 [VS Code extension](editors/vscode-helio/README.md) has its own version.

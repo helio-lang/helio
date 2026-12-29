@@ -302,7 +302,7 @@ int64_t h_compiler_bootstrap(void) {
 }
 
 HString h_compiler_version(void) {
-    return string("helio " HELIO_VERSION);
+    return string("Helio " HELIO_VERSION " (" HELIO_CODENAME ")");
 }
 
 #ifndef HELIO_HOSTED
