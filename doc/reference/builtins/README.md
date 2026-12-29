@@ -1,51 +1,50 @@
 # Builtins
 
-Builtins are callable without an import unless marked `math`. Ordinary builtins take only
+These public operations require their library import and qualified name. Ordinary builtins take only
 positional arguments. The [math library](../concepts/math-library.md) also supports named calls for functions defined in Helio.
 
-For console and file operations, prefer `import io;` with qualified calls such
-as `io.println` and `io.read_file`. Their globals remain temporary compatibility
-aliases without warnings. See the [I/O library](../concepts/io-library.md).
+For console and file operations, use `import io;` with qualified calls such
+as `io.println` and `io.read_file`. Global aliases have been removed. See the [I/O library](../concepts/io-library.md).
 
-For command-line arguments and exit status, prefer `import process;` with
-`process.arg_count`, `process.arg_at`, and `process.exit_code`. Their globals
-also remain temporary compatibility aliases without warnings. See the
+For command-line arguments and exit status, use `import process;` with
+`process.arg_count`, `process.arg_at`, and `process.exit_code`. Global aliases have been removed. See the
 [process library](../concepts/process-library.md).
 
 ## Output and process
 
-[print](print.md), [println](println.md), [eprint](eprint.md), [eprintln](eprintln.md),
-[int](int.md), [float](float.md),
-[arg_count](arg-count.md), [arg_at](arg-at.md), [exit_code](exit-code.md).
+[io.print](print.md), [io.println](println.md), [io.eprint](eprint.md), [io.eprintln](eprintln.md),
+[process.arg_count](arg-count.md), [process.arg_at](arg-at.md), [process.exit_code](exit-code.md).
 
 ## Input and files
 
-[read_line](read-line.md), [read_file](read-file.md), [write_file](write-file.md),
-[file_open_read](file-open-read.md), [file_open_write](file-open-write.md),
-[file_open_append](file-open-append.md), [file_read_line](file-read-line.md),
-[file_write](file-write.md), [file_close](file-close.md).
+[io.read_line](read-line.md), [io.read_file](read-file.md), [io.write_file](write-file.md),
+[io.file_open_read](file-open-read.md), [io.file_open_write](file-open-write.md),
+[io.file_open_append](file-open-append.md), [io.file_read_line](file-read-line.md),
+[io.file_write](file-write.md), [io.file_close](file-close.md).
 
 ## Text
 
-[text_byte](text-byte.md), [text_slice](text-slice.md), [parse_int](parse-int.md),
-[parse_float](parse-float.md).
+[text.text_byte](text-byte.md), [text.text_slice](text-slice.md), [text.parse_int](parse-int.md),
+[text.parse_float](parse-float.md).
 
 ## Arena storage
 
-[arena_new](arena-new.md), [arena_destroy](arena-destroy.md),
-[array_push](array-push.md), [array_pop](array-pop.md), [array_capacity](array-capacity.md),
-[alloc](alloc.md), [slice](slice.md), [relocate](relocate.md), [buffer_new](buffer-new.md),
-[buffer_with_capacity](buffer-with-capacity.md), [buffer_len](buffer-len.md),
-[buffer_capacity](buffer-capacity.md), [buffer_clear](buffer-clear.md),
-[buffer_pop](buffer-pop.md), [buffer_push](buffer-push.md), [buffer_append](buffer-append.md),
-[buffer_string](buffer-string.md).
+[arena.arena_new](arena-new.md), [arena.arena_destroy](arena-destroy.md),
+[array.array_push](array-push.md), [array.array_pop](array-pop.md), [array.array_capacity](array-capacity.md),
+[array.alloc](alloc.md), [array.slice](slice.md), [arena.relocate](relocate.md), [buffer.buffer_new](buffer-new.md),
+[buffer.buffer_with_capacity](buffer-with-capacity.md), [buffer.buffer_len](buffer-len.md),
+[buffer.buffer_capacity](buffer-capacity.md), [buffer.buffer_clear](buffer-clear.md),
+[buffer.buffer_pop](buffer-pop.md), [buffer.buffer_push](buffer-push.md), [buffer.buffer_append](buffer-append.md),
+[buffer.buffer_string](buffer-string.md).
 
 ## `import math;`
 
-[sqrt](sqrt.md), [floor](floor.md), [ceil](ceil.md), [round](round.md),
-[sin](sin.md), [cos](cos.md), [pow](pow.md), [fabs](fabs.md), [abs_int](abs-int.md),
-[min_int](min-int.md), [max_int](max-int.md), [clamp_int](clamp-int.md), [gcd](gcd.md),
-[lcm](lcm.md), [isqrt](isqrt.md), and [clamp_float](clamp-float.md).
+[math.to_int](int.md), [math.to_float](float.md),
+
+[math.sqrt](sqrt.md), [math.floor](floor.md), [math.ceil](ceil.md), [math.round](round.md),
+[math.sin](sin.md), [math.cos](cos.md), [math.pow](pow.md), [math.fabs](fabs.md), [math.abs_int](abs-int.md),
+[math.min_int](min-int.md), [math.max_int](max-int.md), [math.clamp_int](clamp-int.md), [math.gcd](gcd.md),
+[math.lcm](lcm.md), [math.isqrt](isqrt.md), and [math.clamp_float](clamp-float.md).
 
 The compiler's internal bridge functions are intentionally not public language
 features; their implementation documentation remains in the source tree.

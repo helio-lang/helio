@@ -18,7 +18,7 @@ but is not implemented; **Partial** means a more restricted facility exists.
 | Value structs and fixed arrays | Yes | Yes | Yes | Yes | Yes | Yes |
 | Bounds-checked array indexing | Yes | No | Yes | Yes | Yes (safe modes) | Yes (default) |
 | Length-independent fixed-array parameters | Yes (specialization) | No (pointer decay) | No (slices instead) | Yes (const generics) | Yes (comptime) | Yes (parametric types) |
-| Explicit numeric conversions | Yes (`int`, `float`) | Yes | Yes | Yes | Yes | Yes |
+| Explicit numeric conversions | Yes (`math.to_int`, `math.to_float`) | Yes | Yes | Yes | Yes | Yes |
 | Integer bitwise operations and shifts | Yes (checked shifts) | Yes | Yes | Yes | Yes | Yes |
 | String interpolation / formatting | Yes | Formatting functions | Formatting functions | Formatting macros | Formatting library | Formatting library |
 | Tagged optional and result types | Yes | Manual | Error-return convention | Yes | Yes (optionals and error unions) | Yes (optionals and tagged unions) |
@@ -37,9 +37,10 @@ but is not implemented; **Partial** means a more restricted facility exists.
 | Tuple destructuring and multiple returns | Partial ([nested primitive assignments and multiple returns](reference/concepts/tuple-assignment.md); text and resource leaves pending) | Manual structs | Yes (multiple returns) | Yes | Yes (tuples) | Yes |
 | Extension functions | Partial ([string parsing receiver forms and proposed conversions](features.md#extensions)) | No | Yes (methods) | Yes (methods and extensions) | No | No |
 | Standard maps and sets | Planned | No | Maps; sets via maps | Yes | Yes (maps) | Yes (maps) |
-| Source modules and public exports | Yes (local files and qualified bundled `math`/`path`/`io`/`process` imports; `io`/`process` declare checked native bindings; legacy unqualified aliases) | Headers and translation units | Yes | Yes | Yes | Yes |
-| Standard streams and file I/O | Yes (`import io;` and qualified calls; temporary global aliases) | Yes | Yes | Yes | Yes | Yes |
-| Command-line arguments and exit status | Yes (`import process;` and qualified calls; temporary global aliases) | Yes | Yes | Yes | Yes | Yes |
+| Source modules and public exports | Yes (local files and qualified bundled imports; six libraries declare checked native bindings; no global aliases) | Headers and translation units | Yes | Yes | Yes | Yes |
+| Qualified storage and text libraries | Yes (`arena`, `array`, `buffer`, `text`; intrinsic ownership and lifetime checks) | No (global library names) | Yes (packages) | Yes (modules) | Yes (packages) | Yes (packages) |
+| Standard streams and file I/O | Yes (`import io;` and qualified calls; no global aliases) | Yes | Yes | Yes | Yes | Yes |
+| Command-line arguments and exit status | Yes (`import process;` and qualified calls; no global aliases) | Yes | Yes | Yes | Yes | Yes |
 | Filesystem, time, networking, and serialization APIs | Partial ([lexical path module](reference/concepts/path-library.md) and basic file I/O; directory, metadata, time, network, and serialization APIs planned) | Partial (standard library) | Yes | Partial (standard library) | Partial | Partial |
 | Public C ABI interoperability | Planned | Native | Yes (cgo) | Yes (FFI) | Yes | Yes |
 | Built-in concurrency / standard thread APIs | No | No (C99) | Yes | Yes | Yes (threads) | Yes (threads) |

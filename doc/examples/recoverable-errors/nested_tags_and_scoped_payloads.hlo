@@ -6,6 +6,8 @@
 // sensor unavailable
 // 42
 
+import array;
+
 import io;
 
 func show(reading: result[option[int], string]) {
@@ -34,7 +36,7 @@ func main() {
     show(tag result[option[int], string].err("sensor unavailable"));
 
     arena scratch {
-        val buffer = alloc(scratch, 1, 42);
+        val buffer = array.alloc(scratch, 1, 42);
         val wrapped = tag option[owned[int]].some(buffer);
         io.println(consume(wrapped));
     }

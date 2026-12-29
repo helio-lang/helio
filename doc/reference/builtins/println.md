@@ -1,7 +1,6 @@
 # `io.println`
 
-Use `import io;` and the qualified call. The global `println` remains a
-temporary compatibility alias without warnings; prefer `io.println` in new code.
+Use `import io;` and the qualified call. Unqualified calls are rejected.
 See the [I/O library](../concepts/io-library.md).
 
 `io.println(value: int | float | bool | string) -> void`

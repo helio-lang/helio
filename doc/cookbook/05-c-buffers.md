@@ -4,9 +4,9 @@ A log writer can reuse one buffer for many lines. First learn how to add bytes, 
 
 ## Build text incrementally
 
-Use `buffer_new()` for an empty byte buffer or `buffer_with_capacity(n)`
+Use `buffer.buffer_new()` for an empty byte buffer or `buffer.buffer_with_capacity(n)`
 when you can estimate the size in bytes. To choose the arena yourself,
-use `buffer_new(memory)` or `buffer_with_capacity(memory, n)`.
+use `buffer.buffer_new(memory)` or `buffer.buffer_with_capacity(memory, n)`.
 The following operations borrow the handle and leave it usable.
 `buffer_push` and `buffer_append` add bytes. `buffer_clear` and `buffer_pop`
 remove them. `buffer_len`, `buffer_capacity` and `buffer_string` read the buffer.
@@ -30,26 +30,27 @@ It is valid after later buffer mutations and after the arena ends. See the
 When building a message incrementally, repeatedly concatenating strings can
 retain earlier versions until the owning arena ends. A mutable byte buffer
 can instead be reused, growing its arena-backed storage when it needs more
-space. `buffer_push(buffer, byte)` takes a numeric byte, `buffer_append`
+space. `buffer.buffer_push(buffer, byte)` takes a numeric byte, `buffer_append`
 appends a whole string, `buffer_len` gives used bytes, and `buffer_capacity`
 gives allocated capacity.
 
 ```helio
+import buffer;
 import io;
 
 func main() {
     arena memory {
-        val buffer = buffer_with_capacity(memory, 2);
-        buffer_push(buffer, 72);
-        buffer_append(buffer, "elio");
-        io.println(buffer_len(buffer));
-        io.println(buffer_capacity(buffer) >= buffer_len(buffer));
-        val saved = buffer_string(buffer);
-        io.println(buffer_pop(buffer));
-        io.println(buffer_string(buffer));
-        buffer_clear(buffer);
-        buffer_append(buffer, "reused");
-        io.println(buffer_string(buffer));
+        val buffer = buffer.buffer_with_capacity(memory, 2);
+        buffer.buffer_push(buffer, 72);
+        buffer.buffer_append(buffer, "elio");
+        io.println(buffer.buffer_len(buffer));
+        io.println(buffer.buffer_capacity(buffer) >= buffer.buffer_len(buffer));
+        val saved = buffer.buffer_string(buffer);
+        io.println(buffer.buffer_pop(buffer));
+        io.println(buffer.buffer_string(buffer));
+        buffer.buffer_clear(buffer);
+        buffer.buffer_append(buffer, "reused");
+        io.println(buffer.buffer_string(buffer));
         io.println(saved);
     }
 }

@@ -3,10 +3,12 @@
 // Expected output (exit 0):
 // 14
 
+import array;
+
 import io;
 
 func fill(destination: arena) -> owned[int] in destination {
-    alloc(destination, 3, 14);
+    array.alloc(destination, 3, 14);
 }
 
 func main() {

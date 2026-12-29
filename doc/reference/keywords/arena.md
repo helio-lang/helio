@@ -13,11 +13,12 @@ backing allocations are reclaimed when its block exits normally or through
 would outlive its arena.
 
 ```helio
+import array;
 import io;
 
 func main() {
     arena scratch {
-        val values = alloc(scratch, 1, 7);
+        val values = array.alloc(scratch, 1, 7);
         io.println(values[0]);
     }
 }
@@ -32,6 +33,6 @@ In a function signature, `memory: arena` declares a capability supplied by
 the caller. The called function does not destroy that arena. See the
 [associated-return example](../../examples/memory/arena-associated-returns.hlo).
 
-An inner lexical owner may be consumed with `relocate(inner, outer);` to
+An inner lexical owner may be consumed with `arena.relocate(inner, outer);` to
 promote its allocations into its immediately enclosing arena. See
 [arenas and lifetimes](../concepts/arenas-and-lifetimes.md#relocating-an-arena-owner).

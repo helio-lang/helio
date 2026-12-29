@@ -8,6 +8,7 @@ The following function can sum any number of integers in a view. The
 caller passes a view over part of an allocated buffer, not a fixed array.
 
 ```helio
+import array;
 import io;
 
 func sum(values: view[int]) -> int {
@@ -20,11 +21,11 @@ func sum(values: view[int]) -> int {
 
 func main() {
     arena scratch {
-        var numbers: owned[int] = alloc(scratch, 4, 0);
+        var numbers: owned[int] = array.alloc(scratch, 4, 0);
         numbers[0] = 10;
         numbers[1] = 20;
         numbers[2] = 30;
-        val first_two: view[int] = slice(numbers, 0, 2);
+        val first_two: view[int] = array.slice(numbers, 0, 2);
         io.println(sum(first_two));
         io.println(numbers.len);
     }
@@ -50,15 +51,16 @@ slice's own first index is `0`. If the original owner updates an element,
 the view sees that change because they share the same backing allocation.
 
 ```helio
+import array;
 import io;
 
 func main() {
     arena memory {
-        var numbers = alloc(memory, 4, 0);
+        var numbers = array.alloc(memory, 4, 0);
         numbers[1] = 10;
         numbers[2] = 20;
-        val middle = slice(numbers, 1, 3);
-        val second = slice(middle, 1, 2);
+        val middle = array.slice(numbers, 1, 3);
+        val second = array.slice(middle, 1, 2);
         io.println(middle.len);
         io.println(middle[0]);
         numbers[2] = 99;
@@ -91,6 +93,7 @@ free the allocation, or move its arena. A view made beforehand can remain
 valid for the arena's lifetime.
 
 ```helio
+import array;
 import io;
 
 func take(values: owned[int]) -> int {
@@ -99,8 +102,8 @@ func take(values: owned[int]) -> int {
 
 func main() {
     arena memory {
-        var original = alloc(memory, 2, 10);
-        val window = slice(original, 0, 1);
+        var original = array.alloc(memory, 2, 10);
+        val window = array.slice(original, 0, 1);
         val renamed = original;
         io.println(renamed[0]);
         io.println(take(renamed));
@@ -131,6 +134,7 @@ contains. Wrapping an owned handle in a tag moves it, and extracting the owned
 payload consumes the move-only tagged value.
 
 ```helio
+import array;
 import io;
 
 func first(optional: option[owned[int]]) -> int {
@@ -142,7 +146,7 @@ func first(optional: option[owned[int]]) -> int {
 
 func main() {
     arena memory {
-        val data = alloc(memory, 1, 42);
+        val data = array.alloc(memory, 1, 42);
         val wrapped = tag option[owned[int]].some(data);
         io.println(first(wrapped));
         io.println(first(tag option[owned[int]].none()));
@@ -168,26 +172,28 @@ A helper can build a new collection for the code that calls it. Write
 for a byte buffer. The caller supplies storage automatically.
 
 ```helio
+import array;
+import buffer;
 import io;
 
 func readings() -> owned[int] {
-    var values = alloc(0, 0);
-    array_push(values, 12);
+    var values = array.alloc(0, 0);
+    array.array_push(values, 12);
     values;
 }
 
 func label() -> owned[buffer] {
-    val text = buffer_new();
-    buffer_append(text, "total");
+    val text = buffer.buffer_new();
+    buffer.buffer_append(text, "total");
     text;
 }
 
 func main() {
     var values = readings();
-    array_push(values, 8);
+    array.array_push(values, 8);
     val heading = label();
-    buffer_append(heading, ": ");
-    io.print(buffer_string(heading));
+    buffer.buffer_append(heading, ": ");
+    io.print(buffer.buffer_string(heading));
     io.println(values[0] + values[1]);
 }
 ```
@@ -217,10 +223,11 @@ an existing arena as a capability (permission to allocate there) and specify
 which arena backs the returned handle with `in`.
 
 ```helio
+import array;
 import io;
 
 func prepare(destination: arena, count: int) -> owned[int] in destination {
-    alloc(destination, count, 14);
+    array.alloc(destination, count, 14);
 }
 
 func main() {
@@ -247,11 +254,12 @@ The same capability can be forwarded through helper calls. If a function
 uses an explicit return contract, that contract identifies one arena:
 
 ```helio
+import array;
 import io;
 
 func build_result(scratch: arena, destination: arena) -> owned[int] in destination {
-    val temporary = alloc(scratch, 2, 7);
-    alloc(destination, temporary.len, temporary[0] * 3);
+    val temporary = array.alloc(scratch, 2, 7);
+    array.alloc(destination, temporary.len, temporary[0] * 3);
 }
 
 func main() {
@@ -290,11 +298,12 @@ rejects this escape unless you first [relocate the inner arena](05-d-advanced-ar
 It is safe to copy an ordinary integer out of the arena before it ends.
 
 ```helio
+import array;
 import io;
 
 func read_sample() -> int {
     arena scratch {
-        val samples = alloc(scratch, 1, 7);
+        val samples = array.alloc(scratch, 1, 7);
         return samples[0];
     }
 }
@@ -303,7 +312,7 @@ func main() {
     io.println(read_sample());
     for i in 0..3 {
         arena iteration {
-            val values = alloc(iteration, 1, i);
+            val values = array.alloc(iteration, 1, i);
             if i == 1 { continue; }
             io.println(values[0]);
         }

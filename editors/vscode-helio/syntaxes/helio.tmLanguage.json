@@ -41,6 +41,14 @@
       }
     },
     {
+      "match": "\\b(arena|array|buffer|text|math)(\\.)([A-Za-z_][A-Za-z_0-9]*)\\b",
+      "captures": {
+        "1": { "name": "entity.name.namespace.helio" },
+        "2": { "name": "punctuation.accessor.helio" },
+        "3": { "name": "support.function.helio" }
+      }
+    },
+    {
       "name": "storage.type.helio",
       "match": "\\b(?:val|var|func|struct|pub|native)\\b"
     },
@@ -49,7 +57,7 @@
       "match": "\\b(?:if|else|for|in|break|continue|return|arena|match)\\b"
     },
     {
-      "match": "\\b(import)[ \\t]+(math|path|io|process)\\b(?=[ \\t]*;)",
+      "match": "\\b(import)[ \\t]+(math|path|io|process|arena|array|buffer|text)\\b(?=[ \\t]*;)",
       "captures": {
         "1": { "name": "keyword.control.import.helio" },
         "2": { "name": "entity.name.namespace.helio" }

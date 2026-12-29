@@ -5,14 +5,17 @@
 // 2
 // 1
 
+import arena;
+import array;
+
 import io;
 
 struct Dataset[T] { pool: arena_owner; data: T in pool; }
 
 func prepare() -> Dataset[owned[int]] {
-    val owner = arena_new();
+    val owner = arena.arena_new();
     arena memory in owner {
-        val items = alloc(memory, 1, 42);
+        val items = array.alloc(memory, 1, 42);
         return Dataset[owned[int]] { pool: owner, data: items };
     }
 }
@@ -25,8 +28,8 @@ func main() {
     val received = identity(original);
     io.println(received.data[0]);
     arena scratch {
-        val items = alloc(scratch, 2, 7);
-        val first = slice(items, 0, 1);
+        val items = array.alloc(scratch, 2, 7);
+        val first = array.slice(items, 0, 1);
         io.println(length(items));
         io.println(length[view[int]](first));
     }

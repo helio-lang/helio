@@ -4,11 +4,13 @@
 // 21
 // 21
 
+import array;
+
 import io;
 
 func populate(left: arena, right: arena) -> owned[int] in right {
-    val scratch = alloc(left, 2, 3);
-    alloc(right, 2, 21);
+    val scratch = array.alloc(left, 2, 3);
+    array.alloc(right, 2, 21);
 }
 
 func main() {

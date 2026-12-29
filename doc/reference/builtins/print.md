@@ -1,7 +1,6 @@
 # `io.print`
 
-Use `import io;` and the qualified call. The global `print` remains a
-temporary compatibility alias without warnings; prefer `io.print` in new code.
+Use `import io;` and the qualified call. Unqualified calls are rejected.
 See the [I/O library](../concepts/io-library.md).
 
 `io.print(value: int | float | bool | string) -> void`

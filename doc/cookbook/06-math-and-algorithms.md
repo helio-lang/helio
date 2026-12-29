@@ -73,6 +73,7 @@ Use floats for the division when you need a fractional answer. This example
 uses small values so the integer sum fits in the signed range.
 
 ```helio
+import math;
 import io;
 
 func main() {
@@ -80,7 +81,7 @@ func main() {
     var total = 0;
     for i in 0..values.len { total += values[i]; }
     io.println(total);
-    io.println(float(total) / float(values.len));
+    io.println(math.to_float(total) / math.to_float(values.len));
 }
 ```
 
@@ -94,15 +95,15 @@ zero. Large integer sums can overflow and trap. Floating-point values have
 limited precision, so a mean may be rounded. As practice, change the last
 value to 9 and predict the mean.
 
-Place `import math;` before the first declaration to use the math library. Call its functions with `math.`, as with the path library. It exposes Helio helpers such as `abs_int`, `gcd`, `lcm`, `isqrt`, and `clamp_int`, plus float helpers and the C99 functions `sqrt`, `floor`, `ceil`, `round`, `sin`, `cos`, and `pow`. `math.PI` and `math.E` are floats. Older unqualified spellings still work, but new programs should use the prefix to avoid confusing library functions with local ones.
+Place `import math;` before the first declaration to use the math library. Call its functions with `math.`, as with the path library. It exposes Helio helpers such as `abs_int`, `gcd`, `lcm`, `isqrt`, and `clamp_int`, plus float helpers and the C99 functions `sqrt`, `floor`, `ceil`, `round`, `sin`, `cos`, and `pow`. `math.PI` and `math.E` are floats. Use the module prefix for every library function and constant. Global conversion calls have also been removed: write `math.to_int` and `math.to_float`.
 
-Helio has no implicit numeric conversion: C math functions require floats, so write `sqrt(81.0)`, not `sqrt(81)`. Integer helpers trap on overflow; `isqrt` traps on a negative value. C math edge behavior follows the platform library.
+Helio has no implicit numeric conversion: C math functions require floats, so write `math.sqrt(81.0)`, not `math.sqrt(81)`. Integer helpers trap on overflow; `isqrt` traps on a negative value. C math edge behavior follows the platform library.
 
 ## Choose integer helpers for exact whole numbers
 
 Named arguments make the bounds of a clamp clear. In
 [`named_arguments_in_math.hlo`](../examples/math/named_arguments_in_math.hlo),
-`clamp_int(x, low: 0, high: 20)` limits the value to that interval.
+`math.clamp_int(x, low: 0, high: 20)` limits the value to that interval.
 Run the example and predict the result when `x` is negative. The
 [numeric conversion and bitwise example](../examples/basics/numeric_conversions_and_bitwise.hlo)
 also shows how truncation and bit shifts differ from ordinary division.
@@ -113,11 +114,11 @@ whole quantities rather than fractional measurements.
 
 | Helper | Purpose |
 | --- | --- |
-| `abs_int(n)` | Magnitude of an integer |
-| `min_int(a, b)`, `max_int(a, b)` | Smaller or larger of two integers |
-| `clamp_int(value, low, high)` | Restrict a value to a range |
-| `gcd(a, b)`, `lcm(a, b)` | Greatest common divisor and least common multiple |
-| `isqrt(n)` | Floor of the square root of a nonnegative integer |
+| `math.abs_int(n)` | Magnitude of an integer |
+| `math.min_int(a, b)`, `math.max_int(a, b)` | Smaller or larger of two integers |
+| `math.clamp_int(value, low, high)` | Restrict a value to a range |
+| `math.gcd(a, b)`, `math.lcm(a, b)` | Greatest common divisor and least common multiple |
+| `math.isqrt(n)` | Floor of the square root of a nonnegative integer |
 
 ```helio
 import io;
@@ -145,7 +146,7 @@ func main() {
 7
 ```
 
-`isqrt(50)` is `7` because 7 squared is 49 while 8 squared is 64. `gcd`
+`math.isqrt(50)` is `7` because 7 squared is 49 while 8 squared is 64. `gcd`
 finds the largest positive divisor shared by the two nonzero inputs shown,
 while `lcm` finds their smallest positive common multiple. Integer operations
 can overflow even if their inputs are legal integers, and `clamp_int` expects
@@ -161,10 +162,10 @@ printed result looks like a whole number.
 
 | Function or constant | Purpose |
 | --- | --- |
-| `fabs(x)`, `clamp_float(x, low, high)` | Magnitude and bounded float value |
-| `floor(x)`, `ceil(x)`, `round(x)` | Round down, up, or to nearest (ties away from zero) |
-| `sqrt(x)`, `pow(x, y)` | Square root and power |
-| `sin(x)`, `cos(x)` | Trigonometric functions with angles in radians |
+| `math.fabs(x)`, `math.clamp_float(x, low, high)` | Magnitude and bounded float value |
+| `math.floor(x)`, `math.ceil(x)`, `math.round(x)` | Round down, up, or to nearest (ties away from zero) |
+| `math.sqrt(x)`, `math.pow(x, y)` | Square root and power |
+| `math.sin(x)`, `math.cos(x)` | Trigonometric functions with angles in radians |
 | `PI`, `E` | Mathematical constants of type `float` |
 
 ```helio
@@ -207,7 +208,7 @@ Notice that rounding a negative number down is not the same as truncating
 toward zero. Floating-point arithmetic is approximate and can produce special
 values depending on the operation and platform. For a floating result,
 choose float operands (`2.0`, not `2`) or explicitly convert an integer with
-`float(value)`. Use `int(value)` to truncate a float toward zero; it traps if
+`math.to_float(value)`. Use `math.to_int(value)` to truncate a float toward zero; it traps if
 the result cannot fit in `int`. Numeric text parsing in
 [Chapter 04](04-b-io.md) is a different operation. Bitwise integer
 work uses `~`, `&`, `^`, `|`, `<<`, and `>>`; see the
@@ -287,7 +288,7 @@ func main() {
 ```
 
 - `pow` squares each length. `sqrt` turns the sum of squares into a length of five metres.
-- Of the 4.8 cartons needed, `floor` counts four full cartons used. `round` gives a rough estimate. Buy `ceil(cartons)` so you always have enough. Try coverage of 2.9 to see where the estimate falls short.
+- Of the 4.8 cartons needed, `floor` counts four full cartons used. `round` gives a rough estimate. Buy `math.ceil(cartons)` so you always have enough. Try coverage of 2.9 to see where the estimate falls short.
 - `fabs` measures the gap between the plan and a measured width of 3.25 metres. `clamp_float` keeps the displayed completion fraction at 1 even if someone records 13 square metres for a 12-square-metre job.
 
 ## Locate a point on a circle
@@ -352,7 +353,7 @@ func main() {
 19
 ```
 
-The range excludes its end, so adding one includes `isqrt(n)`. The remainder
+The range excludes its end, so adding one includes `math.isqrt(n)`. The remainder
 operator tells us whether the divisor divides exactly. `return false;` stops
 the helper immediately, while the final `true;` is returned only after the
 loop finds no factor. This combines iteration, conditionals, early returns,

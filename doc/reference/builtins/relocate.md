@@ -1,6 +1,6 @@
-# `relocate`
+# `arena.relocate`
 
-`relocate(source: arena, destination: arena)`
+`arena.relocate(source: arena, destination: arena)`
 
 Consumes an active inner lexical arena and transfers its allocations to its
 immediately enclosing arena. It returns `void`. Existing owned handles and
@@ -13,13 +13,15 @@ enclosing arena. A block borrowing an [arena owner](../types/arena-owner.md)
 can receive a relocation but cannot be its source.
 
 ```helio
+import arena;
+import array;
 import io;
 
 func main() {
     arena retained {
         arena scratch {
-            val values = alloc(scratch, 2, 7);
-            relocate(scratch, retained);
+            val values = array.alloc(scratch, 2, 7);
+            arena.relocate(scratch, retained);
             io.println(values[1]);
         }
     }

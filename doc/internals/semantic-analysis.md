@@ -21,7 +21,7 @@ See the [memory model](memory-model.md) for placement and fallback rules.
 - `break` and `continue` require loop context; function returns must agree with the declared result.
 - A moved `owned[T]` cannot be read again. Views are read-only aliases.
 - Scoped data cannot escape to a shallower target; a scoped function result must name an appropriate `in` arena parameter.
-- `relocate(inner, outer)` consumes an active inner arena capability, re-homes
+- `arena.relocate(inner, outer)` consumes an active inner arena capability, re-homes
   scoped provenance to its direct enclosing owner, and rejects subsequent
   source use before C emission.
 

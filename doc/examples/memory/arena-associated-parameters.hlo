@@ -3,6 +3,8 @@
 // Expected output (exit 0):
 // 9
 
+import array;
+
 import io;
 
 func second(values: view[int]) -> int {
@@ -11,7 +13,7 @@ func second(values: view[int]) -> int {
 
 func main() {
     arena memory {
-        val values = alloc(memory, 2, 9);
-        io.println(second(slice(values, 0, 2)));
+        val values = array.alloc(memory, 2, 9);
+        io.println(second(array.slice(values, 0, 2)));
     }
 }

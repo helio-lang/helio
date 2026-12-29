@@ -23,7 +23,7 @@ guided path, see the [cookbook](../cookbook/README.md).
 | [hello_world.hlo](basics/hello_world.hlo) | The parameterless `main` entry point and `println`. |
 | [primitive_values_and_scopes.hlo](basics/primitive_values_and_scopes.hlo) | `int`, `float`, `bool`, `string`, and `void`, explicit types and inference, `val`, `var`, assignment, boolean literals, and block shadowing. |
 | [tuple_assignment.hlo](basics/tuple_assignment.hlo) | Nested primitive tuple patterns, wildcards, left-to-right evaluation, and parallel swaps. |
-| [numeric_conversions_and_bitwise.hlo](basics/numeric_conversions_and_bitwise.hlo) | Explicit `int`/`float` conversions, bitwise operators, and checked shifts. |
+| [numeric_conversions_and_bitwise.hlo](basics/numeric_conversions_and_bitwise.hlo) | Explicit `math.to_int`/`math.to_float` conversions, bitwise operators, and checked shifts. |
 | [operators_and_short_circuiting.hlo](basics/operators_and_short_circuiting.hlo) | Arithmetic, precedence, parentheses, unary negation, remainder, comparisons, compound assignment, and short-circuit logic. |
 | [line_and_block_comments.hlo](basics/line_and_block_comments.hlo) | Line comments, multi-line block comments, inline block comments, and comment delimiters inside strings. |
 | [string_operations_and_interpolation.hlo](basics/string_operations_and_interpolation.hlo) | Concatenation, byte comparison, embedded NUL, escapes, and interpolation of all four primitive value types. |
@@ -70,6 +70,7 @@ guided path, see the [cookbook](../cookbook/README.md).
 | [local-text.hlo](memory/local-text.hlo) | Use a local string across calls, branches and borrowed slices. |
 | [iteration-text.hlo](memory/iteration-text.hlo) | Release temporary messages while retaining a label after a loop. |
 | [caller-text.hlo](memory/caller-text.hlo) | Return greetings to a caller across explicit blocks and loop iterations. |
+| [qualified-libraries.hlo](memory/qualified-libraries.hlo) | Import storage and text APIs and convert numbers with math while preserving checked ownership. |
 | [local-collections.hlo](memory/local-collections.hlo) | Grow an empty array and assemble a label without naming an arena. |
 | [iteration-collections.hlo](memory/iteration-collections.hlo) | Keep a slice for one row while releasing temporary buffers after each column. |
 | [fresh-collections.hlo](memory/fresh-collections.hlo) | Return a fresh array and read a slice after the helper exits. |

@@ -1,6 +1,6 @@
-# `array_capacity`
+# `array.array_capacity`
 
-`array_capacity(array) -> int`
+`array.array_capacity(array) -> int`
 
 Pass one positional `owned[T]` expression. The call reads the number of
 allocated element slots in constant time without moving the owner. Both
@@ -17,13 +17,14 @@ Only indices in `0..array.len` are accessible, even when capacity is larger.
 The first push grows an empty array. Popping removes `42` but retains the slot for reuse. This prints `42`, `0` and `1` on separate lines.
 
 ```helio
+import array;
 import io;
 
 func main() {
-    var values = alloc(0, 0);
-    array_push(values, 42);
-    io.println(array_pop(values));
+    var values = array.alloc(0, 0);
+    array.array_push(values, 42);
+    io.println(array.array_pop(values));
     io.println(values.len);
-    io.println(array_capacity(values));
+    io.println(array.array_capacity(values));
 }
 ```

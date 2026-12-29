@@ -144,15 +144,16 @@ explicit result. The fallback is a normal return: it is type-checked against
 the enclosing function and performs the same arena cleanup as `return`.
 
 ```helio
+import text;
 import io;
 
 func doubled(text: string) -> option[int] {
-    val number = parse_int(text)?;
+    val number = text.parse_int(text)?;
     tag option[int].some(number * 2);
 }
 
 func report(text: string) -> result[string, string] {
-    val number = parse_int(text)? else return tag result[string, string].err("not a number");
+    val number = text.parse_int(text)? else return tag result[string, string].err("not a number");
     tag result[string, string].ok("count: $number");
 }
 
@@ -194,10 +195,11 @@ with the success payload or return the original error. A caller at the boundary
 of your program can then decide how to present the failure.
 
 ```helio
+import text;
 import io;
 
 func read_count(text: string) -> result[int, string] {
-    val count = parse_int(text)? else return tag result[int, string].err("invalid count");
+    val count = text.parse_int(text)? else return tag result[int, string].err("invalid count");
     tag result[int, string].ok(count);
 }
 
@@ -246,3 +248,35 @@ division by zero, I/O failure, or allocation failure is a runtime trap. Use
 - Write a function returning `result[int, string]` for a parsed, nonnegative
   count. Distinguish invalid text from a negative number and handle both with
   exhaustive matching.
+
+## Parse text through its library
+
+The `text` library groups byte access, slicing, and numeric parsing. Import it
+when using its qualified functions. An option lets you handle input that is
+not a valid number without terminating the program.
+
+```helio
+import io;
+import text;
+
+func main() {
+    match text.parse_int("42") {
+        some(number) { io.println(number + 1); }
+        none { io.println("Please enter a whole number"); }
+    }
+}
+```
+
+```text
+43
+```
+
+The parser produces `some(42)`, so the program adds one and prints `43`.
+Try replacing `"42"` with `"hello"` and predict the other branch's output.
+`text.text_byte` and `text.text_slice` similarly return options for invalid
+indices. The receiver spelling `"42".parse_int()` also works and does not
+require the import. The old global call `parse_int("42")` is rejected.
+
+Parsing text is different from converting a number: use `math.to_int` for a
+float and `math.to_float` for an integer after `import math;`. Conversion does
+not parse strings. See the [text library reference](../reference/concepts/text-library.md).

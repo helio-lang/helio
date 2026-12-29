@@ -4,6 +4,9 @@
 // Day 1: 12
 // Day 2: 30
 
+import arena;
+import array;
+
 import io;
 
 struct Report {
@@ -12,14 +15,14 @@ struct Report {
 }
 
 func summarize() -> Report {
-    val report_owner = arena_new();
+    val report_owner = arena.arena_new();
     arena storage in report_owner {
         // The report needs these totals after summarize returns.
-        var daily_totals = alloc(storage, 2, 0);
+        var daily_totals = array.alloc(storage, 2, 0);
         for day in 0..daily_totals.len {
             arena scratch {
                 // Simulate three readings for this day only.
-                var readings = alloc(scratch, 3, 0);
+                var readings = array.alloc(scratch, 3, 0);
                 for hour in 0..readings.len {
                     readings[hour] = day * 6 + hour + 3;
                 }

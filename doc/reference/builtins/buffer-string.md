@@ -1,6 +1,6 @@
-# `buffer_string`
+# `buffer.buffer_string`
 
-`buffer_string(buffer: owned[buffer]) -> string`
+`buffer.buffer_string(buffer: owned[buffer]) -> string`
 
 Copies the current buffer bytes into an immutable runtime-owned string. The
 copy remains valid after later buffer mutations and after the buffer's arena
@@ -13,16 +13,17 @@ The returned bytes follow the [automatic text storage rules](../concepts/string-
 Take a snapshot before reusing the storage. This prints `old` followed by `new` because clearing the buffer leaves the saved string intact.
 
 ```helio
+import buffer;
 import io;
 
 func main() {
-    val b = buffer_new();
-    buffer_append(b, "old");
-    val saved = buffer_string(b);
-    buffer_clear(b);
-    buffer_append(b, "new");
+    val b = buffer.buffer_new();
+    buffer.buffer_append(b, "old");
+    val saved = buffer.buffer_string(b);
+    buffer.buffer_clear(b);
+    buffer.buffer_append(b, "new");
     io.println(saved);
-    io.println(buffer_string(b));
+    io.println(buffer.buffer_string(b));
 }
 ```
 

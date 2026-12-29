@@ -6,6 +6,9 @@
 // previous: 0
 // 9
 
+import array;
+import buffer;
+
 import io;
 
 func initial_value() -> int {
@@ -20,11 +23,11 @@ func take(buffer: owned[int]) -> int {
 func main() {
     val count = 3;
     arena scratch {
-        val original = alloc(scratch, count, initial_value());
+        val original = array.alloc(scratch, count, initial_value());
         var buffer = original;
         io.println("length: ${buffer.len}, last: ${buffer[count - 1]}");
         buffer[0] = 9;
-        var destination = alloc(scratch, 1, 0);
+        var destination = array.alloc(scratch, 1, 0);
         io.println("previous: ${destination[0]}");
         destination = buffer;
         io.println(take(destination));

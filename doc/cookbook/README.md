@@ -17,6 +17,9 @@ interactive examples link to complete runnable programs.
 
 Find a lesson by [keyword](#keyword-index) or [builtin](#builtin-index), including [parse_int](04-b-io.md#parse-whole-numbers) and [parse_float](04-b-io.md#parse-measurements).
 
+Use the [standard library guide](08-local-modules.md#choose-and-import-a-standard-library)
+to find which module to import for each task and how to qualify its calls.
+
 | Part | Chapter | What you will learn |
 | --- | --- | --- |
 | Start here | [00 · Getting started](00-getting-started.md) | Build, run, build executables, and understand `main`. |
@@ -172,61 +175,61 @@ Use Find in your browser or editor to look up a name. Each row links to the less
 
 | Name | Cookbook lesson | Reference |
 | --- | --- | --- |
-| `abs_int` | [Pack and schedule deliveries](06-math-and-algorithms.md#pack-a-shipment-and-schedule-deliveries) | [`abs_int`](../reference/builtins/abs-int.md) |
-| `alloc` | [Allocate an array](05-arenas-and-ownership.md#allocate-using-a-size-decided-at-runtime) | [`alloc`](../reference/builtins/alloc.md) |
-| `arena_destroy` | [Transfer and release arenas](05-d-advanced-arenas.md#transfer-an-arena-between-functions) | [`arena_destroy`](../reference/builtins/arena-destroy.md) |
-| `arena_new` | [Transfer and release arenas](05-d-advanced-arenas.md#transfer-an-arena-between-functions) | [`arena_new`](../reference/builtins/arena-new.md) |
+| `math.abs_int` | [Pack and schedule deliveries](06-math-and-algorithms.md#pack-a-shipment-and-schedule-deliveries) | [`math.abs_int`](../reference/builtins/abs-int.md) |
+| `array.alloc` | [Allocate an array](05-arenas-and-ownership.md#allocate-using-a-size-decided-at-runtime) | [`array.alloc`](../reference/builtins/alloc.md) |
+| `arena.arena_destroy` | [Transfer and release arenas](05-d-advanced-arenas.md#transfer-an-arena-between-functions) | [`arena.arena_destroy`](../reference/builtins/arena-destroy.md) |
+| `arena.arena_new` | [Transfer and release arenas](05-d-advanced-arenas.md#transfer-an-arena-between-functions) | [`arena.arena_new`](../reference/builtins/arena-new.md) |
 | `process.arg_at` | [Use arguments and status](04-b-io.md#pass-arguments-and-return-process-status) | [`process.arg_at`](../reference/builtins/arg-at.md) |
 | `process.arg_count` | [Use arguments and status](04-b-io.md#pass-arguments-and-return-process-status) | [`process.arg_count`](../reference/builtins/arg-count.md) |
-| `array_capacity` | [Grow a typed array](05-arenas-and-ownership.md#grow-a-typed-array) | [`array_capacity`](../reference/builtins/array-capacity.md) |
-| `array_pop` | [Grow a typed array](05-arenas-and-ownership.md#grow-a-typed-array) | [`array_pop`](../reference/builtins/array-pop.md) |
-| `array_push` | [Grow a typed array](05-arenas-and-ownership.md#grow-a-typed-array) | [`array_push`](../reference/builtins/array-push.md) |
-| `buffer_append` | [Build and save text](05-c-buffers.md#reuse-a-growable-buffer) | [`buffer_append`](../reference/builtins/buffer-append.md) |
-| `buffer_capacity` | [Build and save text](05-c-buffers.md#reuse-a-growable-buffer) | [`buffer_capacity`](../reference/builtins/buffer-capacity.md) |
-| `buffer_clear` | [Build and save text](05-c-buffers.md#reuse-a-growable-buffer) | [`buffer_clear`](../reference/builtins/buffer-clear.md) |
-| `buffer_len` | [Build and save text](05-c-buffers.md#reuse-a-growable-buffer) | [`buffer_len`](../reference/builtins/buffer-len.md) |
-| `buffer_new` | [Create a byte buffer](05-c-buffers.md#build-text-incrementally) | [`buffer_new`](../reference/builtins/buffer-new.md) |
-| `buffer_pop` | [Build and save text](05-c-buffers.md#reuse-a-growable-buffer) | [`buffer_pop`](../reference/builtins/buffer-pop.md) |
-| `buffer_push` | [Build and save text](05-c-buffers.md#reuse-a-growable-buffer) | [`buffer_push`](../reference/builtins/buffer-push.md) |
-| `buffer_string` | [Build and save text](05-c-buffers.md#reuse-a-growable-buffer) | [`buffer_string`](../reference/builtins/buffer-string.md) |
-| `buffer_with_capacity` | [Create a byte buffer](05-c-buffers.md#build-text-incrementally) | [`buffer_with_capacity`](../reference/builtins/buffer-with-capacity.md) |
-| `ceil` | [Estimate materials](06-math-and-algorithms.md#estimate-materials-for-a-floor) | [`ceil`](../reference/builtins/ceil.md) |
-| `clamp_float` | [Estimate materials](06-math-and-algorithms.md#estimate-materials-for-a-floor) | [`clamp_float`](../reference/builtins/clamp-float.md) |
-| `clamp_int` | [Pack and schedule deliveries](06-math-and-algorithms.md#pack-a-shipment-and-schedule-deliveries) | [`clamp_int`](../reference/builtins/clamp-int.md) |
-| `cos` | [Calculate coordinates](06-math-and-algorithms.md#locate-a-point-on-a-circle) | [`cos`](../reference/builtins/cos.md) |
-| `eprint` | [Write diagnostics](04-b-io.md#read-input-one-line-at-a-time) | [`eprint`](../reference/builtins/eprint.md) |
-| `eprintln` | [Write diagnostics](04-b-io.md#read-input-one-line-at-a-time) | [`eprintln`](../reference/builtins/eprintln.md) |
+| `array.array_capacity` | [Grow a typed array](05-arenas-and-ownership.md#grow-a-typed-array) | [`array.array_capacity`](../reference/builtins/array-capacity.md) |
+| `array.array_pop` | [Grow a typed array](05-arenas-and-ownership.md#grow-a-typed-array) | [`array.array_pop`](../reference/builtins/array-pop.md) |
+| `array.array_push` | [Grow a typed array](05-arenas-and-ownership.md#grow-a-typed-array) | [`array.array_push`](../reference/builtins/array-push.md) |
+| `buffer.buffer_append` | [Build and save text](05-c-buffers.md#reuse-a-growable-buffer) | [`buffer.buffer_append`](../reference/builtins/buffer-append.md) |
+| `buffer.buffer_capacity` | [Build and save text](05-c-buffers.md#reuse-a-growable-buffer) | [`buffer.buffer_capacity`](../reference/builtins/buffer-capacity.md) |
+| `buffer.buffer_clear` | [Build and save text](05-c-buffers.md#reuse-a-growable-buffer) | [`buffer.buffer_clear`](../reference/builtins/buffer-clear.md) |
+| `buffer.buffer_len` | [Build and save text](05-c-buffers.md#reuse-a-growable-buffer) | [`buffer.buffer_len`](../reference/builtins/buffer-len.md) |
+| `buffer.buffer_new` | [Create a byte buffer](05-c-buffers.md#build-text-incrementally) | [`buffer.buffer_new`](../reference/builtins/buffer-new.md) |
+| `buffer.buffer_pop` | [Build and save text](05-c-buffers.md#reuse-a-growable-buffer) | [`buffer.buffer_pop`](../reference/builtins/buffer-pop.md) |
+| `buffer.buffer_push` | [Build and save text](05-c-buffers.md#reuse-a-growable-buffer) | [`buffer.buffer_push`](../reference/builtins/buffer-push.md) |
+| `buffer.buffer_string` | [Build and save text](05-c-buffers.md#reuse-a-growable-buffer) | [`buffer.buffer_string`](../reference/builtins/buffer-string.md) |
+| `buffer.buffer_with_capacity` | [Create a byte buffer](05-c-buffers.md#build-text-incrementally) | [`buffer.buffer_with_capacity`](../reference/builtins/buffer-with-capacity.md) |
+| `math.ceil` | [Estimate materials](06-math-and-algorithms.md#estimate-materials-for-a-floor) | [`math.ceil`](../reference/builtins/ceil.md) |
+| `math.clamp_float` | [Estimate materials](06-math-and-algorithms.md#estimate-materials-for-a-floor) | [`math.clamp_float`](../reference/builtins/clamp-float.md) |
+| `math.clamp_int` | [Pack and schedule deliveries](06-math-and-algorithms.md#pack-a-shipment-and-schedule-deliveries) | [`math.clamp_int`](../reference/builtins/clamp-int.md) |
+| `math.cos` | [Calculate coordinates](06-math-and-algorithms.md#locate-a-point-on-a-circle) | [`math.cos`](../reference/builtins/cos.md) |
+| `io.eprint` | [Write diagnostics](04-b-io.md#read-input-one-line-at-a-time) | [`io.eprint`](../reference/builtins/eprint.md) |
+| `io.eprintln` | [Write diagnostics](04-b-io.md#read-input-one-line-at-a-time) | [`io.eprintln`](../reference/builtins/eprintln.md) |
 | `process.exit_code` | [Use arguments and status](04-b-io.md#pass-arguments-and-return-process-status) | [`process.exit_code`](../reference/builtins/exit-code.md) |
-| `fabs` | [Estimate materials](06-math-and-algorithms.md#estimate-materials-for-a-floor) | [`fabs`](../reference/builtins/fabs.md) |
-| `file_close` | [Stream files](04-b-io.md#process-lines-and-append-output) | [`file_close`](../reference/builtins/file-close.md) |
-| `file_open_append` | [Stream files](04-b-io.md#process-lines-and-append-output) | [`file_open_append`](../reference/builtins/file-open-append.md) |
-| `file_open_read` | [Stream files](04-b-io.md#process-lines-and-append-output) | [`file_open_read`](../reference/builtins/file-open-read.md) |
-| `file_open_write` | [Stream files](04-b-io.md#process-lines-and-append-output) | [`file_open_write`](../reference/builtins/file-open-write.md) |
-| `file_read_line` | [Stream files](04-b-io.md#process-lines-and-append-output) | [`file_read_line`](../reference/builtins/file-read-line.md) |
-| `file_write` | [Stream files](04-b-io.md#process-lines-and-append-output) | [`file_write`](../reference/builtins/file-write.md) |
-| `float` | [Convert numbers](01-basics-and-ergonomics.md#convert-between-integers-and-floats) | [`float`](../reference/builtins/float.md) |
-| `floor` | [Estimate materials](06-math-and-algorithms.md#estimate-materials-for-a-floor) | [`floor`](../reference/builtins/floor.md) |
-| `gcd` | [Pack and schedule deliveries](06-math-and-algorithms.md#pack-a-shipment-and-schedule-deliveries) | [`gcd`](../reference/builtins/gcd.md) |
-| `int` | [Convert numbers](01-basics-and-ergonomics.md#convert-between-integers-and-floats) | [`int`](../reference/builtins/int.md) |
-| `isqrt` | [Pack and schedule deliveries](06-math-and-algorithms.md#pack-a-shipment-and-schedule-deliveries) | [`isqrt`](../reference/builtins/isqrt.md) |
-| `lcm` | [Pack and schedule deliveries](06-math-and-algorithms.md#pack-a-shipment-and-schedule-deliveries) | [`lcm`](../reference/builtins/lcm.md) |
-| `max_int` | [Pack and schedule deliveries](06-math-and-algorithms.md#pack-a-shipment-and-schedule-deliveries) | [`max_int`](../reference/builtins/max-int.md) |
-| `min_int` | [Pack and schedule deliveries](06-math-and-algorithms.md#pack-a-shipment-and-schedule-deliveries) | [`min_int`](../reference/builtins/min-int.md) |
-| `parse_float` | [Parse measurements](04-b-io.md#parse-measurements) | [`parse_float`](../reference/builtins/parse-float.md) |
-| `parse_int` | [Parse whole numbers](04-b-io.md#parse-whole-numbers) | [`parse_int`](../reference/builtins/parse-int.md) |
-| `pow` | [Estimate materials](06-math-and-algorithms.md#estimate-materials-for-a-floor) | [`pow`](../reference/builtins/pow.md) |
-| `print` | [Choose an output stream](04-b-io.md#standard-output-and-standard-error) | [`print`](../reference/builtins/print.md) |
-| `println` | [Choose an output stream](04-b-io.md#standard-output-and-standard-error) | [`println`](../reference/builtins/println.md) |
-| `read_file` | [Work with whole files](04-b-io.md#read-and-write-an-entire-file) | [`read_file`](../reference/builtins/read-file.md) |
-| `read_line` | [Read standard input](04-b-io.md#read-input-one-line-at-a-time) | [`read_line`](../reference/builtins/read-line.md) |
-| `relocate` | [Promote allocations](05-d-advanced-arenas.md#promote-a-nested-arena-without-copying) | [`relocate`](../reference/builtins/relocate.md) |
-| `round` | [Estimate materials](06-math-and-algorithms.md#estimate-materials-for-a-floor) | [`round`](../reference/builtins/round.md) |
-| `sin` | [Calculate coordinates](06-math-and-algorithms.md#locate-a-point-on-a-circle) | [`sin`](../reference/builtins/sin.md) |
-| `slice` | [Read through a view](05-b-ownership.md#read-dynamic-storage-through-a-function) | [`slice`](../reference/builtins/slice.md) |
-| `sqrt` | [Estimate materials](06-math-and-algorithms.md#estimate-materials-for-a-floor) | [`sqrt`](../reference/builtins/sqrt.md) |
-| `text_byte` | [Read and slice bytes](04-b-io.md#inspect-bytes-and-slice-text) | [`text_byte`](../reference/builtins/text-byte.md) |
-| `text_slice` | [Read and slice bytes](04-b-io.md#inspect-bytes-and-slice-text) | [`text_slice`](../reference/builtins/text-slice.md) |
-| `write_file` | [Work with whole files](04-b-io.md#read-and-write-an-entire-file) | [`write_file`](../reference/builtins/write-file.md) |
+| `math.fabs` | [Estimate materials](06-math-and-algorithms.md#estimate-materials-for-a-floor) | [`math.fabs`](../reference/builtins/fabs.md) |
+| `io.file_close` | [Stream files](04-b-io.md#process-lines-and-append-output) | [`io.file_close`](../reference/builtins/file-close.md) |
+| `io.file_open_append` | [Stream files](04-b-io.md#process-lines-and-append-output) | [`io.file_open_append`](../reference/builtins/file-open-append.md) |
+| `io.file_open_read` | [Stream files](04-b-io.md#process-lines-and-append-output) | [`io.file_open_read`](../reference/builtins/file-open-read.md) |
+| `io.file_open_write` | [Stream files](04-b-io.md#process-lines-and-append-output) | [`io.file_open_write`](../reference/builtins/file-open-write.md) |
+| `io.file_read_line` | [Stream files](04-b-io.md#process-lines-and-append-output) | [`io.file_read_line`](../reference/builtins/file-read-line.md) |
+| `io.file_write` | [Stream files](04-b-io.md#process-lines-and-append-output) | [`io.file_write`](../reference/builtins/file-write.md) |
+| `math.to_float` | [Convert numbers](01-basics-and-ergonomics.md#convert-between-integers-and-floats) | [`math.to_float`](../reference/builtins/float.md) |
+| `math.floor` | [Estimate materials](06-math-and-algorithms.md#estimate-materials-for-a-floor) | [`math.floor`](../reference/builtins/floor.md) |
+| `math.gcd` | [Pack and schedule deliveries](06-math-and-algorithms.md#pack-a-shipment-and-schedule-deliveries) | [`math.gcd`](../reference/builtins/gcd.md) |
+| `math.to_int` | [Convert numbers](01-basics-and-ergonomics.md#convert-between-integers-and-floats) | [`math.to_int`](../reference/builtins/int.md) |
+| `math.isqrt` | [Pack and schedule deliveries](06-math-and-algorithms.md#pack-a-shipment-and-schedule-deliveries) | [`math.isqrt`](../reference/builtins/isqrt.md) |
+| `math.lcm` | [Pack and schedule deliveries](06-math-and-algorithms.md#pack-a-shipment-and-schedule-deliveries) | [`math.lcm`](../reference/builtins/lcm.md) |
+| `math.max_int` | [Pack and schedule deliveries](06-math-and-algorithms.md#pack-a-shipment-and-schedule-deliveries) | [`math.max_int`](../reference/builtins/max-int.md) |
+| `math.min_int` | [Pack and schedule deliveries](06-math-and-algorithms.md#pack-a-shipment-and-schedule-deliveries) | [`math.min_int`](../reference/builtins/min-int.md) |
+| `text.parse_float` | [Parse measurements](04-b-io.md#parse-measurements) | [`text.parse_float`](../reference/builtins/parse-float.md) |
+| `text.parse_int` | [Parse whole numbers](04-b-io.md#parse-whole-numbers) | [`text.parse_int`](../reference/builtins/parse-int.md) |
+| `math.pow` | [Estimate materials](06-math-and-algorithms.md#estimate-materials-for-a-floor) | [`math.pow`](../reference/builtins/pow.md) |
+| `io.print` | [Choose an output stream](04-b-io.md#standard-output-and-standard-error) | [`io.print`](../reference/builtins/print.md) |
+| `io.println` | [Choose an output stream](04-b-io.md#standard-output-and-standard-error) | [`io.println`](../reference/builtins/println.md) |
+| `io.read_file` | [Work with whole files](04-b-io.md#read-and-write-an-entire-file) | [`io.read_file`](../reference/builtins/read-file.md) |
+| `io.read_line` | [Read standard input](04-b-io.md#read-input-one-line-at-a-time) | [`io.read_line`](../reference/builtins/read-line.md) |
+| `arena.relocate` | [Promote allocations](05-d-advanced-arenas.md#promote-a-nested-arena-without-copying) | [`arena.relocate`](../reference/builtins/relocate.md) |
+| `math.round` | [Estimate materials](06-math-and-algorithms.md#estimate-materials-for-a-floor) | [`math.round`](../reference/builtins/round.md) |
+| `math.sin` | [Calculate coordinates](06-math-and-algorithms.md#locate-a-point-on-a-circle) | [`math.sin`](../reference/builtins/sin.md) |
+| `array.slice` | [Read through a view](05-b-ownership.md#read-dynamic-storage-through-a-function) | [`array.slice`](../reference/builtins/slice.md) |
+| `math.sqrt` | [Estimate materials](06-math-and-algorithms.md#estimate-materials-for-a-floor) | [`math.sqrt`](../reference/builtins/sqrt.md) |
+| `text.text_byte` | [Read and slice bytes](04-b-io.md#inspect-bytes-and-slice-text) | [`text.text_byte`](../reference/builtins/text-byte.md) |
+| `text.text_slice` | [Read and slice bytes](04-b-io.md#inspect-bytes-and-slice-text) | [`text.text_slice`](../reference/builtins/text-slice.md) |
+| `io.write_file` | [Work with whole files](04-b-io.md#read-and-write-an-entire-file) | [`io.write_file`](../reference/builtins/write-file.md) |
 
 ## Find an answer quickly
 
@@ -251,3 +254,10 @@ and leave stderr empty. `sh tests/bootstrap.sh` runs those checks with all
 three stages and compares their generated C. The
 [standalone examples](../examples/README.md) have their own assertions in
 [tests/suite.sh](../../tests/suite.sh).
+
+| Library | Lesson |
+| --- | --- |
+| [Arena library](../reference/concepts/arena-library.md) | [Import storage libraries](05-arenas-and-ownership.md#import-storage-libraries) |
+| [Array library](../reference/concepts/array-library.md) | [Import storage libraries](05-arenas-and-ownership.md#import-storage-libraries) |
+| [Buffer library](../reference/concepts/buffer-library.md) | [Import storage libraries](05-arenas-and-ownership.md#import-storage-libraries) |
+| [Text library](../reference/concepts/text-library.md) | [Parse text through its library](04-a-recoverable-errors.md#parse-text-through-its-library) |

@@ -3,10 +3,11 @@
 Write `import math;` before the first declaration to access the bundled
 mathematical functions and the floating-point constants `math.PI` and `math.E`.
 Like `import path;`, the standard form uses a module prefix: `math.sqrt(4.0)`.
-Existing unqualified calls and constants such as `sqrt(4.0)` and `PI` remain
-available for compatibility. Those legacy names occupy the root function
-namespace, so a root function with the same name is rejected. Prefer the
-qualified form in new code. Local bindings may shadow the unqualified constants.
+Unqualified library calls and constants are rejected. Numeric conversions are `math.to_int(float_value)` and `math.to_float(int_value)`; global `int(...)` and `float(...)` calls have been removed. Primitive type names and `int.min_value`, `int.max_value`, `float.min_value`, and `float.max_value` are unchanged.
+
+Function declarations still share the compiler's reserved-name checks: importing
+math rejects a user function with the same name as a math helper. Qualification
+does not yet provide independent declaration namespaces for colliding functions.
 
 Integer helpers and `clamp_float` are implemented in Helio in
 [stdlib/math.hlo](../../../stdlib/math.hlo). The transcendental and other

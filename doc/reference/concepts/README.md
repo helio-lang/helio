@@ -7,3 +7,6 @@
 [string interpolation](string-interpolation.md), [recoverable errors](recoverable-errors.md),
 [fallible propagation](fallible-propagation.md), [arenas and lifetimes](arenas-and-lifetimes.md),
 [ownership and moves](ownership-and-moves.md), [views](views.md), [modules](modules.md), [math library](math-library.md), [path library](path-library.md), [I/O library](io-library.md), and [process library](process-library.md).
+
+[Arena library](arena-library.md), [array library](array-library.md),
+[buffer library](buffer-library.md), and [text library](text-library.md).

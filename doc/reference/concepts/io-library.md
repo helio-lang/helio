@@ -33,16 +33,12 @@ Calls accept positional arguments with the existing intrinsic type rules.
 Printing accepts exactly one `int`, `float`, `bool`, or `string`. Invalid
 argument counts and types fail before native compilation. There is no implicit
 formatting of composite values. Qualified reads retain the same automatic text
-storage as their global aliases. File errors still trap; these operations do
+storage and lifetime checks. File errors still trap; these operations do
 not return recoverable I/O errors.
 
 ## Compatibility
 
-All thirteen unqualified names remain temporary compatibility aliases and work
-without an import. They have identical behavior and do not emit deprecation
-warnings yet. Prefer qualified calls in new code; eventual removal requires a
-separate deprecation decision. The individual contract pages keep their existing
-URLs so older links continue to work.
+Unqualified calls are rejected. Import `io` and qualify each call. The individual contract pages keep their existing URLs so older links continue to work.
 
 Process arguments and exit status belong to the separate
 [`process` library](process-library.md). The `io` module does not export

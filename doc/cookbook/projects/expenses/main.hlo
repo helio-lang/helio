@@ -1,3 +1,4 @@
+import array;
 import process;
 
 import io;
@@ -10,7 +11,7 @@ func main() -> int {
         return 2;
     }
     val input = io.file_open_read(process.arg_at(0));
-    var entries = alloc(0, 0);
+    var entries = array.alloc(0, 0);
     var line_number = 0;
     var valid = true;
     for true {
@@ -18,7 +19,7 @@ func main() -> int {
             some(line) {
                 line_number += 1;
                 match amounts.parse_amount(line) {
-                    ok(amount) { array_push(entries, amount); }
+                    ok(amount) { array.array_push(entries, amount); }
                     err(reason) {
                         io.eprintln("line $line_number: $reason");
                         valid = false;

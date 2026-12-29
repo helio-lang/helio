@@ -52,13 +52,14 @@ Whitelist audited non-retaining builtins. For user calls, start conservative and
 **Change 3B.** In `stage0/codegen.c`, capture `loop_labels` and its cleanup boundary **before** pushing iteration storage. Initialize inside the generated C loop before evaluating the condition. On false, destroy iteration storage before the generated break. Emit normal cleanup in `loop_body` after body-local cleanup and before the continue label. Existing break and continue jumps must unwind to the saved boundary and skip normal cleanup. Return and propagation unwind all owned scopes. Restore the outer emission stack even for a stopping body. Start with destruction per iteration. Benchmark chunk reuse separately.
 
 ```helio
+import io;
 func main() {
     var last = "";
     for i in 0..1000 {
-        println("item $i");
+        io.println("item $i");
         last = "saved $i";
     }
-    println(last);
+    io.println(last);
 }
 ```
 
@@ -73,6 +74,7 @@ The printed temporary belongs to the iteration. The saved string must survive th
 In `stage0/codegen.c` update `signature` for declarations and definitions and `call` for invocations together. Prepend a hidden `HArena *` after source argument binding, outside the source parameter list. Preserve evaluation order. For a legacy destination use a nullable result target with a runtime dispatcher selecting the existing process helper. Never pass NULL directly to an arena allocator.
 
 ```helio
+import io;
 func greet(name: string) -> string {
     "Hello, $name!";
 }
@@ -82,11 +84,11 @@ func main() {
     arena scratch {
         message = greet("Helio");
     }
-    println(message);
+    io.println(message);
 }
 ```
 
-Here the caller supplies its function arena. The callee constructs the result there. The explicit block still owns its own allocations. For `println(greet("Helio"))` inside a loop the caller supplies iteration storage instead.
+Here the caller supplies its function arena. The callee constructs the result there. The explicit block still owns its own allocations. For `io.println(greet("Helio"))` inside a loop the caller supplies iteration storage instead.
 
 **Change 4B.** Route final concatenations and interpolations directly into the result target. Forward it through tail calls and both branches of value expressions. Keep intermediate formatting in local storage. Return literals directly. For a borrowed parameter, slice or local with ambiguous provenance, copy bytes into the result destination before cleanup using a length-aware helper, unless lifetime is proven sufficient. Preserve explicit escape errors. A result copy cannot fix retention through another side effect, so keep argument retention analysis independent.
 

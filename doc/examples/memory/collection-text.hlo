@@ -4,22 +4,25 @@
 // row 1
 // edited
 
+import array;
+import text;
+
 import io;
 
 func labels() -> owned[string] {
-    var rows = alloc(0, "");
+    var rows = array.alloc(0, "");
     for i in 0..3 {
-        array_push(rows, "row $i");
+        array.array_push(rows, "row $i");
     }
     rows;
 }
 
 func main() {
     var rows = labels();
-    val first = slice(rows, 0, 2);
+    val first = array.slice(rows, 0, 2);
     val saved = first[1];
     rows[1] = "edited";
-    array_pop(rows);
+    array.array_pop(rows);
     io.println(saved);
-    io.println(array_pop(rows));
+    io.println(array.array_pop(rows));
 }

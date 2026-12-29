@@ -46,10 +46,11 @@ Use `in name` to associate the returned handle with a specific arena
 parameter. Every return must belong to that arena.
 
 ```helio
+import array;
 import io;
 
 func fill(destination: arena) -> owned[int] in destination {
-    alloc(destination, 3, 14);
+    array.alloc(destination, 3, 14);
 }
 
 func main() {
@@ -110,18 +111,21 @@ This does not permit returning temporary text from a local explicit arena.
 
 ## Relocating an arena owner
 
-`relocate(source, destination);` consumes an active inner arena owner and
+`arena.relocate(source, destination);` consumes an active inner arena owner and
 promotes all of its allocations to its immediately enclosing arena. No data is
 copied: existing `owned[T]` handles and `view[T]` values remain valid, now for
 the destination arena's lifetime. The source name is moved and cannot be used
 again. Its normal lexical teardown is transferred to the destination.
 
 ```helio
+import arena;
+import array;
+import io;
 arena retained {
     arena scratch {
-        val items = alloc(scratch, 2, 7);
-        relocate(scratch, retained);
-        println(items[1]);
+        val items = array.alloc(scratch, 2, 7);
+        arena.relocate(scratch, retained);
+        io.println(items[1]);
     }
 }
 ```

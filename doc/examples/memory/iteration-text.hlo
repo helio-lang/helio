@@ -6,6 +6,8 @@
 // item 2
 // saved 2
 
+import text;
+
 import io;
 
 func main() {

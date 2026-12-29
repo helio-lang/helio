@@ -1,3 +1,4 @@
+import io;
 func main() {
-    if 3 { println(1); }
+    if 3 { io.println(1); }
 }

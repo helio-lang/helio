@@ -141,10 +141,49 @@ Imports resolve relative to the file containing the import. Move the copied
 entry point into a subdirectory and update its import to
 `../amounts.hlo`. Build it again to check the path.
 
+## Choose and import a standard library
+
+Helio bundles its standard library with the compiler. Put an import before
+your declarations, then prefix calls with the module name and a dot. For
+example, `import path;` makes `path.join("data", "sales.txt")` available.
+Bundled imports work from any source directory and need no file path.
+Import each module you use in the source file that calls it.
+
+| Import | Use it for | Example calls |
+| --- | --- | --- |
+| `import io;` | Print to standard streams, read input and files, or write files | `io.println("Hello")`, `io.read_line()` |
+| `import process;` | Read command-line arguments or set exit status | `process.arg_count()`, `process.arg_at(0)` |
+| `import path;` | Join paths and inspect their components without opening files | `path.join("data", "sales.txt")`, `path.extension("sales.txt")` |
+| `import math;` | Calculate with numeric helpers and conversions | `math.gcd(12, 18)`, `math.to_float(3)` |
+| `import text;` | Inspect string bytes, slice text and parse numbers | `text.text_byte("abc", 0)`, `text.parse_int("42")` |
+| `import array;` | Allocate and work with growable typed arrays | `array.array_push`, `array.array_capacity` |
+| `import buffer;` | Build text incrementally in a growable byte buffer | `buffer.buffer_new`, `buffer.buffer_append` |
+| `import arena;` | Create, release or relocate explicitly managed arena storage | `arena.arena_new()`, `arena.arena_destroy` |
+
+For example, this program imports two modules and uses each name to identify
+where a function comes from.
+
+```helio
+import io;
+import math;
+
+func main() {
+    io.println(math.gcd(12, 18));
+}
+```
+```text
+6
+```
+
+For storage and ownership examples, see [collections](05-arenas-and-ownership.md),
+[buffers](05-c-buffers.md) and [advanced arenas](05-d-advanced-arenas.md).
+For text parsing, see [I/O and text parsing](04-b-io.md). A call such as
+`println(6)` needs the `io.` prefix even after importing `io`.
+
 ## Bundled native declarations
 
-The bundled `io` and `process` modules list their callable functions in
-`stdlib/io.hlo` and `stdlib/process.hlo`. A declaration such as
+The bundled `arena`, `array`, `buffer`, `text`, `io`, and `process` modules
+list their native functions in the corresponding `stdlib/*.hlo` files. A declaration such as
 `pub native func arg_count() -> int;` names a runtime function and states its
 signature. The compiler verifies that signature before compiling callers.
 This form is reserved for the bundled sources; ordinary local modules use
@@ -154,7 +193,7 @@ This form is reserved for the bundled sources; ordinary local modules use
 
 - Imports precede declarations. Bundled libraries use their names as prefixes:
   `math.sqrt(4.0)`, `path.join("a", "b")`, `io.println("Hello")`, and `process.arg_count()` work from any directory.
-  Unqualified math, I/O, and process names remain compatibility aliases for older programs.
+  The `arena`, `array`, `buffer`, and `text` libraries use the same rule. Unqualified library calls are rejected.
 - Local paths start with `./` or `../`, end in `.hlo`, and resolve from the
   importing file. Their basenames must be Helio identifiers and become module
   names.

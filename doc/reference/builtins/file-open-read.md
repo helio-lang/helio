@@ -1,7 +1,6 @@
 # `io.file_open_read`
 
-Use `import io;` and the qualified call. The global `file_open_read` remains a
-temporary compatibility alias without warnings; prefer `io.file_open_read` in new code.
+Use `import io;` and the qualified call. Unqualified calls are rejected.
 See the [I/O library](../concepts/io-library.md).
 
 `io.file_open_read(path: string) -> int`

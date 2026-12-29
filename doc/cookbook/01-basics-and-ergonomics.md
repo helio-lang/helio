@@ -250,7 +250,7 @@ operations even inside code that would not be executed at runtime.
 | `var count = 2; count = "two";` | The inferred type is `int`, not `string`. |
 | `val amount: float = 2;` | An integer is not implicitly converted to a float. Use `2.0`. |
 | `val fixed = 1; fixed = 2;` | An immutable binding cannot be updated. |
-| `val answer = println(42);` | Printing returns `void`, which cannot be stored. |
+| `val answer = io.println(42);` | Printing returns `void`, which cannot be stored. |
 
 
 ## Convert between integers and floats
@@ -260,14 +260,15 @@ both counts before dividing. If you convert after integer division, you
 have already lost the fraction.
 
 ```helio
+import math;
 import io;
 
 func main() {
     val litres = 7;
     val containers = 2;
-    io.println(float(litres) / float(containers));
-    io.println(float(litres / containers));
-    io.println(int(-3.9));
+    io.println(math.to_float(litres) / math.to_float(containers));
+    io.println(math.to_float(litres / containers));
+    io.println(math.to_int(-3.9));
 }
 ```
 

@@ -41,3 +41,9 @@ GitHub Actions runs the test suite, bootstrap parity check, and benchmarks on
 Ubuntu with GCC. It also compiles and runs the emitted C
 for the math demo with `-lm`.
 
+
+Public intrinsic calls resolve through bundled native declarations in `stdlib/`.
+The registry remains internal; unqualified public calls are rejected. Parsing
+receiver nodes explicitly retain intrinsic lookup. See [qualified standard
+libraries](internals/decisions/0029-qualified-standard-libraries.md). Compiler
+bundling gathers and deduplicates module imports before concatenating declarations.

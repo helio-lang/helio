@@ -4,19 +4,22 @@
 // 2
 // 12
 
+import array;
+import buffer;
+
 import io;
 
 func main() {
     for row in 0..2 {
-        var last = slice(alloc(1, 0), 0, 1);
+        var last = array.slice(array.alloc(1, 0), 0, 1);
         for col in 0..3 {
-            var values = alloc(1, row * 10 + col);
-            val window = slice(values, 0, 1);
-            last = slice(window, 0, 1);
-            array_push(values, 99);
+            var values = array.alloc(1, row * 10 + col);
+            val window = array.slice(values, 0, 1);
+            last = array.slice(window, 0, 1);
+            array.array_push(values, 99);
             values[0] = 100;
-            val buffer = buffer_new();
-            buffer_append(buffer, "item $col");
+            val buffer = buffer.buffer_new();
+            buffer.buffer_append(buffer, "item $col");
         }
         io.println(last[0]);
     }

@@ -6,6 +6,8 @@
 // las 10
 // true
 
+import text;
+
 import io;
 
 func inspect(text: string) -> int { text.len; }
@@ -14,7 +16,7 @@ func render(flag: bool) {
     val start = "ab" + "cd";
     var label = if flag { "first $start"; } else { "last " + start; };
     label += "!";
-    val piece = text_slice(echo(label), 0, 3);
+    val piece = text.text_slice(echo(label), 0, 3);
     val prefix = match piece { some(x) { x; } none { "empty"; } };
     io.println("$prefix ${inspect(label)}");
     io.println((start + "x") == "abcdx");

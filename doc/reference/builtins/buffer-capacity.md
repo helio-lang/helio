@@ -1,6 +1,6 @@
-# `buffer_capacity`
+# `buffer.buffer_capacity`
 
-`buffer_capacity(buffer: owned[buffer]) -> int`
+`buffer.buffer_capacity(buffer: owned[buffer]) -> int`
 
 Returns currently allocated byte capacity. It borrows the handle and does not
 transfer it. Capacity can grow after pushes or appends.
@@ -10,13 +10,14 @@ transfer it. Capacity can grow after pushes or appends.
 Reserve eight bytes, then store two. This prints `2` for the bytes in use and `8` for the space allocated.
 
 ```helio
+import buffer;
 import io;
 
 func main() {
-    val b = buffer_with_capacity(8);
-    buffer_append(b, "Hi");
-    io.println(buffer_len(b));
-    io.println(buffer_capacity(b));
+    val b = buffer.buffer_with_capacity(8);
+    buffer.buffer_append(b, "Hi");
+    io.println(buffer.buffer_len(b));
+    io.println(buffer.buffer_capacity(b));
 }
 ```
 

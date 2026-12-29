@@ -1,12 +1,13 @@
-# `parse_float`
+# `text.parse_float`
 
-`parse_float(text: string) -> option[float]`
+`text.parse_float(text: string) -> option[float]`
 
-`text.parse_float` and `text.parse_float()` are equivalent calls. Both return
-`option[float]` and preserve the behavior of `parse_float(text)`. The receiver
-is evaluated once. These forms are the initial built-in extension support;
+`value.parse_float` and `value.parse_float()` are equivalent calls. Both return
+`option[float]` and preserve the behavior of `text.parse_float(value)`. Here
+`value` is a string expression; receiver forms do not require an import. The
+receiver is evaluated once. These forms are the initial built-in extension support;
 user-defined extensions are still planned.
-For now, `.parse_float` selects this builtin even if a struct or module defines
+The qualified `text.parse_float(value)` call requires `import text;`. For other receivers, `.parse_float` selects this builtin even if a struct or module defines
 a member named `parse_float`; avoid that member name until general extension
 resolution is implemented.
 
@@ -20,10 +21,11 @@ Use [`match`](../keywords/match.md) to get the `float` before multiplying it. Th
 This prints `250` and then `invalid number` on separate lines.
 
 ```helio
+import text;
 import io;
 
 func show(text: string) {
-    match parse_float(text) {
+    match text.parse_float(text) {
         some(value) { io.println(value * 2.0); }
         none { io.println("invalid number"); }
     }

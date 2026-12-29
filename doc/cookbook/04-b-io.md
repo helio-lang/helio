@@ -16,8 +16,7 @@ share this namespace; path manipulation stays in `path`. Process functions
 `process.arg_count`, `process.arg_at`, and `process.exit_code` belong to a separate
 `process` library; add `import process;` when using them.
 
-The old unqualified I/O names remain temporary compatibility aliases with
-identical behavior and no warnings. Prefer the qualified names for new code.
+Unqualified I/O calls are rejected. Import the library and use the `io.` prefix.
 This naming change does not make file errors recoverable: I/O failures still
 trap. See the [I/O library reference](../reference/concepts/io-library.md).
 
@@ -118,8 +117,7 @@ one by its zero-based index. `process.exit_code(n)` terminates immediately
 with the status reduced modulo 256. These functions describe the running
 program, while `io` handles its input and output.
 
-The old `arg_count`, `arg_at`, and `exit_code` globals remain temporary
-compatibility aliases with no warnings. Prefer qualified calls in new code.
+Unqualified process calls are rejected; use the `process.` prefix after importing the library.
 See the [process library reference](../reference/concepts/process-library.md).
 
 Command-line arguments arrive as strings, even if they look like numbers.
@@ -418,9 +416,9 @@ input and predict its diagnostic before running again.
 
 ### Parse whole numbers
 
-**Predict the result.** `parse_int("12")` produces `some(12)`.
-`parse_int("12x")` produces `none` because the whole string must be a
-number. A minus sign is allowed, so `parse_int("-2")` produces `some(-2)`.
+**Predict the result.** `text.parse_int("12")` produces `some(12)`.
+`text.parse_int("12x")` produces `none` because the whole string must be a
+number. A minus sign is allowed, so `text.parse_int("-2")` produces `some(-2)`.
 An application can then reject negative values if its rules require it.
 
 Use [`parse_int`](../reference/builtins/parse-int.md) when you have text
@@ -431,10 +429,13 @@ outside the signed 64-bit range produce `none`.
 The result has type `option[int]`. Match it first. Inside `some(count)`
 you can use `count` in arithmetic. Then check the rules of your application.
 A negative number parses successfully even if you cannot sell negative tickets.
-You can also call it as `text.parse_int` or `text.parse_int()`; both return the
-same `option[int]` as `parse_int(text)`.
+For a string binding named `text`, `text.parse_int` and `text.parse_int()`
+are receiver calls and need no library import. The library form
+`text.parse_int(value)` takes an argument and requires `import text;`.
+Both forms return the same `option[int]`.
 
 ```helio
+import text;
 import io;
 
 func tickets(text: string) {
@@ -471,9 +472,10 @@ Use [`parse_float`](../reference/builtins/parse-float.md) for fractional
 values or scientific notation. A length of `"1.25e2"` metres is 125 metres
 because the exponent scales 1.25 by 100. Keep the unit out of the input.
 `text.parse_float` and `text.parse_float()` are equivalent to
-`parse_float(text)`. In every form, match the result before using the number.
+`text.parse_float(text)`. In every form, match the result before using the number.
 
 ```helio
+import text;
 import io;
 
 func centimetres(text: string) {
@@ -543,8 +545,8 @@ tickets: 0
 
 ### Inspect bytes and slice text
 
-For byte-level text inspection, `text_byte(text, index)` returns `option[int]`
-and `text_slice(text, start, end)` returns `option[string]`. Unlike array
+For byte-level text inspection, `text.text_byte(text, index)` returns `option[int]`
+and `text.text_slice(text, start, end)` returns `option[string]`. Unlike array
 indexing, these operations return `none` when their bounds are invalid.
 See [text inspection and parsing](../examples/basics/text_inspection_and_parsing.hlo)
 and the [tagged types reference](../reference/types/tagged-types.md).
@@ -555,20 +557,21 @@ its numeric byte value, not a one-character string. The slice includes its
 start and excludes its end.
 
 ```helio
+import text;
 import io;
 
 func main() {
     val text = "Helio";
     io.println(text.len);
-    match text_byte(text, 0) {
+    match text.text_byte(text, 0) {
         some(byte) { io.println(byte); }
         none { io.println("no byte"); }
     }
-    match text_slice(text, 1, 4) {
+    match text.text_slice(text, 1, 4) {
         some(part) { io.println(part); }
         none { io.println("invalid slice"); }
     }
-    match text_slice(text, 1, 9) {
+    match text.text_slice(text, 1, 9) {
         some(part) { io.println(part); }
         none { io.println("invalid slice"); }
     }

@@ -80,6 +80,6 @@ func main() {
     val count: int = 2;
     val price: float = 1.5;
     val paid: bool = true;
-    io.println("$item: ${float(count) * price}, paid=$paid");
+    io.println("$item: ${math.to_float(count) * price}, paid=$paid");
 }
 ```

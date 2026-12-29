@@ -1,12 +1,13 @@
-# `parse_int`
+# `text.parse_int`
 
-`parse_int(text: string) -> option[int]`
+`text.parse_int(text: string) -> option[int]`
 
-`text.parse_int` and `text.parse_int()` are equivalent calls. Both return
-`option[int]` and preserve the behavior of `parse_int(text)`. The receiver is
-evaluated once. These forms are the initial built-in extension support;
+`value.parse_int` and `value.parse_int()` are equivalent calls. Both return
+`option[int]` and preserve the behavior of `text.parse_int(value)`. Here
+`value` is a string expression; receiver forms do not require an import. The
+receiver is evaluated once. These forms are the initial built-in extension support;
 user-defined extensions are still planned.
-For now, `.parse_int` selects this builtin even if a struct or module defines
+The qualified `text.parse_int(value)` call requires `import text;`. For other receivers, `.parse_int` selects this builtin even if a struct or module defines
 a member named `parse_int`; avoid that member name until general extension
 resolution is implemented.
 
@@ -21,10 +22,11 @@ Pass a string such as `"41"`. The result is an [`option[int]`](../keywords/optio
 This prints `42` and then `invalid number` on separate lines.
 
 ```helio
+import text;
 import io;
 
 func show(text: string) {
-    match parse_int(text) {
+    match text.parse_int(text) {
         some(value) { io.println(value + 1); }
         none { io.println("invalid number"); }
     }
@@ -52,8 +54,9 @@ to return `none` immediately on failure. Only a successful parse reaches
 the multiplication.
 
 ```helio
+import text;
 func double_digit(text: string) -> option[int] {
-    val n = parse_int(text)?;
+    val n = text.parse_int(text)?;
     if n < 0 || n > 9 { return tag option[int].none(); }
     tag option[int].some(n * 2);
 }

@@ -40,7 +40,7 @@ also shows an `else if` chain and a value-producing conditional.
 ### Statements versus expressions
 
 A **statement** tells a program to do something. An **expression** calculates
-a value. For example, `println(10);` performs an action, while `5 + 5` produces
+a value. For example, `io.println(10);` performs an action, while `5 + 5` produces
 the integer `10`. The result of an expression can be stored in a binding,
 passed to a function, or used as part of another calculation.
 
@@ -280,8 +280,8 @@ without fixing them first.
 | --- | --- | --- |
 | Missing alternative | `val n = if true { 1; };` | `if expression requires an else branch`. Add `else { 0; }`. |
 | Different result types | `val n = if true { 1; } else { "one"; };` | `type mismatch: expected int, got string`. Make both results integers or both strings. |
-| Action instead of value | `val n = if true { 1; } else { println(0); };` | `type mismatch: expected int, got void`. Printing does not produce an integer; add a final `0;` after printing. |
-| Non-boolean condition | `if 3 { println(1); }` | `type mismatch: expected bool, got int`. Use a comparison such as `3 != 0`. |
+| Action instead of value | `val n = if true { 1; } else { io.println(0); };` | `type mismatch: expected int, got void`. Printing does not produce an integer; add a final `0;` after printing. |
+| Non-boolean condition | `if 3 { io.println(1); }` | `type mismatch: expected bool, got int`. Use a comparison such as `3 != 0`. |
 | Missing branch semicolon | `val n = if true { 1 } else { 0; };` | `expected ;`. Write `1;` inside the block. |
 
 One subtle point about semicolons: in `max`, removing the semicolon after the

@@ -1,6 +1,6 @@
-# `text_slice`
+# `text.text_slice`
 
-`text_slice(text: string, start: int, end: int) -> option[string]`
+`text.text_slice(text: string, start: int, end: int) -> option[string]`
 
 Safely returns the half-open byte interval `[start, end)`. It returns `some`
 only for `0 <= start <= end <= text.len`; equal endpoints give `some("")` and
@@ -14,10 +14,11 @@ slice can [copy the selected bytes into caller storage](../concepts/string-inter
 Skip the first byte and stop before byte 4. This prints `ell`. Changing the end to 6 prints `invalid range`.
 
 ```helio
+import text;
 import io;
 
 func main() {
-    match text_slice("Hello", 1, 4) {
+    match text.text_slice("Hello", 1, 4) {
         some(part) { io.println(part); }
         none { io.println("invalid range"); }
     }

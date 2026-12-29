@@ -1,16 +1,17 @@
-# `float`
+# `math.to_float`
 
-`float(value: int) -> float`
+`math.to_float(value: int) -> float`
 
 Converts an `int` to the C99 `double` used by Helio's `float` type. Very large
 integers may be rounded because `double` has finite precision. There is no
 implicit numeric conversion.
 
 ```helio
+import math;
 import io;
 
 func main() {
-    io.println(float(7) / 2.0);
+    io.println(math.to_float(7) / 2.0);
 }
 ```
 

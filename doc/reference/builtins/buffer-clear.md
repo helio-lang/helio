@@ -1,6 +1,6 @@
-# `buffer_clear`
+# `buffer.buffer_clear`
 
-`buffer_clear(buffer: owned[buffer]) -> void`
+`buffer.buffer_clear(buffer: owned[buffer]) -> void`
 
 Sets the logical length to zero while retaining allocated capacity for reuse.
 It borrows the handle and does not erase or free backing storage.
@@ -10,16 +10,17 @@ It borrows the handle and does not erase or free backing storage.
 Take a snapshot before reusing the storage. This prints `old` followed by `new` because clearing the buffer leaves the saved string intact.
 
 ```helio
+import buffer;
 import io;
 
 func main() {
-    val b = buffer_new();
-    buffer_append(b, "old");
-    val saved = buffer_string(b);
-    buffer_clear(b);
-    buffer_append(b, "new");
+    val b = buffer.buffer_new();
+    buffer.buffer_append(b, "old");
+    val saved = buffer.buffer_string(b);
+    buffer.buffer_clear(b);
+    buffer.buffer_append(b, "new");
     io.println(saved);
-    io.println(buffer_string(b));
+    io.println(buffer.buffer_string(b));
 }
 ```
 

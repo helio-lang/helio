@@ -7,8 +7,12 @@ snapshot.
 
 ## Unreleased (after v0.2.0)
 
+- Breaking: public library calls now require imports and module prefixes. Added
+  `arena`, `array`, `buffer`, and `text`; removed global I/O, process, storage,
+  text, and math aliases. Conversions are `math.to_int` and `math.to_float`.
+
 - String parsing accepts `text.parse_int` and `text.parse_float`, with or
-  without empty parentheses. The original function calls remain available.
+  without empty parentheses. Function forms require the `text` import and prefix.
 - Automatic arrays preserve strings inside structs, fixed arrays, options and results across writes, reads and removal.
 - Helpers can return fresh `owned[T]` arrays and
   `owned[buffer]` values. Callers supply storage automatically.

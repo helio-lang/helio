@@ -1,7 +1,6 @@
 # `process.exit_code`
 
-Use `import process;` and the qualified call. The global `exit_code` remains a
-temporary compatibility alias without warnings; prefer `process.exit_code` in new code.
+Use `import process;` and the qualified call. Unqualified calls are rejected.
 See the [process library](../concepts/process-library.md).
 
 `process.exit_code(code: int) -> void`

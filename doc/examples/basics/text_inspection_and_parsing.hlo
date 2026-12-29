@@ -10,17 +10,19 @@
 // float: 125
 // not a float
 
+import text;
+
 import io;
 
 func print_int(text: string) {
-    match parse_int(text) {
+    match text.parse_int(text) {
         some(value) { io.println("int: $value"); }
         none { io.println("not an int"); }
     }
 }
 
 func print_float(text: string) {
-    match parse_float(text) {
+    match text.parse_float(text) {
         some(value) { io.println("float: $value"); }
         none { io.println("not a float"); }
     }
@@ -29,15 +31,15 @@ func print_float(text: string) {
 func main() {
     val text = "A\0z";
     io.println("bytes: ${text.len}");
-    match text_byte(text, 1) {
+    match text.text_byte(text, 1) {
         some(value) { io.println("middle byte: $value"); }
         none { io.println("missing byte"); }
     }
-    match text_slice(text, 1, text.len) {
+    match text.text_slice(text, 1, text.len) {
         some(part) { io.println("tail bytes: ${part.len}"); }
         none { io.println("invalid slice"); }
     }
-    match text_slice(text, 2, 1) {
+    match text.text_slice(text, 2, 1) {
         some(part) { io.println(part); }
         none { io.println("invalid slice"); }
     }

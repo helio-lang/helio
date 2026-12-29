@@ -1,11 +1,11 @@
-# `buffer_new`
+# `buffer.buffer_new`
 
-`buffer_new() -> owned[buffer]`
+`buffer.buffer_new() -> owned[buffer]`
 
-`buffer_new(arena: arena) -> owned[buffer]`
+`buffer.buffer_new(arena: arena) -> owned[buffer]`
 
 Creates an empty growable byte buffer with zero initial capacity.
-Call `buffer_new()` for [automatic storage](../types/scoped-handles.md#automatic-local-storage)
+Call `buffer.buffer_new()` for [automatic storage](../types/scoped-handles.md#automatic-local-storage)
 or pass a lexical arena name or arena parameter to choose the storage.
 Growth uses the same arena.
 
@@ -17,12 +17,13 @@ ordinary function moves it. See [local collections](../../examples/memory/local-
 Push a single byte (`72` encodes `H`), then append a whole string. The same buffer now holds `Hello`, which the last line prints.
 
 ```helio
+import buffer;
 import io;
 
 func main() {
-    val word = buffer_new();
-    buffer_push(word, 72);
-    buffer_append(word, "ello");
-    io.println(buffer_string(word));
+    val word = buffer.buffer_new();
+    buffer.buffer_push(word, 72);
+    buffer.buffer_append(word, "ello");
+    io.println(buffer.buffer_string(word));
 }
 ```

@@ -1,6 +1,6 @@
-# `arena_destroy`
+# `arena.arena_destroy`
 
-`arena_destroy(owner: arena_owner) -> void` consumes one positional owner
+`arena.arena_destroy(owner: arena_owner) -> void` consumes one positional owner
 and releases its allocations immediately, including any relocated chunks.
 Other arenas remain active regardless of creation order. Passing a borrowed
 capability, a currently borrowed owner, or an already moved owner is a
@@ -14,14 +14,16 @@ See the [transfer example](../../examples/memory/arena-owner.hlo).
 The `arena` block borrows `pool` to allocate two elements. It prints `7`. Once the block ends, the borrow is over and you can destroy the owner.
 
 ```helio
+import arena;
+import array;
 import io;
 
 func main() {
-    val pool = arena_new();
+    val pool = arena.arena_new();
     arena work in pool {
-        val values = alloc(work, 2, 7);
+        val values = array.alloc(work, 2, 7);
         io.println(values[0]);
     }
-    arena_destroy(pool);
+    arena.arena_destroy(pool);
 }
 ```

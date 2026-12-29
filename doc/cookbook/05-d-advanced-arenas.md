@@ -10,7 +10,7 @@ on it. Without relocation you cannot retain the inner workspace's handles
 after it ends. You could alternatively allocate directly in the outer arena,
 but then temporary allocations would also remain there.
 
-With `relocate(scratch, retained)`, the existing allocations of an active
+With `arena.relocate(scratch, retained)`, the existing allocations of an active
 inner arena are transferred to its immediately enclosing arena, without
 copying their contents. The inner arena's name is consumed: it cannot be used
 to allocate again. The enclosing arena now manages teardown for the promoted
@@ -18,14 +18,16 @@ allocations. This lets existing owned handles and views survive the original
 inner block when transferred to an appropriate outer binding.
 
 ```helio
+import arena;
+import array;
 import io;
 
 func main() {
     arena retained {
-        var result = alloc(retained, 1, 0);
+        var result = array.alloc(retained, 1, 0);
         arena scratch {
-            val prepared = alloc(scratch, 3, 9);
-            relocate(scratch, retained);
+            val prepared = array.alloc(scratch, 3, 9);
+            arena.relocate(scratch, retained);
             result = prepared;
         }
         io.println(result.len);
@@ -63,20 +65,22 @@ release its storage. Use an `arena_owner` to pass that responsibility along.
 A borrow gives a block temporary access to the storage.
 
 ```helio
+import arena;
+import array;
 import io;
 
 func prepare(pool: arena_owner) -> arena_owner {
     arena work in pool {
-        val values = alloc(work, 2, 21);
+        val values = array.alloc(work, 2, 21);
         io.println(values[0] + values[1]);
     }
     pool;
 }
 
 func main() {
-    val first = prepare(arena_new());
-    val second = arena_new();
-    arena_destroy(first);
+    val first = prepare(arena.arena_new());
+    val second = arena.arena_new();
+    arena.arena_destroy(first);
     arena work in second {
         io.println("still alive");
     }
@@ -88,13 +92,13 @@ func main() {
 still alive
 ```
 
-1. `arena_new()` creates an empty arena. Passing it to `prepare` gives that
+1. `arena.arena_new()` creates an empty arena. Passing it to `prepare` gives that
    function responsibility for cleanup.
 2. `arena work in pool` borrows the arena. Use `work` for allocation. The
    name `values` ends with this block. Its storage stays in the pool.
 3. The last line of `prepare` moves the pool back to the caller. The caller
    names it `first` and creates another arena.
-4. `arena_destroy(first)` frees the older arena immediately. The newer one
+4. `arena.arena_destroy(first)` frees the older arena immediately. The newer one
    remains usable and is freed automatically when `main` finishes.
 
 Moving or destroying `pool` inside its borrow gives “arena owner is borrowed”.
@@ -110,6 +114,8 @@ alone keeps the bytes alive but loses the array handle. Put both in a
 struct so they travel together.
 
 ```helio
+import arena;
+import array;
 import io;
 
 
@@ -120,12 +126,12 @@ struct Dataset {
 }
 
 func prepare() -> Dataset {
-    val dataset_owner = arena_new();
+    val dataset_owner = arena.arena_new();
     arena memory in dataset_owner {
-        var items = alloc(memory, 2, 7);
+        var items = array.alloc(memory, 2, 7);
         items[1] = 42;
-        val first_item = slice(items, 0, 1);
-        array_push(items, 9);
+        val first_item = array.slice(items, 0, 1);
+        array.array_push(items, 9);
         return Dataset { pool: dataset_owner, data: items, first: first_item };
     }
 }
@@ -186,6 +192,8 @@ while calculating that day's total. The totals must survive the call to
 `summarize` so that `main` can print the report.
 
 ```helio
+import arena;
+import array;
 import io;
 
 struct Report {
@@ -194,14 +202,14 @@ struct Report {
 }
 
 func summarize() -> Report {
-    val report_owner = arena_new();
+    val report_owner = arena.arena_new();
     arena storage in report_owner {
         // The report needs these totals after summarize returns.
-        var daily_totals = alloc(storage, 2, 0);
+        var daily_totals = array.alloc(storage, 2, 0);
         for day in 0..daily_totals.len {
             arena scratch {
                 // Simulate three readings for this day only.
-                var readings = alloc(scratch, 3, 0);
+                var readings = array.alloc(scratch, 3, 0);
                 for hour in 0..readings.len {
                     readings[hour] = day * 6 + hour + 3;
                 }

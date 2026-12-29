@@ -13,9 +13,9 @@ capability. There is no ambient default arena.
 
 | Automatic call | Explicit call | Result |
 | --- | --- | --- |
-| `alloc(count, initial)` | `alloc(m, count, initial)` | `owned[T]` inferred from the initializer |
-| `buffer_new()` | `buffer_new(m)` | `owned[buffer]` |
-| `buffer_with_capacity(capacity)` | `buffer_with_capacity(m, capacity)` | `owned[buffer]` |
+| `array.alloc(count, initial)` | `array.alloc(m, count, initial)` | `owned[T]` inferred from the initializer |
+| `buffer.buffer_new()` | `buffer.buffer_new(m)` | `owned[buffer]` |
+| `buffer.buffer_with_capacity(capacity)` | `buffer.buffer_with_capacity(m, capacity)` | `owned[buffer]` |
 
 Keep `val` and `var`, moves, borrowing builtins, bounds checks, array
 capacity and slice behavior. No new collection type, implicit handle copy,
@@ -25,23 +25,26 @@ arrays, maps and independently reclaimable heap objects are outside this phase.
 The following [runnable example](../examples/memory/fresh-collections.hlo) uses fresh owned results.
 
 ```helio
+import array;
+import buffer;
+import io;
 func samples(n: int) -> owned[int] {
-    var xs = alloc(n, 0);
-    array_push(xs, 9);
+    var xs = array.alloc(n, 0);
+    array.array_push(xs, 9);
     xs;
 }
 
 func main() {
     var values = samples(2);
-    val first = slice(values, 0, 2);
+    val first = array.slice(values, 0, 2);
     values[0] = 7;
-    println(first[0]);
+    io.println(first[0]);
     for i in 0..2 {
-        val b = buffer_with_capacity(8);
-        buffer_append(b, "row $i");
-        println(buffer_string(b));
+        val b = buffer.buffer_with_capacity(8);
+        buffer.buffer_append(b, "row $i");
+        io.println(buffer.buffer_string(b));
     }
-    println(values[2]);
+    io.println(values[2]);
 }
 ```
 
@@ -49,26 +52,29 @@ The existing explicit equivalent is the regression oracle. Both the seed
 and hosted compilers produced the output below for this version.
 
 ```helio
+import array;
+import buffer;
+import io;
 func samples(dst: arena, n: int) -> owned[int] in dst {
-    var xs = alloc(dst, n, 0);
-    array_push(xs, 9);
+    var xs = array.alloc(dst, n, 0);
+    array.array_push(xs, 9);
     xs;
 }
 
 func main() {
     arena fn {
         var values = samples(fn, 2);
-        val first = slice(values, 0, 2);
+        val first = array.slice(values, 0, 2);
         values[0] = 7;
-        println(first[0]);
+        io.println(first[0]);
         for i in 0..2 {
             arena step {
-                val b = buffer_with_capacity(step, 8);
-                buffer_append(b, "row $i");
-                println(buffer_string(b));
+                val b = buffer.buffer_with_capacity(step, 8);
+                buffer.buffer_append(b, "row $i");
+                io.println(buffer.buffer_string(b));
             }
         }
-        println(values[2]);
+        io.println(values[2]);
     }
 }
 ```

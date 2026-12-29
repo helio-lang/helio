@@ -1,8 +1,8 @@
-# `alloc`
+# `array.alloc`
 
-`alloc(count: int, initial: T) -> owned[T]`
+`array.alloc(count: int, initial: T) -> owned[T]`
 
-`alloc(arena: arena, count: int, initial: T) -> owned[T]`
+`array.alloc(arena: arena, count: int, initial: T) -> owned[T]`
 
 Both forms take positional arguments. Helio evaluates `count` and then
 `initial` once each, even when the count is zero. It fills the array with
@@ -24,10 +24,11 @@ and the [local collections example](../../examples/memory/local-collections.hlo)
 The initializer `7` makes an integer array. Changing one slot leaves the other intact, so this prints `7` then `9`.
 
 ```helio
+import array;
 import io;
 
 func main() {
-    var values = alloc(2, 7);
+    var values = array.alloc(2, 7);
     values[1] = 9;
     io.println(values[0]);
     io.println(values[1]);

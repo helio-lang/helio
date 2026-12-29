@@ -38,7 +38,7 @@ These are research directions without an approved design or delivery order.
 - **Independent lifetimes.** What cleanup model would support individually
   removable cache entries or external resources? Existing transferable
   arenas already support bulk cleanup. File streams still need explicit close.
-- **Cache entry lifetimes.** `arena_destroy(owner)` already supports early
+- **Cache entry lifetimes.** `arena.arena_destroy(owner)` already supports early
   closure of a whole arena. Define containers and access rules for independently
   owned entries that can be evicted without leaving dangling handles or views.
   See A1 in the feature backlog.
@@ -49,8 +49,9 @@ These are research directions without an approved design or delivery order.
 
 The [prioritized backlog](doc/features.md#remaining-work-in-priority-order)
 is the authority for dependencies and iteration order. Its suggested sequence
-starts with path manipulation (S1), text tuple leaves (T1), concrete receiver
-calls (E1), and text return shapes (T2). Filesystem and time work follows,
+continues with text tuple leaves (T1), concrete receiver calls (E1), and text
+return shapes (T2), after qualified standard libraries (S0) and path manipulation
+(S1). Filesystem and time work follows,
 alongside the extension rollout. Resource and scoped-view tuple leaves come
 later, followed by maps and sets, JSON, networking, remaining generics and
 checked C interoperability. Independent work can move forward as needed.

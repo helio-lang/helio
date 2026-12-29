@@ -106,8 +106,8 @@ under their narrower rules: see [functions and calls](functions-and-calls.md).
 | `val n = if true { 1; };` | `if expression requires an else branch` |
 | `val n = if true { 1; } else if false { 2; };` | `if expression requires an else branch` |
 | `val n = if true { 1; } else { "one"; };` | `type mismatch: expected int, got string` |
-| `val n = if true { 1; } else { println(0); };` | `type mismatch: expected int, got void` |
-| `if 3 { println(1); }` | `type mismatch: expected bool, got int` |
+| `val n = if true { 1; } else { io.println(0); };` | `type mismatch: expected int, got void` |
+| `if 3 { io.println(1); }` | `type mismatch: expected bool, got int` |
 | `val n = if true { 1 } else { 0; };` | `expected ;` |
 
 ## Examples and further reading

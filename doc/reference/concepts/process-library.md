@@ -38,10 +38,7 @@ also available and completes the function normally.
 
 ## Compatibility and scope
 
-The globals `arg_count`, `arg_at`, and `exit_code` remain temporary compatibility
-aliases. They work without an import, behave identically, and emit no deprecation
-warnings yet. Prefer qualified calls in new code. Removing the globals requires
-a separate deprecation decision. Existing builtin reference URLs remain valid.
+Unqualified calls are rejected. Import `process` and qualify each call. Existing builtin reference URLs remain valid.
 
 The library exports only these three functions. Console and file operations
 belong to [`io`](io-library.md); spawning child processes and reading environment

@@ -1,6 +1,6 @@
-# `array_push`
+# `array.array_push`
 
-`array_push(array, value) -> void`
+`array.array_push(array, value) -> void`
 
 Appends one value to a growable [owned array](../types/scoped-handles.md).
 Use two positional arguments. The first must name a live `var` of type
@@ -10,7 +10,7 @@ way. Moving the owner while evaluating the value is an error. The checker
 also rejects a value with a temporary arena origin, even in the same arena.
 Automatic arrays preserve appended text beyond the producing iteration.
 
-The value evaluates once before growth, so `array_push(xs, xs[0])` copies
+The value evaluates once before growth, so `array.array_push(xs, xs[0])` copies
 the first element of a nonempty array. The operation borrows the owner,
 writes to the end and increments `.len`. Indexing and slicing always check
 the current length. Ordinary moves and arena lifetime rules still apply.
@@ -35,13 +35,14 @@ the arena even without a live slice.
 The first push grows an empty array. Popping removes `42` but retains the slot for reuse. This prints `42`, `0` and `1` on separate lines.
 
 ```helio
+import array;
 import io;
 
 func main() {
-    var values = alloc(0, 0);
-    array_push(values, 42);
-    io.println(array_pop(values));
+    var values = array.alloc(0, 0);
+    array.array_push(values, 42);
+    io.println(array.array_pop(values));
     io.println(values.len);
-    io.println(array_capacity(values));
+    io.println(array.array_capacity(values));
 }
 ```

@@ -6,16 +6,18 @@ function arguments and returns transfer ownership without copying the
 allocations. A function can return an owner without an `in` annotation.
 
 ```helio
+import arena;
+import array;
 import io;
 
-func make() -> arena_owner { arena_new(); }
+func make() -> arena_owner { arena.arena_new(); }
 func main() {
     val pool = make();
     arena memory in pool {
-        val items = alloc(memory, 1, 42);
+        val items = array.alloc(memory, 1, 42);
         io.println(items[0]);
     }
-    arena_destroy(pool);
+    arena.arena_destroy(pool);
 }
 ```
 

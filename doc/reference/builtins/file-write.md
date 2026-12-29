@@ -1,7 +1,6 @@
 # `io.file_write`
 
-Use `import io;` and the qualified call. The global `file_write` remains a
-temporary compatibility alias without warnings; prefer `io.file_write` in new code.
+Use `import io;` and the qualified call. Unqualified calls are rejected.
 See the [I/O library](../concepts/io-library.md).
 
 `io.file_write(file: int, content: string) -> void`

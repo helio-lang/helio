@@ -4,6 +4,8 @@
 // 2 3 5 7 11 13 17 19 23 29
 // 10 primes up to 30
 
+import array;
+
 import io;
 
 import math;
@@ -23,7 +25,7 @@ func list_primes(composite: view[bool]) -> int {
 func sieve(limit: int) {
     if limit < 2 { return; }
     arena scratch {
-        var composite: owned[bool] = alloc(scratch, limit + 1, false);
+        var composite: owned[bool] = array.alloc(scratch, limit + 1, false);
         for prime in 2..math.isqrt(limit) + 1 {
             if !composite[prime] {
                 var multiple = prime * prime;
@@ -35,7 +37,7 @@ func sieve(limit: int) {
                 }
             }
         }
-        val read_only: view[bool] = slice(composite, 0, composite.len);
+        val read_only: view[bool] = array.slice(composite, 0, composite.len);
         val count = list_primes(read_only);
         io.println("$count primes up to $limit");
     }

@@ -16,10 +16,11 @@ of the declared arena association.
 A failed [parse_int](../builtins/parse-int.md) gives `none`. Here the function adds a reason for the caller. Passing `"bad"` prints `expected an integer`. Passing `"0"` prints `0` because zero is a valid success.
 
 ```helio
+import text;
 import io;
 
 func number(text: string) -> result[int, string] {
-    match parse_int(text) {
+    match text.parse_int(text) {
         some(n) { return tag result[int, string].ok(n); }
         none { return tag result[int, string].err("expected an integer"); }
     }

@@ -4,16 +4,19 @@
 // answer
 // 42
 
+import array;
+import buffer;
+
 import io;
 
 func main() {
-    var values = alloc(0, 0);
-    array_push(values, 42);
-    val first = slice(values, 0, 1);
-    val message = buffer_new();
-    buffer_append(message, "answer");
-    val line = buffer_with_capacity(0);
-    buffer_append(line, buffer_string(message));
-    io.println(buffer_string(line));
+    var values = array.alloc(0, 0);
+    array.array_push(values, 42);
+    val first = array.slice(values, 0, 1);
+    val message = buffer.buffer_new();
+    buffer.buffer_append(message, "answer");
+    val line = buffer.buffer_with_capacity(0);
+    buffer.buffer_append(line, buffer.buffer_string(message));
+    io.println(buffer.buffer_string(line));
     io.println(first[0]);
 }

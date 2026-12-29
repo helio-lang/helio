@@ -7,12 +7,16 @@ import math;
 import path;
 import io;
 import process;
+import arena;
+import array;
+import buffer;
+import text;
 import "./relative/file.hlo";
 ```
 
 Imports appear before the first declaration. Bundled modules use their
 module name as a prefix: `math.sqrt(4.0)`, `path.join("a", "b")`, `io.println("Hello")`, and `process.arg_count()`.
-Math also retains unqualified names for compatibility; see the
+Unqualified standard-library aliases have been removed; see the
 [math library](../concepts/math-library.md).
 Bundled imports work from any source directory. Local paths begin with `./` or
 `../`, end in `.hlo`, and resolve from the importing file. They are checked

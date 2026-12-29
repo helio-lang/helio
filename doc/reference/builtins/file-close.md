@@ -1,7 +1,6 @@
 # `io.file_close`
 
-Use `import io;` and the qualified call. The global `file_close` remains a
-temporary compatibility alias without warnings; prefer `io.file_close` in new code.
+Use `import io;` and the qualified call. Unqualified calls are rejected.
 See the [I/O library](../concepts/io-library.md).
 
 `io.file_close(file: int) -> void`

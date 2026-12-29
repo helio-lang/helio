@@ -1,7 +1,6 @@
 # `io.file_read_line`
 
-Use `import io;` and the qualified call. The global `file_read_line` remains a
-temporary compatibility alias without warnings; prefer `io.file_read_line` in new code.
+Use `import io;` and the qualified call. Unqualified calls are rejected.
 See the [I/O library](../concepts/io-library.md).
 
 `io.file_read_line(file: int) -> option[string]`

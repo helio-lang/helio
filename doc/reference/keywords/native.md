@@ -1,6 +1,6 @@
 # `native`
 
-`native` is a contextual form for declarations in the bundled `io` and
+`native` is a contextual form for declarations in the bundled `arena`, `array`, `buffer`, `text`, `io`, and
 `process` standard-library sources. It declares a public function supplied by
 the compiler runtime, with a signature but no Helio body:
 
@@ -21,3 +21,8 @@ printing parameter type. It denotes the existing print rule: one `int`,
 [I/O library](../concepts/io-library.md) and [process library](../concepts/process-library.md).
 
 [Complete caller example](../../examples/io/command_line_arguments.hlo)
+
+Array operations and relocation use empty native registry signatures because their
+call types depend on arguments. Their public call contracts live in the individual
+reference pages. Buffer constructors retain intrinsic automatic-storage overloads
+and result lifetimes. These bindings do not weaken ownership or escape checks.

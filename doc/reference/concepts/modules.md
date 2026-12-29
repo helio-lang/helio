@@ -4,7 +4,7 @@
 exposes the bundled [path functions](path-library.md) through `path.`.
 `import io;` exposes the [I/O library](io-library.md) through `io.`.
 `import process;` exposes the [process library](process-library.md) through `process.`.
-Legacy unqualified I/O, process, and math names remain for compatibility. A local import loads a
+`arena`, `array`, `buffer`, and `text` also require imports and qualified calls. Global standard-library aliases have been removed. A local import loads a
 file-relative `.hlo` module and exposes its `pub` declarations through a
 basename namespace. Imports are recursive but acyclic; there is no package
 manager, runtime loader, or module initialization phase.
@@ -41,3 +41,7 @@ in a type annotation. A public generic function uses the qualified call
 `tools.make(4)`; its type arguments are inferred. Private generic declarations
 cannot be used from the importer. See the
 [generic module example](../../examples/modules/generic_main.hlo).
+
+Imports are scoped to their source file. A library imported by a dependency is
+not automatically available to the importer. Math may be imported in local
+modules as well as the root source; each file uses its own import.

@@ -24,7 +24,7 @@ array, view or buffer together with its arena.
 
 ## Automatic local storage
 
-`alloc(count, initial)`, `buffer_new()` and `buffer_with_capacity(capacity)`
+`array.alloc(count, initial)`, `buffer.buffer_new()` and `buffer.buffer_with_capacity(capacity)`
 use a private arena shared with temporary text at the same lifetime.
 An explicit arena block does not change this choice. Automatic arrays can
 contain strings, including those nested in copyable values. Overwriting or
@@ -57,10 +57,11 @@ See [local collections](../../examples/memory/local-collections.hlo).
 Assignment transfers the handle to `current`. This prints `5`. Trying to read `original[0]` after the transfer is a compile-time error.
 
 ```helio
+import array;
 import io;
 
 func main() {
-    val original: owned[int] = alloc(2, 5);
+    val original: owned[int] = array.alloc(2, 5);
     val current = original;
     io.println(current[0]);
 }

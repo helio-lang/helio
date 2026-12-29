@@ -1,0 +1,27 @@
+# Array library
+
+`import array;` exposes `array.alloc`, `array.slice`, `array.array_push`,
+`array.array_pop`, and `array.array_capacity`. There are no global aliases.
+Fixed array literals, indexing, `.len`, and `owned[T]`/`view[T]` remain language
+syntax and need no import.
+
+```helio
+import array;
+import io;
+func main() {
+    var values = array.alloc(0, 0);
+    array.array_push(values, 7);
+    val first = array.slice(values, 0, 1);
+    io.println(first[0]);
+}
+```
+
+This prints `7`. Allocation may use automatic storage or an explicit arena.
+The compiler infers element types and enforces moves, mutation, bounds, and
+view lifetimes. These polymorphic intrinsics use empty native registry
+signatures in `stdlib/array.hlo`; those declarations are not their call
+signatures. See [allocation](../builtins/alloc.md), [slicing](../builtins/slice.md),
+[push](../builtins/array-push.md), [pop](../builtins/array-pop.md), and
+[capacity](../builtins/array-capacity.md) for the call contracts.
+
+[Complete example](../../examples/memory/qualified-libraries.hlo).

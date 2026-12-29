@@ -36,9 +36,7 @@ show how to pass arguments and inspect the resulting exit status.
 
 `import io;` makes the standard input/output library available. The prefix
 `io.` selects a function from that library: `io.println` prints a value and
-starts a new line. Imports go before function declarations. Older programs
-may use `println` without an import; that spelling remains a temporary
-compatibility alias. Use qualified calls in new programs.
+starts a new line. Imports go before function declarations. Every standard-library call needs its module prefix. For example, `println("Hello")` is rejected; write `io.println("Hello")` after `import io;`.
 
 Create a plain text file called `hello.hlo` and enter the following code.
 The word `func` introduces a function (a named piece of code), `main` names

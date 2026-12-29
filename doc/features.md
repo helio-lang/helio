@@ -32,8 +32,7 @@ Checked items are implemented on the development branch. See the
 
 All future bundled `stdlib/<name>.hlo` modules must support `import <name>;`
 from any source directory and expose calls as `<name>.function(...)`.
-Math's unqualified names remain compatibility aliases; new standard-library
-modules must not add unqualified exports. File-relative imports remain for
+Standard-library calls require their module prefix; global aliases have been removed. File-relative imports remain for
 user modules.
 
 - [x] Lexical arenas with deterministic teardown and runtime-sized buffers.
@@ -46,14 +45,12 @@ user modules.
 - [x] Standard input/output/error, command-line arguments, exit status,
   whole-file I/O, and line-oriented streaming files.
 - [x] `import math;` with qualified integer helpers, floating-point math, and
-  constants `math.PI` and `math.E`; unqualified names remain compatibility aliases.
+  constants `math.PI` and `math.E`, plus `math.to_int` and `math.to_float`.
 - [x] Bundled `io` module with qualified console, whole-file, and streaming I/O.
-  Existing globals remain temporary compatibility aliases without warnings;
-  new code uses `import io;`. Native bindings preserve type and storage rules.
+  Calls require `import io;` and the `io.` prefix. Native bindings preserve type and storage rules.
 - [x] Bundled `process` module with qualified `arg_count`, `arg_at`, and
-  `exit_code` calls. Existing globals remain temporary compatibility aliases
-  without warnings; new code uses `import process;`.
-- [x] Bundled `io` and `process` declare their native exports and signatures
+  `exit_code` calls. Calls require `import process;` and the `process.` prefix.
+- [x] Bundled `arena`, `array`, `buffer`, `text`, `io`, and `process` declare their native exports and signatures
   in `.hlo` files; the compiler validates them against runtime intrinsics.
 - [x] Bundled lexical path module with joining, parent, filename, stem,
   extension, and absolute-path inspection. Use `import path;` from any source directory.
@@ -83,11 +80,11 @@ user modules.
   write stderr.
 - [x] **Streaming files.** Open binary files for line-by-line reads or
   incremental writes, then close them explicitly.
-- [x] **Nested arena relocation.** `relocate(inner, outer)` promotes an active
+- [x] **Nested arena relocation.** `arena.relocate(inner, outer)` promotes an active
   inner lexical arena into its direct enclosing owner without copying;
   existing handles, views, and growable buffers remain valid. The source arena
   is consumed and its teardown responsibility transfers to the destination.
-- [x] **Numeric utilities.** Explicit `int`/`float` conversions define
+- [x] **Numeric utilities.** Explicit `math.to_int`/`math.to_float` conversions define
   range and rounding behavior; integer bitwise operations and shifts have
   defined semantics while preserving strict typing and checked arithmetic.
 - [x] **Scoped temporary text.** Concatenation and interpolation within a
@@ -157,6 +154,7 @@ Compiler and runtime changes also require bootstrap checks.
 
 | Done | Chunk | Scope | Complexity | Depends on |
 | --- | --- | --- | --- | --- |
+| [x] | S0 | Move public builtins into qualified standard libraries and remove global aliases | 4/5 | — |
 | [x] | T0 | Primitive tuple patterns and multiple returns | 4/5 | — |
 | [ ] | T1 | Text leaves in tuple literals and destructuring | 3/5 | — |
 | [ ] | T2 | Text return shapes, forwarding and caller storage | 4/5 | T1 |
@@ -187,7 +185,7 @@ Compiler and runtime changes also require bootstrap checks.
 | [ ] | C1 | Foreign declaration and ABI design | 4/5 | — |
 | [ ] | C2 | Checked C bindings and verification | 5/5 | C1 |
 
-Suggested cross-track order for the next iterations is S1, T1, E1, T2,
+S0 is complete. The next priority is T1, followed by E1, T2,
 S2, S4, S3, E2, E3, E4, E6, E5, E7, T3, T4, T5, M1, M2, M3,
 S5, S6, S7, G1, C1, C2.
 This favors small independent work and useful foundations while scheduling
@@ -200,6 +198,16 @@ A1 and F1 are design candidates without a delivery order yet.
 
 ### Feature milestones
 
+- [x] **S0. Qualified standard libraries.** Added `arena`, `array`, `buffer`,
+  and `text` stdlibs and removed global compatibility aliases, including
+  unqualified I/O, process, and math calls. Numeric conversions are
+  `math.to_int` and `math.to_float`; global `int(...)` and `float(...)` calls
+  are removed. Qualified APIs preserve intrinsic ownership, lifetime, and
+  allocation checks. Callers, references, book recipes, examples, editor
+  syntax, and tests are migrated. Verified with `make test` (472 cases plus
+  storage placement and book project/diagnostic checks), `make docs-check`,
+  and `make bootstrap-check` (449 cases per stage; compiler C, fixture C,
+  diagnostics, and native behavior agree across Stages 0–2).
 - [ ] **Syntax-only tuple destructuring and multiple returns.** Add nested
   return shapes, declaration and assignment patterns, wildcard targets, and
   parallel assignment literals. These are syntax, not first-class tuple values;
@@ -219,7 +227,7 @@ A1 and F1 are design candidates without a delivery order yet.
   receivers using the current generic type support where practical. Keep existing
   function forms available until equivalent extensions pass behavior and
   compatibility tests; only then consider retiring single-purpose forms.
-- [ ] **Independently evictable arena-backed entries.** `arena_destroy(owner)`
+- [ ] **Independently evictable arena-backed entries.** `arena.arena_destroy(owner)`
   already closes an owned arena early and rejects reuse of its moved owner.
   Design a container that can hold independently owned entry arenas and release
   one on eviction. Define safe access to an entry's handles and views after
@@ -278,12 +286,12 @@ so those names should not be used for struct fields or module exports yet.
 
 | Existing function | Proposed receiver syntax |
 | --- | --- |
-| `parse_int(text)`, `parse_float(text)` | Implemented: `text.parse_int`, `text.parse_float` (also `()`) |
-| `text_byte(text, i)`, `text_slice(text, a, b)` | `text.byte(i)`, `text.slice(a, b)` |
-| `array_push(xs, value)`, `array_pop(xs)`, `array_capacity(xs)` | `xs.push(value)`, `xs.pop`, `xs.capacity` |
-| `slice(xs, a, b)` | `xs.slice(a, b)` |
+| `text.parse_int(text)`, `text.parse_float(text)` | Implemented: `text.parse_int`, `text.parse_float` (also `()`) |
+| `text.text_byte(text, i)`, `text.text_slice(text, a, b)` | `text.byte(i)`, `text.slice(a, b)` |
+| `array.array_push(xs, value)`, `array.array_pop(xs)`, `array.array_capacity(xs)` | `xs.push(value)`, `xs.pop`, `xs.capacity` |
+| `array.slice(xs, a, b)` | `xs.slice(a, b)` |
 | `buffer_len`, `buffer_capacity`, `buffer_clear`, `buffer_pop`, `buffer_push`, `buffer_append`, `buffer_string` | `buf.len`, `buf.capacity`, `buf.clear`, `buf.pop`, `buf.push(byte)`, `buf.append(text)`, `buf.string` |
-| `int(x)`, `float(x)` | `x.to_int`, `x.to_float` |
+| `math.to_int(x)`, `math.to_float(x)` | `x.to_int`, `x.to_float` |
 | `abs_int`, `isqrt`, `clamp_int`, `clamp_float` | `n.abs`, `n.isqrt`, `n.clamp(low, high)` |
 | `sqrt`, `floor`, `ceil`, `round`, `sin`, `cos`, `fabs` | `x.sqrt`, `x.floor`, `x.ceil`, `x.round`, `x.sin`, `x.cos`, `x.abs` |
 

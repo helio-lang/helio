@@ -1,6 +1,6 @@
-# `int`
+# `math.to_int`
 
-`int(value: float) -> int`
+`math.to_int(value: float) -> int`
 
 Converts a finite `float` to `int` by discarding its fractional part (rounding
 toward zero). It traps with `numeric conversion out of range` for non-finite
@@ -8,10 +8,11 @@ values or values outside the signed 64-bit `int` range. There is no implicit
 numeric conversion.
 
 ```helio
+import math;
 import io;
 
 func main() {
-    io.println(int(-3.9));
+    io.println(math.to_int(-3.9));
 }
 ```
 

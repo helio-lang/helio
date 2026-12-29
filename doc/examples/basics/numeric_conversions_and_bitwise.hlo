@@ -5,11 +5,13 @@
 // mask: 9, complement: -1
 // shifted: 16, signed: -4
 
+import math;
+
 import io;
 
 func main() {
-    val truncated = int(-7.9);
-    io.println("truncated: $truncated, half: ${float(truncated) / 2.0}");
+    val truncated = math.to_int(-7.9);
+    io.println("truncated: $truncated, half: ${math.to_float(truncated) / 2.0}");
     io.println("mask: ${(5 & 3) | 8}, complement: ${~0}");
     io.println("shifted: ${1 << 4}, signed: ${-16 >> 2}");
 }

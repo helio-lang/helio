@@ -1,7 +1,6 @@
 # `process.arg_count`
 
-Use `import process;` and the qualified call. The global `arg_count` remains a
-temporary compatibility alias without warnings; prefer `process.arg_count` in new code.
+Use `import process;` and the qualified call. Unqualified calls are rejected.
 See the [process library](../concepts/process-library.md).
 
 `process.arg_count() -> int`

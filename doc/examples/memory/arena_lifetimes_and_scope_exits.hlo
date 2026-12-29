@@ -4,11 +4,14 @@
 // 7
 // 2
 
+import arena;
+import array;
+
 import io;
 
 func first_sample() -> int {
     arena scratch {
-        val samples = alloc(scratch, 1, 7);
+        val samples = array.alloc(scratch, 1, 7);
         // Copy the element before return leaves the arena.
         return samples[0];
     }
@@ -19,7 +22,7 @@ func main() {
     var total = 0;
     for i in 0..4 {
         arena iteration {
-            val sample = alloc(iteration, 1, i);
+            val sample = array.alloc(iteration, 1, i);
             if i == 1 { continue; }
             if i == 3 { break; }
             total += sample[0];

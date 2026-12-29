@@ -150,7 +150,7 @@ that storage without taking ownership or copying the elements.
 
 ## Allocate a runtime-sized array
 
-`alloc(arena_name, count, initial)` returns an `owned[T]` handle. Its initializer runs once, then is copied into each element. A `var` handle permits checked writes. Both owned handles and views have `.len` and checked reads. `slice(buffer, start, end)` creates a read-only `view[T]` over `[start, end)` without copying elements.
+`array.alloc(arena_name, count, initial)` returns an `owned[T]` handle. Its initializer runs once, then is copied into each element. A `var` handle permits checked writes. Both owned handles and views have `.len` and checked reads. `array.slice(buffer, start, end)` creates a read-only `view[T]` over `[start, end)` without copying elements.
 
 Start with [allocation and moves](../examples/memory/arena_allocation_and_owned_moves.hlo) and [views and subslices](../examples/memory/read_only_views_and_subslices.hlo).
 
@@ -167,16 +167,17 @@ caller receives the owner and can read the data after `samples` returns.
 The second helper allocates in the caller's arena instead.
 
 ```helio
+import array;
 import io;
 
 func samples() -> owned[int] {
-    var values = alloc(1, 0);
-    array_push(values, 9);
+    var values = array.alloc(1, 0);
+    array.array_push(values, 9);
     values;
 }
 
 func fill(destination: arena) -> owned[int] in destination {
-    alloc(destination, 2, 7);
+    array.alloc(destination, 2, 7);
 }
 
 func main() {
@@ -210,17 +211,19 @@ When you need a list only inside one function, let Helio provide the arena.
 Start with an empty list, add a number, then build a label from bytes.
 
 ```helio
+import array;
+import buffer;
 import io;
 
 func main() {
-    var values = alloc(0, 0);
-    array_push(values, 42);
-    val first = slice(values, 0, 1);
-    val message = buffer_new();
-    buffer_append(message, "answer");
-    val line = buffer_with_capacity(0);
-    buffer_append(line, buffer_string(message));
-    io.println(buffer_string(line));
+    var values = array.alloc(0, 0);
+    array.array_push(values, 42);
+    val first = array.slice(values, 0, 1);
+    val message = buffer.buffer_new();
+    buffer.buffer_append(message, "answer");
+    val line = buffer.buffer_with_capacity(0);
+    buffer.buffer_append(line, buffer.buffer_string(message));
+    io.println(buffer.buffer_string(line));
     io.println(first[0]);
 }
 ```
@@ -229,11 +232,11 @@ answer
 42
 ```
 
-In `alloc(0, 0)`, the first zero means no entries yet. The second tells
+In `array.alloc(0, 0)`, the first zero means no entries yet. The second tells
 Helio that entries are integers. Use `var` so `array_push` can change the
 length. The slice reads the first entry without copying it.
 
-`buffer_new()` starts empty. Use `buffer_with_capacity(n)` when you can
+`buffer.buffer_new()` starts empty. Use `buffer.buffer_with_capacity(n)` when you can
 estimate how many bytes you will append. A capacity of zero still allows
 growth. Both handles can be `val` because appending changes the buffer
 through the handle. `buffer_string` takes a snapshot.
@@ -254,24 +257,25 @@ Imagine saving a label before editing a list. A slice follows changes
 to the slots it covers. Reading one slot gives you a value you can keep.
 
 ```helio
+import array;
 import io;
 
 func labels() -> owned[string] {
-    var rows = alloc(0, "");
+    var rows = array.alloc(0, "");
     for i in 0..3 {
-        array_push(rows, "row $i");
+        array.array_push(rows, "row $i");
     }
     rows;
 }
 
 func main() {
     var rows = labels();
-    val first = slice(rows, 0, 2);
+    val first = array.slice(rows, 0, 2);
     val saved = first[1];
     rows[1] = "edited";
-    array_pop(rows);
+    array.array_pop(rows);
     io.println(saved);
-    io.println(array_pop(rows));
+    io.println(array.array_pop(rows));
 }
 ```
 ```text
@@ -297,16 +301,18 @@ Suppose you process one row at a time. Each row needs a list of numbers
 and a label. You want to remember just the final label.
 
 ```helio
+import array;
+import buffer;
 import io;
 
 func main() {
     var last = "";
     for row in 0..3 {
-        var numbers = alloc(0, 0);
-        array_push(numbers, row * 10);
-        val label = buffer_new();
-        buffer_append(label, "row $row");
-        last = buffer_string(label);
+        var numbers = array.alloc(0, 0);
+        array.array_push(numbers, row * 10);
+        val label = buffer.buffer_new();
+        buffer.buffer_append(label, "row $row");
+        last = buffer.buffer_string(label);
         io.println(numbers[0]);
     }
     io.println(last);
@@ -330,8 +336,8 @@ until that outer iteration ends. Try the [row and column example](../examples/me
 A slice keeps its original storage when a list grows into a larger allocation.
 
 **Practice.** Declare a variable before the loop with
-`var saved = slice(alloc(0, 0), 0, 0);`. After each push, assign
-`saved = slice(numbers, 0, 1);`. Print `saved[0]` after the loop.
+`var saved = array.slice(array.alloc(0, 0), 0, 0);`. After each push, assign
+`saved = array.slice(numbers, 0, 1);`. Print `saved[0]` after the loop.
 The final reading is 20. Earlier allocations also stay until function exit,
 so prefer saving a single number when you only need that number.
 
@@ -343,11 +349,12 @@ count. The initial value tells Helio what its element type is. Use
 `array_push` and `array_pop` to change the length later.
 
 ```helio
+import array;
 import io;
 
 func samples(count: int) {
     arena scratch {
-        var readings = alloc(scratch, count, 0);
+        var readings = array.alloc(scratch, count, 0);
         for i in 0..readings.len {
             readings[i] = i * 10;
         }
@@ -385,17 +392,18 @@ Start with an empty array and push (add) each reading at the end. Here a
 loop stands in for the sensor.
 
 ```helio
+import array;
 import io;
 
 func main() {
     arena day {
-        var readings = alloc(day, 0, 0);
+        var readings = array.alloc(day, 0, 0);
         for i in 1..4 {
-            array_push(readings, i * 10);
+            array.array_push(readings, i * 10);
         }
-        io.println("size ${readings.len}, capacity ${array_capacity(readings)}");
-        val first = slice(readings, 0, 1);
-        io.println(array_pop(readings));
+        io.println("size ${readings.len}, capacity ${array.array_capacity(readings)}");
+        val first = array.slice(readings, 0, 1);
+        io.println(array.array_pop(readings));
         readings[0] = 12;
         io.println(first[0]);
         io.println(readings.len);
@@ -410,7 +418,7 @@ size 3, capacity 4
 2
 ```
 
-The first zero in `alloc(day, 0, 0)` asks for zero readings. The second
+The first zero in `array.alloc(day, 0, 0)` asks for zero readings. The second
 sets the element type to `int`. The loop adds 10, 20 and 30. Capacity is
 the number of slots available before the next allocation. It grows from
 zero to one, two and then four. Only the first three slots contain readings.
@@ -438,12 +446,13 @@ also saves a string before replacing and popping elements. The saved
 string keeps its value. Bytes can remain allocated until the arena ends.
 
 ```helio
+import array;
 import io;
 
 func main() {
-    var values = alloc(2, 7);
-    val old = slice(values, 0, 2);
-    array_push(values, 9);
+    var values = array.alloc(2, 7);
+    val old = array.slice(values, 0, 2);
+    array.array_push(values, 9);
     io.println(old.len);
     io.println(old[0]);
     io.println(values.len);
@@ -467,3 +476,54 @@ which parameter each allocation uses and which arena releases it.
 - Collect even numbers from 1 through 10 in a growable array. Pop them until the array is empty. Predict their order and check whether capacity changes.
 
 Next, [pass a view or move a handle](05-b-ownership.md).
+
+## Import storage libraries
+
+A library groups related operations under a shared name. `array` supplies
+allocation, views, and growable typed arrays; `buffer` supplies reusable byte
+buffers; `arena` supplies transferable arena owners and relocation. Import each
+library you use before declaring functions. Their prefixes make the operation's
+source visible at the call site. The `arena memory { ... }` block itself is
+language syntax and does not need an import.
+
+```helio
+import arena;
+import array;
+import buffer;
+import io;
+
+func main() {
+    val owner = arena.arena_new();
+    arena memory in owner {
+        var values = array.alloc(memory, 0, 0);
+        array.array_push(values, 7);
+        val message = buffer.buffer_new(memory);
+        buffer.buffer_append(message, "Value: ");
+        buffer.buffer_append(message, "${values[0]}");
+        io.println(buffer.buffer_string(message));
+    }
+    arena.arena_destroy(owner);
+}
+```
+
+```text
+Value: 7
+```
+
+First, the program creates an owner, then borrows its arena inside the block.
+The array and byte buffer allocate in that arena. Appending formatted text
+builds a message, and printing reads a copied string. After the borrow ends,
+explicit destruction consumes the owner and releases all its storage.
+Automatic storage remains available: `array.alloc(0, 0)` and
+`buffer.buffer_new()` let the compiler choose storage for local collections.
+
+The old global calls, such as `alloc(...)` or `arena_new()`, are rejected.
+Use the prefix even after importing the library. Qualification preserves the
+same move and escape rules; it does not extend a value's lifetime.
+
+Practice: change the example to use automatic storage, remove the owner and
+explicit arena block, and keep its output unchanged. Then add a second array
+item and include it in the message. Check the exact contracts in the
+[arena](../reference/concepts/arena-library.md),
+[array](../reference/concepts/array-library.md), and
+[buffer](../reference/concepts/buffer-library.md) references.

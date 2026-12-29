@@ -84,14 +84,16 @@ field name, independent of declaration order. Only these handle fields
 accept an `in` clause. Unassociated scoped fields remain invalid.
 
 ```helio
+import arena;
+import array;
 import io;
 
 struct Dataset { pool: arena_owner, data: owned[int] in pool }
 
 func prepare() -> Dataset {
-    val owner = arena_new();
+    val owner = arena.arena_new();
     arena work in owner {
-        val items = alloc(work, 2, 42);
+        val items = array.alloc(work, 2, 42);
         return Dataset { pool: owner, data: items };
     }
 }

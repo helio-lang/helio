@@ -4,19 +4,23 @@
 // kept!
 // 9
 
+import arena;
+import array;
+import buffer;
+
 import io;
 
 func main() {
     arena retained {
-        var values: owned[int] = alloc(retained, 1, 1);
+        var values: owned[int] = array.alloc(retained, 1, 1);
         arena scratch {
-            val promoted = alloc(scratch, 3, 9);
-            val buffer = buffer_new(scratch);
-            buffer_append(buffer, "kept");
-            relocate(scratch, retained);
+            val promoted = array.alloc(scratch, 3, 9);
+            val buffer = buffer.buffer_new(scratch);
+            buffer.buffer_append(buffer, "kept");
+            arena.relocate(scratch, retained);
             values = promoted;
-            buffer_append(buffer, "!");
-            io.println(buffer_string(buffer));
+            buffer.buffer_append(buffer, "!");
+            io.println(buffer.buffer_string(buffer));
         }
         io.println(values[2]);
     }

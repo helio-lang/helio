@@ -34,7 +34,7 @@ still planned.
 
 If the compiler rejects source, read the first line for the filename, line,
 column, and reason, then look at the caret on the following line. For example,
-save `func main() { if 3 { println(1); } }` as `bad.hlo` and try
+save `func main() { if 3 { io.println(1); } }` as `bad.hlo` and try
 `./helio emit-c bad.hlo`. The diagnostic message is
 `type mismatch: expected bool, got int`, with the caret pointing to `3`.
 Replace it with a boolean condition like `3 != 0`. This is a language error,

@@ -4,6 +4,8 @@
 // Processing 7
 // Finished 7
 
+import text;
+
 import io;
 
 func report(id: int) {

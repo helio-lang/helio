@@ -6,6 +6,8 @@
 // 12
 // not an integer
 
+import text;
+
 import io;
 
 func lookup(days: [string; 2], index: int) -> option[string] {
@@ -20,7 +22,7 @@ func headline(days: [string; 2], index: int) -> option[string] {
 }
 
 func parse_positive(text: string) -> result[int, string] {
-    val number = parse_int(text)? else return tag result[int, string].err("not an integer");
+    val number = text.parse_int(text)? else return tag result[int, string].err("not an integer");
     if number < 0 { return tag result[int, string].err("negative"); }
     tag result[int, string].ok(number);
 }

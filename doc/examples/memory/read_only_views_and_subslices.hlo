@@ -6,6 +6,8 @@
 // empty length: 0
 // moved length: 4, view still reads: 8
 
+import array;
+
 import io;
 
 func first(window: view[int]) -> int {
@@ -14,10 +16,10 @@ func first(window: view[int]) -> int {
 
 func main() {
     arena scratch {
-        var buffer = alloc(scratch, 4, 0);
-        val middle = slice(buffer, 1, 3);
-        val last: view[int] = slice(middle, 1, 2);
-        val empty = slice(last, last.len, last.len);
+        var buffer = array.alloc(scratch, 4, 0);
+        val middle = array.slice(buffer, 1, 3);
+        val last: view[int] = array.slice(middle, 1, 2);
+        val empty = array.slice(last, last.len, last.len);
 
         buffer[2] = 8;
         io.println("middle length: ${middle.len}");
