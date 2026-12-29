@@ -102,9 +102,11 @@ func main() {
 
 Temporary text cannot escape into an outer binding or ordinary return. Tuple
 declarations and assignments with string leaves follow the same temporary-text
-rules. A function can return temporary text with the same `in arena_parameter`
-association used by other scoped values. In the absence of a visible arena,
-Helio uses
+rules. Copying a temporary string into an owned array stores independent bytes
+in that array's backing arena, so a retained collection value remains valid
+after the producing block ends. A function can return temporary text with the
+same `in arena_parameter` association used by other scoped values. In the
+absence of a visible arena, Helio uses
 [automatic text storage](string-interpolation.md#automatic-text-storage) for
 local messages in functions and loop iterations. Private storage cannot be named, borrowed,
 passed or targeted by relocation. The compiler can also supply a hidden

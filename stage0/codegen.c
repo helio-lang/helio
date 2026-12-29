@@ -378,7 +378,7 @@ static const char *memory_call(Code *code, Node *node, const char *name) {
     Node *offset = automatic ? node->a : node->a->next;
     const char *second = freeze(code, offset);
     const char *third = freeze(code, offset->next);
-    if (automatic) copy_text(code, offset->next->type, third, first);
+    if (allocates) copy_text(code, offset->next->type, third, first);
     const char *element = allocates ? c_type(node->type->element) : "";
     const char *message = trap(code, node->span,
         allocates ? "invalid arena allocation count" : "view slice out of bounds");
@@ -414,7 +414,7 @@ static const char *call(Code *code, Node *node) {
         return format("((int64_t)%s.capacity)", freeze(code, node->a));
     if (node->function->native && strcmp(name, "h_array_push") == 0) {
         const char *item = freeze(code, node->a->next);
-        if (node->store_element)
+        if (node->a->next->type->contains_text)
             copy_text(code, node->a->next->type, item, format("%s.arena", place(code, node->a)));
         line(code, "h_array_push(&%s, &%s, %s);", place(code, node->a), item,
              trap(code, node->span, "array capacity overflow"));
@@ -654,7 +654,7 @@ static const char *raw_expression(Code *code, Node *node) {
     }
     case N_ASSIGN: {
         const char *arena = NULL;
-        const char *target = place_in(code, node->a, node->store_element ? &arena : NULL);
+        const char *target = place_in(code, node->a, &arena);
         const char *address = temp(code);
         line(code, "%s *%s = &(%s);", c_type(node->a->type), address, target);
         const char *old = NULL;
@@ -665,7 +665,7 @@ static const char *raw_expression(Code *code, Node *node) {
             line(code, "h_arena_destroy(%s);", owner_slot(node->a->type, format("*%s", address)));
         }
         if (old) value = binary(code, node, node->op == ADD_EQ ? '+' : '-', node->type, old, value);
-        if (node->store_element) {
+        if (arena && node->type->contains_text) {
             const char *original = save(code, node->type, value);
             line(code, "*%s = %s;", address, original);
             copy_text(code, node->type, format("(*%s)", address), arena);

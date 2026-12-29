@@ -86,9 +86,13 @@ the new binding's demand, assignments join the target's demand with local use,
 and wildcards demand local use so their bytes are cleaned up even though no
 target is written. Declared string symbols copy arena provenance from their
 RHS and record their origin depth. Assignment checks the source against the
-target's scope depth and rejects a temporary string escaping an explicit
-arena. Return-shape leaves remain primitive-only until T2 supplies forwarding
-and caller-storage rules.
+target's scope depth and rejects a temporary string escaping into a binding.
+Retained leaves still select process storage when passed to a retaining callee
+or stored through a non-automatic projection. Writes, pushes and fills into an
+owned array copy active text bytes into the array's backing arena, so a leaf
+survives its producing iteration, function or inner explicit arena once it is
+retained in that collection. Return-shape leaves remain primitive-only until
+T2 supplies forwarding and caller-storage rules.
 
 All RHS leaf expressions evaluate exactly once, left to right in depth-first
 flattening order, before any target is written. This includes `_` positions.

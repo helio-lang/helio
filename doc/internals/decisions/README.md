@@ -25,7 +25,7 @@ These retrospective ADRs record durable decisions evidenced by the repository. T
 | [0018](0018-local-collections.md) | Accepted, loop placement superseded by [0019](0019-iteration-collections.md) | Use function storage for local collections. |
 | [0019](0019-iteration-collections.md) | Accepted | Place automatic collections using owner and view lifetimes. |
 | [0020](0020-fresh-results.md) | Accepted | Supply caller storage for fresh owned returns. |
-| [0021](0021-collection-text.md) | Accepted | Preserve text across automatic collection stores and reads. |
+| [0021](0021-collection-text.md) | Accepted, owned-write copies extended by [0031](0031-owned-collection-text-copy.md) | Preserve text across automatic collection stores and reads. |
 | [0022](0022-inferred-generic-functions.md) | Accepted, inference and copyability restrictions superseded by [0024](0024-explicit-and-owned-generics.md) | Infer type parameters and specialize checked functions. |
 | [0023](0023-generic-value-structs.md) | Accepted, resource restriction superseded by [0024](0024-explicit-and-owned-generics.md) | Compose type parameters through arrays, tags and value structs. |
 | [0024](0024-explicit-and-owned-generics.md) | Accepted | Add explicit and defaulted type arguments with guarded owner and scoped handle specialization. |
@@ -35,5 +35,6 @@ These retrospective ADRs record durable decisions evidenced by the repository. T
 | [0028](0028-native-bindings.md) | Accepted | Declare and validate bundled native bindings in Helio source. |
 | [0029](0029-qualified-standard-libraries.md) | Accepted | Require qualified library calls and remove the compatibility globals from 0026–0028. |
 | [0030](0030-builtin-concrete-receiver-calls.md) | Accepted | Add explicit-argument receiver forms for read-only text byte access and slicing while preserving qualified `text` functions. |
+| [0031](0031-owned-collection-text-copy.md) | Accepted | Copy active text bytes into the owning arena on all owned collection fills, pushes and element writes. |
 
 When a decision materially changes, add a new ADR that supersedes the old one; do not rewrite accepted history.

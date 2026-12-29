@@ -174,18 +174,22 @@ not extend the lifetime of the bytes. Include nested text in structs, fixed
 arrays and active option/result payloads using `Type.contains_text`.
 
 [ADR 0021](decisions/0021-collection-text.md) uses a conservative copy at each automatic store.
-The initializer runs once and shares its copied bytes across filled slots.
-Pushes and projected writes use the actual descriptor arena when all
-reaching owners are automatic. Producers can use local scratch storage.
+[ADR 0031](decisions/0031-owned-collection-text-copy.md) extends copying to
+all owned collection fills, pushes and element writes, including parameter
+owners that are not statically automatic. The initializer runs once and
+shares its copied bytes across filled slots. Pushes and projected writes use
+the actual descriptor arena. Producers can use local scratch storage, while
+conservative retention still applies to other retaining uses.
 
 - Track reads through indexing, slices and `array_pop`. If extracted bytes
   must outlive their collection, copy them into the consuming text
   destination while the source is live. Popping and overwriting slots
   cannot invalidate an earlier read. Preserve Phase 4 return copying.
-- Keep existing explicit temporary-text rejections, including
-  `array_push` restrictions. For operations on parameters that can receive
-  either kind of owner, use the existing conservative retention path unless
-  automatic provenance is proven. Never assume a handle parameter is local.
+- Keep existing explicit temporary-text rejections in the checker, including
+  `array_push` restrictions. At code generation, copy text into the actual
+  descriptor arena on owned fills, pushes and element writes for every owner;
+  keep conservative retention for other uses of parameter values. Never assume
+  a handle parameter is local for lifetime placement.
 
 **Gate.** Push iteration-local messages into an outer array, return a
 string array, extract a string through a view, and pop a value across

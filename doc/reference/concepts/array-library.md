@@ -17,8 +17,9 @@ func main() {
 ```
 
 This prints `7`. Allocation may use automatic storage or an explicit arena.
-The compiler infers element types and enforces moves, mutation, bounds, and
-view lifetimes. These polymorphic intrinsics use empty native registry
+Owned array fills, pushes and element writes copy active text bytes into the
+array's backing arena. The compiler infers element types and enforces moves,
+mutation, bounds, and view lifetimes. These polymorphic intrinsics use empty native registry
 signatures in `stdlib/array.hlo`; those declarations are not their call
 signatures. See [allocation](../builtins/alloc.md), [slicing](../builtins/slice.md),
 [push](../builtins/array-push.md), [pop](../builtins/array-pop.md), and

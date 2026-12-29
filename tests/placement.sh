@@ -76,6 +76,28 @@ func tupleLoop() {
     }
     io.println(count);
 }
+struct TupleHeld { text: string }
+func tupleKeeper(value: string) {
+    var row = TupleHeld { text: "" };
+    row.text = value;
+    io.println(row.text);
+}
+func tupleRetainCallee() {
+    for i in 0..2 {
+        val (label, count) = ("callee $i", i);
+        tupleKeeper(label);
+        io.println(count);
+    }
+}
+func tupleRetainCollection() {
+    var saved = ["", ""];
+    for i in 0..2 {
+        val (label, count) = ("collect $i", i);
+        saved[i] = label;
+        io.println(count);
+    }
+    io.println(saved[1]);
+}
 HLO
 for stage in 0 1 2; do
     "$work/stage$stage" emit-c "$work/input.hlo" >"$work/$stage.c" 2>"$work/$stage.report" ||
@@ -99,6 +121,8 @@ grep -Eq '^tupleText:[0-9]+:[0-9]+ function text \(local use\)$' "$report"
 grep -Eq '^tupleResult:[0-9]+:[0-9]+ function text \(local use\)$' "$report"
 grep -Eq '^tupleLoop:[0-9]+:[0-9]+ function text \(local use\)$' "$report"
 grep -Eq '^tupleLoop:[0-9]+:[0-9]+ iteration text \(local use\)$' "$report"
+grep -Eq '^tupleRetainCallee:[0-9]+:[0-9]+ process text \(retained or unknown\)$' "$report"
+grep -Eq '^tupleRetainCollection:[0-9]+:[0-9]+ process text \(retained or unknown\)$' "$report"
 
 echo 'func main() -> int { 1 + 2; }' >"$work/arithmetic.hlo"
 "$work/stage2" emit-c "$work/arithmetic.hlo" >"$work/arithmetic.c" 2>"$work/arithmetic.report"

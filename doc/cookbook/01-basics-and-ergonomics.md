@@ -141,7 +141,9 @@ for the precise rules.
 When two values must change places, separate assignments lose one original
 value. A tuple assignment reads every expression first, then updates the
 bindings. Use `var` for names you intend to update. Use `_` for an unwanted
-position; its expression still runs.
+position; its expression still runs. Each left-side leaf must be a name or
+`_`, including in nested patterns. To update an indexed element or field,
+unpack into a name first and assign that target separately.
 
 ```helio
 import io;
@@ -206,8 +208,11 @@ binding, and the nested declaration infers `string` and `bool` independently.
 Automatic text storage follows the same rules as ordinary strings: text used
 only in the function stays in function storage, text built inside a loop can
 use iteration storage, and a destructured string returned from a function can
-copy into caller storage. Building text inside an explicit `arena` block and
-assigning it to a binding outside that arena is rejected at compile time.
+copy into caller storage. A destructured string retained in an owned array is
+copied into that array's backing arena, while another retaining use keeps
+process storage, so the saved value stays valid after its loop or block ends.
+Building text inside an explicit `arena` block and assigning it to a binding
+outside that arena is rejected at compile time.
 Read the [tuple assignment reference](../reference/concepts/tuple-assignment.md)
 for the complete rules and run the
 [text example](../examples/basics/tuple_text_assignment.hlo) or the

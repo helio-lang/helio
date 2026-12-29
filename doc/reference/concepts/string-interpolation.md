@@ -29,7 +29,10 @@ These values remain independent of any explicit arena at the call site.
 Tuple declarations and assignments with string leaves use the same destination
 analysis for each leaf. A string leaf printed locally can share function or
 iteration storage; a destructured string returned from a function is copied
-into caller storage when needed. Text built inside an explicit arena still
+into caller storage when needed. A destructured string passed to a retaining
+callee uses process storage, and storing text in an owned array copies its
+bytes into that array's backing arena, so the saved value stays valid after
+its iteration or inner arena ends. Text built inside an explicit arena still
 cannot escape into an outer binding through tuple assignment or return.
 
 ### Returned text

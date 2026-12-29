@@ -230,10 +230,14 @@ A1 and F1 are design candidates without a delivery order yet.
     placement and book project/diagnostic checks), `make docs-check`, and
     `make bootstrap-check` (457 cases per stage; compiler C, fixture
     C, diagnostics, and native behavior agree across Stages 0–2).
-    - [ ] **T1 regression follow-up.** Add a test that destructures temporary
-      text, then retains it in a collection or passes it to a retaining callee.
-      Check the value after its original scope ends and assert the required
-      storage placement across Stages 0–2.
+    - [x] **T1 regression follow-up.** Destructured temporary text retains its
+      value after its iteration, function or inner arena ends. Passing it to a
+      retaining callee or retaining it in a non-automatic store keeps process
+      storage placement, while owned array fills, pushes and element writes copy
+      active text bytes into the array's backing arena. Verified across Stages
+      0–2 with focused suite cases, placement-report assertions, `make test`
+      (493 cases plus storage placement and book checks), `make docs-check`, and
+      `make bootstrap-check` (468 cases per stage).
   - [ ] **Milestone 3. Text return shapes, forwarding and caller storage (T2).**
     Extend return shapes and tuple-returning calls to carry text with the
     required forwarding and caller-storage rules.

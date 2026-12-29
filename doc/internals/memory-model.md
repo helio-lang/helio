@@ -31,6 +31,11 @@ its placement. A second traversal selects the corresponding loop or
 function and checks deferred local escapes against the full producer set.
 Analysis fallback uses function storage. [ADR 0021](decisions/0021-collection-text.md)
 explains how automatic stores and dynamic reads copy active text leaves.
+Owned array fills, pushes and element writes copy active text bytes into the
+owning descriptor's arena for every owner, including parameters whose owner is
+not statically automatic; [ADR 0031](decisions/0031-owned-collection-text-copy.md)
+extends that rule. Rust-style lexical retention checks and process placement
+remain conservative for other retaining uses.
 
 Explicit arena identity remains separate from placement. A marked function
 pushes one `CLEAN_FUNCTION` entry below its owners and lexical arenas. The

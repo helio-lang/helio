@@ -33,8 +33,10 @@ Each tuple node needs at least two elements. Patterns can nest and contain
 names or `_`. A wildcard creates no binding and does not write a target, but
 its RHS expression still runs. A declaration uses `val` or `var` for every
 named leaf; the compiler infers each leaf's type. Assignment requires existing
-mutable bindings. Duplicate names in a declaration, an undefined target, a
-type mismatch, and a mismatched nested shape are compile-time errors with
+mutable bindings. Pattern leaves cannot be indexed elements or fields; unpack
+into names first, then assign an element or field separately. Duplicate names
+in a declaration, an undefined target, a type mismatch, and a mismatched
+nested shape are compile-time errors with
 source spans. A leaf cannot be `void`, a composite, an owned handle, or a
 scoped view in this slice; scalar leaves are checked against `int`, `float`,
 `bool`, and `string`.
@@ -44,10 +46,13 @@ a scalar function call returning `string`, concatenation, or interpolation.
 Automatic text storage follows how each target binding is later used: a
 string leaf printed locally can use function or iteration storage, while a
 returned destructured string binding is copied into caller storage as needed.
-Inside an explicit arena, a temporary string leaf cannot escape into a binding
-outside that arena; the checker rejects the assignment or return before C
-emission. See [string interpolation](string-interpolation.md) for placement
-details.
+A destructured string retained in an owned array is copied into that array's
+backing arena, and other retaining uses such as a retaining callee or a fixed
+collection store keep process storage, so reading the value after its loop,
+function or inner arena ends remains valid. Inside an explicit arena, a
+temporary string leaf cannot escape into a binding outside that arena; the
+checker rejects that assignment or return before C emission. See
+[string interpolation](string-interpolation.md) for placement details.
 
 RHS leaves evaluate exactly once, left to right through nested groups. A
 tuple-returning call runs once, then its result is unpacked before any target

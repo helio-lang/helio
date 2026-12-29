@@ -621,6 +621,83 @@ fi
 check_text_cleanup
 pass text-tuple-cleanup
 
+cat > "$suite/text-tuple-retain.hlo" <<'PROGRAM'
+import array;
+import io;
+struct Row { text: string }
+func remember(value: string) {
+    var row = Row { text: "" };
+    row.text = value;
+    io.println(row.text);
+}
+func fill(rows: owned[string], n: int) {
+    var copy = rows;
+    for i in 0..n {
+        val (label, count) = ("row $i!", i);
+        remember(label);
+        copy[i] = label;
+        io.println(count);
+    }
+}
+func main() {
+    var held = ["", ""];
+    for i in 0..2 {
+        val (label, count) = ("held $i", i);
+        held[i] = label;
+    }
+    io.println(held[0]);
+    io.println(held[1]);
+    var rows = array.alloc(2, "");
+    val view = array.slice(rows, 0, 2);
+    fill(rows, 2);
+    io.println(view[0]);
+    io.println(view[1]);
+}
+PROGRAM
+positive text-tuple-retain "$suite/text-tuple-retain.hlo" 'held 0
+held 1
+row 0!
+0
+row 1!
+1
+row 0!
+row 1!
+'
+[ "$(grep -c '= h_interpolate(' "$suite/emitted.c")" -eq 2 ] &&
+    ! grep -q 'h_interpolate_in' "$suite/emitted.c" &&
+    grep -q 'h_result_copy(.*\.arena' "$suite/emitted.c" ||
+    fail "retained tuple text did not use process storage and collection copies"
+
+cat > "$suite/text-tuple-retain-explicit.hlo" <<'PROGRAM'
+import array;
+import io;
+func place(rows: owned[string], value: string) {
+    var copy = rows;
+    copy[0] = value;
+}
+func main() {
+    var saved = array.alloc(1, "");
+    val view = array.slice(saved, 0, 1);
+    arena outer {
+        var filled = array.alloc(outer, 0, "");
+        arena inner {
+            val (label, count) = ("inner ${3}", 3);
+            place(saved, label);
+            filled = array.alloc(outer, 1, label);
+        }
+        io.println(filled[0]);
+    }
+    io.println(view[0]);
+}
+PROGRAM
+positive text-tuple-retain-explicit "$suite/text-tuple-retain-explicit.hlo" 'inner 3
+inner 3
+'
+grep -q 'h_interpolate_in(h_v_inner_' "$suite/emitted.c" &&
+    grep -q 'h_result_copy(h_tmp_[0-9]*\.arena' "$suite/emitted.c" &&
+    grep -q 'h_arena_fill' "$suite/emitted.c" ||
+    fail "retained explicit tuple text was not copied into its collection"
+
 cat > "$suite/text-escape.hlo" <<'PROGRAM'
 import io;
 import text;

@@ -59,8 +59,10 @@ slice of it, Helio can copy the bytes into storage supplied by the caller.
 Tuple declarations and assignments with string leaves use the same storage
 rules. A destructured string printed locally can use function or iteration
 storage, and a returned string binding is copied for the caller when needed.
-Temporary text built inside an explicit arena still cannot escape into an
-outer binding through a tuple assignment. See the
+A destructured string retained in an owned array or retained by a callee stays
+valid after its producing scope ends; array writes copy its bytes into the
+array's backing arena. Temporary text built inside an explicit arena still
+cannot escape into an outer binding through a tuple assignment. See the
 [text tuple example](../examples/basics/tuple_text_assignment.hlo) and
 [tuple rules](../reference/concepts/tuple-assignment.md).
 
