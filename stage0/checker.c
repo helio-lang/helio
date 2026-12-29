@@ -68,6 +68,36 @@ static void complete_generic_call(Program *p, Node *call, Function *target) {
     }
 }
 
+static bool parameter_generics_bound(Type *type, Type **arguments) {
+    if (type->kind == T_GENERIC) {
+        Type *argument = type->id < 8 ? arguments[type->id] : NULL;
+        return argument != NULL && !type_has_generic(argument);
+    }
+    if (type->generic_params) return false;
+    if (type->template) {
+        for (unsigned i = 0; i < type->type_arg_count; i++)
+            if (!parameter_generics_bound(type->type_args[i], arguments)) return false;
+        return true;
+    }
+    if (type->kind == T_ARRAY || type->kind == T_OPTION || type->kind == T_RESULT)
+        return parameter_generics_bound(type->element, arguments) &&
+               (!type->failure || parameter_generics_bound(type->failure, arguments));
+    return true;
+}
+
+// Contextual constructors need a concrete expected parameter type. Use type
+// arguments already fixed on this call (explicit or inferred from earlier
+// arguments) when every generic placeholder in the parameter is bound.
+static Type *call_parameter_type(Program *p, Node *call, Type *parameter) {
+    if (!type_has_generic(parameter) || !call->function || !call->function->generic_params)
+        return parameter;
+    Type *arguments[8] = {0};
+    for (Type *param = call->function->generic_params; param; param = param->next)
+        if (param->id < 8) arguments[param->id] = call->generic_arguments[param->id];
+    if (!parameter_generics_bound(parameter, arguments)) return parameter;
+    return specialize_type(p, parameter, arguments);
+}
+
 typedef struct {
     Program *program;
     Symbol *scope;
@@ -399,6 +429,7 @@ void install_builtins(Program *p) {
         {"compiler_check_primitive", "h_compiler_check_primitive", T_INT, 1, {T_INT}, true},
         {"compiler_check_type", "h_compiler_check_type", T_INT, 2, {T_INT, T_BOOL}, true},
         {"compiler_check_set_type", "h_compiler_check_set_type", T_VOID, 2, {T_INT, T_INT}, true},
+        {"compiler_check_context_tag", "h_compiler_check_context_tag", T_VOID, 2, {T_INT, T_INT}, true},
         {"compiler_check_type_kind", "h_compiler_check_type_kind", T_INT, 1, {T_INT}, true},
         {"compiler_check_type_name", "h_compiler_check_type_name", T_STRING, 1, {T_INT}, true},
         {"compiler_check_element", "h_compiler_check_element", T_INT, 1, {T_INT}, true},
@@ -422,6 +453,7 @@ void install_builtins(Program *p) {
         {"compiler_check_target", "h_compiler_check_target", T_INT, 1, {T_INT}, true},
         {"compiler_check_open_array_accepts", "h_compiler_check_open_array_accepts", T_BOOL, 2, {T_INT, T_INT}, true},
         {"compiler_check_generic_accepts", "h_compiler_check_generic_accepts", T_BOOL, 3, {T_INT, T_INT, T_INT}, true},
+        {"compiler_check_parameter_type", "h_compiler_check_parameter_type", T_INT, 2, {T_INT, T_INT}, true},
         {"compiler_check_specialize_call", "h_compiler_check_specialize_call", T_INT, 1, {T_INT}, true},
         {"compiler_check_params", "h_compiler_check_params", T_INT, 1, {T_INT}, true},
         {"compiler_check_result", "h_compiler_check_result", T_INT, 1, {T_INT}, true},
@@ -666,8 +698,20 @@ static Symbol *bind(Check *ctx, Span name, Type *type, bool mutable) {
     return symbol;
 }
 
-static Type *value(Check *ctx, Node *node);
+static Type *value_expected(Check *ctx, Node *node, Type *expected);
+static Type *value(Check *ctx, Node *node) { return value_expected(ctx, node, NULL); }
 static void statement(Check *ctx, Node *node);
+
+static bool contextual_constructor(Span name) {
+    return is(name, "some") || is(name, "none") || is(name, "ok") || is(name, "err");
+}
+
+static const char *contextual_hint(Span name) {
+    if (is(name, "some")) return "tag option[T].some(value)";
+    if (is(name, "none")) return "tag option[T].none()";
+    if (is(name, "ok")) return "tag result[T, E].ok(value)";
+    return "tag result[T, E].err(value)";
+}
 
 static void move_value(Check *ctx, Node *node, Type *type) {
     if (!type_is_move_only(type) || node->kind != N_NAME) return;
@@ -691,7 +735,8 @@ static void temporary_text(Check *ctx, Node *node) {
     }
 }
 
-static Type *block_type(Check *ctx, Node *block, bool function_body, bool wants_value) {
+static Type *block_type_expected(Check *ctx, Node *block, bool function_body,
+                                 bool wants_value, Type *expected) {
     Check inner = *ctx;
     if (!function_body) {
         inner.boundary = inner.scope;
@@ -704,7 +749,7 @@ static Type *block_type(Check *ctx, Node *block, bool function_body, bool wants_
     Type *type = primitive(ctx->program, T_VOID);
     if (block->b) {
         if (wants_value) {
-            type = value(&inner, block->b);
+            type = value_expected(&inner, block->b, expected);
             if (type->kind == T_ARENA)
                 error(ctx->program, block->b->span, "arena name can only be used by alloc");
             if (!(function_body && (ctx->function->result_lifetime || ctx->function->fresh_result)))
@@ -720,6 +765,10 @@ static Type *block_type(Check *ctx, Node *block, bool function_body, bool wants_
         if (block->b->stops) block->stops = true;
     }
     return block->type = type;
+}
+
+static Type *block_type(Check *ctx, Node *block, bool function_body, bool wants_value) {
+    return block_type_expected(ctx, block, function_body, wants_value, NULL);
 }
 
 #else
@@ -828,6 +877,12 @@ bool h_compiler_check_generic_accepts(int64_t call_id, int64_t actual_id, int64_
     Node *call = check_record(call_id, HANDLE_NODE);
     return generic_accepts(current_check()->program, call,
                            check_record(actual_id, HANDLE_TYPE), check_record(expected_id, HANDLE_TYPE));
+}
+
+int64_t h_compiler_check_parameter_type(int64_t call_id, int64_t parameter_id) {
+    Node *call = check_record(call_id, HANDLE_NODE);
+    Field *parameter = check_record(parameter_id, HANDLE_FIELD);
+    return type_id(call_parameter_type(current_check()->program, call, parameter->type));
 }
 
 static Node *copy_node(Node *node) {
@@ -968,6 +1023,16 @@ int64_t h_compiler_check_type(int64_t handle, bool annotation) {
 void h_compiler_check_set_type(int64_t handle, int64_t type) {
     Node *node = check_record(handle, HANDLE_NODE);
     finish_value(current_check()->program, node, check_record(type, HANDLE_TYPE));
+}
+
+void h_compiler_check_context_tag(int64_t handle, int64_t type) {
+    Node *node = check_record(handle, HANDLE_NODE);
+    node->kind = N_TAG;
+    node->annotation = check_record(type, HANDLE_TYPE);
+    node->function = NULL;
+    node->name = (Span){0};
+    node->arguments = NULL;
+    node->parameter = NULL;
 }
 
 int64_t h_compiler_check_type_kind(int64_t handle) {
@@ -1478,7 +1543,57 @@ static void check_match_subject(Check *ctx, Node *node, Type *type) {
         error(p, node->span, "match requires both %s cases", type->kind == T_OPTION ? "some and none" : "ok and err");
 }
 
-static Type *match_arm_type(Check *ctx, Node *arm, bool wants_value, int64_t origin) {
+static Type *tag_value(Check *ctx, Node *node) {
+    Program *p = ctx->program;
+    Type *type = node->annotation;
+    if (type->kind != T_OPTION && type->kind != T_RESULT)
+        error(p, node->span, "tag requires an option or result type");
+    Type *payload = tag_payload(p, node, type);
+    if ((payload != NULL) != (node->a != NULL))
+        error(p, node->span, "%s", payload ? "variant requires a payload" : "variant does not accept a payload");
+    if (payload) {
+        require_type(ctx, node->a->span, value_expected(ctx, node->a, payload), payload);
+        move_value(ctx, node->a, payload);
+        node->origin_depth = node->a->origin_depth;
+    }
+    return type;
+}
+
+static Type *contextual_tag(Check *ctx, Node *node, Type *expected) {
+    Program *p = ctx->program;
+    Span name = node->span;
+    if (!expected)
+        error(p, name, "contextual constructor '%.*s' requires an expected option or result type; use %s",
+              (int)name.len, name.data, contextual_hint(name));
+    if (expected->kind != T_OPTION && expected->kind != T_RESULT)
+        error(p, name, "contextual constructor '%.*s' requires an option or result type, got %s; use %s",
+              (int)name.len, name.data, type_name(expected), contextual_hint(name));
+    bool has_payload = is(name, "some") || is(name, "ok") || is(name, "err");
+    unsigned count = 0;
+    for (Node *arg = node->a; arg; arg = arg->next) {
+        if (arg->kind == N_NAMED_ARG)
+            error(p, arg->span, "contextual constructor '%.*s' does not accept named arguments",
+                  (int)name.len, name.data);
+        count++;
+    }
+    if (has_payload && count != 1) {
+        if (!count) error(p, name, "variant requires a payload");
+        error(p, name, "contextual constructor '%.*s' expects one argument",
+              (int)name.len, name.data);
+    }
+    if (!has_payload && count != 0)
+        error(p, name, "variant does not accept a payload");
+    node->kind = N_TAG;
+    node->annotation = expected;
+    node->function = NULL;
+    node->name = (Span){0};
+    node->arguments = NULL;
+    node->parameter = NULL;
+    return tag_value(ctx, node);
+}
+
+static Type *match_arm_type(Check *ctx, Node *arm, bool wants_value, int64_t origin,
+                            Type *expected) {
     Check inner = *ctx;
     inner.boundary = inner.scope;
     inner.scope_depth++;
@@ -1486,10 +1601,10 @@ static Type *match_arm_type(Check *ctx, Node *arm, bool wants_value, int64_t ori
         arm->symbol = bind(&inner, arm->name, arm->type, false);
         if (type_is_scoped(arm->type)) arm->symbol->origin_depth = origin;
     }
-    return block_type(&inner, arm->a, true, wants_value);
+    return block_type_expected(&inner, arm->a, true, wants_value, expected);
 }
 
-static Type *conditional_type(Check *ctx, Node *node, bool wants_value) {
+static Type *conditional_type_expected(Check *ctx, Node *node, bool wants_value, Type *expected) {
     Program *p = ctx->program;
     bool match = node->kind == N_MATCH_EXPR || node->kind == N_MATCH_STMT;
     Type *subject = value(ctx, node->a);
@@ -1498,8 +1613,8 @@ static Type *conditional_type(Check *ctx, Node *node, bool wants_value) {
 
     HString before = move_snapshot(ctx->scope);
     Node *yes_body = match ? node->b->a : node->b;
-    Type *yes = match ? match_arm_type(ctx, node->b, wants_value, node->a->origin_depth) :
-                        block_type(ctx, yes_body, false, wants_value);
+    Type *yes = match ? match_arm_type(ctx, node->b, wants_value, node->a->origin_depth, expected) :
+                        block_type_expected(ctx, yes_body, false, wants_value, expected);
     Node *no_arm = match ? node->b->next : NULL;
     Node *no_body = match ? no_arm->a : node->c;
     if (!no_body) {
@@ -1510,9 +1625,9 @@ static Type *conditional_type(Check *ctx, Node *node, bool wants_value) {
     HString after_yes = move_snapshot(ctx->scope);
     restore_moves(ctx->scope, before, false);
     Type *no;
-    if (match) no = match_arm_type(ctx, no_arm, wants_value, node->a->origin_depth);
-    else if (no_body->kind == N_BLOCK) no = block_type(ctx, no_body, false, wants_value);
-    else no = conditional_type(ctx, no_body, wants_value);
+    if (match) no = match_arm_type(ctx, no_arm, wants_value, node->a->origin_depth, expected);
+    else if (no_body->kind == N_BLOCK) no = block_type_expected(ctx, no_body, false, wants_value, expected);
+    else no = conditional_type_expected(ctx, no_body, wants_value, expected);
     if (!yes_body->stops) restore_moves(ctx->scope, after_yes, !no_body->stops);
     node->stops = yes_body->stops && no_body->stops;
     if (!wants_value) return node->type = primitive(p, T_VOID);
@@ -1521,6 +1636,10 @@ static Type *conditional_type(Check *ctx, Node *node, bool wants_value) {
     int64_t no_depth = no_body->stops ? 0 : no_body->origin_depth;
     node->origin_depth = yes_depth > no_depth ? yes_depth : no_depth;
     return node->type = yes_body->stops ? no : yes;
+}
+
+static Type *conditional_type(Check *ctx, Node *node, bool wants_value) {
+    return conditional_type_expected(ctx, node, wants_value, NULL);
 }
 
 static Type *binary_type(Check *ctx, Span span, int op, Type *left, Type *right) {
@@ -1550,7 +1669,7 @@ static Type *array_call(Check *ctx, Node *node) {
     if (owner->kind != N_NAME || !owner->symbol->mutable)
         error(p, owner->span, "array mutation requires a var binding");
     if (!item) return type->element;
-    require_type(ctx, item->span, value(ctx, item), type->element);
+    require_type(ctx, item->span, value_expected(ctx, item, type->element), type->element);
     check_escape(ctx, item, 0);
     if (owner->symbol->moved) error(p, owner->span, "array moved during push");
     return primitive(p, T_VOID);
@@ -1618,7 +1737,7 @@ static Type *relocate_call(Check *ctx, Node *node) {
     return primitive(p, T_VOID);
 }
 
-static Type *call(Check *ctx, Node *node) {
+static Type *call(Check *ctx, Node *node, Type *expected) {
     Program *p = ctx->program;
     resolve_text_receiver(ctx, node);
     Function *target = NULL;
@@ -1636,7 +1755,11 @@ static Type *call(Check *ctx, Node *node) {
         }
         if (!target) error(p, node->span, "unknown export '%.*s'", (int)node->span.len, node->span.data);
     } else target = unqualified_call(p, node);
-    if (!target) error(p, node->span, "undefined function '%.*s'", (int)node->span.len, node->span.data);
+    if (!target) {
+        if (!node->name.data && contextual_constructor(node->span))
+            return contextual_tag(ctx, node, expected);
+        error(p, node->span, "undefined function '%.*s'", (int)node->span.len, node->span.data);
+    }
     node->function = target;
     prepare_generic_call(p, node, target);
     if (target->native && (is(node->span, "array_push") || is(node->span, "array_pop") ||
@@ -1674,7 +1797,8 @@ static Type *call(Check *ctx, Node *node) {
             if (!parameter) error(p, node->span, "wrong argument count");
             positional = parameter->next;
         }
-        Type *actual = value(ctx, expression);
+        Type *expected_type = call_parameter_type(p, node, parameter->type);
+        Type *actual = value_expected(ctx, expression, expected_type);
         if (target->native && parameter->type->kind == T_VOID) {
             const char *reason = rule("print", actual, NULL, false);
             if (*reason) error(p, expression->span, "%s", reason);
@@ -1731,16 +1855,17 @@ static Type *call(Check *ctx, Node *node) {
     return target->result;
 }
 
-static Type *aggregate(Check *ctx, Node *node) {
+static Type *aggregate(Check *ctx, Node *node, Type *expected) {
     Program *p = ctx->program;
     if (node->kind == N_ARRAY) {
         if (!node->a) error(p, node->span, "empty array literals are unsupported");
-        Type *element = value(ctx, node->a);
+        Type *element_type = expected && expected->kind == T_ARRAY ? expected->element : NULL;
+        Type *element = value_expected(ctx, node->a, element_type);
         if (element->kind == T_VOID) error(p, node->a->span, "array element cannot be void");
         if (type_forbids_copy(element)) error(p, node->a->span, "array element cannot be a scoped value");
         int64_t length = 1;
         for (Node *item = node->a->next; item; item = item->next) {
-            require_type(ctx, item->span, value(ctx, item), element);
+            require_type(ctx, item->span, value_expected(ctx, item, element_type), element);
             length++;
         }
         Type *type = array_type(p, element, length);
@@ -1754,7 +1879,7 @@ static Type *aggregate(Check *ctx, Node *node) {
         if (!field) error(p, item->span, "unknown struct field");
         for (Node *previous = node->a; previous != item; previous = previous->next)
             if (same(previous->span, item->span)) error(p, item->span, "duplicate field initializer");
-        require_type(ctx, item->a->span, value(ctx, item->a), field->type);
+        require_type(ctx, item->a->span, value_expected(ctx, item->a, field->type), field->type);
         move_value(ctx, item->a, field->type);
     }
     for (Field *field = type->fields; field; field = field->next) {
@@ -1773,7 +1898,7 @@ static Symbol *assignment_root(Node *node) {
     return node->kind == N_NAME ? node->symbol : NULL;
 }
 
-static Type *value(Check *ctx, Node *node) {
+static Type *value_expected(Check *ctx, Node *node, Type *expected) {
     Program *p = ctx->program;
     if (++ctx->expression_depth > 1024) error(p, node->span, "expression nesting exceeds 1024 nodes");
     Type *type = NULL;
@@ -1811,22 +1936,11 @@ static Type *value(Check *ctx, Node *node) {
         type = node->symbol->type;
         break;
     case N_CALL:
-        type = call(ctx, node);
+        type = call(ctx, node, expected);
         break;
-    case N_TAG: {
-        type = node->annotation;
-        if (type->kind != T_OPTION && type->kind != T_RESULT)
-            error(p, node->span, "tag requires an option or result type");
-        Type *payload = tag_payload(p, node, type);
-        if ((payload != NULL) != (node->a != NULL))
-            error(p, node->span, "%s", payload ? "variant requires a payload" : "variant does not accept a payload");
-        if (payload) {
-            require_type(ctx, node->a->span, value(ctx, node->a), payload);
-            move_value(ctx, node->a, payload);
-            node->origin_depth = node->a->origin_depth;
-        }
+    case N_TAG:
+        type = tag_value(ctx, node);
         break;
-    }
     case N_TRY: {
         Type *wrapped = value(ctx, node->a);
         if (wrapped->kind != T_OPTION && wrapped->kind != T_RESULT)
@@ -1834,7 +1948,7 @@ static Type *value(Check *ctx, Node *node) {
         move_value(ctx, node->a, wrapped);
         node->origin_depth = node->a->origin_depth;
         if (node->b) {
-            Type *fallback = value(ctx, node->b);
+            Type *fallback = value_expected(ctx, node->b, ctx->function->result);
             if (!ctx->function->fresh_result) check_escape(ctx, node->b, 0);
             require_type(ctx, node->b->span, fallback, ctx->function->result);
         } else {
@@ -1848,10 +1962,10 @@ static Type *value(Check *ctx, Node *node) {
         break;
     }
     case N_IF_EXPR: case N_MATCH_EXPR:
-        type = conditional_type(ctx, node, true);
+        type = conditional_type_expected(ctx, node, true, expected);
         break;
     case N_ARRAY: case N_STRUCT:
-        type = aggregate(ctx, node);
+        type = aggregate(ctx, node, expected);
         break;
     case N_INDEX: {
         Type *base = value(ctx, node->a);
@@ -1891,7 +2005,7 @@ static Type *value(Check *ctx, Node *node) {
         if (!root) error(p, node->span, "expected an assignable binding, field, or element");
         const char *reason = rule("assign", target, NULL, root->mutable);
         if (*reason) error(p, node->span, "%s", reason);
-        Type *actual = value(ctx, node->b);
+        Type *actual = value_expected(ctx, node->b, target);
         if (node->op != '=') binary_type(ctx, node->span, node->op == ADD_EQ ? '+' : '-', target, actual);
         require_type(ctx, node->span, actual, target);
         check_escape(ctx, node->b, root->scope_depth);
@@ -2004,7 +2118,7 @@ static void statement(Check *ctx, Node *node) {
         }
         break;
     case N_BIND: {
-        Type *actual = value(ctx, node->a);
+        Type *actual = value_expected(ctx, node->a, node->annotation);
         if (actual->kind == T_ARENA) error(p, node->a->span, "arena name can only be used by alloc");
         if (node->annotation) require_type(ctx, node->a->span, actual, node->annotation);
         move_value(ctx, node->a, actual);
@@ -2080,7 +2194,7 @@ static void statement(Check *ctx, Node *node) {
         }
         if (node->a && node->a->kind == N_TUPLE)
             error(p, node->a->span, "tuple return requires a multiple return signature");
-        Type *actual = node->a ? value(ctx, node->a) : primitive(p, T_VOID);
+        Type *actual = node->a ? value_expected(ctx, node->a, ctx->function->result) : primitive(p, T_VOID);
         if (node->a) {
             if (ctx->function->result_lifetime) {
                 Symbol *wanted = lookup(ctx->function->symbols, NULL, ctx->function->result_lifetime->name);
@@ -2838,8 +2952,9 @@ void check(Program *p) {
             }
         }
         function->symbols = ctx.scope;
-        Type *result = block_type(&ctx, function->body, true,
-                                  function->result->kind != T_VOID && function->result->kind != T_TUPLE);
+        Type *result = block_type_expected(&ctx, function->body, true,
+                                  function->result->kind != T_VOID && function->result->kind != T_TUPLE,
+                                  function->result);
         if (function->result->kind == T_TUPLE && !function->body->stops)
             error(p, function->name, "missing return value");
         if (!function->body->stops && function->result->kind != T_VOID) {

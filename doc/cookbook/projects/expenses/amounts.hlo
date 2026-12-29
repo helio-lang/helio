@@ -1,17 +1,10 @@
-import text;
 // Amounts are whole cents, limited to one million per record.
 func in_range(amount: int) -> bool {
     amount >= 0 && amount <= 1000000;
 }
 
 pub func parse_amount(line: string) -> result[int, string] {
-    match text.parse_int(line) {
-        some(amount) {
-            if !in_range(amount) {
-                return tag result[int, string].err("amount out of range");
-            }
-            return tag result[int, string].ok(amount);
-        }
-        none { return tag result[int, string].err("invalid integer"); }
-    }
+    val amount = line.parse_int()? else return err("invalid integer");
+    if !in_range(amount) { return err("amount out of range"); }
+    ok(amount);
 }

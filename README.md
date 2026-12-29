@@ -80,8 +80,9 @@ is captured at build time; rebuild if you move the checkout.
 - Expression-oriented conditionals, range and condition loops, and recursion.
 - Nested tuple assignment and multiple returns for `int`, `float`, and `bool`, with `string` leaves in tuple literals and destructuring.
 - Strings, interpolation, recoverable errors using `option`, `result`,
-  `match`, and postfix `?`, and built-in read-only text receiver calls such as
-  `value.byte(i)` and `value.slice(a, b)`.
+  context-typed `some`/`none`/`ok`/`err`, `match`, and postfix `?`, and
+  built-in read-only text receiver calls such as `value.byte(i)` and
+  `value.slice(a, b)`.
 - Automatic storage for local, per-iteration and returned text.
 - Lexical arenas, move-only `owned[T]` handles, read-only `view[T]` aliases,
   caller-provided arena capabilities, and zero-copy nested arena relocation.
@@ -137,8 +138,9 @@ for the rules and limitations.
 | See what is supported or planned | [Feature checklist](doc/features.md) · [Roadmap](ROADMAP.md) |
 
 The [human ergonomics plan](doc/internals/human-ergonomics-plan.md) records
-proposals to simplify recoverable errors, read-only ownership, and file handling.
-Its sample syntax is not implemented.
+the implemented H1 recoverable-error simplification and proposals for read-only
+ownership and file handling. Sample syntax for proposed slices is not
+implemented.
 
 ## Bootstrap
 

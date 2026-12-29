@@ -1,8 +1,10 @@
 # `option[T]`
 
 Represents a present value (`some`) or absence (`none`). Construct it with
-`tag option[T].some(value)` or `tag option[T].none()`, and inspect it
-exhaustively with [`match`](match.md). See [recoverable errors](../concepts/recoverable-errors.md).
+`tag option[T].some(value)` or `tag option[T].none()`, or with
+[contextual `some(value)`/`none()`](../concepts/contextual-constructors.md)
+where one expected option type is known. Inspect it exhaustively with
+[`match`](match.md). See [recoverable errors](../concepts/recoverable-errors.md).
 
 ## Example
 

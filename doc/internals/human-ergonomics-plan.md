@@ -1,7 +1,8 @@
 # Human ergonomics plan (proposed)
 
-This is a delivery plan, not a language reference. The examples under
-**Proposed** do not compile today. The current contracts remain in the
+This is a delivery plan, not a language reference. Implemented slices are
+marked with their public reference contracts; examples for unimplemented slices
+are proposals and do not compile. The current contracts remain in the
 [reference](../reference/README.md). No syntax or API in this plan is accepted
 until its design gate is resolved, implementation and verification pass, and
 the reference is updated.
@@ -29,6 +30,10 @@ safety guarantees.
 
 ## H1: Lower ceremony for recoverable errors
 
+**Status:** Implemented. The accepted contract is in
+[contextual constructors](../reference/concepts/contextual-constructors.md) and
+[ADR 0033](../internals/decisions/0033-contextual-tag-constructors.md).
+
 ### Current friction
 
 `option[T]` and `result[T, E]` make expected failure explicit, and postfix `?`
@@ -44,8 +49,8 @@ where one expected tagged type is known. A function return, typed binding,
 parameter, or the explicit fallback of `? else return` can provide that type.
 The full `tag option[...]` and `tag result[...]` forms remain available.
 
-For discussion only, the [expense parser](../cookbook/projects/expenses/amounts.hlo)
-could read:
+The implemented [expense parser](../cookbook/projects/expenses/amounts.hlo)
+now reads:
 
 ```helio
 func parse_amount(line: string) -> result[int, string] {
@@ -66,7 +71,9 @@ This keeps the `return` at an early exit and never converts an `option` to a
   the existing `?` compatibility rules.
 - Resolve collisions with user functions named `ok`, `err`, `some`, or `none`
   before choosing the spelling. A distinct contextual spelling is preferable
-  to silently changing an existing call's meaning.
+  to silently changing an existing call's meaning. Implemented rule: ordinary
+  user functions with those names always win; explicit `tag` remains available
+  to construct variants in the same program.
 - Compare the expense tracker and parsing examples after this first slice.
   Consider a one-branch option/result handling shorthand only if nested
   `match` remains a concrete pain point; retain exhaustive handling and do

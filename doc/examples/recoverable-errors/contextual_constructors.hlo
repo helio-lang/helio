@@ -1,0 +1,61 @@
+// Execute: ./helio run doc/examples/recoverable-errors/contextual_constructors.hlo
+// Behavior: Build options and results with context-typed some, none, ok, and err.
+// Expected output (exit 0):
+// 12
+// not an integer
+// 7
+// -1
+// 5
+// 8
+// 1
+// ok 4
+// ok 1
+// err no
+// 9
+
+import text;
+import io;
+
+struct Box { value: option[int] }
+
+func parse_amount(input: string) -> result[int, string] {
+    val amount = input.parse_int()? else return err("not an integer");
+    if amount < 0 { return err("negative"); }
+    ok(amount);
+}
+
+func maybe(value: option[int]) -> int {
+    match value { some(n) { n; } none { -1; } };
+}
+
+func classify(value: result[int, string]) -> string {
+    match value { ok(n) { "ok $n"; } err(reason) { "err $reason"; } };
+}
+
+func choose(flag: bool) -> result[int, string] {
+    if flag { ok(1); } else { err("no"); };
+}
+
+func main() {
+    match parse_amount("12") { ok(n) { io.println(n); } err(reason) { io.println(reason); } }
+    match parse_amount("x") { ok(n) { io.println(n); } err(reason) { io.println(reason); } }
+    val direct: option[int] = some(7);
+    val absent: option[int] = none();
+    val box = Box { value: some(5) };
+    var chosen: option[int] = none();
+    chosen = some(8);
+    val list: [option[int]; 2] = [some(1), none()];
+    io.println(maybe(direct));
+    io.println(maybe(absent));
+    io.println(maybe(box.value));
+    io.println(maybe(chosen));
+    io.println(maybe(list[0]));
+    io.println(classify(ok(4)));
+    io.println(classify(choose(true)));
+    io.println(classify(choose(false)));
+    val nested: result[option[int], string] = ok(some(9));
+    match nested {
+        ok(inner) { io.println(maybe(inner)); }
+        err(reason) { io.println(reason); }
+    }
+}

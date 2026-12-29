@@ -8,10 +8,13 @@ rounding when adding amounts. The complete files are
 
 ## Start with one amount
 
-Read `parse_amount` in `amounts.hlo`. It calls `parse_int`, then checks that
-the value is between 0 and 1,000,000 cents. The result carries either the
-amount or a message. The limit is a rule for this project. Try predicting the
-result for `"42"`, `"-1"` and `"4.2"`.
+Read `parse_amount` in `amounts.hlo`. It uses the concise `line.parse_int()`
+receiver, converts absence of an integer into an explicit error with
+`? else return err("invalid integer")`, then checks that the value is between
+0 and 1,000,000 cents with another contextual `err`. Its final `ok(amount)`
+supplies the successful result type. The result carries either the amount or a
+message. The limit is a rule for this project. Try predicting the result for
+`"42"`, `"-1"` and `"4.2"`.
 
 The entry point imports the module and calls its public function through
 `amounts.parse_amount`. In `main.hlo`, the first loop reads one line at a time.

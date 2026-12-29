@@ -106,6 +106,10 @@
     },
     { "include": "#match-arm" },
     {
+      "name": "constant.language.variant.helio",
+      "match": "\\b(?:some|none|ok|err)\\b(?=[ \\t]*\\()"
+    },
+    {
       "name": "entity.name.function.call.helio",
       "match": "\\b[A-Za-z_][A-Za-z_0-9]*\\b(?=[ \\t]*\\()"
     },

@@ -11,20 +11,20 @@ import text;
 import io;
 
 func lookup(days: [string; 2], index: int) -> option[string] {
-    if index < 0 || index >= days.len { return tag option[string].none(); }
-    tag option[string].some(days[index]);
+    if index < 0 || index >= days.len { return none(); }
+    some(days[index]);
 }
 
 // `?` returns `none` from this function when lookup fails.
 func headline(days: [string; 2], index: int) -> option[string] {
     val day = lookup(days, index)?;
-    tag option[string].some("day: $day");
+    some("day: $day");
 }
 
 func parse_positive(text: string) -> result[int, string] {
-    val number = text.parse_int(text)? else return tag result[int, string].err("not an integer");
-    if number < 0 { return tag result[int, string].err("negative"); }
-    tag result[int, string].ok(number);
+    val number = text.parse_int(text)? else return err("not an integer");
+    if number < 0 { return err("negative"); }
+    ok(number);
 }
 
 func main() {

@@ -68,8 +68,9 @@ user modules.
 
 ## Additional implemented features
 
-- [x] **Recoverable errors.** Use `option[T]` and `result[T, E]` with exhaustive
-  `match` for fallible operations.
+- [x] **Recoverable errors.** Use `option[T]` and `result[T, E]` with explicit
+  `tag` or context-typed `some`, `none`, `ok`, and `err` constructors and
+  exhaustive `match` for fallible operations.
 - [x] **Text and parsing.** Byte length, checked byte access and slicing, and
   fallible integer and float parsing through `option[T]` and exhaustive `match`.
   Read-only byte and slice operations also accept concrete receiver calls with
@@ -145,12 +146,14 @@ ideas about reuse, borrowing, independent lifetimes and generic collections.
 
 ## Remaining work in priority order
 
-The next design and delivery priorities are the [human ergonomics slices](internals/human-ergonomics-plan.md):
-low-ceremony recoverable errors (H1), automatic read-only collection borrows
-(H2), and recoverable file I/O with scoped streams (H3). These are proposals,
-not implemented syntax or APIs. The previous T2-first sequence is paused pending
-review of these slices against ordinary programs. Existing checked features and
-explicit forms remain supported.
+H1, low-ceremony recoverable errors, is implemented with context-typed
+`some`, `none`, `ok`, and `err` constructors. The next design and delivery
+priorities are the remaining [human ergonomics slices](internals/human-ergonomics-plan.md):
+automatic read-only collection borrows (H2), and recoverable file I/O with
+scoped streams (H3). Those remaining slices are proposals, not implemented
+syntax or APIs. The previous T2-first sequence is paused pending review of
+these slices against ordinary programs. Existing checked features and explicit
+forms remain supported.
 
 Work iteratively using the suggested order below. Independent chunks can be
 pulled forward when useful. Complexity is an estimate of engineering effort
@@ -163,7 +166,7 @@ Compiler and runtime changes also require bootstrap checks.
 
 | Done | Chunk | Scope | Complexity | Depends on |
 | --- | --- | --- | --- | --- |
-| [ ] | H1 | Context-typed result/option constructors and concise explicit failure fallback | 3/5 | — |
+| [x] | H1 | Context-typed result/option constructors and concise explicit failure fallback | 3/5 | — |
 | [ ] | H2 | Checked automatic full-view borrow for read-only array parameters | 4/5 | — |
 | [ ] | H3a | Recoverable whole-file I/O with typed errors | 3/5 | — |
 | [ ] | H3b | Recoverable scoped streams and guaranteed cleanup | 5/5 | H3a design |
@@ -198,7 +201,7 @@ Compiler and runtime changes also require bootstrap checks.
 | [ ] | C1 | Foreign declaration and ABI design | 4/5 | — |
 | [ ] | C2 | Checked C bindings and verification | 5/5 | C1 |
 
-S0, T0, T1, and E1 are complete. H1, H2, H3a, and H3b are the proposed next
+S0, T0, T1, E1, and H1 are complete. H2, H3a, and H3b are the proposed next
 sequence. The earlier sequence is paused: T2, followed by S2,
 S4, S3, E2, E3, E4, E6, E5, E7, T3, T4, T5, M1, M2, M3,
 S5, S6, S7, G1, C1, C2.
@@ -211,6 +214,18 @@ Split chunks further if implementation reveals new dependencies.
 A1 and F1 are design candidates without a delivery order yet.
 
 ### Feature milestones
+
+- [x] **H1. Context-typed result and option constructors.** `some(value)`,
+  `none()`, `ok(value)`, and `err(value)` construct tagged values when one
+  `option` or `result` type is expected by a function return, typed binding,
+  call argument, assignment, struct field, array literal, conditional branch,
+  nested tag payload, or `? else return` fallback. Ambiguous calls diagnose the
+  explicit `tag` form, user functions with the same names keep ordinary call
+  semantics, and payload checks, evaluation once, moves, and scoped lifetimes
+  match explicit `tag`. Verified with `make test` (507 cases plus storage
+  placement and book project/diagnostic checks), `make docs-check`, and
+  `make bootstrap-check` (483 cases per stage; compiler C, fixture C,
+  diagnostics, and native behavior agree across Stages 0–2).
 
 - [x] **S0. Qualified standard libraries.** Added `arena`, `array`, `buffer`,
   and `text` stdlibs and removed global compatibility aliases, including

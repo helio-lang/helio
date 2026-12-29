@@ -10,6 +10,13 @@ snapshot.
 - Breaking: public library calls now require imports and module prefixes. Added
   `arena`, `array`, `buffer`, and `text`; removed global I/O, process, storage,
   text, and math aliases. Conversions are `math.to_int` and `math.to_float`.
+- Context-typed `some(value)`, `none()`, `ok(value)`, and `err(value)` construct
+  options and results where one expected tagged type is known, including
+  function returns, typed bindings, call arguments, assignments, struct fields,
+  array literals, conditional branches, nested payloads, and `? else return`
+  fallbacks. Explicit `tag` remains available, ambiguous calls diagnose the
+  explicit form, and user functions with those names keep their ordinary call
+  meaning.
 
 - Tuple literals and destructuring declarations or assignments accept string
   leaves. String expressions use automatic text storage placement and arena

@@ -75,6 +75,7 @@ contracts; the book shows how to use them.
 | Generic owner transfer and associated scoped handles | [Move an arena with its data](05-d-advanced-arenas.md#move-an-arena-with-its-data) |
 | String interpolation and formatting | [Format different kinds of values](01-basics-and-ergonomics.md#format-different-kinds-of-values) |
 | Tagged optional and result types | [Choose option or result](04-a-recoverable-errors.md#choose-option-or-result) |
+| Context-typed option and result constructors | [Use context-typed constructors](04-a-recoverable-errors.md#use-context-typed-constructors) |
 | Exhaustive tagged-value matching | [Choose option or result](04-a-recoverable-errors.md#choose-option-or-result) |
 | Structured failure propagation | [Return failures early](04-a-recoverable-errors.md#return-failures-early-with-) and [propagate a result](04-a-recoverable-errors.md#propagate-a-result-from-one-function-to-another) |
 | Garbage collector-free memory management and lexical arenas | [Understand an arena](05-arenas-and-ownership.md#understand-an-arena-before-using-it), [choose where storage lives](05-arenas-and-ownership.md#choose-where-storage-lives) |
@@ -130,6 +131,7 @@ their priorities; this book will teach them when implemented.
 | [String interpolation](../reference/concepts/string-interpolation.md) | [Format values](01-basics-and-ergonomics.md#format-different-kinds-of-values) |
 | [Tuple assignment](../reference/concepts/tuple-assignment.md) | [Update several variables](01-basics-and-ergonomics.md#update-several-variables-at-once) |
 | [Recoverable errors](../reference/concepts/recoverable-errors.md) | [Choose option or result](04-a-recoverable-errors.md#choose-option-or-result) |
+| [Contextual constructors](../reference/concepts/contextual-constructors.md) | [Use context-typed constructors](04-a-recoverable-errors.md#use-context-typed-constructors) |
 | [Fallible propagation](../reference/concepts/fallible-propagation.md) | [Return failures early](04-a-recoverable-errors.md#return-failures-early-with-) |
 | [Arenas and lifetimes](../reference/concepts/arenas-and-lifetimes.md) | [Choose storage](05-arenas-and-ownership.md#choose-where-storage-lives) |
 | [Ownership and moves](../reference/concepts/ownership-and-moves.md) | [Moving a handle](05-b-ownership.md#moving-a-handle-does-not-move-the-storage) |

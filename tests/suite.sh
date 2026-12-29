@@ -229,6 +229,38 @@ negative generic-struct-arity 'struct Box[T] { value: T; }
 func main() { val box = Box[int, string] { value: 1 }; }' 2:25 'wrong number of type arguments: expected 1, got 2' 'func main() { val box = Box[int, string] { value: 1 }; }' '                        ^^^'
 negative generic-struct-owned 'struct Box[T] { value: T; }
 func main() { val x: Box[owned[int]] = 0; }' 2:22 'generic struct type argument must be an unscoped value type or associated handle' 'func main() { val x: Box[owned[int]] = 0; }' '                     ^^^'
+
+cat > "$suite/generic-contextual-constructors.hlo" <<'PROGRAM'
+import io;
+func keep_result[T](value: result[T, string]) -> result[T, string] { value; }
+func keep_option[T](value: option[T]) -> option[T] { value; }
+func keep_nested[T](value: result[option[T], string]) -> result[option[T], string] { value; }
+func main() {
+    val kept_result = keep_result[int](ok(9));
+    match kept_result { ok(n) { io.println(n); } err(e) { io.println(e); } }
+    val failed_result = keep_result[int](err("no"));
+    match failed_result { ok(n) { io.println(n); } err(e) { io.println(e); } }
+    val kept_option = keep_option[string](some("yes"));
+    match kept_option { some(v) { io.println(v); } none { io.println("missing"); } }
+    val empty_option = keep_option[int](none());
+    match empty_option { some(n) { io.println(n); } none { io.println("empty"); } }
+    val nested = keep_nested[int](ok(some(4)));
+    match nested {
+        ok(inner) { match inner { some(n) { io.println(n); } none { io.println("empty"); } } }
+        err(e) { io.println(e); }
+    }
+}
+PROGRAM
+positive generic-contextual-constructors "$suite/generic-contextual-constructors.hlo" '9
+no
+yes
+empty
+4
+'
+negative generic-contextual-result-payload 'func keep[T](value: result[T, string]) -> result[T, string] { value; }
+func main() { keep[int](ok("wrong")); }' 2:28 'type mismatch: expected int, got string' 'func main() { keep[int](ok("wrong")); }' '                           ^^^^^^^'
+negative generic-contextual-option-payload 'func keep[T](value: option[T]) -> option[T] { value; }
+func main() { keep[int](some("wrong")); }' 2:30 'type mismatch: expected int, got string' 'func main() { keep[int](some("wrong")); }' '                             ^^^^^^^'
 positive aggregates "$examples/aggregates/array_of_structs.hlo" '15
 '
 positive length-independent-arrays "$examples/aggregates/length_independent_parameters.hlo" '6
@@ -1829,6 +1861,18 @@ no day
 12
 not an integer
 '
+positive contextual-constructors-example "$examples/recoverable-errors/contextual_constructors.hlo" '12
+not an integer
+7
+-1
+5
+8
+1
+ok 4
+ok 1
+err no
+9
+'
 if [ "${HELIO_BOOTSTRAP_SEED:-0}" != 1 ]; then
 positive path-parts "$examples/io/path_parts.hlo" 'reports/2026/summary.txt
 reports/2026
@@ -2202,6 +2246,124 @@ positive tagged-memory "$suite/tagged-memory.hlo" '7
 14
 14
 '
+
+cat > "$suite/contextual-constructors.hlo" <<'PROGRAM'
+import text;
+import io;
+struct Reading { value: option[int] }
+
+func mark(value: int) -> int { io.println("mark $value"); value; }
+
+func parse_amount(line: string) -> result[int, string] {
+    val amount = line.parse_int()? else return err("invalid integer");
+    if amount < 0 { return err("amount out of range"); }
+    ok(amount);
+}
+
+func describe(value: result[int, string]) -> string {
+    match value {
+        ok(number) { "ok $number"; }
+        err(reason) { "err $reason"; }
+    };
+}
+
+func lookup(found: bool) -> option[string] {
+    if found { some("day"); } else { none(); };
+}
+
+func show(value: option[string]) {
+    match value {
+        some(name) { io.println(name); }
+        none { io.println("missing"); }
+    }
+}
+
+func branch(flag: bool) -> result[int, string] {
+    if flag { ok(1); } else { err("no"); };
+}
+
+func main() {
+    val explicit: result[int, string] = ok(mark(7));
+    io.println(describe(explicit));
+    io.println(describe(parse_amount("42")));
+    io.println(describe(parse_amount("x")));
+    io.println(describe(parse_amount("-1")));
+    show(some("value"));
+    show(none());
+    show(lookup(false));
+    var chosen: option[int] = none();
+    chosen = some(3);
+    match chosen { some(n) { io.println(n); } none { io.println(-1); } }
+    val box = Reading { value: some(9) };
+    match box.value { some(n) { io.println(n); } none {} }
+    val list: [option[int]; 2] = [some(1), none()];
+    match list[1] { some(n) { io.println(n); } none { io.println("empty"); } }
+    val nested: result[option[int], string] = ok(some(5));
+    match nested {
+        ok(inner) { match inner { some(n) { io.println(n); } none {} } }
+        err(reason) { io.println(reason); }
+    }
+    io.println(describe(branch(true)));
+    io.println(describe(branch(false)));
+    io.println(describe(ok(8)));
+}
+PROGRAM
+positive contextual-constructors "$suite/contextual-constructors.hlo" 'mark 7
+ok 7
+ok 42
+err invalid integer
+err amount out of range
+value
+missing
+missing
+3
+9
+empty
+5
+ok 1
+err no
+ok 8
+'
+
+cat > "$suite/contextual-collisions.hlo" <<'PROGRAM'
+import io;
+func ok(value: int) -> result[int, string] {
+    tag result[int, string].ok(value + 10);
+}
+func err(value: int) -> int { value * 2; }
+func some(value: int) -> int { value - 1; }
+func none() -> int { 5; }
+func main() {
+    val chosen: result[int, string] = ok(1);
+    match chosen { ok(n) { io.println(n); } err(reason) { io.println(reason); } }
+    io.println(err(2));
+    io.println(some(3));
+    io.println(none());
+    val explicit: option[int] = tag option[int].some(7);
+    match explicit { some(n) { io.println(n); } none {} }
+}
+PROGRAM
+positive contextual-collisions "$suite/contextual-collisions.hlo" '11
+4
+2
+5
+7
+'
+
+negative contextual-ambiguous 'func main() { val value = some(1); }' 1:27 'contextual constructor '"'"'some'"'"' requires an expected option or result type; use tag option[T].some(value)' 'func main() { val value = some(1); }' '                          ^^^^'
+negative contextual-non-tagged-context 'func main() { val value: int = ok(1); }' 1:32 'contextual constructor '"'"'ok'"'"' requires an option or result type, got int; use tag result[T, E].ok(value)' 'func main() { val value: int = ok(1); }' '                               ^^'
+negative contextual-wrong-variant 'func main() { val value: option[int] = ok(1); }' 1:40 'invalid variant '"'"'ok'"'"' for option[int]' 'func main() { val value: option[int] = ok(1); }' '                                       ^^'
+negative contextual-wrong-payload 'func main() { val value: result[int, string] = ok("wrong"); }' 1:51 'type mismatch: expected int, got string' 'func main() { val value: result[int, string] = ok("wrong"); }' '                                                  ^^^^^^^'
+negative contextual-missing-payload 'func main() { val value: option[int] = some(); }' 1:40 'variant requires a payload' 'func main() { val value: option[int] = some(); }' '                                       ^^^^'
+negative contextual-extra-payload 'func main() { val value: option[int] = none(1); }' 1:40 'variant does not accept a payload' 'func main() { val value: option[int] = none(1); }' '                                       ^^^^'
+negative contextual-user-function-wins 'func ok(value: int) -> int { value; } func main() { val value: result[int, string] = ok(1); }' 1:86 'type mismatch: expected result[int, string], got int' 'func ok(value: int) -> int { value; } func main() { val value: result[int, string] = ok(1); }' '                                                                                     ^^'
+negative contextual-nested-mismatch 'func bad() -> result[int, option[int]] { ok(ok(1)); } func main() {}' 1:45 'contextual constructor '"'"'ok'"'"' requires an option or result type, got int; use tag result[T, E].ok(value)' 'func bad() -> result[int, option[int]] { ok(ok(1)); } func main() {}' '                                            ^^'
+negative contextual-view-escape 'import array;
+func main() { var out: option[view[int]] = none(); arena a { out = some(array.slice(array.alloc(a, 1, 9), 0, 1)); } }' 2:68 'scoped value would escape its arena' 'func main() { var out: option[view[int]] = none(); arena a { out = some(array.slice(array.alloc(a, 1, 9), 0, 1)); } }' '                                                                   ^^^^'
+negative contextual-owned-moved 'import array;
+func main() { arena a { val data = array.alloc(a, 1, 0); val wrapped: option[owned[int]] = some(data); val copy = data; } }' 2:115 'use of moved owned handle '"'"'data'"'"'' 'func main() { arena a { val data = array.alloc(a, 1, 0); val wrapped: option[owned[int]] = some(data); val copy = data; } }' '                                                                                                                  ^^^^'
+negative contextual-fallback-escape 'import array;
+func f(m: arena) -> result[int, owned[int]] in m { val x = (tag option[int].none())? else return err(array.alloc(1, 0)); ok(2); } func main() {}' 2:98 'scoped value would escape its arena' 'func f(m: arena) -> result[int, owned[int]] in m { val x = (tag option[int].none())? else return err(array.alloc(1, 0)); ok(2); } func main() {}' '                                                                                                 ^^^'
 
 # Each cookbook recipe pairs a standalone Helio program with exact stdout.
 for chapter in "$root"/doc/cookbook/[0-9][0-9]-*.md; do

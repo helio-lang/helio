@@ -43,7 +43,9 @@ done
 
 for name in programs-and-main bindings-and-mutability scope expressions-and-operators \
     conditionals functions-and-calls string-interpolation recoverable-errors \
-    fallible-propagation arenas-and-lifetimes ownership-and-moves views modules math-library path-library io-library process-library arena-library array-library buffer-library text-library; do
+    contextual-constructors fallible-propagation arenas-and-lifetimes ownership-and-moves \
+    views modules math-library path-library io-library process-library arena-library \
+    array-library buffer-library text-library; do
     require_page "concepts/$name.md"
 done
 

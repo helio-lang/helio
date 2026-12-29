@@ -10,7 +10,12 @@ tag result[T, E].err(Expr)
 ```
 
 The payload must match the selected tagged type. `tag` is contextual: it is
-otherwise an ordinary identifier. See [recoverable errors](../concepts/recoverable-errors.md).
+otherwise an ordinary identifier. When one expected tagged type is known,
+[contextual constructors](../concepts/contextual-constructors.md) provide the
+shorter `some(value)`, `none()`, `ok(value)`, and `err(value)` spellings. User
+functions with those names keep their ordinary call meaning, and explicit
+`tag` remains available everywhere. See
+[recoverable errors](../concepts/recoverable-errors.md).
 
 ## Example
 

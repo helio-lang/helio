@@ -131,6 +131,81 @@ The [optional lookup](../examples/recoverable-errors/option_value_or_absence.hlo
 and [result example](../examples/recoverable-errors/result_success_and_error.hlo)
 are useful starting points.
 
+## Use context-typed constructors
+
+Repeating `tag result[int, string]` every time soon becomes noisy. When the
+compiler already knows which tagged type an expression must have, you can use
+the shorter constructors `some(value)`, `none()`, `ok(value)`, and
+`err(value)`. The expected type is the type required by that position: a
+function result, a typed binding, a call parameter, an assignment target, a
+struct field, an array element, or the fallback of `? else return`.
+
+The following program uses those contexts. Notice that the inner `some(9)`
+learns its type from the outer `ok(...)`, which learns it from the typed
+binding.
+
+```helio
+import io;
+
+struct Box { value: option[int] }
+
+func maybe(value: option[int]) -> int {
+    match value { some(n) { n; } none { -1; } };
+}
+
+func classify(value: result[int, string]) -> string {
+    match value { ok(n) { "ok $n"; } err(reason) { "err $reason"; } };
+}
+
+func choose(flag: bool) -> result[int, string] {
+    if flag { ok(1); } else { err("no"); };
+}
+
+func main() {
+    val direct: option[int] = some(7);
+    val absent: option[int] = none();
+    val box = Box { value: some(5) };
+    var chosen: option[int] = none();
+    chosen = some(8);
+    val list: [option[int]; 2] = [some(1), none()];
+    io.println(maybe(direct));
+    io.println(maybe(absent));
+    io.println(maybe(box.value));
+    io.println(maybe(chosen));
+    io.println(maybe(list[0]));
+    io.println(classify(ok(4)));
+    io.println(classify(choose(true)));
+    io.println(classify(choose(false)));
+    val nested: result[option[int], string] = ok(some(9));
+    match nested {
+        ok(inner) { io.println(maybe(inner)); }
+        err(reason) { io.println(reason); }
+    }
+}
+```
+
+```text
+7
+-1
+5
+8
+1
+ok 4
+ok 1
+err no
+9
+```
+
+The constructor and its payload are checked exactly as if you had written
+`tag`. The payload is evaluated once, an owned payload still moves, and a
+scoped payload still cannot escape its arena. An untyped binding such as
+`val value = ok(1);` has no expected type, so the compiler reports an error
+that points to the explicit `tag` form. Explicit `tag` remains available
+everywhere, including default parameter values and cases where a user-defined
+function has the same name as a variant. A user function named `ok`, `err`,
+`some`, or `none` always keeps its ordinary call meaning; use `tag` when both
+exist in one program.
+
 ## Return failures early with `?`
 
 When a helper only continues on success, postfix `?` unwraps `some` or `ok`.
@@ -141,7 +216,9 @@ payload types match; their success payload types may differ.
 
 Use `? else return value` when the caller wants to translate failure into an
 explicit result. The fallback is a normal return: it is type-checked against
-the enclosing function and performs the same arena cleanup as `return`.
+the enclosing function and performs the same arena cleanup as `return`. Because
+the fallback has the function's expected result type, `return err("...")` and
+`return none()` work there directly.
 
 ```helio
 import text;
@@ -244,10 +321,11 @@ division by zero, I/O failure, or allocation failure is a runtime trap. Use
 
 ## Practice
 
-- Write a function returning `option[int]` for a checked array lookup.
+- Write a function returning `option[int]` for a checked array lookup, using
+  `some` and `none` in its return positions.
 - Write a function returning `result[int, string]` for a parsed, nonnegative
-  count. Distinguish invalid text from a negative number and handle both with
-  exhaustive matching.
+  count. Distinguish invalid text from a negative number, use `err` with a
+  concise reason, and handle both outcomes with exhaustive matching.
 
 ## Parse text through its library
 
