@@ -1,8 +1,9 @@
+import io;
 // Recursive calls and checked integer addition.
 func fib(n: int) -> int {
     if n < 2 { n; } else { fib(n - 1) + fib(n - 2); };
 }
 
 func main() {
-    println(fib(33));
+    io.println(fib(33));
 }

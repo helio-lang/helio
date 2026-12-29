@@ -1,0 +1,4 @@
+// Ownership and relocation are checked compiler intrinsics.
+pub native func arena_new() -> arena_owner;
+pub native func arena_destroy(owner: arena_owner);
+pub native func relocate();

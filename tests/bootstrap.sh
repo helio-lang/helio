@@ -15,7 +15,8 @@ cd "$root"
     -o "$work/helio_stage0" -lm
 
 bundle="$work/compiler.hlo"
-cat compiler/*.hlo > "$bundle"
+sed -n '/^import /p' compiler/*.hlo | sort -u > "$bundle"
+sed '/^import /d' compiler/*.hlo >> "$bundle"
 
 "$work/helio_stage0" build "$bundle" -o "$work/helio_stage1" --bootstrap-compiler
 echo 'Built Stage 1 with Stage 0'
@@ -45,8 +46,9 @@ cmp "$work/path.1.stdout" "$work/path.2.stdout"
 printf 'reports/2026/summary.txt\nreports/2026\nsummary.txt\nsummary\n.txt\nfalse\n' > "$work/path.expected"
 cmp "$work/path.expected" "$work/path.1.stdout"
 cat > "$work/qualified-math.hlo" <<'PROGRAM'
+import io;
 import math;
-func main() { println(math.sqrt(81.0)); println(math.gcd(42, 18)); println(math.PI > 3.0); }
+func main() { io.println(math.sqrt(81.0)); io.println(math.gcd(42, 18)); io.println(math.PI > 3.0); }
 PROGRAM
 for stage in 1 2; do
     "$work/helio_stage$stage" emit-c "$work/qualified-math.hlo" > "$work/math.$stage.c"

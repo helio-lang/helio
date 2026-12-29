@@ -3,6 +3,7 @@ CFLAGS ?= -O2
 SUPPORT := stage0/common.c stage0/checker.c stage0/codegen.c stage0/driver.c
 SEED := $(SUPPORT) stage0/seed_parser.c
 MODULES := $(wildcard compiler/*.hlo)
+LIBRARIES := $(wildcard stdlib/*.hlo)
 BUNDLE := build/compiler.hlo
 HEADERS := stage0/helio.h stage0/helio_host.h stage0/version.h runtime/helio_rt.h runtime/helio_math.h
 ROOT_DEFINE = '-DHELIO_ROOT="$(CURDIR)"'
@@ -11,14 +12,15 @@ ROOT_DEFINE = '-DHELIO_ROOT="$(CURDIR)"'
 .DELETE_ON_ERROR:
 all: helio
 
-helio: helio_stage0 $(BUNDLE) stage0/parser.c
+helio: helio_stage0 $(BUNDLE) stage0/parser.c $(LIBRARIES)
 	CC="$(CC)" ./helio_stage0 build $(BUNDLE) -o $@ --bootstrap-compiler
 
 helio_stage0: $(SEED) $(HEADERS) Makefile
 	$(CC) $(CFLAGS) -std=c99 -Wall -Wextra -Werror -pedantic $(ROOT_DEFINE) -DHELIO_RUNTIME_SHARED -Iruntime $(SEED) -o $@ -lm
 
 $(BUNDLE): $(MODULES) compiler Makefile | build
-	cat $(MODULES) > $@
+	sed -n '/^import /p' $(MODULES) | sort -u > $@
+	sed '/^import /d' $(MODULES) >> $@
 
 build:
 	mkdir -p $@

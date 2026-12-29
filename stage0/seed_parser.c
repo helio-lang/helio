@@ -386,6 +386,7 @@ static Node *prefix(Program *p) {
         result = node(N_BOOL, token.span);
         result->op = token.kind;
         return result;
+    case ARENA:
     case ID:
         if (is(token.span, "tag") && at(p, ID)) return tag_constructor(p);
         if (at(p, '[') && find_generic_struct(p, token.span)) {
@@ -481,13 +482,15 @@ static Node *expression(Program *p, int minimum) {
         Node *result;
         switch (op.kind) {
         case '(':
-            if (left->kind != N_NAME) error(p, op.span, "expected function name");
+            if (left->kind != N_NAME && left->kind != N_FIELD) error(p, op.span, "expected function name");
             result = node(N_CALL, left->span);
+            if (left->kind == N_FIELD) result->name = left->a->span;
             result->a = arguments(p, ')', false);
             break;
         case '[':
-            if (left->kind == N_NAME && bracket_call(p)) {
+            if ((left->kind == N_NAME || left->kind == N_FIELD) && bracket_call(p)) {
                     result = node(N_CALL, left->span);
+                    if (left->kind == N_FIELD) result->name = left->a->span;
                     while (!at(p, ']')) {
                         if (result->op == 8) error(p, p->current.span, "generic function supports at most 8 type arguments");
                         result->generic_arguments[result->op++] = parse_type(p);
@@ -505,7 +508,7 @@ static Node *expression(Program *p, int minimum) {
             break;
         case '.': {
             Span member = expect(p, ID);
-            if (left->kind == N_NAME && (is(left->span, "io") || is(left->span, "process")) && accept(p, '(')) {
+            if (left->kind == N_NAME && (is(left->span, "io") || is(left->span, "process") || is(left->span, "text")) && accept(p, '(')) {
                 result = node(N_CALL, member);
                 result->name = left->span;
                 result->a = arguments(p, ')', false);
@@ -525,6 +528,7 @@ static Node *expression(Program *p, int minimum) {
             } else if (is(member, "parse_int") || is(member, "parse_float")) {
                 if (accept(p, '(')) expect(p, ')');
                 result = node(N_CALL, member);
+                result->parsing_receiver = true;
             } else result = node(N_FIELD, member);
             result->a = left;
             break;
@@ -621,6 +625,7 @@ static Node *statement(Program *p) {
     case '{':
         return block(p);
     case ARENA:
+        { Program look = *p; if (lex(&look).kind == '.') return NULL; }
         advance(p);
         result = node(N_ARENA, expect(p, ID));
         if (accept(p, IN)) result->b = node(N_NAME, expect(p, ID));
@@ -757,7 +762,7 @@ void parse(Program *p, const Source *source) {
     p->current = lex(p);
     while (at(p, ID) && is(p->current.span, "import")) {
         advance(p);
-        Span module = expect(p, ID);
+        Span module = at(p, ARENA) ? advance(p).span : expect(p, ID);
         expect(p, ';');
         import_module(p, module);
     }

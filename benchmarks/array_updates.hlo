@@ -1,3 +1,4 @@
+import io;
 // A rotating index exercises bounds checks, field access, and mutation.
 struct Bucket {
     count: int,
@@ -18,5 +19,5 @@ func main() {
     for slot in 0..buckets.len {
         checksum += buckets[slot].total * (slot + 1) + buckets[slot].count;
     }
-    println(checksum);
+    io.println(checksum);
 }

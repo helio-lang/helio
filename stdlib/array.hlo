@@ -1,0 +1,7 @@
+// These polymorphic intrinsics have call-specific types and lifetime rules.
+// Empty native signatures are registry markers, not zero-argument APIs.
+pub native func alloc();
+pub native func slice();
+pub native func array_push();
+pub native func array_pop();
+pub native func array_capacity();

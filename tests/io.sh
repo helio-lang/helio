@@ -1,5 +1,5 @@
 #!/bin/sh
-# Exercise the same intrinsic contracts through qualified and legacy calls.
+# Exercise qualified intrinsic contracts and reject removed global calls.
 set -eu
 compiler=${1:?compiler required}
 artifacts=${2:-}
@@ -7,28 +7,29 @@ root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 work=$(mktemp -d)
 trap 'rm -rf -- "$work"' EXIT
 cat > "$work/io.hlo" <<'HLO'
+import process;
 import io;
 func contents(path: string) -> string { io.read_file(path); }
 func main() {
     io.print("Count: "); io.println(3);
     io.println(1.5); io.println(true);
     io.eprint("error: "); io.eprintln(false);
-    val path = arg_at(0);
+    val path = process.arg_at(0);
     io.write_file(path, "a\0b\nlast");
     val bytes = contents(path);
     io.println(bytes.len);
-    write_file(arg_at(1), bytes);
+    io.write_file(process.arg_at(1), bytes);
     val reader = io.file_open_read(path);
     match io.file_read_line(reader) {
         some(line) { io.println(line.len); }
-        none { exit_code(10); }
+        none { process.exit_code(10); }
     }
     match io.file_read_line(reader) {
         some(line) { io.println(line); }
-        none { exit_code(11); }
+        none { process.exit_code(11); }
     }
     match io.file_read_line(reader) {
-        some(line) { exit_code(12); }
+        some(line) { process.exit_code(12); }
         none { io.println("EOF"); }
     }
     io.file_close(reader);
@@ -36,14 +37,14 @@ func main() {
     io.file_write(writer, "one"); io.file_close(writer);
     val append = io.file_open_append(path);
     io.file_write(append, "two"); io.file_close(append);
-    println(io.read_file(path));
+    io.println(io.read_file(path));
     for true {
         match io.read_line() {
             some(line) { io.println(line); }
             none { break; }
         }
     }
-    print("legacy "); println(read_file(path));
+    io.print("legacy "); io.println(io.read_file(path));
 }
 HLO
 "$compiler" emit-c "$work/io.hlo" > "$work/io.c"
@@ -77,6 +78,8 @@ reject() {
     fi
 }
 reject 'func main() { io.println(1); }' "unknown module 'io'"
+reject 'func main() { println(1); }' "undefined function 'println'"
+reject 'import io; func main() { println(1); }' "undefined function 'println'"
 reject 'import io; import io; func main() {}' 'duplicate import'
 reject 'import io; func main() { io.arg_count(); }' "unknown export 'arg_count'"
 reject 'import io; func main() { io.missing(); }' "unknown export 'missing'"
@@ -93,4 +96,4 @@ if [ "${HELIO_BOOTSTRAP_SEED:-0}" != 1 ]; then
     reject 'import io; import "./local/io.hlo"; func main() {}' "ambiguous module name 'io'"
     reject 'import "./local/io.hlo"; import io; func main() {}' "ambiguous module name 'io'"
 fi
-printf 'PASS: qualified io, compatibility, binary and streaming I/O, diagnostics\n'
+printf 'PASS: qualified io, removed aliases, binary and streaming I/O, diagnostics\n'

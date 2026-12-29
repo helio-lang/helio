@@ -334,6 +334,10 @@ Module *find_module(Program *p, Span name) {
         if (module_for_source(p, &p->input) == module) continue;
         Span alias = {.data = module->alias, .len = strlen(module->alias)};
         if (!same(alias, name)) continue;
+        bool imported = false;
+        for (Import *entry = p->imports; entry; entry = entry->next)
+            if (entry->owner == name.source && entry->module == module) imported = true;
+        if (!imported) continue;
         if (found) error(p, name, "ambiguous module name '%.*s'", (int)name.len, name.data);
         found = module;
     }
@@ -475,7 +479,8 @@ void import_path(Program *p, Span path) {
 }
 
 void import_module(Program *p, Span name) {
-    if (is(name, "path") || is(name, "io") || is(name, "process")) {
+    if (is(name, "path") || is(name, "io") || is(name, "process") ||
+        is(name, "arena") || is(name, "array") || is(name, "buffer") || is(name, "text")) {
         Import *entry = allocate(sizeof(*entry));
         entry->owner = name.source;
         entry->path = name;
@@ -485,11 +490,22 @@ void import_module(Program *p, Span name) {
         return;
     }
     if (!is(name, "math")) error(p, name, "unknown module '%.*s'", (int)name.len, name.data);
-    if (name.source != &p->input || p->math_import.data) error(p, name, "duplicate math import");
+    if (has_math_import(p, name.source)) error(p, name, "duplicate math import");
     for (Module *module = p->modules; module; module = module->next)
         if (module != module_for_source(p, &p->input) && strcmp(module->alias, "math") == 0)
             error(p, name, "ambiguous module name 'math'");
-    p->math_import = name;
+    if (!p->math_import.data) p->math_import = name;
+    Import *entry = allocate(sizeof(*entry));
+    entry->owner = name.source;
+    entry->path = name;
+    entry->next = p->imports;
+    p->imports = entry;
+}
+
+bool has_math_import(Program *p, const Source *source) {
+    for (Import *entry = p->imports; entry; entry = entry->next)
+        if (entry->owner == source && is(entry->path, "math")) return true;
+    return false;
 }
 
 void require_new_function(Program *p, Span name) {
@@ -507,8 +523,8 @@ const char *math_constant(Program *p, Span name) {
 }
 
 const char *math_constant_node(Program *p, Node *node) {
-    if (node->name.data && !is(node->name, "math")) return NULL;
-    if (node->name.data && !p->math_import.data)
+    if (!node->name.data || !is(node->name, "math")) return NULL;
+    if (!has_math_import(p, node->name.source))
         error(p, node->name, "unknown module 'math'");
     return math_constant(p, node->span);
 }

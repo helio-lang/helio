@@ -2,9 +2,9 @@
 #include "helio.h"
 
 static Function *qualified_math_function(Program *p, Node *node) {
-    if (!p->math_import.data) error(p, node->name, "unknown module 'math'");
+    if (!has_math_import(p, node->name.source)) error(p, node->name, "unknown module 'math'");
     static const char *const native[] = {
-        "sqrt", "floor", "ceil", "round", "sin", "cos", "pow", "fabs"
+        "sqrt", "floor", "ceil", "round", "sin", "cos", "pow", "fabs", "to_int", "to_float"
     };
     for (Function *candidate = p->functions; candidate; candidate = candidate->next) {
         if (!same(candidate->name, node->span)) continue;
@@ -13,6 +13,21 @@ static Function *qualified_math_function(Program *p, Node *node) {
             if (is(candidate->name, native[i]) && candidate->native) return candidate;
     }
     return NULL;
+}
+
+// Public intrinsics are reached through their imported module. String parsing
+// receiver syntax remains a language form and resolves the same checked native.
+static Function *unqualified_call(Program *p, Node *node) {
+    Function *target = find_function(p, node->span);
+    if (!target) return NULL;
+    if (node->span.source == &p->math) return target;
+    if (target->native && (is(node->span, "parse_int") || is(node->span, "parse_float")) &&
+        node->parsing_receiver) return target;
+    if (target->native && strncmp(target->native, "h_compiler_", 11) != 0 &&
+        !(p->internal && node->span.len >= 9 && strncmp(node->span.data, "compiler_", 9) == 0))
+        return NULL;
+    if (target->name.source == &p->math) return NULL;
+    return target;
 }
 
 static bool generic_function_accepts(Type *actual, Type *parameter, Function *target) {
@@ -54,6 +69,24 @@ typedef struct {
 #endif
     unsigned expression_depth;
 } Check;
+
+// A local string named text retains its zero-argument parsing receiver form.
+// An explicit argument always denotes the qualified library function.
+static void resolve_text_receiver(Check *ctx, Node *node) {
+    if (!is(node->name, "text") || node->a ||
+        !(is(node->span, "parse_int") || is(node->span, "parse_float"))) return;
+    for (Symbol *symbol = ctx->scope; symbol; symbol = symbol->next) {
+        if (!same(symbol->name, node->name)) continue;
+        Node *receiver = allocate(sizeof(*receiver));
+        receiver->kind = N_NAME;
+        receiver->span = node->name;
+        receiver->parent = node;
+        node->a = receiver;
+        node->name = (Span){0};
+        node->parsing_receiver = true;
+        return;
+    }
+}
 
 static void automatic_collection(Node *node) {
     node->collection_form = COLLECTION_AUTOMATIC;
@@ -253,8 +286,8 @@ void install_math_builtins(Program *p) {
 
 void install_builtins(Program *p) {
     static const Builtin builtins[] = {
-        {"int", "h_int_from_float", T_INT, 1, {T_FLOAT}, false},
-        {"float", "h_float_from_int", T_FLOAT, 1, {T_INT}, false},
+        {"to_int", "h_int_from_float", T_INT, 1, {T_FLOAT}, false},
+        {"to_float", "h_float_from_int", T_FLOAT, 1, {T_INT}, false},
         {"print", "print", T_VOID, 1, {T_VOID}, false},
         {"println", "println", T_VOID, 1, {T_VOID}, false},
         {"eprint", "eprint", T_VOID, 1, {T_VOID}, false},
@@ -287,6 +320,7 @@ void install_builtins(Program *p) {
         {"compiler_node_link", "h_compiler_node_link", T_VOID, 2, {T_INT, T_INT}, true},
         {"compiler_node_detail", "h_compiler_node_detail", T_VOID, 4, {T_INT, T_INT, T_INT, T_BOOL}, true},
         {"compiler_node_name", "h_compiler_node_name", T_VOID, 3, {T_INT, T_INT, T_INT}, true},
+        {"compiler_node_receiver", "h_compiler_node_receiver", T_VOID, 1, {T_INT}, true},
         {"compiler_branch_statement", "h_compiler_branch_statement", T_VOID, 1, {T_INT}, true},
         {"compiler_named_type", "h_compiler_named_type", T_INT, 2, {T_INT, T_INT}, true},
         {"compiler_generic_type", "h_compiler_generic_type", T_VOID, 2, {T_INT, T_INT}, true},
@@ -1087,6 +1121,7 @@ bool h_compiler_check_mutable(int64_t handle) {
 int64_t h_compiler_check_target(int64_t handle) {
     Node *node = check_record(handle, HANDLE_NODE);
     Program *p = current_check()->program;
+    resolve_text_receiver(current_check(), node);
     if (node->name.data) {
         if (is(node->name, "math")) {
             node->function = qualified_math_function(p, node);
@@ -1101,7 +1136,7 @@ int64_t h_compiler_check_target(int64_t handle) {
                 }
         }
         if (!node->function) error(p, node->span, "unknown export '%.*s'", (int)node->span.len, node->span.data);
-    } else node->function = find_function(p, node->span);
+    } else node->function = unqualified_call(p, node);
     if (node->function) prepare_generic_call(p, node, node->function);
     return host_handle(check_handles(), node->function, HANDLE_FUNCTION);
 }
@@ -1547,6 +1582,7 @@ static Type *relocate_call(Check *ctx, Node *node) {
 
 static Type *call(Check *ctx, Node *node) {
     Program *p = ctx->program;
+    resolve_text_receiver(ctx, node);
     Function *target = NULL;
     if (node->name.data) {
         if (is(node->name, "math")) {
@@ -1561,7 +1597,7 @@ static Type *call(Check *ctx, Node *node) {
                 }
         }
         if (!target) error(p, node->span, "unknown export '%.*s'", (int)node->span.len, node->span.data);
-    } else target = find_function(p, node->span);
+    } else target = unqualified_call(p, node);
     if (!target) error(p, node->span, "undefined function '%.*s'", (int)node->span.len, node->span.data);
     node->function = target;
     prepare_generic_call(p, node, target);

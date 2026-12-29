@@ -114,7 +114,7 @@ struct Node {
     StoragePlacement placement;
     Node *storage_iteration;
     bool copy_element, store_element, needs_storage_arena, copy_result, deferred_escape;
-    bool mutable, stops;
+    bool mutable, stops, parsing_receiver;
 #ifdef HELIO_HOSTED
     int64_t check_handle;
 #endif
@@ -216,6 +216,7 @@ bool type_forbids_copy(const Type *type);
 bool type_is_move_only(const Type *type);
 Field *find_field(Type *type, Span name);
 Function *find_function(Program *program, Span name);
+bool has_math_import(Program *program, const Source *source);
 void install_builtins(Program *program);
 void install_math_builtins(Program *program);
 void import_module(Program *program, Span name);

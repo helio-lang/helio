@@ -12,6 +12,7 @@ void h_compiler_node_children(int64_t id, int64_t a, int64_t b, int64_t c);
 void h_compiler_node_link(int64_t id, int64_t next);
 void h_compiler_node_detail(int64_t id, int64_t op, int64_t type, bool mutable);
 void h_compiler_node_name(int64_t id, int64_t start, int64_t width);
+void h_compiler_node_receiver(int64_t id);
 void h_compiler_branch_statement(int64_t id);
 int64_t h_compiler_named_type(int64_t start, int64_t width);
 void h_compiler_generic_type(int64_t start, int64_t width);

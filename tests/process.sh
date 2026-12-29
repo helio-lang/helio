@@ -1,5 +1,5 @@
 #!/bin/sh
-# Check qualified process calls and import-free compatibility aliases.
+# Check qualified process calls and reject removed global aliases.
 set -eu
 compiler=${1:?compiler required}
 artifacts=${2:-}
@@ -7,6 +7,7 @@ root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 work=$(mktemp -d)
 trap 'rm -rf -- "$work"' EXIT
 cat > "$work/process.hlo" <<'HLO'
+import text;
 import io;
 import process;
 func argument(index: int) -> string { process.arg_at(index); }
@@ -14,7 +15,7 @@ func main() {
     if process.arg_count() > 0 {
         val mode = process.arg_at(0);
         if mode == "exit" {
-            match parse_int(process.arg_at(1)) {
+            match text.parse_int(process.arg_at(1)) {
                 some(code) { process.exit_code(code); }
                 none { process.exit_code(99); }
             }
@@ -28,8 +29,7 @@ func main() {
     for i in 0..process.arg_count() { io.println("[${argument(i)}]"); }
 }
 HLO
-sed '/^import process;$/d; s/process\.//g' "$work/process.hlo" > "$work/legacy.hlo"
-for spelling in process legacy; do
+for spelling in process; do
     "$compiler" emit-c "$work/$spelling.hlo" > "$work/$spelling.c"
     "${CC:-cc}" -std=c99 -Wall -Wextra -Werror -pedantic -I"$root/runtime" "$work/$spelling.c" -o "$work/$spelling" -lm
     "$work/$spelling" > "$work/out" 2> "$work/err"
@@ -79,6 +79,8 @@ reject() {
     fi
 }
 reject 'func main() { process.arg_count(); }' "unknown module 'process'"
+reject 'func main() { arg_count(); }' "undefined function 'arg_count'"
+reject 'import process; func main() { arg_count(); }' "undefined function 'arg_count'"
 reject 'import process; import process; func main() {}' 'duplicate import'
 reject 'import process; func main() { process.println(1); }' "unknown export 'println'"
 reject 'import process; func main() { process.arg_count(1); }' 'wrong argument count'
@@ -95,4 +97,4 @@ if [ "${HELIO_BOOTSTRAP_SEED:-0}" != 1 ]; then
     reject 'import process; import "./local/process.hlo"; func main() {}' "ambiguous module name 'process'"
     reject 'import "./local/process.hlo"; import process; func main() {}' "ambiguous module name 'process'"
 fi
-printf 'PASS: qualified process, legacy aliases, arguments, exit status, diagnostics\n'
+printf 'PASS: qualified process, removed aliases, arguments, exit status, diagnostics\n'

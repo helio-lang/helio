@@ -68,6 +68,8 @@ static bool valid_module_alias(const char *name) {
 
 static char *module_path(Program *p, Import *entry) {
     Span path = entry->path;
+    if (is(path, "arena") || is(path, "array") || is(path, "buffer") || is(path, "text"))
+        return format("%s/%.*s.hlo", HELIO_ROOT "/stdlib", (int)path.len, path.data);
     if (is(path, "path")) return format("%s", HELIO_ROOT "/stdlib/path.hlo");
     if (is(path, "io")) return format("%s", HELIO_ROOT "/stdlib/io.hlo");
     if (is(path, "process")) return format("%s", HELIO_ROOT "/stdlib/process.hlo");
@@ -120,7 +122,11 @@ void load_import_module(Program *p, Import *entry) {
 void native_begin(Program *p, Span name) {
     Module *module = module_for_source(p, name.source);
     if (!module || (strcmp(module->path, HELIO_ROOT "/stdlib/io.hlo") != 0 &&
-                    strcmp(module->path, HELIO_ROOT "/stdlib/process.hlo") != 0))
+                    strcmp(module->path, HELIO_ROOT "/stdlib/process.hlo") != 0 &&
+                    strcmp(module->path, HELIO_ROOT "/stdlib/arena.hlo") != 0 &&
+                    strcmp(module->path, HELIO_ROOT "/stdlib/array.hlo") != 0 &&
+                    strcmp(module->path, HELIO_ROOT "/stdlib/buffer.hlo") != 0 &&
+                    strcmp(module->path, HELIO_ROOT "/stdlib/text.hlo") != 0))
         error(p, name, "native declarations are restricted to bundled libraries");
     p->native_decl = true;
 }
@@ -147,7 +153,7 @@ void native_declaration(Program *p, Span name, Field *params, Type *result) {
 static void visit_imports(Program *p, Module *module) {
     if (module->state == 1) return;
     module->state = 1;
-    for (Import *entry = p->imports; entry; entry = entry->next) if (entry->owner == &module->source) {
+    for (Import *entry = p->imports; entry; entry = entry->next) if (entry->module && entry->owner == &module->source) {
         if (entry->module->state == 1) error(p, entry->path, "import cycle detected");
         visit_imports(p, entry->module);
     }

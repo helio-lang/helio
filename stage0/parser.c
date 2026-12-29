@@ -92,6 +92,11 @@ void h_compiler_node_name(int64_t id, int64_t start, int64_t width) {
     node->name = compiler_span(start, width);
 }
 
+void h_compiler_node_receiver(int64_t id) {
+    Node *node = record(id, HANDLE_NODE);
+    node->parsing_receiver = true;
+}
+
 void h_compiler_branch_statement(int64_t id) {
     Node *node = record(id, HANDLE_NODE);
     node->kind = node->kind == N_MATCH_EXPR ? N_MATCH_STMT : N_IF_STMT;

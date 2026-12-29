@@ -66,7 +66,7 @@ printf '125\n' > "$work/input"
 check 0 'entries: 1
 total cents: 125
 ' '' "$work/nested-expenses" "$work/input"
-printf 'import "./amounts.hlo";\nfunc main() { println(amounts.in_range(5)); }\n' > "$work/private.hlo"
+printf 'import io;\nimport "./amounts.hlo";\nfunc main() { io.println(amounts.in_range(5)); }\n' > "$work/private.hlo"
 status=0
 ./helio emit-c "$work/private.hlo" > "$work/out" 2> "$work/err" || status=$?
 [ "$status" -eq 1 ] && [ ! -s "$work/out" ] && grep -F "private member 'in_range'" "$work/err" > /dev/null || exit 1

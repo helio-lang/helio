@@ -21,35 +21,38 @@ for stage in 1 2; do
 done
 
 cat >"$work/input.hlo" <<'HLO'
+import array;
+import buffer;
+import io;
 func main() {
     arena m {
-        val xs = alloc(m, 1, 0);
-        val ys = alloc(m, 1, 1);
-        val view1 = if true { slice(xs, 0, 1); } else { slice(ys, 0, 1); };
-        val view2 = slice(view1, 0, 1);
-        var current = slice(xs, 0, 1);
+        val xs = array.alloc(m, 1, 0);
+        val ys = array.alloc(m, 1, 1);
+        val view1 = if true { array.slice(xs, 0, 1); } else { array.slice(ys, 0, 1); };
+        val view2 = array.slice(view1, 0, 1);
+        var current = array.slice(xs, 0, 1);
         for i in 0..2 {
             val previous = current;
-            current = slice(ys, 0, 1);
-            println(previous[0]);
+            current = array.slice(ys, 0, 1);
+            io.println(previous[0]);
         }
         val moved = xs;
-        val bytes = buffer_new(m);
-        val reserved = buffer_with_capacity(m, 8);
-        val localArray = alloc(0, 0);
-        val localBytes = buffer_new();
-        val localReserved = buffer_with_capacity(8);
-        println(view2[0]);
+        val bytes = buffer.buffer_new(m);
+        val reserved = buffer.buffer_with_capacity(m, 8);
+        val localArray = array.alloc(0, 0);
+        val localBytes = buffer.buffer_new();
+        val localReserved = buffer.buffer_with_capacity(8);
+        io.println(view2[0]);
     }
 }
-func make() -> owned[int] { alloc(0, 0); }
+func make() -> owned[int] { array.alloc(0, 0); }
 func forward() -> owned[int] { make(); }
 func local(n: int) {
-    println("value $n");
+    io.println("value $n");
     for i in 0..n {
-        val values = alloc(1, i);
-        val label = buffer_new();
-        println("row $i");
+        val values = array.alloc(1, i);
+        val label = buffer.buffer_new();
+        io.println("row $i");
     }
 }
 HLO
@@ -60,11 +63,11 @@ for stage in 0 1 2; do
     cmp "$work/0.c" "$work/$stage.c"
 done
 report="$work/0.report"
-grep -Fq 'binding view2 (producer 3:18)' "$report"
-grep -Fq 'binding view2 (producer 4:18)' "$report"
-grep -Fq 'binding previous (producer 3:18)' "$report"
-grep -Fq 'binding previous (producer 4:18)' "$report"
-grep -Fq 'binding moved (producer 3:18)' "$report"
+grep -Fq 'binding view2 (producer 6:24)' "$report"
+grep -Fq 'binding view2 (producer 7:24)' "$report"
+grep -Fq 'binding previous (producer 6:24)' "$report"
+grep -Fq 'binding previous (producer 7:24)' "$report"
+grep -Fq 'binding moved (producer 6:24)' "$report"
 [ "$(grep -c 'explicit collection (arena argument)' "$report")" -eq 4 ]
 [ "$(grep -c 'function collection (omitted arena)' "$report")" -eq 3 ]
 [ "$(grep -c 'iteration collection (omitted arena)' "$report")" -eq 2 ]
