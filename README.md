@@ -7,9 +7,11 @@
 [![License: Apache 2.0](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](LICENSE)
 
 Helio is a small, experimental, statically typed programming language that compiles to C99
-and then to native executables. It combines Kotlin-style bindings, explicit
-value semantics, structured control flow, and lexical arenas instead of a
-garbage collector.
+and then to native executables. Its goal is to be safe, readable, and enjoyable
+for people writing real programs. Common tasks should need little ceremony;
+explicit control should remain available when a program needs it. Helio combines
+Kotlin-style bindings, explicit value semantics, structured control flow, and
+lexical arenas instead of a garbage collector.
 
 It is a hobby project exploring language design, memory management, and
 bootstrapping a compiler written increasingly in its own language. It was
@@ -133,6 +135,10 @@ for the rules and limitations.
 | Work on compiler internals | [Internals guide](doc/internals/README.md) · [Architecture decisions](doc/internals/decisions/README.md) |
 | Set up syntax highlighting | [VS Code extension](editors/vscode-helio/README.md) |
 | See what is supported or planned | [Feature checklist](doc/features.md) · [Roadmap](ROADMAP.md) |
+
+The [human ergonomics plan](doc/internals/human-ergonomics-plan.md) records
+proposals to simplify recoverable errors, read-only ownership, and file handling.
+Its sample syntax is not implemented.
 
 ## Bootstrap
 

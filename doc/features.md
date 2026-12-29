@@ -1,7 +1,7 @@
 # Helio feature checklist
 
-Helio aims to be a small, statically typed language for native command-line
-programs and learning how compilers work. A good test of that scope is a
+Helio aims to be a safe, readable, enjoyable language for people writing native
+command-line programs. A good test of that scope is a
 multi-file program that reads input, validates it, processes it in bounded
 memory, and reports results or errors.
 
@@ -145,6 +145,13 @@ ideas about reuse, borrowing, independent lifetimes and generic collections.
 
 ## Remaining work in priority order
 
+The next design and delivery priorities are the [human ergonomics slices](internals/human-ergonomics-plan.md):
+low-ceremony recoverable errors (H1), automatic read-only collection borrows
+(H2), and recoverable file I/O with scoped streams (H3). These are proposals,
+not implemented syntax or APIs. The previous T2-first sequence is paused pending
+review of these slices against ordinary programs. Existing checked features and
+explicit forms remain supported.
+
 Work iteratively using the suggested order below. Independent chunks can be
 pulled forward when useful. Complexity is an estimate of engineering effort
 and risk on a scale of 1 (small) to 5 (cross-cutting ownership or compiler work).
@@ -156,6 +163,10 @@ Compiler and runtime changes also require bootstrap checks.
 
 | Done | Chunk | Scope | Complexity | Depends on |
 | --- | --- | --- | --- | --- |
+| [ ] | H1 | Context-typed result/option constructors and concise explicit failure fallback | 3/5 | — |
+| [ ] | H2 | Checked automatic full-view borrow for read-only array parameters | 4/5 | — |
+| [ ] | H3a | Recoverable whole-file I/O with typed errors | 3/5 | — |
+| [ ] | H3b | Recoverable scoped streams and guaranteed cleanup | 5/5 | H3a design |
 | [x] | S0 | Move public builtins into qualified standard libraries and remove global aliases | 4/5 | — |
 | [x] | T0 | Primitive tuple patterns and multiple returns | 4/5 | — |
 | [x] | T1 | Text leaves in tuple literals and destructuring | 3/5 | — |
@@ -187,11 +198,12 @@ Compiler and runtime changes also require bootstrap checks.
 | [ ] | C1 | Foreign declaration and ABI design | 4/5 | — |
 | [ ] | C2 | Checked C bindings and verification | 5/5 | C1 |
 
-S0, T0, T1, and E1 are complete. The next priority is T2, followed by S2,
+S0, T0, T1, and E1 are complete. H1, H2, H3a, and H3b are the proposed next
+sequence. The earlier sequence is paused: T2, followed by S2,
 S4, S3, E2, E3, E4, E6, E5, E7, T3, T4, T5, M1, M2, M3,
 S5, S6, S7, G1, C1, C2.
-This favors small independent work and useful foundations while scheduling
-the harder ownership work later. Reorder as needed when a feature needs a
+That earlier sequence favored small independent work and useful foundations
+while scheduling the harder ownership work later. Reorder as needed when a feature needs a
 particular chunk. For S5, evaluate text ownership and collection needs when
 choosing the JSON API. For networking, establish socket ownership and error
 contracts within S6. G1 is deferred until needed by a later milestone.

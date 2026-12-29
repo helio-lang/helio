@@ -36,5 +36,6 @@ These retrospective ADRs record durable decisions evidenced by the repository. T
 | [0029](0029-qualified-standard-libraries.md) | Accepted | Require qualified library calls and remove the compatibility globals from 0026–0028. |
 | [0030](0030-builtin-concrete-receiver-calls.md) | Accepted | Add explicit-argument receiver forms for read-only text byte access and slicing while preserving qualified `text` functions. |
 | [0031](0031-owned-collection-text-copy.md) | Accepted | Copy active text bytes into the owning arena on all owned collection fills, pushes and element writes. |
+| [0032](0032-human-first-language-design.md) | Accepted principle | Prefer safe, readable, low-ceremony common paths with explicit advanced control. |
 
 When a decision materially changes, add a new ADR that supersedes the old one; do not rewrite accepted history.

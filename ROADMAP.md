@@ -1,7 +1,7 @@
 # Helio roadmap
 
-Helio is an experimental native language for learning compiler design and
-building command-line programs. The [feature checklist](doc/features.md)
+Helio is an experimental native language aimed at safe, readable, enjoyable
+programming for people building real command-line programs. The [feature checklist](doc/features.md)
 tracks implementation status and priorities. The [release notes](CHANGELOG.md)
 distinguish development builds from tagged releases.
 
@@ -48,14 +48,12 @@ These are research directions without an approved design or delivery order.
 ## Language and standard library direction
 
 The [prioritized backlog](doc/features.md#remaining-work-in-priority-order)
-is the authority for dependencies and iteration order. Its suggested sequence
-continues with text return shapes (T2), filesystem and time work, and the rest
-of the extension rollout, after qualified standard libraries (S0), path
-manipulation (S1), primitive tuple syntax (T0), text tuple leaves (T1), and
-concrete receiver calls with explicit arguments (E1). Resource and scoped-view
-tuple leaves come later, followed by maps and sets, JSON, networking,
-remaining generics and checked C interoperability. Independent work can move
-forward as needed.
+is the authority for dependencies and iteration order. The next design pass
+targets the ceremony in recoverable errors, read-only collection calls, and
+file handling. The [human ergonomics plan](doc/internals/human-ergonomics-plan.md)
+defines proposed slices and safety gates. The earlier feature sequence, starting
+with text return shapes (T2), is paused while those slices are evaluated.
+Existing features and advanced explicit forms remain available.
 
 Syntax-only tuple destructuring and multiple returns are implemented through
 text leaves in literals and destructuring (T0–T1), including nested patterns,
