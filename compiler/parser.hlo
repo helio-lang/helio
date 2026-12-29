@@ -183,9 +183,6 @@ func parse_type(source: string) -> int {
         } else if compiler_type_is_void(element) || compiler_parse_is_scoped(element) {
             parse_error(name, "buffer element must be a value type");
         }
-        if !option && !result && compiler_parse_has_generic(element) {
-            parse_error(name, "generic scoped handles are not supported yet");
-        }
         parse_expect(source, "]");
         parse_leave();
         if option || result { return compiler_parse_tagged_type(element, failure, name.start, name.width); }

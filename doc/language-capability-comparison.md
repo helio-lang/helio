@@ -26,7 +26,8 @@ but is not implemented; **Partial** means a more restricted facility exists.
 | Exhaustive tagged-value matching | Yes | No | No | Yes | Yes | Yes |
 | Structured failure propagation | Yes (`?`) | Manual | Manual | Yes (`?`) | Yes (`try`) | Manual or `or_return` |
 | Garbage collector-free | Yes | Yes | No | Yes | Yes | Yes |
-| Compile-time ownership and move checks | Partial (scoped handles, owners and owner structs) | No | No | Yes | No | No |
+| Compile-time ownership and move checks | Partial (scoped handles, owners, owner structs, and automatic read-only array borrows) | No | No | Yes | No | No |
+| Automatic read-only array borrows | Yes (`owned[T]` passed to a `view[T]` call parameter; owner stays usable; conflicts rejected; buffers stay explicit) | No | Slices share backing arrays | Yes (`&[T]` borrows without transfer) | Yes (slices borrow memory) | Yes (slices borrow memory) |
 | Built-in lexical arenas | Yes | No | No | No | No | No |
 | Zero-copy nested lexical arena relocation | Yes | No | No | No | No | No |
 | First-class transferable arena owners | [Move-only structs](reference/types/structs.md#move-only-owner-structs) carry an owner and its data, with scoped borrows and automatic cleanup | Manual allocation | No built-in arena owner | No built-in arena owner | No | No |
@@ -34,7 +35,7 @@ but is not implemented; **Partial** means a more restricted facility exists.
 | Runtime-sized typed storage | Yes (local or explicit arena) | Yes | Yes | Yes | Yes | Yes |
 | Automatic allocation for growable arrays and byte buffers | [Yes · copyable elements including strings](features.md#phase-5-milestones) | Manual | Yes | Yes | Yes | Yes |
 | Growable typed collections | Yes ([arena-backed owned arrays](reference/builtins/array-push.md), push and pop) | Manual | Yes | Yes | Yes (allocators) | Yes |
-| General-purpose type generics | Partial ([generic functions](reference/concepts/functions-and-calls.md#generic-functions) with inferred or explicit arguments and defaults; [generic structs](reference/types/structs.md#generic-value-structs) with defaults; owners and associated scoped handles supported; scoped generic returns pending) | No | Yes | Yes | Yes | Yes |
+| General-purpose type generics | Partial ([generic functions](reference/concepts/functions-and-calls.md#generic-functions) with inferred or explicit arguments and defaults; [generic structs](reference/types/structs.md#generic-value-structs) with defaults; owners and associated scoped handles supported, including generic `view[T]`/`owned[T]` parameters; scoped generic returns pending) | No | Yes | Yes | Yes | Yes |
 | Tuple destructuring and multiple returns | Partial ([nested assignments and multiple returns](reference/concepts/tuple-assignment.md); string leaves in literals and destructuring; primitive-only return shapes; owned-resource and view leaves pending) | Manual structs | Yes (multiple returns) | Yes | Yes (tuples) | Yes |
 | Extension functions | Partial (built-in string receivers for zero-argument parsing and explicit-argument byte access/slicing; [user-defined extensions and other receiver forms planned](features.md#extensions)) | No | Yes (methods) | Yes (methods and extensions) | No | No |
 | Standard maps and sets | Planned | No | Maps; sets via maps | Yes | Yes (maps) | Yes (maps) |

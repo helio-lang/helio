@@ -85,6 +85,7 @@ is captured at build time; rebuild if you move the checkout.
   `value.slice(a, b)`.
 - Automatic storage for local, per-iteration and returned text.
 - Lexical arenas, move-only `owned[T]` handles, read-only `view[T]` aliases,
+  automatic read-only full-view borrows for array call arguments,
   caller-provided arena capabilities, and zero-copy nested arena relocation.
 - Mutable byte/text buffers, standard streams, file I/O, local source modules,
   and a small math library.
@@ -138,9 +139,9 @@ for the rules and limitations.
 | See what is supported or planned | [Feature checklist](doc/features.md) · [Roadmap](ROADMAP.md) |
 
 The [human ergonomics plan](doc/internals/human-ergonomics-plan.md) records
-the implemented H1 recoverable-error simplification and proposals for read-only
-ownership and file handling. Sample syntax for proposed slices is not
-implemented.
+the implemented H1 recoverable-error simplification and H2 automatic
+read-only array borrows, alongside the remaining file-handling proposal.
+Sample syntax for proposed slices is not implemented.
 
 ## Bootstrap
 

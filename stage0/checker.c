@@ -79,7 +79,8 @@ static bool parameter_generics_bound(Type *type, Type **arguments) {
             if (!parameter_generics_bound(type->type_args[i], arguments)) return false;
         return true;
     }
-    if (type->kind == T_ARRAY || type->kind == T_OPTION || type->kind == T_RESULT)
+    if (type->kind == T_ARRAY || type->kind == T_OPTION || type->kind == T_RESULT ||
+        type->kind == T_OWNED || type->kind == T_VIEW)
         return parameter_generics_bound(type->element, arguments) &&
                (!type->failure || parameter_generics_bound(type->failure, arguments));
     return true;
@@ -98,6 +99,24 @@ static Type *call_parameter_type(Program *p, Node *call, Type *parameter) {
     return specialize_type(p, parameter, arguments);
 }
 
+/* An implicit read-only borrow applies only to an owned array argument passed
+   directly to a view parameter of the same element type.  Buffers keep their
+   explicit handle APIs. */
+static bool view_borrow_type(Program *p, Type *actual, Type *expected) {
+    return actual && expected && actual->kind == T_OWNED && expected->kind == T_VIEW &&
+           actual->element != p->buffer_type && actual->element == expected->element;
+}
+
+typedef struct Borrow {
+    Symbol *symbol;
+    struct Borrow *next;
+} Borrow;
+
+typedef struct BorrowFrame {
+    Borrow *saved;
+    struct BorrowFrame *outer;
+} BorrowFrame;
+
 typedef struct {
     Program *program;
     Symbol *scope;
@@ -108,7 +127,46 @@ typedef struct {
     int64_t scope_depth, loop_depth;
 #endif
     unsigned expression_depth;
+    Borrow *borrows;
+    BorrowFrame *borrow_frames;
 } Check;
+
+static void begin_borrows(Check *ctx) {
+    BorrowFrame *frame = allocate(sizeof(*frame));
+    *frame = (BorrowFrame){ctx->borrows, ctx->borrow_frames};
+    ctx->borrows = NULL;
+    ctx->borrow_frames = frame;
+}
+
+static void borrow_expression(Check *ctx, Node *node) {
+    if (!node || node->kind != N_NAME || !node->symbol || node->symbol->type->kind != T_OWNED)
+        return;
+    Borrow *borrow = allocate(sizeof(*borrow));
+    *borrow = (Borrow){node->symbol, ctx->borrows};
+    ctx->borrows = borrow;
+    node->symbol->borrow_count++;
+}
+
+static void end_borrows(Check *ctx) {
+    BorrowFrame *frame = ctx->borrow_frames;
+    if (!frame) h_fail("internal error: missing borrow frame");
+    for (Borrow *borrow = ctx->borrows; borrow; borrow = borrow->next) {
+        if (!borrow->symbol->borrow_count) h_fail("internal error: invalid borrow count");
+        borrow->symbol->borrow_count--;
+    }
+    ctx->borrows = frame->saved;
+    ctx->borrow_frames = frame->outer;
+}
+
+static void check_unborrowed_mutation(Program *p, Symbol *symbol, Span span) {
+    if (symbol && symbol->borrow_count)
+        error(p, span, "cannot mutate an owned array while it is borrowed");
+}
+
+static void check_unborrowed_move(Program *p, Symbol *symbol, Span span) {
+    if (symbol && symbol->borrow_count)
+        error(p, span, "cannot move an owned handle while it is borrowed");
+}
 
 // Resolve receiver syntax that shares a spelling with a module-qualified call.
 // A local binding named `array` makes `array.slice(...)` a text receiver unless
@@ -454,6 +512,11 @@ void install_builtins(Program *p) {
         {"compiler_check_open_array_accepts", "h_compiler_check_open_array_accepts", T_BOOL, 2, {T_INT, T_INT}, true},
         {"compiler_check_generic_accepts", "h_compiler_check_generic_accepts", T_BOOL, 3, {T_INT, T_INT, T_INT}, true},
         {"compiler_check_parameter_type", "h_compiler_check_parameter_type", T_INT, 2, {T_INT, T_INT}, true},
+        {"compiler_check_view_borrow", "h_compiler_check_view_borrow", T_BOOL, 3, {T_INT, T_INT, T_INT}, true},
+        {"compiler_check_borrow_begin", "h_compiler_check_borrow_begin", T_VOID, 0, {0}, true},
+        {"compiler_check_borrow_add", "h_compiler_check_borrow_add", T_VOID, 1, {T_INT}, true},
+        {"compiler_check_borrow_end", "h_compiler_check_borrow_end", T_VOID, 0, {0}, true},
+        {"compiler_check_mutating", "h_compiler_check_mutating", T_VOID, 1, {T_INT}, true},
         {"compiler_check_specialize_call", "h_compiler_check_specialize_call", T_INT, 1, {T_INT}, true},
         {"compiler_check_params", "h_compiler_check_params", T_INT, 1, {T_INT}, true},
         {"compiler_check_result", "h_compiler_check_result", T_INT, 1, {T_INT}, true},
@@ -717,6 +780,7 @@ static void move_value(Check *ctx, Node *node, Type *type) {
     if (!type_is_move_only(type) || node->kind != N_NAME) return;
     if (node->symbol->scope_depth < ctx->loop_depth)
         error(ctx->program, node->span, "cannot move an outer owned handle in a repeating loop");
+    check_unborrowed_move(ctx->program, node->symbol, node->span);
     node->symbol->moved = true;
 }
 
@@ -827,25 +891,40 @@ static void *check_record(int64_t handle, HandleKind kind) {
 static bool open_array(Type *type) { return type && type->kind == T_ARRAY && type->length == 0; }
 
 
-static bool generic_accepts(Program *p, Node *call, Type *actual, Type *expected) {
+static bool generic_accepts_inner(Program *p, Node *call, Type *actual, Type *expected,
+                                  bool allow_borrow) {
     if (expected->kind == T_GENERIC) {
+        Type **slot = &call->generic_arguments[expected->id];
+        if (allow_borrow && *slot && view_borrow_type(p, actual, *slot))
+            return true;
         if (!generic_function_accepts(actual, expected, call->function))
             error(p, call->span, "generic type argument cannot escape its arena");
-        Type **slot = &call->generic_arguments[expected->id];
         if (!*slot) *slot = actual;
         return *slot == actual;
     }
-    if (!type_has_generic(expected)) return false;
+    if (expected->kind == T_VIEW && allow_borrow && actual->kind == T_OWNED &&
+        actual->element != p->buffer_type) {
+        if (!type_has_generic(expected->element)) return actual->element == expected->element;
+        return generic_accepts_inner(p, call, actual->element, expected->element, false);
+    }
+    if (expected->kind == T_VIEW || expected->kind == T_OWNED) {
+        if (actual->kind != expected->kind) return false;
+        if (!type_has_generic(expected->element)) return actual->element == expected->element;
+        return generic_accepts_inner(p, call, actual->element, expected->element, false);
+    }
+    if (!type_has_generic(expected)) {
+        return view_borrow_type(p, actual, expected);
+    }
     if (actual->kind != expected->kind ||
         (expected->kind == T_ARRAY && expected->length != 0 && actual->length != expected->length)) return false;
     if (expected->kind == T_ARRAY || expected->kind == T_OPTION || expected->kind == T_RESULT) {
         bool element = type_has_generic(expected->element) ?
-            generic_accepts(p, call, actual->element, expected->element) :
+            generic_accepts_inner(p, call, actual->element, expected->element, false) :
             actual->element == expected->element;
         if (!element) return false;
         if (expected->failure)
             return type_has_generic(expected->failure) ?
-                generic_accepts(p, call, actual->failure, expected->failure) :
+                generic_accepts_inner(p, call, actual->failure, expected->failure, false) :
                 actual->failure == expected->failure;
         return true;
     }
@@ -853,11 +932,15 @@ static bool generic_accepts(Program *p, Node *call, Type *actual, Type *expected
         if (actual->template != expected->template) return false;
         for (unsigned i = 0; i < expected->type_arg_count; i++)
             if (type_has_generic(expected->type_args[i]) ?
-                !generic_accepts(p, call, actual->type_args[i], expected->type_args[i]) :
+                !generic_accepts_inner(p, call, actual->type_args[i], expected->type_args[i], false) :
                 actual->type_args[i] != expected->type_args[i]) return false;
         return true;
     }
     return false;
+}
+
+static bool generic_accepts(Program *p, Node *call, Type *actual, Type *expected) {
+    return generic_accepts_inner(p, call, actual, expected, true);
 }
 
 static void replace_generic_annotations(Program *p, Node *node, Type **arguments) {
@@ -883,6 +966,31 @@ int64_t h_compiler_check_parameter_type(int64_t call_id, int64_t parameter_id) {
     Node *call = check_record(call_id, HANDLE_NODE);
     Field *parameter = check_record(parameter_id, HANDLE_FIELD);
     return type_id(call_parameter_type(current_check()->program, call, parameter->type));
+}
+
+bool h_compiler_check_view_borrow(int64_t call_id, int64_t actual_id, int64_t parameter_id) {
+    Node *call = check_record(call_id, HANDLE_NODE);
+    Field *parameter = check_record(parameter_id, HANDLE_FIELD);
+    Type *actual = check_record(actual_id, HANDLE_TYPE);
+    return view_borrow_type(current_check()->program, actual,
+                            call_parameter_type(current_check()->program, call, parameter->type));
+}
+
+void h_compiler_check_borrow_begin(void) {
+    begin_borrows(current_check());
+}
+
+void h_compiler_check_borrow_add(int64_t node_id) {
+    borrow_expression(current_check(), check_record(node_id, HANDLE_NODE));
+}
+
+void h_compiler_check_borrow_end(void) {
+    end_borrows(current_check());
+}
+
+void h_compiler_check_mutating(int64_t node_id) {
+    Node *node = check_record(node_id, HANDLE_NODE);
+    check_unborrowed_mutation(current_check()->program, node->symbol, node->span);
 }
 
 static Node *copy_node(Node *node) {
@@ -1106,6 +1214,7 @@ bool h_compiler_check_moved(int64_t handle) {
 
 void h_compiler_check_mark_moved(int64_t handle) {
     Node *node = check_record(handle, HANDLE_NODE);
+    check_unborrowed_move(current_check()->program, node->symbol, node->span);
     node->symbol->moved = true;
 }
 
@@ -1396,25 +1505,41 @@ void h_compiler_check_set_stops(int64_t handle, bool stops) {
 #ifndef HELIO_HOSTED
 static bool seed_open_array(Type *type) { return type && type->kind == T_ARRAY && type->length == 0; }
 
-static bool seed_generic_accepts(Check *ctx, Node *call, Type *actual, Type *expected) {
+static bool seed_generic_accepts_inner(Check *ctx, Node *call, Type *actual, Type *expected,
+                                       bool allow_borrow) {
+    Program *p = ctx->program;
     if (expected->kind == T_GENERIC) {
-        if (!generic_function_accepts(actual, expected, call->function))
-            error(ctx->program, call->span, "generic type argument cannot escape its arena");
         Type **slot = &call->generic_arguments[expected->id];
+        if (allow_borrow && *slot && view_borrow_type(p, actual, *slot))
+            return true;
+        if (!generic_function_accepts(actual, expected, call->function))
+            error(p, call->span, "generic type argument cannot escape its arena");
         if (!*slot) *slot = actual;
         return *slot == actual;
     }
-    if (!type_has_generic(expected)) return false;
+    if (expected->kind == T_VIEW && allow_borrow && actual->kind == T_OWNED &&
+        actual->element != p->buffer_type) {
+        if (!type_has_generic(expected->element)) return actual->element == expected->element;
+        return seed_generic_accepts_inner(ctx, call, actual->element, expected->element, false);
+    }
+    if (expected->kind == T_VIEW || expected->kind == T_OWNED) {
+        if (actual->kind != expected->kind) return false;
+        if (!type_has_generic(expected->element)) return actual->element == expected->element;
+        return seed_generic_accepts_inner(ctx, call, actual->element, expected->element, false);
+    }
+    if (!type_has_generic(expected)) {
+        return view_borrow_type(p, actual, expected);
+    }
     if (actual->kind != expected->kind ||
         (expected->kind == T_ARRAY && expected->length != 0 && actual->length != expected->length)) return false;
     if (expected->kind == T_ARRAY || expected->kind == T_OPTION || expected->kind == T_RESULT) {
         bool element = type_has_generic(expected->element) ?
-            seed_generic_accepts(ctx, call, actual->element, expected->element) :
+            seed_generic_accepts_inner(ctx, call, actual->element, expected->element, false) :
             actual->element == expected->element;
         if (!element) return false;
         if (expected->failure)
             return type_has_generic(expected->failure) ?
-                seed_generic_accepts(ctx, call, actual->failure, expected->failure) :
+                seed_generic_accepts_inner(ctx, call, actual->failure, expected->failure, false) :
                 actual->failure == expected->failure;
         return true;
     }
@@ -1422,11 +1547,15 @@ static bool seed_generic_accepts(Check *ctx, Node *call, Type *actual, Type *exp
         if (actual->template != expected->template) return false;
         for (unsigned i = 0; i < expected->type_arg_count; i++)
             if (type_has_generic(expected->type_args[i]) ?
-                !seed_generic_accepts(ctx, call, actual->type_args[i], expected->type_args[i]) :
+                !seed_generic_accepts_inner(ctx, call, actual->type_args[i], expected->type_args[i], false) :
                 actual->type_args[i] != expected->type_args[i]) return false;
         return true;
     }
     return false;
+}
+
+static bool seed_generic_accepts(Check *ctx, Node *call, Type *actual, Type *expected) {
+    return seed_generic_accepts_inner(ctx, call, actual, expected, true);
 }
 
 static void seed_replace_generic_annotations(Program *p, Node *node, Type **arguments) {
@@ -1668,7 +1797,8 @@ static Type *array_call(Check *ctx, Node *node) {
     if (is(node->span, "array_capacity")) return primitive(p, T_INT);
     if (owner->kind != N_NAME || !owner->symbol->mutable)
         error(p, owner->span, "array mutation requires a var binding");
-    if (!item) return type->element;
+    if (!item) { check_unborrowed_mutation(p, owner->symbol, owner->span); return type->element; }
+    check_unborrowed_mutation(p, owner->symbol, owner->span);
     require_type(ctx, item->span, value_expected(ctx, item, type->element), type->element);
     check_escape(ctx, item, 0);
     if (owner->symbol->moved) error(p, owner->span, "array moved during push");
@@ -1780,6 +1910,7 @@ static Type *call(Check *ctx, Node *node, Type *expected) {
     if (is(node->span, "relocate")) return relocate_call(ctx, node);
     Field *positional = target->params;
     bool named = false;
+    begin_borrows(ctx);
     for (Node *arg = node->a; arg; arg = arg->next) {
         Field *parameter = positional;
         Node *expression = arg;
@@ -1805,16 +1936,20 @@ static Type *call(Check *ctx, Node *node, Type *expected) {
         } else {
             if (!seed_generic_accepts(ctx, node, actual, parameter->type))
                 require_type(ctx, expression->span, actual, parameter->type);
-            bool buffer_borrow = target->native &&
+            bool view_borrows = view_borrow_type(p, actual,
+                call_parameter_type(p, node, parameter->type));
+            if (view_borrows) borrow_expression(ctx, expression);
+            else if (!(target->native &&
                 (is(node->span, "buffer_len") || is(node->span, "buffer_capacity") ||
                  is(node->span, "buffer_clear") || is(node->span, "buffer_pop") ||
                  is(node->span, "buffer_push") ||
                  is(node->span, "buffer_append") || is(node->span, "buffer_string")) &&
-                parameter->type == scoped_type(p, T_OWNED, p->buffer_type);
-            if (!buffer_borrow) move_value(ctx, expression, actual);
+                parameter->type == scoped_type(p, T_OWNED, p->buffer_type)))
+                move_value(ctx, expression, actual);
         }
         bind_argument(node, parameter, arg);
     }
+    end_borrows(ctx);
     for (Field *parameter = named ? target->params : positional; parameter; parameter = parameter->next) {
         if (bound_argument(node, parameter)) continue;
         if (!parameter->default_value) {
@@ -1891,11 +2026,11 @@ static Type *aggregate(Check *ctx, Node *node, Type *expected) {
     return type;
 }
 
-static Symbol *assignment_root(Node *node) {
+static Node *assignment_root_node(Node *node) {
     while ((node->kind == N_INDEX && (node->a->type->kind == T_ARRAY || node->a->type->kind == T_OWNED)) ||
            (node->kind == N_FIELD && node->a->type->kind == T_STRUCT))
         node = node->a;
-    return node->kind == N_NAME ? node->symbol : NULL;
+    return node->kind == N_NAME ? node : NULL;
 }
 
 static Type *value_expected(Check *ctx, Node *node, Type *expected) {
@@ -2001,8 +2136,10 @@ static Type *value_expected(Check *ctx, Node *node, Type *expected) {
     }
     case N_ASSIGN: {
         Type *target = value(ctx, node->a);
-        Symbol *root = assignment_root(node->a);
+        Node *root_node = assignment_root_node(node->a);
+        Symbol *root = root_node ? root_node->symbol : NULL;
         if (!root) error(p, node->span, "expected an assignable binding, field, or element");
+        check_unborrowed_mutation(p, root, root_node->span);
         const char *reason = rule("assign", target, NULL, root->mutable);
         if (*reason) error(p, node->span, "%s", reason);
         Type *actual = value_expected(ctx, node->b, target);
@@ -2242,6 +2379,8 @@ static void order_type(Program *p, Type *type, unsigned depth) {
 }
 
 static void resolve_lifetimes(Program *p, Function *function) {
+    if (type_is_scoped(function->result) && type_has_generic(function->result))
+        error(p, function->name, "cannot return a scoped value");
     for (Field *field = function->params; field; field = field->next) {
         if (!field->lifetime_name.data) continue;
         for (Field *candidate = function->params; candidate; candidate = candidate->next)
@@ -2252,7 +2391,8 @@ static void resolve_lifetimes(Program *p, Function *function) {
             error(p, field->name, "only arena-backed parameters may use an in clause");
     }
     if (!function->result_lifetime_name.data) {
-        function->fresh_result = !p->internal && function->body && function->result->kind == T_OWNED;
+        function->fresh_result = !p->internal && function->body &&
+            function->result->kind == T_OWNED && !type_has_generic(function->result);
         if (type_is_scoped(function->result) && !function->result_lifetime && !function->fresh_result)
             error(p, function->name, "cannot return a scoped value");
         return;

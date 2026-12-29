@@ -174,7 +174,8 @@ bool type_uses_generic(Type *type, Type *parameter) {
     if (type->template)
         for (unsigned i = 0; i < type->type_arg_count; i++)
             if (type_uses_generic(type->type_args[i], parameter)) return true;
-    if (type->kind == T_ARRAY || type->kind == T_OPTION || type->kind == T_RESULT)
+    if (type->kind == T_ARRAY || type->kind == T_OPTION || type->kind == T_RESULT ||
+        type->kind == T_OWNED || type->kind == T_VIEW)
         return type_uses_generic(type->element, parameter) ||
                (type->failure && type_uses_generic(type->failure, parameter));
     return false;
@@ -186,7 +187,8 @@ bool type_has_generic(Type *type) {
     if (type->template)
         for (unsigned i = 0; i < type->type_arg_count; i++)
             if (type_has_generic(type->type_args[i])) return true;
-    if (type->kind == T_ARRAY || type->kind == T_OPTION || type->kind == T_RESULT)
+    if (type->kind == T_ARRAY || type->kind == T_OPTION || type->kind == T_RESULT ||
+        type->kind == T_OWNED || type->kind == T_VIEW)
         return type_has_generic(type->element) ||
                (type->failure && type_has_generic(type->failure));
     return false;
@@ -203,6 +205,8 @@ Type *specialize_type(Program *p, Type *type, Type **arguments) {
     }
     if (type->kind == T_ARRAY)
         return array_type(p, specialize_type(p, type->element, arguments), type->length);
+    if (type->kind == T_OWNED || type->kind == T_VIEW)
+        return scoped_type(p, type->kind, specialize_type(p, type->element, arguments));
     Type *element = specialize_type(p, type->element, arguments);
     Type *failure = type->failure ? specialize_type(p, type->failure, arguments) : NULL;
     return tagged_type(p, element, failure, type->name);

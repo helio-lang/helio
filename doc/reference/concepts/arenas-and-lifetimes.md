@@ -70,7 +70,10 @@ Passing the same arena as more than one parameter is allowed.
 A callee cannot return storage allocated in its own local arena. Ordinary
 `view[T]` and `owned[T]` parameters can be consumed or read within a call,
 but their provenance is not established by merely passing them alongside
-an arena capability.
+an arena capability. Automatically borrowing an owned array for a `view[T]`
+parameter preserves the caller's arena identity and does not let the callee
+return or store that view; an `in` return contract still requires storage
+with that declared provenance.
 
 ## Escape checks and limitations
 

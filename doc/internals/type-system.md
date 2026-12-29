@@ -8,10 +8,15 @@ Generic type parameters carry optional concrete defaults. A call stores explicit
 and inferred type arguments before specialization; the complete tuple is part
 of a function instance's identity, including return-only parameters. Scoped
 handle arguments are accepted only when no generic result uses their type.
+Generic function parameters may also use scoped types directly with a generic
+element (`view[T]` and `owned[T]`), which specialize alongside other generic
+forms; generic scoped results remain rejected. An `owned[U]` argument passed to
+a specialized `view[T]` parameter binds `T` to `U` and borrows the full view.
 For generic structs, a scoped argument requires every occurrence of its type
 parameter to be a direct field associated with an `arena_owner` field. The
 concrete instance then follows the ordinary owner struct checks. See
-[ADR 0024](decisions/0024-explicit-and-owned-generics.md).
+[ADR 0024](decisions/0024-explicit-and-owned-generics.md) and
+[ADR 0034](decisions/0034-automatic-full-view-borrows.md).
 
 ## Arrays and specialization
 

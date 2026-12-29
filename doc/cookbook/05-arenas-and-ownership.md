@@ -150,13 +150,16 @@ with its length omitted from the type declaration.
 | Type | Length | What happens when passed to a function? |
 | --- | --- | --- |
 | `[int; 3]` | Fixed at compile time | Copies all three values. |
-| `owned[int]` | Can grow and shrink | Moves the handle; the original binding cannot be used afterward. |
-| `view[int]` | Chosen when sliced | Copies only the read-only access handle; both views refer to the same storage. |
+| `owned[int]` | Can grow and shrink | Moves to an `owned[int]` parameter; passing to a `view[int]` parameter borrows a full read-only view and keeps the owner usable. |
+| `view[int]` | Chosen when sliced, or the owner's full length when borrowed | Copies only the read-only access handle; both views refer to the same storage. |
 | `arena` | Not a collection | Delegates access to allocate in the caller's arena. |
 
 Use a fixed array for small, known-size value data. Use `owned[T]` for
 arena-backed storage and `view[T]` when a function should read a portion of
-that storage without taking ownership or copying the elements.
+that storage without taking ownership or copying the elements. When a
+function reads the whole array, pass the owner directly to its `view[T]`
+parameter; Helio borrows the full view for the call. Use `array.slice` when
+you need a subrange or a named view.
 
 ## Allocate a runtime-sized array
 

@@ -23,6 +23,25 @@ Functions can also return [multiple primitive results](tuple-assignment.md)
 with a nested return shape. A caller destructures the whole call, and a
 matching function can forward it with `return other();`.
 
+## Read-only array borrows
+
+Passing an `owned[T]` array to a `view[T]` parameter automatically borrows a
+full-length read-only view while leaving the owner usable. Passing the same
+argument to an `owned[T]` parameter still moves it. The conversion is limited
+to array call arguments and to parameters that resolve to `view[T]`; explicit
+`slice` remains the way to select a subrange, and buffers keep their explicit
+handle APIs. Generic `view[T]` parameters infer `T` from the element type,
+and an explicit type argument such as `read[view[int]]` also borrows.
+Bare type parameters inferred as `owned[T]` still consume the handle, and
+length-specialized `[T]` parameters do not accept owned handles.
+
+Arguments are evaluated once in source order. If an earlier argument borrows
+an owner, a later argument in the same call cannot move or mutate that owner;
+read-only aliasing through multiple view arguments is allowed. The borrow
+does not extend the owner's arena lifetime or permit returning the view. See
+[views](views.md#automatic-full-view-borrows) for the complete contract and
+[automatic view borrows](../../examples/memory/automatic_view_borrows.hlo).
+
 ## Receiver calls
 
 Concrete read-only text operations support receiver notation as an alternative
@@ -69,13 +88,18 @@ one deterministic C99 specialization. Recursive calls can reuse a signature.
 The compiler rejects more than 128 specializations of one function. Type
 parameters accept copyable values, move-only arena owners and owner structs.
 Scoped `owned[T]` and `view[T]` handles may be type arguments when the generic
-parameter does not appear in the function result. Owned handles move through
-the call; views remain scoped to their arena. Owner values also move, so their
+parameter does not appear in the function result. An owned array passed to a
+generic `view[T]` parameter is borrowed automatically and binds `T` to its
+element type; an explicit `view[U]` type argument does the same. A bare type
+parameter inferred as `owned[U]` moves the handle, and views remain scoped to
+their arena. Owner values also move, so their
 original bindings cannot be reused. `void` and arena capabilities are excluded.
-Generic functions cannot return a scoped type parameter or use a scoped type
-as a generic parameter default. The checker checks operations in the body
-for each concrete type, so an operation valid for one specialization can fail
-for another at compile time. There is no declared constraint syntax yet.
+Generic scoped parameters may use a generic element (`view[T]` and `owned[T]`),
+with specialized call checking. Generic functions cannot return a scoped
+type parameter or generic scoped type, and cannot use a scoped type as a
+generic parameter default. The checker checks operations in the body for each
+concrete type, so an operation valid for one specialization can fail for
+another at compile time. There is no declared constraint syntax yet.
 
 See [generic identity and recursion](../../examples/functions/generic_identity.hlo)
 and [nested generic types](../../examples/functions/generic_nested_types.hlo),

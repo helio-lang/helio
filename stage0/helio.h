@@ -130,6 +130,7 @@ struct Symbol {
     int64_t scope_depth, origin_depth;
     Symbol *arena;
     bool moved;
+    unsigned borrow_count;
     Symbol *borrow_source;
 #ifdef HELIO_HOSTED
     int64_t check_handle;

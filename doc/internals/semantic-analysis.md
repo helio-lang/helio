@@ -4,7 +4,7 @@
 
 ## Responsibilities
 
-The checker resolves names in lexical scope, creates/checks bindings, tracks mutability and moves, validates operators and expression types, checks statements and result paths, resolves calls (including named arguments and defaults), validates interpolation, and applies arena escape/provenance rules. It selects array specializations before emission. C still interns types, creates concrete specializations, snapshots move state, validates declarations/layout, discovers the entry point, and stores typed AST/call-slot/symbol records.
+The checker resolves names in lexical scope, creates/checks bindings, tracks mutability and moves, validates operators and expression types, checks statements and result paths, resolves calls (including named arguments and defaults), validates interpolation, and applies arena escape/provenance rules. It selects array specializations before emission. On call arguments, an `owned[T]` array passed to a `view[T]` parameter is marked as a full-view borrow instead of a move; the checker tracks active same-call borrows on symbols to reject later moves or array mutations. C still interns types, creates concrete specializations, snapshots move state, carries the hosted borrow-frame bridge state, validates declarations/layout, discovers the entry point, and stores typed AST/call-slot/symbol records.
 
 `CheckContext` carries the current result type, function, loop state, scope depth, and loop depth. Scope snapshots are supplied as an innermost-first name list for hosted lookup; do not treat this bridge representation as a public name-resolution algorithm.
 
@@ -20,6 +20,8 @@ See the [memory model](memory-model.md) for placement and fallback rules.
 - Call binding detects positional/named ordering errors, duplicate or unknown names, missing parameters, and default type errors before C emission.
 - `break` and `continue` require loop context; function returns must agree with the declared result.
 - A moved `owned[T]` cannot be read again. Views are read-only aliases.
+  Passing an array owner to a `view[T]` call parameter borrows without moving,
+  while later same-call moves or mutations of that borrowed owner are rejected.
 - Scoped data cannot escape to a shallower target; a scoped function result must name an appropriate `in` arena parameter.
 - `arena.relocate(inner, outer)` consumes an active inner arena capability, re-homes
   scoped provenance to its direct enclosing owner, and rejects subsequent

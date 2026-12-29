@@ -80,6 +80,7 @@ contracts; the book shows how to use them.
 | Structured failure propagation | [Return failures early](04-a-recoverable-errors.md#return-failures-early-with-) and [propagate a result](04-a-recoverable-errors.md#propagate-a-result-from-one-function-to-another) |
 | Garbage collector-free memory management and lexical arenas | [Understand an arena](05-arenas-and-ownership.md#understand-an-arena-before-using-it), [choose where storage lives](05-arenas-and-ownership.md#choose-where-storage-lives) |
 | Scoped ownership and move checking | [Moving a handle](05-b-ownership.md#moving-a-handle-does-not-move-the-storage), [lifetime mistakes](05-b-ownership.md#lifetime-mistakes-and-scope-exits) |
+| Automatic read-only array borrows | [Borrow an owner without moving it](05-b-ownership.md#borrow-an-owner-without-moving-it) |
 | Zero-copy nested arena relocation | [Promote a nested arena](05-d-advanced-arenas.md#promote-a-nested-arena-without-copying) |
 | Move-only structs carrying arena-backed data | [Move an arena with its data](05-d-advanced-arenas.md#move-an-arena-with-its-data), [keep the totals and free the readings](05-d-advanced-arenas.md#keep-the-totals-and-free-the-readings) |
 | First-class transferable arena owners | [Transfer an arena](05-d-advanced-arenas.md#transfer-an-arena-between-functions) and [move its data](05-d-advanced-arenas.md#move-an-arena-with-its-data) |
@@ -114,6 +115,7 @@ their priorities; this book will teach them when implemented.
 | Expanded filesystem, time, networking and serialization APIs | [Existing file and stream operations](04-b-io.md#read-and-write-an-entire-file) |
 | Text return shapes and owned-resource or view tuple leaves | [Tuple assignment with string leaves](01-basics-and-ergonomics.md#update-several-variables-at-once) and [structs](03-functions-and-data.md#model-a-value-with-a-struct) for named structured data |
 | User-defined extension declarations, and mutating or collection receiver forms | Qualified library functions and the built-in text receiver forms |
+| Generic scoped returns and scoped generic defaults | Generic scoped parameters and explicit `in` return contracts for concrete scoped results |
 | Public foreign C calls | [Generated C99](07-c99-and-debugging.md#look-behind-a-native-executable) for inspection only |
 | Built-in concurrency or thread APIs | Sequential code and loops |
 | Official package manager | [Relative source imports](08-local-modules.md) |

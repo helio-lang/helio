@@ -136,6 +136,7 @@ func check_array_call(node: int, name: string, context: CheckContext) -> int {
     if compiler_check_kind(owner) != "name" || !compiler_check_mutable(owner) {
         compiler_check_error(owner, "array mutation requires a var binding");
     }
+    compiler_check_mutating(owner);
     val element = compiler_check_element(type);
     if name == "array_pop" { return element; }
     check_require_type(item, check_value(item, context, element), element);
@@ -297,6 +298,7 @@ func check_call(node: int, context: CheckContext, expected: int = 0) -> int {
     val first = compiler_check_params(target);
     var positional = first;
     var named = false;
+    compiler_check_borrow_begin();
     var argument = compiler_check_child(node, 0);
     for argument != 0 {
         var parameter = positional;
@@ -329,11 +331,17 @@ func check_call(node: int, context: CheckContext, expected: int = 0) -> int {
             if !compiler_check_generic_accepts(node, actual, parameter_type) {
                 check_require_type(expression, actual, parameter_type);
             }
-            if !compiler_check_native(target) || !buffer_borrow(name) { check_move(expression, actual, context); }
+            val borrows_view = compiler_check_view_borrow(node, actual, parameter);
+            if borrows_view {
+                compiler_check_borrow_add(expression);
+            } else if !compiler_check_native(target) || !buffer_borrow(name) {
+                check_move(expression, actual, context);
+            }
         }
         compiler_check_bind_argument(node, parameter, argument);
         argument = compiler_check_child(argument, 3);
     }
+    compiler_check_borrow_end();
     var parameter = if named { first; } else { positional; };
     for parameter != 0 {
         if compiler_check_argument(node, parameter) == 0 {
@@ -462,6 +470,7 @@ func check_assignment(node: int, context: CheckContext) -> int {
     val root = check_assignment_root(left);
     if root == 0 { compiler_check_error(node, "expected an assignable binding, field, or element"); }
     if !compiler_check_mutable(root) { compiler_check_error(node, "cannot assign through a val binding"); }
+    compiler_check_mutating(root);
     val right = compiler_check_child(node, 1);
     val actual = check_value(right, context, target);
     val op = compiler_check_op(node);

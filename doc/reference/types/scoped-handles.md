@@ -3,16 +3,19 @@
 | Type | Construct using | Access and transfer |
 | --- | --- | --- |
 | `owned[T]` | [`alloc`](../builtins/alloc.md) | Grow with [array_push](../builtins/array-push.md) and shrink with [array_pop](../builtins/array-pop.md). Checked indexing and `.len`; writes through a `var` root; move-only. |
-| `view[T]` | [`slice`](../builtins/slice.md) | Checked read-only indexing and `.len`; copyable alias. |
+| `view[T]` | [`slice`](../builtins/slice.md) or an automatic array call borrow | Checked read-only indexing and `.len`; copyable alias. |
 | `owned[buffer]` | [`buffer_new`](../builtins/buffer-new.md), [`buffer_with_capacity`](../builtins/buffer-with-capacity.md) | Move-only growable byte buffer accessed through buffer builtins. |
 | `arena` | Active lexical arena or forwarded capability parameter | Allocation access, without taking ownership of the arena. |
 
 The element type `T` must be a non-scoped value type other than `void`.
 The storage length is determined at runtime, unlike a fixed-size array.
 The checker prevents a value from escaping its arena and rejects reads after
-a move. Copying a view does not copy the backing elements. See
+a move. Copying a view does not copy the backing elements. Passing an
+`owned[T]` array directly to a `view[T]` parameter borrows a full read-only
+view and keeps the owner usable; this array-only call conversion does not
+apply to buffers, bindings, or owned parameters. See
 [ownership and moves](../concepts/ownership-and-moves.md) and
-[views](../concepts/views.md).
+[views](../concepts/views.md#automatic-full-view-borrows).
 
 The `arena` parameter type provides access to a caller's arena without
 transferring its lifetime. A function can return scoped storage through

@@ -227,8 +227,6 @@ static Type *parse_type(Program *p) {
         } else if (element->kind == T_VOID || type_forbids_copy(element)) {
             error(p, name, "buffer element must be a value type");
         }
-        if (!option && !result && type_has_generic(element))
-            error(p, name, "generic scoped handles are not supported yet");
         expect(p, ']');
         p->depth--;
         if (option || result) return tagged_type(p, element, failure, name);

@@ -91,6 +91,11 @@ existing error or changing explicit `tag` behavior.
 
 ## H2: Automatic read-only full-view borrows
 
+**Status:** Implemented. The accepted contract is in
+[views](../reference/concepts/views.md#automatic-full-view-borrows) and
+[ADR 0034](../internals/decisions/0034-automatic-full-view-borrows.md).
+The original proposal below is retained as design history.
+
 ### Current friction
 
 Local collections and fresh owned returns already receive automatic storage.

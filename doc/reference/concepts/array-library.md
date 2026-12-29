@@ -17,6 +17,9 @@ func main() {
 ```
 
 This prints `7`. Allocation may use automatic storage or an explicit arena.
+Passing an `owned[T]` array to a `view[T]` parameter borrows a full-length
+read-only view automatically while keeping the owner usable; see
+[automatic full-view borrows](views.md#automatic-full-view-borrows).
 Owned array fills, pushes and element writes copy active text bytes into the
 array's backing arena. The compiler infers element types and enforces moves,
 mutation, bounds, and view lifetimes. These polymorphic intrinsics use empty native registry

@@ -43,6 +43,61 @@ mutable owner. See [scoped handles](../reference/types/scoped-handles.md),
 [`alloc`](../reference/builtins/alloc.md), and
 [`slice`](../reference/builtins/slice.md) for the exact rules.
 
+### Borrow an owner without moving it
+
+If a helper only needs to read the whole collection, pass the owned array
+directly to a `view[T]` parameter. Helio borrows a full-length read-only view
+for that call and leaves the owner usable. You do not need to call `array.slice`
+when the helper should read every element.
+
+```helio
+import array;
+import io;
+
+func total(values: view[int]) -> int {
+    var sum = 0;
+    for i in 0..values.len {
+        sum += values[i];
+    }
+    sum;
+}
+
+func main() {
+    var values = array.alloc(3, 5);
+    io.println(total(values));
+    values[1] = 8;
+    io.println(total(values));
+    io.println(values[0]);
+}
+```
+
+```text
+15
+18
+5
+```
+
+The first call borrows `values`; the second borrow is after the update and sees
+the new value `8`, and `values[0]` still works afterward. This conversion is
+for arrays only. Use an explicit `view[T]` binding or `array.slice` for a
+subrange, and keep using owned parameters for buffers. Passing to an
+`owned[T]` parameter still moves the handle.
+
+Generic helpers work too: `func first[T](values: view[T]) -> T` accepts an
+owned array and infers `T` from its element type, while `first[view[int]]`
+selects the view specialization explicitly. A bare generic parameter inferred
+as `owned[int]` still consumes the handle.
+
+Arguments are still evaluated from left to right. An earlier argument can
+borrow an owner while a later argument reads it, or borrow it again as another
+view. A later argument that moves or mutates the same owner is rejected while
+the borrow is active. For example, `combine(values, array.array_pop(values))`
+fails because the pop would change an already borrowed array; popping first
+and borrowing afterward is allowed. The borrow lasts only for the call, so a
+helper still cannot return the input view without an explicit `in` arena
+contract. See the [view contract](../reference/concepts/views.md#automatic-full-view-borrows)
+and [automatic view borrows](../examples/memory/automatic_view_borrows.hlo).
+
 ### A view is a window, not a copy
 
 Imagine `numbers` holding four elements. A slice from index `1` up to (but
@@ -81,7 +136,7 @@ Invalid slice bounds trap; an empty slice is valid but cannot be indexed.
 
 ## Follow ownership and lifetime rules
 
-Binding, assigning, or passing an owned handle transfers it. The source cannot then be read, including for `.len`. A view is copyable and can outlive a handle move because its arena owns the storage. A value backed by an inner arena cannot escape to an outer scope.
+Binding, assigning, returning, or passing an owned handle to an `owned[T]` parameter transfers it. The source cannot then be read, including for `.len`. Passing an owned array to a `view[T]` parameter borrows a read-only full view instead and keeps the owner usable. A view is copyable and can outlive a handle move because its arena owns the storage. A value backed by an inner arena cannot escape to an outer scope.
 
 ### Moving a handle does not move the storage
 
@@ -283,7 +338,8 @@ be stored and returned freely. See the [transitive allocation](../examples/memor
 and [multiple capabilities](../examples/memory/multiple-arena-capabilities.hlo)
 examples for additional patterns.
 
-Functions can take ownership of an `owned[T]` or read through a `view[T]`.
+Functions can take ownership of an `owned[T]`, borrow a full read-only view
+when the parameter is `view[T]`, or read through an explicit `view[T]`.
 For a new collection, use a [fresh return](#return-a-fresh-array-or-buffer).
 To allocate in a particular caller arena, name it with `in` as in the
 [associated return example](../examples/memory/arena-associated-returns.hlo).
@@ -334,6 +390,7 @@ release arenas whose scopes they leave. Here are typical mistakes to avoid:
 | Mistake | Why it is rejected |
 | --- | --- |
 | Access an owned handle after passing it to an owning parameter | The old name has been moved. |
+| Move or mutate an owner after an earlier argument borrowed it in the same call | The active read-only borrow forbids moving or mutating the same owner. |
 | Write through `view[T]` | The view is read-only. |
 | Store a view of a short-lived inner allocation in an outer binding | Its lifetime would be too short. |
 | Return an owned handle tied to a function's local arena | That arena is reclaimed before the caller can use it. |
@@ -341,7 +398,11 @@ release arenas whose scopes they leave. Here are typical mistakes to avoid:
 
 ## Practice
 
-- Pass the first half of an array to a function using a read-only view.
+- Pass an owned array directly to a `view[int]` helper without slicing, then
+  mutate the owner and call the helper again. Confirm that the owner stays
+  usable.
+- Pass the first half of an array to a function using an explicit `array.slice`
+  view, and compare it with the full-view borrow.
 - Move the handle and read through the existing view. Then try reading the old handle and inspect the diagnostic.
 - Write a helper that takes an arena and returns a newly allocated array with an `in` contract.
 

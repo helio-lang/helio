@@ -71,6 +71,12 @@ user modules.
 - [x] **Recoverable errors.** Use `option[T]` and `result[T, E]` with explicit
   `tag` or context-typed `some`, `none`, `ok`, and `err` constructors and
   exhaustive `match` for fallible operations.
+- [x] **Automatic read-only array borrows.** Passing an `owned[T]` array to a
+  `view[T]` parameter borrows a full-length read-only view and keeps the owner
+  usable. Owned parameters still move; fixed arrays, bindings, and buffers do
+  not convert; generic `view[T]` and explicit `view[U]` calls borrow; and
+  same-call move or mutation conflicts after a borrow are rejected. See
+  [views](reference/concepts/views.md#automatic-full-view-borrows).
 - [x] **Text and parsing.** Byte length, checked byte access and slicing, and
   fallible integer and float parsing through `option[T]` and exhaustive `match`.
   Read-only byte and slice operations also accept concrete receiver calls with
@@ -147,13 +153,13 @@ ideas about reuse, borrowing, independent lifetimes and generic collections.
 ## Remaining work in priority order
 
 H1, low-ceremony recoverable errors, is implemented with context-typed
-`some`, `none`, `ok`, and `err` constructors. The next design and delivery
-priorities are the remaining [human ergonomics slices](internals/human-ergonomics-plan.md):
-automatic read-only collection borrows (H2), and recoverable file I/O with
-scoped streams (H3). Those remaining slices are proposals, not implemented
-syntax or APIs. The previous T2-first sequence is paused pending review of
-these slices against ordinary programs. Existing checked features and explicit
-forms remain supported.
+`some`, `none`, `ok`, and `err` constructors. H2, automatic read-only array
+borrows, is implemented for `owned[T]` array arguments passed to `view[T]`
+parameters; buffers remain explicit. The next design and delivery priority is
+recoverable file I/O with scoped streams (H3). That remaining slice is a
+proposal, not implemented syntax or API. The previous T2-first sequence is
+paused pending review of these slices against ordinary programs. Existing
+checked features and explicit forms remain supported.
 
 Work iteratively using the suggested order below. Independent chunks can be
 pulled forward when useful. Complexity is an estimate of engineering effort
@@ -167,7 +173,7 @@ Compiler and runtime changes also require bootstrap checks.
 | Done | Chunk | Scope | Complexity | Depends on |
 | --- | --- | --- | --- | --- |
 | [x] | H1 | Context-typed result/option constructors and concise explicit failure fallback | 3/5 | — |
-| [ ] | H2 | Checked automatic full-view borrow for read-only array parameters | 4/5 | — |
+| [x] | H2 | Checked automatic full-view borrow for read-only array parameters | 4/5 | — |
 | [ ] | H3a | Recoverable whole-file I/O with typed errors | 3/5 | — |
 | [ ] | H3b | Recoverable scoped streams and guaranteed cleanup | 5/5 | H3a design |
 | [x] | S0 | Move public builtins into qualified standard libraries and remove global aliases | 4/5 | — |
@@ -201,7 +207,7 @@ Compiler and runtime changes also require bootstrap checks.
 | [ ] | C1 | Foreign declaration and ABI design | 4/5 | — |
 | [ ] | C2 | Checked C bindings and verification | 5/5 | C1 |
 
-S0, T0, T1, E1, and H1 are complete. H2, H3a, and H3b are the proposed next
+S0, T0, T1, E1, H1, and H2 are complete. H3a and H3b are the proposed next
 sequence. The earlier sequence is paused: T2, followed by S2,
 S4, S3, E2, E3, E4, E6, E5, E7, T3, T4, T5, M1, M2, M3,
 S5, S6, S7, G1, C1, C2.
@@ -226,6 +232,20 @@ A1 and F1 are design candidates without a delivery order yet.
   placement and book project/diagnostic checks), `make docs-check`, and
   `make bootstrap-check` (483 cases per stage; compiler C, fixture C,
   diagnostics, and native behavior agree across Stages 0–2).
+
+- [x] **H2. Automatic read-only full-view borrows.** Passing an `owned[T]`
+  array to a `view[T]` parameter borrows a full-length read-only view while
+  the owner remains usable; passing to `owned[T]` still moves. The conversion
+  covers generic `view[T]` and explicit `view[U]` calls and combines with
+  length-specialized parameters, while fixed arrays, bindings, returns,
+  tagged payloads, and buffers reject conversion. Explicit `array.slice` and
+  `in` return provenance are unchanged, returned input views are rejected,
+  and same-call moves or mutations after an earlier borrow are diagnosed.
+  Stage 0 and hosted paths share matching, borrow tracking, and diagnostics.
+  Verified with `make test` (527 cases plus storage placement and book
+  project/diagnostic checks), `make docs-check`, and `make bootstrap-check`
+  (502 cases per stage; compiler C, fixture C, diagnostics, and native
+  behavior agree across Stages 0–2).
 
 - [x] **S0. Qualified standard libraries.** Added `arena`, `array`, `buffer`,
   and `text` stdlibs and removed global compatibility aliases, including
@@ -323,7 +343,8 @@ A1 and F1 are design candidates without a delivery order yet.
   transfer arena owners and owner structs; generic structs can hold an arena
   owner or a scoped handle associated with a concrete owner field. Generic
   functions can consume scoped handles when their type parameter does not
-  appear in the result. Each function or struct supports up to 128 concrete
+  appear in the result, and own or borrow scoped parameters declared as
+  `owned[T]` or `view[T]`. Each function or struct supports up to 128 concrete
   specializations. Declared constraints, generic scoped returns, and generic
   scoped parameter defaults remain open. Resume when a later milestone needs
   these rules or after extension functions and maps and sets are complete.

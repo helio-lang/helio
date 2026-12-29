@@ -5,6 +5,13 @@ or returning it transfers that ownership and leaves the old name moved. The
 checker rejects any later read. Moving a handle does not free its arena-backed
 storage; the arena still governs lifetime.
 
+An exception is reading an `owned[T]` array through a `view[T]` parameter:
+that call borrows a read-only full view automatically, so the owner remains
+usable (`owned[T]` parameters and buffers still consume their argument when
+required). While one argument of a call borrows an owner, a later argument of
+the same call cannot move or mutate that owner; see
+[automatic full-view borrows](views.md#automatic-full-view-borrows).
+
 [Move-only structs](../types/structs.md#move-only-owner-structs) keep the
 owner and its associated handles together across function boundaries.
 

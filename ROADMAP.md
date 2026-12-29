@@ -33,8 +33,9 @@ These are research directions without an approved design or delivery order.
 - **Overwritten values.** Can repeated assignment reuse storage without
   invalidating slices or other aliases? Today a loop that replaces a string
   in an outer binding can accumulate bytes until the outer arena ends.
-- **Ownership ergonomics.** Which read-only calls could borrow automatically
-  while keeping ownership transfers visible and diagnostics predictable?
+- **Ownership ergonomics.** Automatic read-only full-view borrows now cover
+  `owned[T]` array arguments passed to `view[T]` parameters while moves remain
+  explicit. Buffers and broader borrowing forms remain open.
 - **Independent lifetimes.** What cleanup model would support individually
   removable cache entries or external resources? Existing transferable
   arenas already support bulk cleanup. File streams still need explicit close.
@@ -48,12 +49,14 @@ These are research directions without an approved design or delivery order.
 ## Language and standard library direction
 
 The [prioritized backlog](doc/features.md#remaining-work-in-priority-order)
-is the authority for dependencies and iteration order. The next design pass
-targets the ceremony in recoverable errors, read-only collection calls, and
-file handling. The [human ergonomics plan](doc/internals/human-ergonomics-plan.md)
-defines proposed slices and safety gates. The earlier feature sequence, starting
-with text return shapes (T2), is paused while those slices are evaluated.
-Existing features and advanced explicit forms remain available.
+is the authority for dependencies and iteration order. The human ergonomics
+pass has implemented recoverable-error constructors and automatic read-only
+array borrows; the next planned slice is recoverable file handling. The
+[human ergonomics plan](doc/internals/human-ergonomics-plan.md)
+defines accepted contracts, remaining proposals, and safety gates. The earlier
+feature sequence, starting with text return shapes (T2), is paused while those
+slices are evaluated. Existing features and advanced explicit forms remain
+available.
 
 Syntax-only tuple destructuring and multiple returns are implemented through
 text leaves in literals and destructuring (T0–T1), including nested patterns,

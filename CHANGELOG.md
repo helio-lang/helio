@@ -17,6 +17,12 @@ snapshot.
   fallbacks. Explicit `tag` remains available, ambiguous calls diagnose the
   explicit form, and user functions with those names keep their ordinary call
   meaning.
+- Automatic read-only full-view borrows: passing an `owned[T]` array to a
+  `view[T]` parameter borrows the full array for the call and keeps the owner
+  usable. Owned parameters still move, explicit `array.slice` still selects
+  subranges, `in` return provenance is unchanged, generic `view[T]` and
+  explicit `view[U]` calls borrow, and same-call moves or mutations after a
+  borrow are rejected. Buffers remain explicit.
 
 - Tuple literals and destructuring declarations or assignments accept string
   leaves. String expressions use automatic text storage placement and arena
