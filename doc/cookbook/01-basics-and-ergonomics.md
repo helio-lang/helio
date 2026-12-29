@@ -164,12 +164,57 @@ and `right`, checks they are mutable during reassignment, and captures the
 old values before either write. `val (a, b) = (1, 2);` also works when no
 later update is needed. Try changing the RHS to `(true, (left, 0))` and
 observe the type error. Then put a printing function call in the wildcard
-position to confirm that it still runs. The current form handles `int`,
-`float`, and `bool`; functions can also return these shapes, as the
-[function lesson](03-functions-and-data.md#return-several-values) shows. Read the
-[tuple assignment reference](../reference/concepts/tuple-assignment.md) for
-the complete current rules and run the
-[longer example](../examples/basics/tuple_assignment.hlo).
+position to confirm that it still runs. Tuple literals and destructuring
+accept `int`, `float`, `bool`, and `string` leaves; function return shapes
+still accept only `int`, `float`, and `bool`, as the
+[function lesson](03-functions-and-data.md#return-several-values) shows.
+
+String leaves work like any other scalar leaf. The right side can use string
+literals, concatenation, interpolation, or a function call that returns a
+string:
+
+```helio
+import io;
+
+func main() {
+    var (message, count) = ("draft", 1);
+    (message, count) = ("ready $count", count + 1);
+    io.println(message);
+
+    var (left, right) = ("alpha", "beta");
+    (left, right) = (right, left);
+    io.println(left);
+    io.println(right);
+
+    val (label, (ready, _)) = ("run ${count}", (true, 0));
+    io.println(label);
+    io.println(ready);
+}
+```
+
+```text
+ready 1
+beta
+alpha
+run 2
+true
+```
+
+The first update builds `"ready 1"` from the old `count` before writing `2`
+into `count`. The swap captures both old strings before assigning either
+binding, and the nested declaration infers `string` and `bool` independently.
+Automatic text storage follows the same rules as ordinary strings: text used
+only in the function stays in function storage, text built inside a loop can
+use iteration storage, and a destructured string returned from a function can
+copy into caller storage. Building text inside an explicit `arena` block and
+assigning it to a binding outside that arena is rejected at compile time.
+Read the [tuple assignment reference](../reference/concepts/tuple-assignment.md)
+for the complete rules and run the
+[text example](../examples/basics/tuple_text_assignment.hlo) or the
+[primitive example](../examples/basics/tuple_assignment.hlo). See
+[automatic text storage](../reference/concepts/string-interpolation.md#automatic-text-storage)
+and [temporary text in arenas](../reference/concepts/arenas-and-lifetimes.md#temporary-text)
+when you reach memory lifetimes.
 
 ## Understand scopes
 
@@ -456,8 +501,9 @@ func main() {
 ```
 
 The inner pattern matches the inner tuple. Predict the values if you replace
-the swap with two separate assignments. Tuple leaves must be primitive values.
-Try binding the boolean instead of discarding it.
+the swap with two separate assignments. Tuple assignment leaves may be `int`,
+`float`, `bool`, or `string`; function return shapes still use only the numeric
+and boolean leaves. Try binding the boolean instead of discarding it.
 
 **Trace the swap.** Start with `left = 1` and `right = 2`. The right side
 produces `(2, (1, false))`. The pattern stores 2 in `left`, stores 1 in

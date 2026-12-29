@@ -62,7 +62,7 @@ contracts; the book shows how to use them.
 | --- | --- |
 | Native compilation and CLI | [Native compilation](00-getting-started.md#what-does-native-compilation-mean), [look behind an executable](07-c99-and-debugging.md#look-behind-a-native-executable) |
 | Static typing and local type inference | [Primitive types](01-basics-and-ergonomics.md#meet-the-primitive-types), [static types and inference](01-basics-and-ergonomics.md#static-types-and-inference-are-not-opposites) |
-| Primitive tuple assignment and multiple returns | [Update several variables at once](01-basics-and-ergonomics.md#update-several-variables-at-once), [return several values](03-functions-and-data.md#return-several-values) |
+| Tuple assignment (including string leaves) and primitive multiple returns | [Update several variables at once](01-basics-and-ergonomics.md#update-several-variables-at-once), [return several values](03-functions-and-data.md#return-several-values) |
 | Explicit numeric conversions | [Convert numbers](01-basics-and-ergonomics.md#convert-between-integers-and-floats) |
 | Integer bitwise operations and checked shifts | [Combine flags](01-basics-and-ergonomics.md#combine-flags-with-bitwise-operators) |
 | Named arguments and defaults | [Self-explanatory calls](03-functions-and-data.md#make-calls-self-explanatory) |
@@ -110,6 +110,7 @@ their priorities; this book will teach them when implemented.
 | --- | --- |
 | Generic scoped returns, maps and sets | [Owner transfer](05-d-advanced-arenas.md#move-an-arena-with-its-data) and [generic value structs](03-functions-and-data.md#make-a-reusable-value-struct); implement small lookup algorithms yourself |
 | Expanded filesystem, time, networking and serialization APIs | [Existing file and stream operations](04-b-io.md#read-and-write-an-entire-file) |
+| Text return shapes and owned-resource or view tuple leaves | [Tuple assignment with string leaves](01-basics-and-ergonomics.md#update-several-variables-at-once) and [structs](03-functions-and-data.md#model-a-value-with-a-struct) for named structured data |
 | Public foreign C calls | [Generated C99](07-c99-and-debugging.md#look-behind-a-native-executable) for inspection only |
 | Built-in concurrency or thread APIs | Sequential code and loops |
 | Official package manager | [Relative source imports](08-local-modules.md) |

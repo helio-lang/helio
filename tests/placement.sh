@@ -55,6 +55,27 @@ func local(n: int) {
         io.println("row $i");
     }
 }
+func tupleText() {
+    val (label, count) = ("local " + "tuple", 1);
+    io.println(label);
+    io.println(count);
+}
+func tupleResult() -> string {
+    val (word, count) = ("result " + "tuple", 2);
+    io.println(count);
+    word;
+}
+func tupleLoop() {
+    var saved = "";
+    var count = 0;
+    for i in 0..2 {
+        (saved, count) = ("row $i", i);
+        val (_, n) = ("discard " + "text", i);
+        io.println(saved);
+        io.println(n);
+    }
+    io.println(count);
+}
 HLO
 for stage in 0 1 2; do
     "$work/stage$stage" emit-c "$work/input.hlo" >"$work/$stage.c" 2>"$work/$stage.report" ||
@@ -74,6 +95,10 @@ grep -Fq 'binding moved (producer 6:24)' "$report"
 [ "$(grep -c 'result collection (omitted arena)' "$report")" -eq 2 ]
 grep -Fq 'function text (local use)' "$report"
 grep -Fq 'iteration text (local use)' "$report"
+grep -Eq '^tupleText:[0-9]+:[0-9]+ function text \(local use\)$' "$report"
+grep -Eq '^tupleResult:[0-9]+:[0-9]+ function text \(local use\)$' "$report"
+grep -Eq '^tupleLoop:[0-9]+:[0-9]+ function text \(local use\)$' "$report"
+grep -Eq '^tupleLoop:[0-9]+:[0-9]+ iteration text \(local use\)$' "$report"
 
 echo 'func main() -> int { 1 + 2; }' >"$work/arithmetic.hlo"
 "$work/stage2" emit-c "$work/arithmetic.hlo" >"$work/arithmetic.c" 2>"$work/arithmetic.report"

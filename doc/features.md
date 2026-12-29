@@ -156,7 +156,7 @@ Compiler and runtime changes also require bootstrap checks.
 | --- | --- | --- | --- | --- |
 | [x] | S0 | Move public builtins into qualified standard libraries and remove global aliases | 4/5 | — |
 | [x] | T0 | Primitive tuple patterns and multiple returns | 4/5 | — |
-| [ ] | T1 | Text leaves in tuple literals and destructuring | 3/5 | — |
+| [x] | T1 | Text leaves in tuple literals and destructuring | 3/5 | — |
 | [ ] | T2 | Text return shapes, forwarding and caller storage | 4/5 | T1 |
 | [ ] | T3 | Owned resource leaves and move tracking | 5/5 | — |
 | [ ] | T4 | Resource cleanup, wildcard disposal and parallel reassignment | 5/5 | T3 |
@@ -185,7 +185,7 @@ Compiler and runtime changes also require bootstrap checks.
 | [ ] | C1 | Foreign declaration and ABI design | 4/5 | — |
 | [ ] | C2 | Checked C bindings and verification | 5/5 | C1 |
 
-S0 is complete. The next priority is T1, followed by E1, T2,
+S0, T0, and T1 are complete. The next priority is E1, followed by T2,
 S2, S4, S3, E2, E3, E4, E6, E5, E7, T3, T4, T5, M1, M2, M3,
 S5, S6, S7, G1, C1, C2.
 This favors small independent work and useful foundations while scheduling
@@ -218,8 +218,26 @@ A1 and F1 are design candidates without a delivery order yet.
     declaration and assignment patterns, wildcards, parallel tuple literals,
     multiple returns, forwarding, and tuple-returning calls work with `int`,
     `float`, or `bool` leaves.
-  - [ ] **Remaining leaves.** Add text and resource leaves with their complete
-    ownership and lifetime rules.
+  - [x] **Milestone 2. Text leaves in tuple literals and destructuring (T1).**
+    Nested literal declarations and assignments accept `string` leaves
+    alongside `int`, `float`, and `bool`, including interpolation,
+    concatenation, scalar string-returning calls, wildcards, and swaps.
+    Automatic text placement, arena provenance, and assignment/return escape
+    checks apply to every string leaf, and tuple lookahead skips interpolated
+    strings in both parsers. Verified with `make test` (482 cases plus storage
+    placement and book project/diagnostic checks), `make docs-check`, and
+    `make bootstrap-check` (457 cases per stage; compiler C, fixture
+    C, diagnostics, and native behavior agree across Stages 0–2).
+    - [ ] **T1 regression follow-up.** Add a test that destructures temporary
+      text, then retains it in a collection or passes it to a retaining callee.
+      Check the value after its original scope ends and assert the required
+      storage placement across Stages 0–2.
+  - [ ] **Milestone 3. Text return shapes, forwarding and caller storage (T2).**
+    Extend return shapes and tuple-returning calls to carry text with the
+    required forwarding and caller-storage rules.
+  - [ ] **Remaining typed leaves (T3–T5).** Add owned resource leaves and move
+    tracking (T3), resource cleanup and wildcard disposal during parallel
+    reassignment (T4), and scoped view leaves with escape checks (T5).
 - [ ] **Extension functions.** Allow functions declared outside a type to
   be called with receiver syntax such as `value.transform()`. Start with
   concrete receiver types and resolve calls at compile time. Define how imports

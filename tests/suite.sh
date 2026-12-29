@@ -102,6 +102,17 @@ positive tuple-assignment "$examples/basics/tuple_assignment.hlo" '1
 true
 5
 '
+positive tuple-text-assignment "$examples/basics/tuple_text_assignment.hlo" 'start
+1
+ready 2!
+3
+sketch
+draft
+value pair 1/2
+9
+sketch: 4
+3
+'
 positive multiple-returns "$examples/functions/multiple_returns.hlo" '4
 5
 true
@@ -143,8 +154,16 @@ source='func main() { val (a, b) = (1, 2); (a, b) = (2, 1); }'
 negative tuple-immutable 'func main() { val (a, b) = (1, 2); (a, b) = (2, 1); }' 1:37 'cannot assign to val binding' 'func main() { val (a, b) = (1, 2); (a, b) = (2, 1); }' '                                    ^'
 source='func main() { var (a, b) = (1, true); (a, b) = (2, 3); }'
 negative tuple-leaf-type 'func main() { var (a, b) = (1, true); (a, b) = (2, 3); }' 1:52 'type mismatch: expected bool, got int' 'func main() { var (a, b) = (1, true); (a, b) = (2, 3); }' '                                                   ^'
-source='func main() { val (a, b) = (1, "hi"); }'
-negative tuple-text-pending 'func main() { val (a, b) = (1, "hi"); }' 1:32 'tuple assignment currently requires int, float, or bool leaves' 'func main() { val (a, b) = (1, "hi"); }' '                               ^^^^'
+source='func main() { val (xs, n) = ([1, 2], 1); }'
+negative tuple-leaf-unsupported 'func main() { val (xs, n) = ([1, 2], 1); }' 1:30 'tuple assignment requires int, float, bool, or string leaves' 'func main() { val (xs, n) = ([1, 2], 1); }' '                             ^'
+source='func main() { var (label, n) = ("x", 1); (label, n) = (2, 1); }'
+negative tuple-text-type 'func main() { var (label, n) = ("x", 1); (label, n) = (2, 1); }' 1:56 'type mismatch: expected string, got int' 'func main() { var (label, n) = ("x", 1); (label, n) = (2, 1); }' '                                                       ^'
+source='func main() { var name = ""; var n = 0; arena scratch { (name, n) = ("a" + "b", 1); } }'
+negative tuple-text-escape 'func main() { var name = ""; var n = 0; arena scratch { (name, n) = ("a" + "b", 1); } }' 1:74 'scoped value would escape its arena' 'func main() { var name = ""; var n = 0; arena scratch { (name, n) = ("a" + "b", 1); } }' '                                                                         ^'
+source='func bad() -> string { arena scratch { val (s, n) = ("a" + "b", 1); return s; } } func main() {}'
+negative tuple-text-declaration-escape 'func bad() -> string { arena scratch { val (s, n) = ("a" + "b", 1); return s; } } func main() {}' 1:76 'scoped value would escape its arena' 'func bad() -> string { arena scratch { val (s, n) = ("a" + "b", 1); return s; } } func main() {}' '                                                                           ^'
+source='func main() { val (x, y) = ("${1 /*", 2); }'
+negative tuple-interpolation-unterminated-block-comment 'func main() { val (x, y) = ("${1 /*", 2); }' 1:34 'unterminated block comment' 'func main() { val (x, y) = ("${1 /*", 2); }' '                                 ^^'
 positive fib "$examples/functions/recursive_fibonacci.hlo" '55
 '
 positive generic-functions "$examples/functions/generic_identity.hlo" '42
@@ -537,6 +556,61 @@ true
 if grep -Eq 'h_(concat|interpolate)\(' "$suite/emitted.c"; then fail "local text escaped"; fi
 check_text_cleanup
 pass text-local-cleanup
+
+cat > "$suite/text-tuple-local.hlo" <<'PROGRAM'
+import io;
+func greet(n: int) -> string { "hi $n"; }
+func forward() -> string {
+    val (word, count) = (greet(2) + "!", 3);
+    word;
+}
+func main() {
+    io.println(forward());
+    val (greeting, extra) = (greet(5), 6);
+    io.println(greeting);
+    io.println(extra);
+    var saved = "";
+    var count = 0;
+    for i in 0..2 {
+        (saved, count) = ("row $i", i);
+        io.println(saved);
+    }
+    io.println(saved);
+    io.println(count);
+    arena scratch {
+        val (label, n) = ("local " + "text", 4);
+        io.println(label);
+        io.println(n);
+    }
+    for i in 0..2 {
+        val (_, n) = ("discard " + "text", i);
+        io.println(n);
+    }
+}
+PROGRAM
+positive text-tuple-local "$suite/text-tuple-local.hlo" 'hi 2!
+hi 5
+6
+row 0
+row 1
+row 1
+1
+local text
+4
+0
+1
+'
+grep -q 'h_concat_in(h_function_text,' "$suite/emitted.c" &&
+    grep -q 'h_interpolate_in(h_function_text,' "$suite/emitted.c" &&
+    grep -q 'h_concat_in(h_iteration_' "$suite/emitted.c" &&
+    grep -q 'h_concat_in(h_v_scratch_' "$suite/emitted.c" &&
+    [ "$(grep -c 'h_interpolate_in(h_result_text,' "$suite/emitted.c")" -eq 1 ] ||
+    fail "tuple text did not use the expected storage destinations"
+if grep -Eq 'h_(concat|interpolate)\(' "$suite/emitted.c"; then
+    fail "local tuple text escaped to process storage"
+fi
+check_text_cleanup
+pass text-tuple-cleanup
 
 cat > "$suite/text-escape.hlo" <<'PROGRAM'
 import io;

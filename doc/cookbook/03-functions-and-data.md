@@ -67,8 +67,10 @@ passes the whole result directly to its caller. The call runs once, and the
 pattern names its first two leaves. A multiple return function needs an
 explicit `return`; its final expression cannot supply the shape. Return
 shapes currently accept only `int`, `float`, and `bool`, and the nesting must
-match at the call site. Try replacing `(count, (ready, _))` with `(count,
-ready)` to see the shape error. See the
+match at the call site. Tuple literals in declarations and assignments can
+also carry string leaves, as [Chapter 01](01-basics-and-ergonomics.md#update-several-variables-at-once)
+shows; text return shapes are not available yet. Try replacing
+`(count, (ready, _))` with `(count, ready)` to see the shape error. See the
 [multiple return example](../examples/functions/multiple_returns.hlo) and
 [reference](../reference/concepts/tuple-assignment.md) for assignment and
 placement rules.
@@ -669,7 +671,10 @@ true
 
 The first line comes from inside `measure`. The float is computed and
 discarded. Change the call to `forward(0)` and predict all three lines.
-Tuples support primitive leaves. Use a struct for named fields or other data.
+Tuples are syntax for multiple results and parallel assignment, not a
+first-class value. Return shapes support primitive leaves; string leaves work
+in destructuring literals and assignments, not in return shapes yet. Use a
+struct for named fields or other data.
 
 ### Explore generic boundaries
 

@@ -573,6 +573,73 @@ static Node *tuple_pattern(Program *p) {
     return group;
 }
 
+static bool skip_string_tail(Program *p, Span opener);
+
+static bool skip_string_braces(Program *p, Span opener) {
+    int depth = 1;
+    while (depth > 0) {
+        char ch = *p->cursor;
+        if (!ch) error(p, opener, "unterminated string");
+        if (ch == '"') {
+            take(p);
+            if (!skip_string_tail(p, opener)) return false;
+        } else if (ch == '{') {
+            depth++;
+            take(p);
+        } else if (ch == '}') {
+            depth--;
+            take(p);
+        } else if (ch == '/' && p->cursor[1] == '/') {
+            while (*p->cursor && *p->cursor != '\n') take(p);
+        } else if (ch == '/' && p->cursor[1] == '*') {
+            take(p); take(p);
+            while (*p->cursor && (*p->cursor != '*' || p->cursor[1] != '/')) take(p);
+            if (!*p->cursor) return false;
+            take(p); take(p);
+        } else {
+            take(p);
+        }
+    }
+    return true;
+}
+
+static bool skip_string_tail(Program *p, Span opener) {
+    for (;;) {
+        char ch = *p->cursor;
+        if (!ch || ch == '\n' || ch == '\r') error(p, opener, "unterminated string");
+        if (ch == '"') {
+            take(p);
+            return true;
+        }
+        if (ch == '\\') {
+            take(p);
+            if (*p->cursor) take(p);
+            continue;
+        }
+        if (ch == '$' && p->cursor[1] == '{') {
+            take(p); take(p);
+            if (!skip_string_braces(p, opener)) return false;
+            continue;
+        }
+        if (ch == '$' && letter(p->cursor[1])) {
+            take(p);
+            while (letter(*p->cursor) || digit(*p->cursor)) take(p);
+            continue;
+        }
+        take(p);
+    }
+}
+
+static bool advance_look(Program *p) {
+    if (p->current.kind == STRING_PART) {
+        if (!skip_string_tail(p, p->current.span)) return false;
+        p->current = lex(p);
+        return true;
+    }
+    advance(p);
+    return true;
+}
+
 static bool starts_tuple_rhs(Program *p) {
     Program look = *p;
     int depth = 0;
@@ -582,7 +649,7 @@ static bool starts_tuple_rhs(Program *p) {
         else if (kind == ')') depth--;
         else if (kind == ',' && depth == 1) return true;
         if (depth == 0) return false;
-        advance(&look);
+        if (!advance_look(&look)) return false;
     } while (look.current.kind != END);
     return false;
 }

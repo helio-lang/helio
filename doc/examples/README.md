@@ -23,6 +23,7 @@ guided path, see the [cookbook](../cookbook/README.md).
 | [hello_world.hlo](basics/hello_world.hlo) | The parameterless `main` entry point and `println`. |
 | [primitive_values_and_scopes.hlo](basics/primitive_values_and_scopes.hlo) | `int`, `float`, `bool`, `string`, and `void`, explicit types and inference, `val`, `var`, assignment, boolean literals, and block shadowing. |
 | [tuple_assignment.hlo](basics/tuple_assignment.hlo) | Nested primitive tuple patterns, wildcards, left-to-right evaluation, and parallel swaps. |
+| [tuple_text_assignment.hlo](basics/tuple_text_assignment.hlo) | String and integer leaves in nested tuple declarations, reassignment, interpolation, concatenation, and swaps. |
 | [numeric_conversions_and_bitwise.hlo](basics/numeric_conversions_and_bitwise.hlo) | Explicit `math.to_int`/`math.to_float` conversions, bitwise operators, and checked shifts. |
 | [operators_and_short_circuiting.hlo](basics/operators_and_short_circuiting.hlo) | Arithmetic, precedence, parentheses, unary negation, remainder, comparisons, compound assignment, and short-circuit logic. |
 | [line_and_block_comments.hlo](basics/line_and_block_comments.hlo) | Line comments, multi-line block comments, inline block comments, and comment delimiters inside strings. |

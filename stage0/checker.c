@@ -1881,8 +1881,10 @@ static void tuple_values(Check *ctx, Node *group) {
     for (Node *item = group->a; item; item = item->next) {
         if (item->kind == N_TUPLE) { tuple_values(ctx, item); continue; }
         Type *type = value(ctx, item);
-        if (type->kind != T_INT && type->kind != T_FLOAT && type->kind != T_BOOL)
-            error(ctx->program, item->span, "tuple assignment currently requires int, float, or bool leaves");
+        if (type->kind != T_INT && type->kind != T_FLOAT && type->kind != T_BOOL &&
+            type->kind != T_STRING)
+            error(ctx->program, item->span,
+                  "tuple assignment requires int, float, bool, or string leaves");
     }
 }
 
@@ -1937,10 +1939,14 @@ static void tuple_targets(Check *ctx, Node *pattern, Node *rhs, bool declare, bo
         if (declare) {
             target->type = source->type;
             target->symbol = bind(ctx, target->span, source->type, mutable);
+            target->symbol->arena = source->arena;
+            target->symbol->origin_depth = mutable && type_is_scoped(source->type) ?
+                ctx->scope_depth : source->origin_depth;
         } else {
             Type *actual = value(ctx, target);
             if (!target->symbol->mutable) error(ctx->program, target->span, "cannot assign to val binding");
             require_type(ctx, source->span, source->type, actual);
+            check_escape(ctx, source, target->symbol->scope_depth);
         }
     }
     if (target || source) error(ctx->program, pattern->span, "tuple shape mismatch");
@@ -2432,6 +2438,29 @@ static void place_local(StoragePlan *plan, Node *node, unsigned depth, StorageLo
     }
 }
 
+static void demand_text(StoragePlan *plan, Node *node, TextDemand use, StorageLoop *loop);
+
+static void demand_tuple_targets(StoragePlan *plan, Node *pattern, Node *rhs, bool declare,
+                                 TextDemand local, StorageLoop *loop) {
+    Node *target = pattern->a, *source = rhs->a;
+    for (; target && source; target = target->next, source = source->next) {
+        if (target->kind == N_TUPLE) {
+            demand_tuple_targets(plan, target, source, declare, local, loop);
+            continue;
+        }
+        if (is(target->span, "_")) {
+            demand_text(plan, source, local, loop);
+        } else if (declare) {
+            if (plan->first) target->symbol->text_use = local;
+            demand_text(plan, source, target->symbol->text_use, loop);
+        } else {
+            TextDemand use = join_text(local, target->symbol->text_use);
+            demand_text(plan, target, local, loop);
+            demand_text(plan, source, use, loop);
+        }
+    }
+}
+
 static void place_text(StoragePlan *plan, Node *node, TextDemand use, StorageLoop *loop, bool explicit_arena) {
     if (explicit_arena) node->placement = STORAGE_EXPLICIT;
     else if (use.flags == TEXT_TO_RESULT && !plan->fallback) node->placement = STORAGE_RESULT;
@@ -2534,7 +2563,9 @@ static void demand_text(StoragePlan *plan, Node *node, TextDemand use, StorageLo
     }
     switch (node->kind) {
     case N_DESTRUCT:
-        demand_text(plan, b, local, loop);
+        if (b->kind == N_TUPLE)
+            demand_tuple_targets(plan, a, b, node->op != '=', local, loop);
+        else demand_text(plan, b, local, loop);
         break;
     case N_TUPLE:
         for (Node *item = a; item; item = item->next) demand_text(plan, item, local, loop);

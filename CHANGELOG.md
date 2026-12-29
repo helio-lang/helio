@@ -11,6 +11,9 @@ snapshot.
   `arena`, `array`, `buffer`, and `text`; removed global I/O, process, storage,
   text, and math aliases. Conversions are `math.to_int` and `math.to_float`.
 
+- Tuple literals and destructuring declarations or assignments accept string
+  leaves. String expressions use automatic text storage placement and arena
+  escape checks; tuple return shapes remain primitive for now.
 - String parsing accepts `text.parse_int` and `text.parse_float`, with or
   without empty parentheses. Function forms require the `text` import and prefix.
 - Automatic arrays preserve strings inside structs, fixed arrays, options and results across writes, reads and removal.

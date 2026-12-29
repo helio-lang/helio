@@ -49,18 +49,21 @@ These are research directions without an approved design or delivery order.
 
 The [prioritized backlog](doc/features.md#remaining-work-in-priority-order)
 is the authority for dependencies and iteration order. Its suggested sequence
-continues with text tuple leaves (T1), concrete receiver calls (E1), and text
-return shapes (T2), after qualified standard libraries (S0) and path manipulation
-(S1). Filesystem and time work follows,
-alongside the extension rollout. Resource and scoped-view tuple leaves come
-later, followed by maps and sets, JSON, networking, remaining generics and
-checked C interoperability. Independent work can move forward as needed.
+continues with concrete receiver calls (E1), text return shapes (T2),
+filesystem and time work, and the rest of the extension rollout, after
+qualified standard libraries (S0), path manipulation (S1), primitive tuple
+syntax (T0), and text tuple leaves (T1). Resource and scoped-view tuple leaves
+come later, followed by maps and sets, JSON, networking, remaining generics
+and checked C interoperability. Independent work can move forward as needed.
 
-Primitive syntax-only tuple destructuring and multiple returns are implemented
-(T0), including nested patterns, wildcards and forwarding. Text, owned resources
-and scoped views still need their respective lifetime and cleanup rules (T1–T5).
-Built-in string parsing receivers are implemented (E0); general extension
-declarations and concrete and generic receivers remain open (E1–E7).
+Syntax-only tuple destructuring and multiple returns are implemented through
+text leaves in literals and destructuring (T0–T1), including nested patterns,
+wildcards, swaps, interpolation and automatic text placement, plus forwarding
+for primitive return shapes. Text return shapes, their forwarding and caller
+storage (T2), owned resources (T3–T4) and scoped views (T5) still need their
+respective lifetime and cleanup rules. Built-in string parsing receivers are
+implemented (E0); general extension declarations and concrete and generic
+receivers remain open (E1–E7).
 
 Generic functions and value structs already support type parameters, explicit
 arguments and concrete defaults within the documented limits. G1 covers

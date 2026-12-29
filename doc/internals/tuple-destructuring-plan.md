@@ -1,9 +1,12 @@
 # Syntax-only tuple destructuring and multiple returns
 
-Status: **primitive milestone implemented**. Nested declaration and assignment
-patterns, wildcards, parallel tuple literals, multiple returns, call RHSs, and
-forwarding work for `int`, `float`, and `bool` leaves. Text and resource leaves
-remain pending.
+Status: **primitive and text-leaf destructuring milestones implemented**.
+Nested declaration and assignment patterns, wildcards, parallel tuple
+literals, and tuple literals with `int`, `float`, `bool`, or `string` leaves
+work, including automatic text placement, arena provenance, and escape checks.
+Multiple returns, call RHSs, and forwarding work for `int`, `float`, and
+`bool` leaves. Text return shapes (T2), owned resources (T3–T4), and scoped
+views (T5) remain pending.
 This is an implementation plan; public semantics belong in the language
 reference when the feature is delivered.
 
@@ -47,8 +50,10 @@ var (left, right) = (1, 2);
 val (_, (flag, _)) = split();
 ```
 
-The `split()` snippet remains proposed because its `string` leaf is unsupported.
-Call-based forms with primitive leaves are implemented.
+The `split()` snippet remains proposed because return shapes do not yet carry
+`string` leaves (T2). Call-based forms with primitive leaves are implemented,
+and literal declarations and assignments accept string leaves (T1), for
+example `val (label, count) = ("ready", 4);`.
 Only identifiers and `_` may be leaves of an LHS pattern in this slice;
 field and index targets need separate address and aliasing rules.
 
@@ -73,6 +78,17 @@ leaf type. Existing provenance, move, and escape checks apply to every leaf;
 the checker must reject two reads or moves of the same consumed source.
 `void` and a bare arena capability cannot be return leaves. A discarded
 move-only leaf must still receive its normal cleanup in the temporary scope.
+
+In the implemented text slice, tuple literal RHS expressions and destructuring
+patterns also accept `string` leaves. The storage planner routes each string
+leaf's target-binding demand to its RHS expression: declarations initialize
+the new binding's demand, assignments join the target's demand with local use,
+and wildcards demand local use so their bytes are cleaned up even though no
+target is written. Declared string symbols copy arena provenance from their
+RHS and record their origin depth. Assignment checks the source against the
+target's scope depth and rejects a temporary string escaping an explicit
+arena. Return-shape leaves remain primitive-only until T2 supplies forwarding
+and caller-storage rules.
 
 All RHS leaf expressions evaluate exactly once, left to right in depth-first
 flattening order, before any target is written. This includes `_` positions.
@@ -101,11 +117,13 @@ in the frontend before invoking `cc`.
 
 ## 3. AST representation changes
 
-The primitive implementation uses a private `T_TUPLE` descriptor with ordered
-child types and source spans. A function signature stores either an ordinary
-result type or this return shape. The descriptor cannot be bound to a Helio
-symbol. Only concrete primitive leaves are accepted today; generic and
-resource leaves need further specialization and lifetime rules.
+The current implementation uses a private `T_TUPLE` descriptor with ordered
+child types and source spans for return shapes. A function signature stores
+either an ordinary result type or this return shape. The descriptor cannot be
+bound to a Helio symbol. Destructuring literals and patterns accept concrete
+`int`, `float`, `bool`, and `string` leaves; return shapes accept only
+`int`, `float`, and `bool`; generic, owned-resource, and scoped-view leaves
+need further specialization and lifetime rules.
 
 Add `PatternName`, `PatternWildcard`, and `PatternGroup` nodes for LHS syntax;
 add `TupleRhsGroup` nodes for RHS/return syntax. Keep scalar expressions as
@@ -117,7 +135,10 @@ entry points distinguish `(` followed by a top-level comma from grouped
 expressions using lookahead or a tentative parse that restores state; nested
 groups use the same rule. Both `stage0/seed_parser.c` and
 `compiler/parser.hlo` must produce equivalent AST and spans through the C
-bridge.
+bridge. Tuple RHS lookahead skips an interpolated string from its first
+fragment through the closing quote, including nested `${...}` expressions and
+comments, so interpolation commas or parentheses are not mistaken for tuple
+syntax.
 
 ## 4. C codegen / lowering examples
 
@@ -212,6 +233,8 @@ so the C block preserves Helio's ownership rules.
 
 - `(x)` is grouping, not a pattern; `(x,)`, empty tuples, and trailing commas
   are syntax errors in tuple positions.
+- String leaves in tuple RHS expressions may use interpolation and
+  concatenation; the parser lookahead must skip those literals as units.
 - A scalar return function and a multi-return function with one leaf are
   distinct concepts; the latter cannot be spelled with this grammar.
 - Tuple syntax is unavailable in parameters, struct fields, arrays, generic

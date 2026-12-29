@@ -16,8 +16,63 @@ func parse_current() -> LexToken {
 
 func parse_at(label: string) -> bool { compiler_parse_get(0) == lex_kind(label); }
 
+func lex_string_braces(source: string, pos: int) -> int {
+    var at = pos;
+    var depth = 1;
+    for depth > 0 {
+        val byte = lex_byte(source, at);
+        if byte == 0 { return at; }
+        if byte == 34 {
+            at = lex_string_finish(source, at);
+        } else if byte == 123 {
+            depth += 1;
+            at += 1;
+        } else if byte == 125 {
+            depth -= 1;
+            at += 1;
+        } else if byte == 47 && lex_byte(source, at + 1) == 47 {
+            at += 2;
+            for lex_byte(source, at) != 0 && lex_byte(source, at) != 10 { at += 1; }
+        } else if byte == 47 && lex_byte(source, at + 1) == 42 {
+            at += 2;
+            for lex_byte(source, at) != 42 || lex_byte(source, at + 1) != 47 {
+                if lex_byte(source, at) == 0 { return at; }
+                at += 1;
+            }
+            at += 2;
+        } else {
+            at += 1;
+        }
+    }
+    at;
+}
+
+// Return the offset just past a string literal, including interpolation holes.
+func lex_string_finish(source: string, opener: int) -> int {
+    var at = opener + 1;
+    for true {
+        val byte = lex_byte(source, at);
+        if byte == 0 { return at; }
+        if byte == 34 { return at + 1; }
+        if byte == 92 {
+            at += 2;
+        } else if byte == 36 && lex_byte(source, at + 1) == 123 {
+            at = lex_string_braces(source, at + 2);
+        } else if byte == 36 && lex_letter(lex_byte(source, at + 1)) {
+            at += 2;
+            for lex_letter(lex_byte(source, at)) || lex_digit(lex_byte(source, at)) { at += 1; }
+        } else {
+            at += 1;
+        }
+    }
+    at;
+}
+
 func parse_peek(source: string, token: LexToken) -> LexToken {
     if token.kind == 256 { return token; }
+    if token.kind == lex_kind("string part") {
+        return lex_next(source, lex_string_finish(source, token.start));
+    }
     lex_next(source, token.start + token.width);
 }
 

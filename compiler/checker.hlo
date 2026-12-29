@@ -721,8 +721,8 @@ func check_tuple_values(group: int, context: CheckContext) {
         if compiler_check_kind(item) == "tuple" { check_tuple_values(item, context); }
         else {
             val kind = compiler_check_type_kind(check_value(item, context));
-            if kind != 1 && kind != 2 && kind != 3 {
-                compiler_check_error(item, "tuple assignment currently requires int, float, or bool leaves");
+            if kind != 1 && kind != 2 && kind != 3 && kind != 4 {
+                compiler_check_error(item, "tuple assignment requires int, float, bool, or string leaves");
             }
         }
         item = compiler_check_child(item, 3);
@@ -784,7 +784,8 @@ func check_tuple_call_targets(pattern: int, shape: int, declare: bool, mutable: 
     if target != 0 || part != 0 { compiler_check_error(pattern, "tuple shape mismatch"); }
 }
 
-func check_tuple_targets(pattern: int, rhs: int, declare: bool, mutable: bool, boundary: int) {
+func check_tuple_targets(pattern: int, rhs: int, declare: bool, mutable: bool, boundary: int,
+                        context: CheckContext) {
     var target = compiler_check_child(pattern, 0);
     var source = compiler_check_child(rhs, 0);
     for target != 0 && source != 0 {
@@ -792,16 +793,22 @@ func check_tuple_targets(pattern: int, rhs: int, declare: bool, mutable: bool, b
         if nested != (compiler_check_kind(source) == "tuple") {
             compiler_check_error(target, "tuple shape mismatch");
         }
-        if nested { check_tuple_targets(target, source, declare, mutable, boundary); }
+        if nested { check_tuple_targets(target, source, declare, mutable, boundary, context); }
         else if compiler_check_text(target) != "_" {
             val expected = compiler_check_type(source, false);
             if declare {
                 check_declare(compiler_check_bind_span(target), expected, mutable, target, boundary);
+                compiler_check_set_type(target, expected);
+                compiler_check_bind_provenance(target, source);
+                val origin = if mutable && compiler_check_is_scoped(expected) { context.scope_depth; }
+                    else { compiler_check_origin(source); };
+                compiler_check_lifetime(context.scope_depth, origin);
             } else {
                 val actual = compiler_check_binding(target);
                 if actual == 0 { compiler_check_error(target, "undefined binding '" + compiler_check_text(target) + "'"); }
                 if !compiler_check_mutable(target) { compiler_check_error(target, "cannot assign to val binding"); }
                 check_require_type(source, expected, actual);
+                check_escape(source, compiler_check_binding_depth(target, false));
             }
         }
         target = compiler_check_child(target, 3);
@@ -817,7 +824,7 @@ func check_statement(node: int, context: CheckContext, boundary: int) {
         if compiler_check_kind(rhs) == "tuple" {
             check_tuple_values(rhs, context);
             check_tuple_targets(compiler_check_child(node, 0), rhs,
-                compiler_check_op(node) != "=", compiler_check_is_var(node), boundary);
+                compiler_check_op(node) != "=", compiler_check_is_var(node), boundary, context);
         } else {
             val shape = check_value(rhs, context);
             if compiler_check_type_kind(shape) != 14 {

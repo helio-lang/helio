@@ -13,6 +13,8 @@ source bytes -> LexToken(kind,start,width) -> parse_* routines
 
 Token kinds share an ABI: single-byte punctuation is its ASCII value and multi-byte tokens begin at `END = 256` in `stage0/helio.h`. `lexer.hlo` documents that dependency. Keep names, order, and integer values synchronized with the seed.
 
+Tuple RHS lookahead cannot copy the parser's current token stream blindly once a string part appears, because the lexer stops at the opening of an interpolation. Both `stage0/seed_parser.c` and `compiler/parser.hlo` scan forward to the closing quote (including nested `${...}` holes, escapes, and nested strings) before resuming token lookahead, so commas or parentheses inside interpolation do not affect tuple detection.
+
 ## AST and spans
 
 `Node` carries `kind`, `Span`, child/next links, type/annotation, symbol/function links, call arguments, operator, scope-origin metadata, and flags. `Type` describes primitives, arrays, structs, arenas, scoped handles, and tagged values. `Function` holds parameters, result and body; `Symbol` records mutability, identity, scope depth, origin depth, arena provenance, and move state. The records belong to C allocation; hosted code addresses selected records by typed integer handles.
