@@ -13,8 +13,9 @@ paths use the process working directory.
 This is the recoverable counterpart to [`io.read_file`](read-file.md), which
 continues to trap on the same failures. The result reports a NUL path as
 `operation: "path"`, `kind: "invalid_path"`; missing paths as `"open"` /
-`"not_found"`; and seek, size, read, and close failures with their own
-operation and documented kind. Allocation failure remains a runtime trap.
+`"not_found"`; directories as `"read"` / `"is_directory"` on every host
+filesystem; and seek, size, read, and close failures with their own operation
+and documented kind. Allocation failure remains a runtime trap.
 
 The success bytes and error strings use the same automatic text storage as
 [`io.read_file`](read-file.md): local reads can use function or iteration

@@ -34,7 +34,7 @@ returned inside `result`. The fields are:
 | `"invalid_path"` | The path contains a NUL byte or is too long for the host. |
 | `"not_found"` | Opening a missing path or a path below a missing directory. |
 | `"permission_denied"` | The process may not access the path. |
-| `"is_directory"` | The host reported `EISDIR`, commonly when opening a directory for writing. |
+| `"is_directory"` | The path names a directory, whether read as a whole file (`"read"`) or opened for writing (`"open"`). |
 | `"read_only"` | Writing to a read-only filesystem. |
 | `"no_space"` | Writing or flushing ran out of storage. |
 | `"partial_write"` | The write reported a positive short count; the destination may contain a prefix. |

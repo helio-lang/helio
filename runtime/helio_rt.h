@@ -1,6 +1,10 @@
 #ifndef HELIO_RT_H
 #define HELIO_RT_H
 
+#ifndef _POSIX_C_SOURCE
+#define _POSIX_C_SOURCE 200809L
+#endif
+
 #include <inttypes.h>
 #include <errno.h>
 #include <float.h>
@@ -10,6 +14,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/stat.h>
 
 typedef struct {
     const char *data;
@@ -712,9 +717,20 @@ static inline void h_file_close(int64_t id) {
     if (result != 0) h_fail("cannot close file stream");
 }
 
+static inline bool h_file_is_directory(FILE *file) {
+    struct stat info;
+    int descriptor = fileno(file);
+    if (descriptor < 0 || fstat(descriptor, &info) != 0) return false;
+    return S_ISDIR(info.st_mode) != 0;
+}
+
 static inline HString h_read_file_in(HArena *arena, HString path) {
     FILE *file = fopen(h_path_in(arena, path), "rb");
     if (!file) h_fail("cannot open input file");
+    if (h_file_is_directory(file)) {
+        fclose(file);
+        h_fail("path is a directory");
+    }
     if (fseek(file, 0, SEEK_END) != 0) h_fail("cannot seek input file");
     long size = ftell(file);
     if (size < 0 || (uintmax_t)size > SIZE_MAX || fseek(file, 0, SEEK_SET) != 0)
@@ -812,6 +828,14 @@ static inline HIoResult h_read_file_result_in(HArena *arena, HString path) {
     errno = 0;
     FILE *file = fopen(terminated, "rb");
     if (!file) return h_io_errno_error(arena, "open", errno);
+    if (h_file_is_directory(file)) {
+        fclose(file);
+#ifdef EISDIR
+        return h_io_errno_error(arena, "read", EISDIR);
+#else
+        return h_io_error(arena, "read", "is_directory", "read: path is a directory");
+#endif
+    }
     errno = 0;
     if (fseek(file, 0, SEEK_END) != 0) {
         int code = errno;

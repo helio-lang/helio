@@ -101,7 +101,7 @@ func main() {
     }
     match io.read_file_result(process.arg_at(2)) {
         ok(bytes) { io.println("unexpected"); }
-        err(error) { io.println("directory-read rejected ${error.message.len > 0}"); }
+        err(error) { io.println("directory-read ${error.operation} ${error.kind} ${error.message.len > 0}"); }
     }
 }
 HLO
@@ -109,9 +109,20 @@ mkdir "$work/directory"
 "$compiler" emit-c "$work/results.hlo" > "$work/results.c"
 "${CC:-cc}" -std=c99 -Wall -Wextra -Werror -pedantic -I"$root/runtime" "$work/results.c" -o "$work/results" -lm
 "$work/results" "$work/result-file" "$work/missing" "$work/directory" > "$work/out" 2> "$work/err"
-printf 'wrote 8\nread 8\ntrue\ntrue\nmissing open not_found true\nread-path path invalid_path true\nwrite-path path invalid_path true\ndirectory-write open is_directory true\ndirectory-read rejected true\n' > "$work/expected"
+printf 'wrote 8\nread 8\ntrue\ntrue\nmissing open not_found true\nread-path path invalid_path true\nwrite-path path invalid_path true\ndirectory-write open is_directory true\ndirectory-read read is_directory true\n' > "$work/expected"
 cmp "$work/expected" "$work/out"
 [ ! -s "$work/err" ]
+cat > "$work/read-directory.hlo" <<'HLO'
+import io;
+import process;
+func main() {
+    io.read_file(process.arg_at(0));
+}
+HLO
+"$compiler" build "$work/read-directory.hlo" -o "$work/read-directory"
+status=0
+"$work/read-directory" "$work/directory" > "$work/out" 2> "$work/err" || status=$?
+[ "$status" -eq 1 ] && [ ! -s "$work/out" ] && grep -F 'path is a directory' "$work/err" > /dev/null
 if [ -n "$artifacts" ]; then
     sed "s|$work/|<fixture>/|g" "$work/results.c" > "$artifacts/io-results.raw"
 fi

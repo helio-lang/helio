@@ -15,7 +15,7 @@ Arenas own memory only and never close streams.
 For local text the emitter selects arena-aware helpers with the selected function, iteration or result arena. File reads place both
 the terminated path and result in that arena. Line reads grow a temporary
 buffer there. Buffer snapshots copy the exact byte length independently of
-the buffer owner. The ordinary helpers remain available for escaping results.
+the buffer owner. Whole-file readers reject directories via `fstat` before seeking, so filesystems that report an enormous directory size cannot trigger a bogus allocation; recoverable reads report `read`/`is_directory` and trapping reads fail cleanly. The ordinary helpers remain available for escaping results.
 The borrowed result destination may be NULL. The text helpers dispatch
 to process storage before any arena allocation. `h_result_copy` uses the
 byte length and preserves embedded NULs. Empty copies use static storage.

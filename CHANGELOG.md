@@ -63,6 +63,9 @@ snapshot.
 - File-relative source modules with explicit public declarations.
 - Arena-backed reusable mutable byte/text buffers.
 - Linux portability fix for `realpath` declarations.
+- Whole-file reads reject directories before seeking and report
+  `read`/`is_directory` consistently instead of allocating from a filesystem
+  directory-size result.
 - Compilation resource profiling in the benchmark runner.
 - Canonical language reference, expanded examples, and project documentation.
 
