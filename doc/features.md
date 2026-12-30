@@ -65,6 +65,19 @@ user modules.
   behavior. The hosted compiler still uses C for internal storage, parts of
   C emission, and OS services.
 - [x] Runnable examples, a regression suite, and VS Code syntax highlighting.
+- [x] Editor-facing checking and a diagnostics-first language server for VS Code.
+  `helio check <file.hlo>` runs the shared frontend without C emission or
+  invoking `cc`, returning the same spans and caret diagnostics as `build` and
+  `emit-c`. `helio lsp` serves LSP over stdio with request-local source
+  overlays for roots and local imports, structured byte-offset diagnostics,
+  full-document synchronization, UTF-16/UTF-8 position conversion, debounced
+  current-version publishing, and stale diagnostic clearing for open and
+  imported files. The local VS Code extension launches the server and renders
+  diagnostics. See the [compiler foundation](internals/language-server-compiler-foundation-proposal.md),
+  [language server integration](internals/language-server-vscode-proposal.md),
+  and [ADR 0039](internals/decisions/0039-editor-checking-and-language-server.md).
+  Completion, hover, navigation, formatting, and code actions remain deferred;
+  the current server provides diagnostics only.
 
 ## Additional implemented features
 
@@ -249,6 +262,24 @@ Split chunks further if implementation reveals new dependencies.
 A1 and F1 are design candidates without a delivery order yet.
 
 ### Feature milestones
+
+- [x] **Editor checking and diagnostics-first language server.** Added the
+  request-local `helio_check` boundary with structured byte-offset diagnostics,
+  source overlays for roots and imports, distinct host failures, and
+  allocation/arena cleanup after malformed source or import graphs; `helio
+  check` exposes the disk-backed CLI. `helio lsp` provides LSP stdio framing,
+  full-document sync, debounced rechecks, UTF-16 positions with negotiated
+  UTF-8 support, imported-file diagnostics and stale clearing, and survives
+  source, protocol, and repeated request failures without writing temporary
+  project files or invoking `cc`. The local VS Code extension launches the
+  server and renders diagnostics with no server-side external dependency.
+  Stage 0–2 checking behavior and diagnostics agree; diagnostics-only scope is
+  explicit in the references and editor README. Verified with `make test`
+  (555 cases plus storage placement and book project/diagnostic checks),
+  `make docs-check` (131 canonical reference pages), and
+  `make bootstrap-check` (530 cases per stage; compiler C, fixture C,
+  diagnostics, and native behavior agree across Stages 0–2), plus a local
+  VS Code client smoke run against the real server with a mock extension host.
 
 - [x] **H1. Context-typed result and option constructors.** `some(value)`,
   `none()`, `ok(value)`, and `err(value)` construct tagged values when one

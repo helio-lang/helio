@@ -7,6 +7,17 @@ snapshot.
 
 ## 0.3.0-dev (unreleased; after v0.2.0)
 
+- Editor-facing checking: `helio check <file.hlo>` runs the shared frontend
+  without C emission or invoking `cc`, preserving caret diagnostics and exit
+  statuses. The internal check boundary supports in-memory overlays for roots
+  and local imports, structured byte-offset diagnostics, and request cleanup
+  after source or host failures.
+- Diagnostics-only language server: `helio lsp` speaks stdio LSP with
+  full-document sync, debounced current-version diagnostics, UTF-16 (and
+  negotiated UTF-8) ranges, imported-file diagnostics, stale clearing, and
+  isolation across workspace folders. The local VS Code extension now launches
+  the server and renders diagnostics; completion and navigation remain future
+  work.
 - Breaking: public library calls now require imports and module prefixes. Added
   `arena`, `array`, `buffer`, and `text`; removed global I/O, process, storage,
   text, and math aliases. Conversions are `math.to_int` and `math.to_float`.

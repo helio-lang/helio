@@ -58,6 +58,9 @@ Hello, Helio!
 Run `./helio run hello.hlo` from the repository root. Try changing the text
 inside the double quotes. To keep a native executable instead of running a
 temporary one, use `./helio build hello.hlo -o ./hello` and then `./hello`.
+To type-check without generating C or running a compiler, use
+`./helio check hello.hlo`; it exits silently on success and prints the same
+diagnostic on errors.
 
 ### What does native compilation mean?
 

@@ -101,6 +101,7 @@ contracts; the book shows how to use them.
 | Lexical path manipulation | [Assemble a path](04-b-io.md#assemble-a-path-before-opening-a-file) |
 | Growable typed arrays (`array_push`, `array_pop`, `array_capacity`) | [Grow a typed array](05-arenas-and-ownership.md#grow-a-typed-array) |
 | Growable byte buffers | [Reuse a growable buffer](05-c-buffers.md#reuse-a-growable-buffer) |
+| Check-only validation and VS Code diagnostics | [Check a program without building](07-c99-and-debugging.md#check-a-program-without-building), [See diagnostics in VS Code](07-c99-and-debugging.md#see-diagnostics-in-vs-code) |
 
 The checklist also covers capabilities beyond the comparison matrix:
 ordinary and recursive calls, comments, scoping, short-circuit logic, byte
@@ -149,6 +150,8 @@ their priorities; this book will teach them when implemented.
 | [Process library](../reference/concepts/process-library.md) | [Use arguments and status](04-b-io.md#pass-arguments-and-return-process-status) |
 | [Version](../reference/cli/version.md), [build](../reference/cli/build.md), [run](../reference/cli/run.md) | [Build and run](00-getting-started.md#build-and-run) |
 | [Emit C](../reference/cli/emit-c.md) | [Look behind a native executable](07-c99-and-debugging.md#look-behind-a-native-executable) |
+| [Check](../reference/cli/check.md) | [Check a program without building](07-c99-and-debugging.md#check-a-program-without-building) |
+| [Language server](../reference/cli/lsp.md) | [See diagnostics in VS Code](07-c99-and-debugging.md#see-diagnostics-in-vs-code) |
 | [Bootstrap check](../reference/cli/bootstrap-check.md) | [Understand bootstrap stages](07-c99-and-debugging.md#understand-bootstrap-stages) |
 
 ## Keyword index

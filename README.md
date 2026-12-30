@@ -64,6 +64,7 @@ Save the program above as `hello.hlo` and run it with
 ./helio build hello.hlo -o /tmp/helio-hello
 /tmp/helio-hello
 ./helio emit-c hello.hlo
+./helio check hello.hlo
 ```
 
 `make` builds the C seed (`helio_stage0`) and then the hosted compiler
@@ -135,7 +136,7 @@ for the rules and limitations.
 | Compare Helio with other languages | [Capability matrix](doc/language-capability-comparison.md) · [Syntax comparison](doc/syntax-comparison.md) |
 | Understand the compiler | [Compiler architecture](doc/compiler.md) |
 | Work on compiler internals | [Internals guide](doc/internals/README.md) · [Architecture decisions](doc/internals/decisions/README.md) |
-| Set up syntax highlighting | [VS Code extension](editors/vscode-helio/README.md) |
+| Set up syntax highlighting and diagnostics | [VS Code extension](editors/vscode-helio/README.md) |
 | See what is supported or planned | [Feature checklist](doc/features.md) · [Roadmap](ROADMAP.md) |
 
 The [human ergonomics plan](doc/internals/human-ergonomics-plan.md) records
@@ -147,7 +148,8 @@ nested tagged match patterns.
 
 Helio is partially self-hosted. The lexer, parser, semantic-checking decisions,
 diagnostics, and parts of code generation and the CLI are implemented in Helio.
-C still provides compiler storage, parts of C99 lowering, and OS services.
+C still provides compiler storage, parts of C99 lowering, request-local
+checking/source overlays, LSP stdio transport, and OS services.
 
 ```text
 Stage 0 (C seed)
@@ -189,7 +191,10 @@ storage for ordinary returned text, including strings in copyable aggregates.
 Repeated assignments to outer bindings can accumulate bytes until their
 arena ends. Retained values and uncertain lifetimes can use process storage.
 See the [memory roadmap](ROADMAP.md#memory-management) and
-[feature checklist](doc/features.md) for future work.
+[feature checklist](doc/features.md) for future work. `./helio check` performs
+disk-backed checking and `./helio lsp` provides diagnostics-only editor support
+over stdio for the local VS Code extension; completion, hover, navigation,
+formatting, and code actions are not implemented yet.
 
 ## Contributing and authorship
 

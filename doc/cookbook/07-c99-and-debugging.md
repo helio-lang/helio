@@ -84,6 +84,60 @@ For example, an invalid expense should produce status 1, an empty stdout
 and a line-specific stderr message. Change a copy of the expected message
 and predict which comparison will fail.
 
+### Check a program without building
+
+`./helio check file.hlo` runs the same frontend as `build`, `run`, and
+`emit-c`, but stops after checking. It does not generate C, invoke the C
+compiler, or write an executable. That makes it a quick way to validate a
+program while editing or before committing a change. See the
+[`check` reference](../reference/cli/check.md) for the exact exit statuses.
+
+Check the greeting example first. A successful check prints nothing and exits
+with status `0`.
+
+```sh
+./helio check doc/examples/basics/hello_world.hlo
+```
+
+Now check the deliberately invalid [type error](projects/diagnostics/type_error.hlo)
+from earlier. The diagnostic is the same one `emit-c` prints, and the command
+exits with status `1`.
+
+```sh
+./helio check doc/cookbook/projects/diagnostics/type_error.hlo
+```
+
+```text
+doc/cookbook/projects/diagnostics/type_error.hlo:3:8: error: type mismatch: expected bool, got int
+    if 3 { io.println(1); }
+       ^
+```
+
+An unreadable root file or internal host failure exits with status `2`, while
+source errors use status `1`. Standard output stays empty in all cases. Local
+imports are checked recursively, so an error in an imported `.hlo` file reports
+that imported file's path.
+
+### See diagnostics in VS Code
+
+The local [VS Code extension](../../editors/vscode-helio/README.md) starts
+`./helio lsp` and forwards your open `.hlo` buffers to the compiler checker.
+Build the compiler with `make`, install the extension using the instructions in
+its README, and set `helio.languageServer.path` to the checkout's `helio`
+executable if it is not on `PATH`. When the status bar shows **Helio: ready**,
+open a `.hlo` file and introduce the same `if 3` condition. The error appears
+in the Problems panel and as a squiggle on `3`. Fix it to `3 != 0` and save or
+edit the buffer; the diagnostic disappears. Unsaved changes in an open imported
+file are checked too, and closing or fixing a file clears its stale
+diagnostics.
+
+This first integration is diagnostics-only. It does not implement completion,
+hover, go-to-definition, rename, formatting, or code actions; see
+[`helio lsp`](../reference/cli/lsp.md) for the protocol slice and the extension
+README for shortcut and troubleshooting details. The editor client only
+launches the server and displays its diagnostics; the real Helio frontend
+remains the authority on what is valid.
+
 ## Understand bootstrap stages
 
 Helio is partially self-hosted: the C Stage 0 seed builds a Helio Stage 1
