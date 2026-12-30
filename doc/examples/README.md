@@ -78,7 +78,7 @@ guided path, see the [cookbook](../cookbook/README.md).
 | [collection-text.hlo](memory/collection-text.hlo) | Save text through a view before replacing and popping elements. |
 | [arena_allocation_and_owned_moves.hlo](memory/arena_allocation_and_owned_moves.hlo) | Runtime-sized `alloc`, single evaluation of the initializer, checked reads and writes, and moves through bindings, assignment, and calls. |
 | [read_only_views_and_subslices.hlo](memory/read_only_views_and_subslices.hlo) | `slice` on buffers and views, empty views, checked indexing, and aliasing across a write or move. |
-| [automatic_view_borrows.hlo](memory/automatic_view_borrows.hlo) | Passing owned arrays to `view[T]` parameters, generic view parameters, owner reuse, explicit subviews, and owned moves. |
+| [full_view_slices.hlo](memory/full_view_slices.hlo) | Explicit `array.slice(source)` full views of owned arrays and views, subranges, generic view arguments, owner reuse, and explicit moves. |
 | [arena_lifetimes_and_scope_exits.hlo](memory/arena_lifetimes_and_scope_exits.hlo) | Arena teardown on fallthrough, `return`, `break`, and `continue`, and returning a copied element. |
 | [arena-associated-returns.hlo](memory/arena-associated-returns.hlo) | Allocating into a caller capability and returning an `owned` handle with an explicit arena contract. |
 | [lexical-and-owned-arenas.hlo](memory/lexical-and-owned-arenas.hlo) | Free temporary readings each day and transfer the daily totals. [Walkthrough](../cookbook/05-d-advanced-arenas.md#keep-the-totals-and-free-the-readings) |

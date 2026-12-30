@@ -89,12 +89,16 @@ scoped payload escapes, and calls to same-named user functions. Acceptance
 requires the example to be clearer to the maintainer without weakening an
 existing error or changing explicit `tag` behavior.
 
-## H2: Automatic read-only full-view borrows
+## H2: Read-only full-view slices
 
-**Status:** Implemented. The accepted contract is in
-[views](../reference/concepts/views.md#automatic-full-view-borrows) and
-[ADR 0034](../internals/decisions/0034-automatic-full-view-borrows.md).
-The original proposal below is retained as design history.
+**Status:** Implemented after design revision. The accepted contract is in
+[views](../reference/concepts/views.md#full-view-slices) and
+[ADR 0036](../internals/decisions/0036-explicit-full-view-slices.md), which
+supersedes [ADR 0034](../internals/decisions/0034-automatic-full-view-borrows.md).
+The revision uses explicit `array.slice(source)` full views, removes implicit
+owned-to-view call conversion, and preserves same-call borrow conflicts for
+explicit slice arguments. The original proposal below is retained as design
+history.
 
 ### Current friction
 

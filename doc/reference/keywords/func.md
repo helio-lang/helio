@@ -33,9 +33,12 @@ Parameters of type `arena` permit allocation into caller-owned storage.
 An `owned[T]` or `owned[buffer]` result without `in` must be
 [fresh](../concepts/arenas-and-lifetimes.md#returning-fresh-owned-collections).
 Other scoped results require an explicit `in arena_parameter` clause.
-An `owned[T]` array argument passed to a `view[T]` parameter is borrowed as a
-full read-only view; an `owned[T]` parameter still moves the handle. See
-[automatic full-view borrows](../concepts/views.md#automatic-full-view-borrows).
+An `owned[T]` array argument is not converted automatically for a `view[T]`
+parameter; pass an explicit `array.slice(...)` view with the required
+lifetime, or use an `owned[T]` parameter to move the handle. While an explicit
+slice argument borrows an owner, later arguments of the same call cannot move
+or mutate it. See
+[full-view slices](../concepts/views.md#full-view-slices).
 
 The named argument overrides the default, so this prints `6`. Omitting it would print `5`.
 

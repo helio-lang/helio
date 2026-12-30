@@ -1,6 +1,6 @@
 # ADR 0034: Automatic read-only full-view borrows
 
-**Status:** Accepted
+**Status:** Superseded by [ADR 0036](0036-explicit-full-view-slices.md)
 
 ## Context
 
@@ -66,7 +66,7 @@ Stage 0 and the hosted checker implement the same matching, borrow tracking,
 conflict checks, and diagnostics through shared C helper state and hosted
 bridge calls. Bootstrap parity verifies generated C, diagnostics, and native
 behavior. The canonical contract lives in
-[views](../../reference/concepts/views.md#automatic-full-view-borrows), with
+[views](../../reference/concepts/views.md#full-view-slices), with
 the runnable
-[automatic view borrows example](../../examples/memory/automatic_view_borrows.hlo).
+[full-view slices example](../../examples/memory/full_view_slices.hlo).
 Buffers remain a separate design question.

@@ -376,8 +376,16 @@ static const char *memory_call(Code *code, Node *node, const char *name) {
     bool automatic = node->collection_form == COLLECTION_AUTOMATIC;
     const char *first = automatic ? storage_destination(code, node) : freeze(code, node->a);
     Node *offset = automatic ? node->a : node->a->next;
-    const char *second = freeze(code, offset);
-    const char *third = freeze(code, offset->next);
+    bool full = !allocates && node->a && !node->a->next;
+    const char *second;
+    const char *third;
+    if (full) {
+        second = "0";
+        third = format("((int64_t)(%s).len)", first);
+    } else {
+        second = freeze(code, offset);
+        third = freeze(code, offset->next);
+    }
     if (allocates) copy_text(code, offset->next->type, third, first);
     const char *element = allocates ? c_type(node->type->element) : "";
     const char *message = trap(code, node->span,

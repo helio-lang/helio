@@ -5,12 +5,15 @@ or returning it transfers that ownership and leaves the old name moved. The
 checker rejects any later read. Moving a handle does not free its arena-backed
 storage; the arena still governs lifetime.
 
-An exception is reading an `owned[T]` array through a `view[T]` parameter:
-that call borrows a read-only full view automatically, so the owner remains
-usable (`owned[T]` parameters and buffers still consume their argument when
-required). While one argument of a call borrows an owner, a later argument of
-the same call cannot move or mutate that owner; see
-[automatic full-view borrows](views.md#automatic-full-view-borrows).
+Reading an `owned[T]` array through a `view[T]` parameter requires an
+explicit [`array.slice`](../builtins/slice.md) view, such as
+`array.slice(owner)`. There is no automatic `owned[T]` to `view[T]` call
+conversion: a direct owned argument to a `view[T]` parameter is rejected with
+a diagnostic suggesting `array.slice(...)`. `owned[T]` parameters still move
+their argument and buffers keep their explicit handle APIs. While a call
+argument evaluates an explicit slice of an owner, a later argument of the same
+call cannot move or mutate that owner; see
+[full-view slices](views.md#full-view-slices).
 
 [Move-only structs](../types/structs.md#move-only-owner-structs) keep the
 owner and its associated handles together across function boundaries.

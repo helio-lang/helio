@@ -12,7 +12,9 @@ the buffer owner. The ordinary helpers remain available for escaping results.
 The borrowed result destination may be NULL. The text helpers dispatch
 to process storage before any arena allocation. `h_result_copy` uses the
 byte length and preserves embedded NULs. Empty copies use static storage.
-Arenas are unlinked on lexical cleanup or owner destruction. `h_arena_relocate` can promote the
+Arenas are unlinked on lexical cleanup or owner destruction. `h_view_slice` handles both
+full views (`0` through the captured source length) and explicit subranges
+without copying elements. `h_arena_relocate` can promote the
 active inner arena into its direct enclosing arena by linking chunk chains
 without copying. A consumed arena forwards later buffer growth to the
 destination; its record is reclaimed with that destination. `HView` bounds

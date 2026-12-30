@@ -150,20 +150,21 @@ with its length omitted from the type declaration.
 | Type | Length | What happens when passed to a function? |
 | --- | --- | --- |
 | `[int; 3]` | Fixed at compile time | Copies all three values. |
-| `owned[int]` | Can grow and shrink | Moves to an `owned[int]` parameter; passing to a `view[int]` parameter borrows a full read-only view and keeps the owner usable. |
-| `view[int]` | Chosen when sliced, or the owner's full length when borrowed | Copies only the read-only access handle; both views refer to the same storage. |
+| `owned[int]` | Can grow and shrink | Moves to an `owned[int]` parameter; a `view[int]` parameter requires an explicit `array.slice` view, though passing the owner directly is rejected with a suggestion. |
+| `view[int]` | Chosen when sliced: the full owner or a subrange | Copies only the read-only access handle; both views refer to the same storage. |
 | `arena` | Not a collection | Delegates access to allocate in the caller's arena. |
 
 Use a fixed array for small, known-size value data. Use `owned[T]` for
-arena-backed storage and `view[T]` when a function should read a portion of
+arena-backed storage and `view[T]` when a function should read part or all of
 that storage without taking ownership or copying the elements. When a
-function reads the whole array, pass the owner directly to its `view[T]`
-parameter; Helio borrows the full view for the call. Use `array.slice` when
-you need a subrange or a named view.
+function reads the whole array, create a full view with
+`array.slice(values)` and pass that view. Use the three-argument form for a
+subrange. An owned array passed directly to a `view[T]` parameter is rejected
+with a diagnostic suggesting `array.slice(...)`.
 
 ## Allocate a runtime-sized array
 
-`array.alloc(arena_name, count, initial)` returns an `owned[T]` handle. Its initializer runs once, then is copied into each element. A `var` handle permits checked writes. Both owned handles and views have `.len` and checked reads. `array.slice(buffer, start, end)` creates a read-only `view[T]` over `[start, end)` without copying elements.
+`array.alloc(arena_name, count, initial)` returns an `owned[T]` handle. Its initializer runs once, then is copied into each element. A `var` handle permits checked writes. Both owned handles and views have `.len` and checked reads. `array.slice(source)` creates a full read-only `view[T]` over `source` without moving the owner or copying elements, and `array.slice(source, start, end)` covers `[start, end)`.
 
 Start with [allocation and moves](../examples/memory/arena_allocation_and_owned_moves.hlo) and [views and subslices](../examples/memory/read_only_views_and_subslices.hlo).
 

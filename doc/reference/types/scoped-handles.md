@@ -3,19 +3,22 @@
 | Type | Construct using | Access and transfer |
 | --- | --- | --- |
 | `owned[T]` | [`alloc`](../builtins/alloc.md) | Grow with [array_push](../builtins/array-push.md) and shrink with [array_pop](../builtins/array-pop.md). Checked indexing and `.len`; writes through a `var` root; move-only. |
-| `view[T]` | [`slice`](../builtins/slice.md) or an automatic array call borrow | Checked read-only indexing and `.len`; copyable alias. |
+| `view[T]` | [`slice`](../builtins/slice.md) (`array.slice(source)` or a subrange) | Checked read-only indexing and `.len`; copyable alias. |
 | `owned[buffer]` | [`buffer_new`](../builtins/buffer-new.md), [`buffer_with_capacity`](../builtins/buffer-with-capacity.md) | Move-only growable byte buffer accessed through buffer builtins. |
 | `arena` | Active lexical arena or forwarded capability parameter | Allocation access, without taking ownership of the arena. |
 
 The element type `T` must be a non-scoped value type other than `void`.
 The storage length is determined at runtime, unlike a fixed-size array.
 The checker prevents a value from escaping its arena and rejects reads after
-a move. Copying a view does not copy the backing elements. Passing an
-`owned[T]` array directly to a `view[T]` parameter borrows a full read-only
-view and keeps the owner usable; this array-only call conversion does not
-apply to buffers, bindings, or owned parameters. See
+a move. Copying a view does not copy the backing elements. Create a view
+explicitly with [`array.slice`](../builtins/slice.md): the one-argument form
+covers a whole owned array or view without moving it, and the three-argument
+form selects a subrange. There is no automatic `owned[T]` to `view[T]` call
+conversion; a direct owned argument to a `view[T]` parameter is rejected with
+a diagnostic suggesting `array.slice(...)`, including generic and explicit
+type-argument calls. Buffers are not converted. See
 [ownership and moves](../concepts/ownership-and-moves.md) and
-[views](../concepts/views.md#automatic-full-view-borrows).
+[views](../concepts/views.md#full-view-slices).
 
 The `arena` parameter type provides access to a caller's arena without
 transferring its lifetime. A function can return scoped storage through

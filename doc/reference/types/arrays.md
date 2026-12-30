@@ -77,9 +77,11 @@ The original still contains `4`; the returned array contains `9`.
 Use [scoped handles](scoped-handles.md) to allocate runtime-sized storage
 and read it through a view. Fixed arrays cannot implicitly become views;
 [`slice`](../builtins/slice.md) accepts an owned handle or another view.
-Passing an `owned[T]` array directly to a `view[T]` parameter borrows a
-full-length read-only view automatically; see
-[views](../concepts/views.md#automatic-full-view-borrows).
+Create a full read-only view of an owned array with `array.slice(source)`, or
+select a subrange with three arguments. Passing an `owned[T]` array directly
+to a `view[T]` parameter is rejected with a diagnostic suggesting
+`array.slice(...)`; see
+[views](../concepts/views.md#full-view-slices).
 
 ## Examples
 

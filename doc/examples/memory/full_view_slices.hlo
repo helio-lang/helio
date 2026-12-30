@@ -1,6 +1,7 @@
-// Execute: ./helio run doc/examples/memory/automatic_view_borrows.hlo
-// Behavior: Borrow owned arrays as full read-only views while keeping owners reusable.
+// Execute: ./helio run doc/examples/memory/full_view_slices.hlo
+// Behavior: Create full and partial explicit views without moving owners or copying elements.
 // Expected output (exit 0):
+// 3
 // 15
 // 18
 // 5
@@ -29,12 +30,15 @@ func consume(values: owned[int]) -> int {
 
 func main() {
     var values = array.alloc(3, 5);
-    io.println(total(values));
+    val full = array.slice(values);
+    io.println(full.len);
+    io.println(total(full));
     values[1] = 8;
-    io.println(total(values));
-    io.println(first(values));
+    io.println(total(full));
+    io.println(first(full));
     val tail = array.slice(values, 1, 3);
-    io.println(total(tail));
+    val tail_full = array.slice(tail);
+    io.println(total(tail_full));
     io.println(values[0]);
     io.println(consume(array.alloc(1, 9)));
 }

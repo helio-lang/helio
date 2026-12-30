@@ -33,7 +33,8 @@ explicit arguments. These built-in forms do not make unqualified `byte`,
 `slice`, `parse_int`, or `parse_float` functions available. The qualified
 library functions remain available after `import text;`. A local binding named
 `array` also works as a string receiver; without such a binding,
-`array.slice(...)` remains the qualified array-library call. Numeric
+`array.slice(...)` remains the qualified array-library call for full views
+and subranges. Numeric
 conversions use `math.to_int` and `math.to_float`, not text parsing.
 
 User-defined extension declarations, mutating or consuming receivers, and

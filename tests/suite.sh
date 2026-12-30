@@ -1750,14 +1750,15 @@ last value: 8
 empty length: 0
 moved length: 4, view still reads: 8
 '
-positive automatic-view-borrows "$examples/memory/automatic_view_borrows.hlo" '15
+positive full-view-slices "$examples/memory/full_view_slices.hlo" '3
+15
 18
 5
 13
 5
 1
 '
-cat > "$suite/automatic-view-borrows-generic.hlo" <<'PROGRAM'
+cat > "$suite/full-view-slices-generic.hlo" <<'PROGRAM'
 import array;
 import io;
 func combine[T](values: view[T], marker: [int]) -> T {
@@ -1766,25 +1767,32 @@ func combine[T](values: view[T], marker: [int]) -> T {
 }
 func pair[T](a: view[T], b: view[T]) -> T { a[0] + b[0]; }
 func length[T](value: T) -> int { value.len; }
+func first[T](value: view[T]) -> T { value[0]; }
 func main() {
     val rows = array.alloc(2, [4, 5]);
-    io.println(combine(rows, [1, 2])[1]);
-    io.println(combine(rows, [1, 2, 3])[1]);
+    val row_view = array.slice(rows);
+    io.println(combine(row_view, [1, 2])[1]);
+    io.println(combine(row_view, [1, 2, 3])[1]);
     val nums = array.alloc(2, 7);
-    io.println(pair(nums, nums));
-    io.println(length[view[int]](nums));
+    val nums_view = array.slice(nums);
+    io.println(pair(nums_view, nums_view));
+    io.println(length[view[int]](nums_view));
+    io.println(length(nums_view));
+    io.println(first[int](nums_view));
     io.println(nums[0]);
 }
 PROGRAM
-positive automatic-view-borrows-generic "$suite/automatic-view-borrows-generic.hlo" '2
+positive full-view-slices-generic "$suite/full-view-slices-generic.hlo" '2
 5
 3
 5
 14
 2
+2
+7
 7
 '
-cat > "$suite/automatic-view-borrows-order.hlo" <<'PROGRAM'
+cat > "$suite/full-view-slices-order.hlo" <<'PROGRAM'
 import array;
 import io;
 func mark(n: int) -> int { io.println("arg $n"); n; }
@@ -1797,80 +1805,149 @@ func make() -> owned[int] {
     array.alloc(2, 4);
 }
 func total(v: view[int]) -> int { var s = 0; for i in 0..v.len { s += v[i]; } s; }
+func use(n: int, v: view[int]) -> int { n + v.len + v[0]; }
+func named(v: view[int], n: int) -> int { n + v.len + v[0]; }
 func main() {
     var xs = array.alloc(2, 3);
-    io.println(combine(xs, mark(5), xs));
-    io.println(xs[0]);
+    io.println(combine(array.slice(xs), mark(5), array.slice(xs)));
     val popped = array.array_pop(xs);
-    io.println(combine(xs, popped, xs));
-    io.println(total(make()));
-    io.println(total(array.alloc(2, 2)));
+    io.println(combine(array.slice(xs), popped, array.slice(xs)));
+    io.println(total(array.slice(make())));
+    io.println(total(array.slice(array.alloc(2, 2))));
+    var ys = array.alloc(2, 6);
+    io.println(use(array.array_pop(ys), array.slice(ys)));
+    var zs = array.alloc(2, 6);
+    io.println(named(n: array.array_pop(zs), v: array.slice(zs)));
 }
 PROGRAM
-positive automatic-view-borrows-order "$suite/automatic-view-borrows-order.hlo" 'arg 5
+positive full-view-slices-order "$suite/full-view-slices-order.hlo" 'arg 5
 call 2:3
 11
-3
 call 1:3
 9
 make
 8
 4
+13
+13
 '
-cat > "$suite/automatic-view-borrows-lowering.hlo" <<'PROGRAM'
+cat > "$suite/full-view-slices-growth.hlo" <<'PROGRAM'
 import array;
 import io;
-func total(values: view[int]) -> int {
-    var sum = 0;
-    for i in 0..values.len { sum += values[i]; }
-    sum;
-}
 func main() {
-    val values = array.alloc(3, 7);
-    io.println(total(values));
-    io.println(values[0]);
+    var xs = array.alloc(2, 1);
+    val full = array.slice(xs);
+    xs[0] = 7;
+    array.array_push(xs, 9);
+    io.println(full.len);
+    io.println(xs.len);
+    io.println(full[0]);
+    io.println(full[1]);
 }
 PROGRAM
-positive automatic-view-borrows-lowering "$suite/automatic-view-borrows-lowering.hlo" '21
+positive full-view-slices-growth "$suite/full-view-slices-growth.hlo" '2
+3
 7
+1
 '
-if grep -q 'h_view_slice' "$suite/emitted.c"; then
-    fail "automatic full-view borrow lowered through h_view_slice"
-fi
+cat > "$suite/full-view-slices-empty.hlo" <<'PROGRAM'
+import array;
+import io;
+func main() {
+    val empty = array.slice(array.alloc(0, 0));
+    val empty_view = array.slice(empty);
+    io.println(empty.len);
+    io.println(empty_view.len);
+}
+PROGRAM
+positive full-view-slices-empty "$suite/full-view-slices-empty.hlo" '0
+0
+'
+cat > "$suite/full-view-slices-lowering.hlo" <<'PROGRAM'
+import array;
+import io;
+func make() -> owned[int] {
+    io.println("make");
+    array.alloc(2, 9);
+}
+func main() {
+    val full = array.slice(make());
+    val again = array.slice(full);
+    io.println(full.len);
+    io.println(again[0]);
+    io.println(full[1]);
+}
+PROGRAM
+positive full-view-slices-lowering "$suite/full-view-slices-lowering.hlo" 'make
+2
+9
+9
+'
+grep -q 'h_view_slice' "$suite/emitted.c" || fail "full-view slice did not lower through h_view_slice"
 plus='import array;
 func sum(values: [int]) -> int { values[0]; }
 func main() { val xs = array.alloc(2, 1); sum(xs); }'
-negative automatic-view-borrow-fixed-array "$plus" 3:47 'type mismatch: expected [int; 0], got owned[int]' 'func main() { val xs = array.alloc(2, 1); sum(xs); }' '                                              ^^'
-negative automatic-view-borrow-element-type 'import array;
+negative full-view-slice-fixed-array "$plus" 3:47 'type mismatch: expected [int; 0], got owned[int]' 'func main() { val xs = array.alloc(2, 1); sum(xs); }' '                                              ^^'
+negative full-view-slice-fixed-source 'import array;
+func main() { val view = array.slice([1, 2]); }' 2:38 'slice requires an owned handle or view' 'func main() { val view = array.slice([1, 2]); }' '                                     ^'
+negative owned-view-argument-direct 'import array;
+func total(v: view[int]) -> int { v.len; }
+func main() { val xs = array.alloc(2, 1); total(xs); }' 3:49 'type mismatch: expected view[int], got owned[int]; use array.slice(...) to create a read-only view' 'func main() { val xs = array.alloc(2, 1); total(xs); }' '                                                ^^'
+negative owned-view-argument-generic 'import array;
+func first[T](v: view[T]) -> T { v[0]; }
+func main() { val xs = array.alloc(2, 1); first(xs); }' 3:49 'type mismatch: expected view[T], got owned[int]; use array.slice(...) to create a read-only view' 'func main() { val xs = array.alloc(2, 1); first(xs); }' '                                                ^^'
+negative owned-view-argument-explicit 'import array;
+func length[T](value: T) -> int { value.len; }
+func main() { val xs = array.alloc(2, 1); length[view[int]](xs); }' 3:61 'type mismatch: expected view[int], got owned[int]; use array.slice(...) to create a read-only view' 'func main() { val xs = array.alloc(2, 1); length[view[int]](xs); }' '                                                            ^^'
+negative owned-view-argument-explicit-param 'import array;
+func first[T](v: view[T]) -> T { v[0]; }
+func main() { val xs = array.alloc(2, 1); first[int](xs); }' 3:54 'type mismatch: expected view[int], got owned[int]; use array.slice(...) to create a read-only view' 'func main() { val xs = array.alloc(2, 1); first[int](xs); }' '                                                     ^^'
+negative owned-view-argument-element-type 'import array;
 func read(values: view[int]) {}
 func main() { val xs = array.alloc(2, true); read(xs); }' 3:51 'type mismatch: expected view[int], got owned[bool]' 'func main() { val xs = array.alloc(2, true); read(xs); }' '                                                  ^^'
-negative automatic-view-borrow-binding 'import array;
+negative owned-view-binding 'import array;
 func main() { val xs = array.alloc(2, 1); val bad: view[int] = xs; }' 2:64 'type mismatch: expected view[int], got owned[int]' 'func main() { val xs = array.alloc(2, 1); val bad: view[int] = xs; }' '                                                               ^^'
-negative automatic-view-borrow-buffer 'import buffer;
+negative owned-view-buffer 'import buffer;
 func read(v: view[buffer]) -> int { v.len; }
 func main() { val b = buffer.buffer_new(); read(b); }' 3:49 'type mismatch: expected view[buffer], got owned[buffer]' 'func main() { val b = buffer.buffer_new(); read(b); }' '                                                ^'
-negative automatic-view-borrow-move-after 'import array;
+negative full-view-slice-buffer 'import array;
+import buffer;
+func main() { val b = buffer.buffer_new(); val v = array.slice(b); }' 3:64 'array.slice(source) requires an owned array or view' 'func main() { val b = buffer.buffer_new(); val v = array.slice(b); }' '                                                               ^'
+negative full-view-slice-borrow-move-after 'import array;
 func both(v: view[int], x: owned[int]) {}
-func main() { val xs = array.alloc(2, 1); both(xs, xs); }' 3:52 'cannot move an owned handle while it is borrowed' 'func main() { val xs = array.alloc(2, 1); both(xs, xs); }' '                                                   ^^'
-negative automatic-view-borrow-move-before 'import array;
+func main() { val xs = array.alloc(2, 1); both(array.slice(xs), xs); }' 3:65 'cannot move an owned handle while it is borrowed' 'func main() { val xs = array.alloc(2, 1); both(array.slice(xs), xs); }' '                                                                ^^'
+negative full-view-slice-borrow-move-before 'import array;
 func both(x: owned[int], v: view[int]) {}
-func main() { val xs = array.alloc(2, 1); both(xs, xs); }' 3:52 'use of moved owned handle '"'"'xs'"'"'' 'func main() { val xs = array.alloc(2, 1); both(xs, xs); }' '                                                   ^^'
-negative automatic-view-borrow-mutate-pop 'import array;
+func main() { val xs = array.alloc(2, 1); both(xs, array.slice(xs)); }' 3:64 'use of moved owned handle '"'"'xs'"'"'' 'func main() { val xs = array.alloc(2, 1); both(xs, array.slice(xs)); }' '                                                               ^^'
+negative full-view-slice-borrow-mutate-pop 'import array;
 func use(v: view[int], n: int) {}
-func main() { var xs = array.alloc(2, 1); use(xs, array.array_pop(xs)); }' 3:67 'cannot mutate an owned array while it is borrowed' 'func main() { var xs = array.alloc(2, 1); use(xs, array.array_pop(xs)); }' '                                                                  ^^'
-negative automatic-view-borrow-mutate-assign 'import array;
+func main() { var xs = array.alloc(2, 1); use(array.slice(xs), array.array_pop(xs)); }' 3:80 'cannot mutate an owned array while it is borrowed' 'func main() { var xs = array.alloc(2, 1); use(array.slice(xs), array.array_pop(xs)); }' '                                                                               ^^'
+negative full-view-slice-borrow-mutate-assign 'import array;
 func use(v: view[int], n: int) {}
-func main() { var xs = array.alloc(2, 1); use(xs, xs[0] = 3); }' 3:51 'cannot mutate an owned array while it is borrowed' 'func main() { var xs = array.alloc(2, 1); use(xs, xs[0] = 3); }' '                                                  ^^'
-negative automatic-view-borrow-moved-owner 'import array;
+func main() { var xs = array.alloc(2, 1); use(array.slice(xs), xs[0] = 3); }' 3:64 'cannot mutate an owned array while it is borrowed' 'func main() { var xs = array.alloc(2, 1); use(array.slice(xs), xs[0] = 3); }' '                                                               ^^'
+negative full-view-slice-borrow-index-mutate 'import array;
+func main() { var xs = array.alloc(2, 1); array.slice(xs, 0, array.array_pop(xs)); }' 2:78 'cannot mutate an owned array while it is borrowed' 'func main() { var xs = array.alloc(2, 1); array.slice(xs, 0, array.array_pop(xs)); }' '                                                                             ^^'
+negative full-view-slice-borrow-named-mutate 'import array;
+func use(v: view[int], n: int) {}
+func main() { var xs = array.alloc(2, 1); use(v: array.slice(xs), n: array.array_pop(xs)); }' 3:86 'cannot mutate an owned array while it is borrowed' 'func main() { var xs = array.alloc(2, 1); use(v: array.slice(xs), n: array.array_pop(xs)); }' '                                                                                     ^^'
+negative owned-parameter-moves 'import array;
 import io;
 func take(values: owned[int]) -> int { values[0]; }
 func main() { val xs = array.alloc(2, 1); io.println(take(xs)); io.println(xs[0]); }' 4:76 'use of moved owned handle '"'"'xs'"'"'' 'func main() { val xs = array.alloc(2, 1); io.println(take(xs)); io.println(xs[0]); }' '                                                                           ^^'
-negative automatic-view-borrow-return-arena 'import array;
-func leak(v: view[int], m: arena) -> view[int] in m { array.slice(v, 0, 1); }
-func main() {}' 2:61 'returned value is not valid for the declared arena '"'"'m'"'"'' 'func leak(v: view[int], m: arena) -> view[int] in m { array.slice(v, 0, 1); }' '                                                            ^^^^^'
-negative automatic-view-borrow-generic-return 'import array;
+negative generic-owned-parameter-moves 'import array;
+import io;
+func length[T](value: T) -> int { value.len; }
+func main() { val xs = array.alloc(2, 1); io.println(length(xs)); io.println(xs[0]); }' 4:78 'use of moved owned handle '"'"'xs'"'"'' 'func main() { val xs = array.alloc(2, 1); io.println(length(xs)); io.println(xs[0]); }' '                                                                             ^^'
+negative full-view-slice-return-arena 'import array;
+func leak(v: view[int], m: arena) -> view[int] in m { array.slice(v); }
+func main() {}' 2:61 'returned value is not valid for the declared arena '"'"'m'"'"'' 'func leak(v: view[int], m: arena) -> view[int] in m { array.slice(v); }' '                                                            ^^^^^'
+negative full-view-slice-generic-return 'import array;
 func leak[T](v: view[T]) -> view[T] { v; }
 func main() {}' 2:6 'cannot return a scoped value' 'func leak[T](v: view[T]) -> view[T] { v; }' '     ^^^^'
+negative full-view-slice-wrong-count 'import array;
+func main() { array.slice(); }' 2:21 'expected array.slice(source) or array.slice(source, start, end)' 'func main() { array.slice(); }' '                    ^^^^^'
+negative full-view-slice-two-args 'import array;
+func main() { val xs = array.alloc(2, 1); array.slice(xs, 0); }' 2:49 'expected array.slice(source) or array.slice(source, start, end)' 'func main() { val xs = array.alloc(2, 1); array.slice(xs, 0); }' '                                                ^^^^^'
 positive arena-lifetimes-and-scope-exits "$examples/memory/arena_lifetimes_and_scope_exits.hlo" '7
 2
 '

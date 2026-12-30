@@ -76,12 +76,16 @@ user modules.
   `io.IoError` struct (`operation`, `kind`, `message`) for path, open, seek,
   size, read, write, flush, close, and partial-write failures. Existing
   trapping APIs and streaming handles keep their contracts.
-- [x] **Automatic read-only array borrows.** Passing an `owned[T]` array to a
-  `view[T]` parameter borrows a full-length read-only view and keeps the owner
-  usable. Owned parameters still move; fixed arrays, bindings, and buffers do
-  not convert; generic `view[T]` and explicit `view[U]` calls borrow; and
-  same-call move or mutation conflicts after a borrow are rejected. See
-  [views](reference/concepts/views.md#automatic-full-view-borrows).
+- [x] **Explicit full-view slices.** `array.slice(source)` creates a
+  full-length read-only view of an owned array or view, evaluates `source`
+  once, copies no elements, and keeps the owner usable; three-argument slicing
+  remains supported. Implicit `owned[T]` to `view[T]` conversion is removed
+  from all call arguments, including generic `view[T]` and explicit
+  type-argument calls, and a direct owned argument to a view parameter is
+  rejected with a diagnostic suggesting `array.slice(...)`. Owned parameters
+  still move, existing view arguments pass, buffers are not converted, and
+  same-call moves or mutations after an explicit slice borrow are rejected.
+  See [views](reference/concepts/views.md#full-view-slices).
 - [x] **Text and parsing.** Byte length, checked byte access and slicing, and
   fallible integer and float parsing through `option[T]` and exhaustive `match`.
   Read-only byte and slice operations also accept concrete receiver calls with
@@ -158,9 +162,10 @@ ideas about reuse, borrowing, independent lifetimes and generic collections.
 ## Remaining work in priority order
 
 H1, low-ceremony recoverable errors, is implemented with context-typed
-`some`, `none`, `ok`, and `err` constructors. H2, automatic read-only array
-borrows, is implemented for `owned[T]` array arguments passed to `view[T]`
-parameters; buffers remain explicit. H3a, recoverable whole-file I/O, is
+`some`, `none`, `ok`, and `err` constructors. H2, explicit full-view slices,
+is implemented with `array.slice(source)` for owned arrays and views; implicit
+`owned[T]` to `view[T]` call conversion is removed and buffers remain explicit.
+H3a, recoverable whole-file I/O, is
 implemented with additive `io.read_file_result` and `io.write_file_result`
 results carrying `io.IoError`; the existing trapping calls remain. The next
 proposal is H3b, scoped streaming resources with guaranteed cleanup. That
@@ -180,7 +185,7 @@ Compiler and runtime changes also require bootstrap checks.
 | Done | Chunk | Scope | Complexity | Depends on |
 | --- | --- | --- | --- | --- |
 | [x] | H1 | Context-typed result/option constructors and concise explicit failure fallback | 3/5 | — |
-| [x] | H2 | Checked automatic full-view borrow for read-only array parameters | 4/5 | — |
+| [x] | H2 | Explicit `array.slice(source)` full views and checked rejection of implicit owned-to-view call arguments | 4/5 | — |
 | [x] | H3a | Recoverable whole-file I/O with typed errors | 3/5 | — |
 | [ ] | H3b | Recoverable scoped streams and guaranteed cleanup | 5/5 | H3a design |
 | [x] | S0 | Move public builtins into qualified standard libraries and remove global aliases | 4/5 | — |
@@ -240,19 +245,22 @@ A1 and F1 are design candidates without a delivery order yet.
   `make bootstrap-check` (483 cases per stage; compiler C, fixture C,
   diagnostics, and native behavior agree across Stages 0–2).
 
-- [x] **H2. Automatic read-only full-view borrows.** Passing an `owned[T]`
-  array to a `view[T]` parameter borrows a full-length read-only view while
-  the owner remains usable; passing to `owned[T]` still moves. The conversion
-  covers generic `view[T]` and explicit `view[U]` calls and combines with
-  length-specialized parameters, while fixed arrays, bindings, returns,
-  tagged payloads, and buffers reject conversion. Explicit `array.slice` and
-  `in` return provenance are unchanged, returned input views are rejected,
-  and same-call moves or mutations after an earlier borrow are diagnosed.
-  Stage 0 and hosted paths share matching, borrow tracking, and diagnostics.
-  Verified with `make test` (527 cases plus storage placement and book
-  project/diagnostic checks), `make docs-check`, and `make bootstrap-check`
-  (502 cases per stage; compiler C, fixture C, diagnostics, and native
-  behavior agree across Stages 0–2).
+- [x] **H2. Explicit full-view slices.** `array.slice(source)` returns a
+  full-length read-only view of an owned array or view, evaluates `source`
+  exactly once, copies no elements, and leaves the owner usable; three-argument
+  slicing keeps working. Implicit `owned[T]` to `view[T]` conversion is removed
+  from calls, including generic `view[T]` and explicit type-argument calls;
+  direct owned arguments to view parameters fail with a diagnostic suggesting
+  `array.slice(...)`. Owned parameters still move, existing view arguments
+  pass, bindings/fixed arrays/tagged payloads and buffers do not convert, and
+  returned input views remain rejected. Source-order evaluation and same-call
+  move or mutation conflicts after explicit slice borrows are preserved across
+  slice and call arguments. Stage 0 and hosted paths share matching, borrow
+  tracking, and diagnostics; full-view slices lower through `h_view_slice`
+  with a single frozen source. Verified with `make test` (544 cases
+  plus storage placement and book project/diagnostic checks), `make docs-check`,
+  and `make bootstrap-check` (519 cases per stage; compiler C,
+  fixture C, diagnostics, and native behavior agree across Stages 0–2).
 
 - [x] **S0. Qualified standard libraries.** Added `arena`, `array`, `buffer`,
   and `text` stdlibs and removed global compatibility aliases, including

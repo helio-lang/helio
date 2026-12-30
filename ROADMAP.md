@@ -33,9 +33,10 @@ These are research directions without an approved design or delivery order.
 - **Overwritten values.** Can repeated assignment reuse storage without
   invalidating slices or other aliases? Today a loop that replaces a string
   in an outer binding can accumulate bytes until the outer arena ends.
-- **Ownership ergonomics.** Automatic read-only full-view borrows now cover
-  `owned[T]` array arguments passed to `view[T]` parameters while moves remain
-  explicit. Buffers and broader borrowing forms remain open.
+- **Ownership ergonomics.** Explicit full-view slices now cover
+  `array.slice(source)` over owned arrays and views while moves remain
+  explicit; direct owned-to-view call arguments are rejected with a suggestion.
+  Buffers and broader borrowing forms remain open.
 - **Independent lifetimes.** What cleanup model would support individually
   removable cache entries or external resources? Existing transferable
   arenas already support bulk cleanup. File streams still need explicit close.
@@ -50,8 +51,8 @@ These are research directions without an approved design or delivery order.
 
 The [prioritized backlog](doc/features.md#remaining-work-in-priority-order)
 is the authority for dependencies and iteration order. The human ergonomics
-pass has implemented recoverable-error constructors, automatic read-only
-array borrows, and recoverable whole-file I/O; the next planned slice is
+pass has implemented recoverable-error constructors, explicit full-view
+slices, and recoverable whole-file I/O; the next planned slice is
 scoped streaming resources. The
 [human ergonomics plan](doc/internals/human-ergonomics-plan.md)
 defines accepted contracts, remaining proposals, and safety gates. The earlier

@@ -74,6 +74,15 @@ func check_require_type(node: int, actual: int, expected: int) {
     }
 }
 
+func check_owned_view_argument(actual: int, expected: int) -> bool {
+    if compiler_check_type_kind(actual) != 8 || compiler_check_type_kind(expected) != 9 { return false; }
+    if compiler_check_type_name(actual) == "owned[buffer]" ||
+        compiler_check_type_name(expected) == "view[buffer]" { return false; }
+    val actual_element = compiler_check_element(actual);
+    val expected_element = compiler_check_element(expected);
+    actual_element == expected_element || compiler_check_type_kind(expected_element) == 13;
+}
+
 func check_binary(node: int, op: string, left: int, right: int) -> int {
     check_require_type(node, right, left);
     val reason = check_operator(op, compiler_check_type_kind(left));
@@ -148,8 +157,32 @@ func check_array_call(node: int, name: string, context: CheckContext) -> int {
 
 func check_memory_call(node: int, allocates: bool, context: CheckContext) -> int {
     val first = compiler_check_child(node, 0);
-    if first == 0 { compiler_check_error(node, "expected three positional arguments"); }
+    if first == 0 {
+        if allocates { compiler_check_error(node, "expected three positional arguments"); }
+        compiler_check_error(node, "expected array.slice(source) or array.slice(source, start, end)");
+    }
     val second = compiler_check_child(first, 3);
+    if !allocates && second == 0 {
+        if compiler_check_kind(first) == "named_arg" {
+            compiler_check_error(node, "expected array.slice(source) or array.slice(source, start, end)");
+        }
+        val own_frame = !compiler_check_borrow_active();
+        if own_frame { compiler_check_borrow_begin(); }
+        val base = check_value(first, context);
+        val kind = compiler_check_type_kind(base);
+        if kind != 8 && kind != 9 {
+            compiler_check_error(first, "slice requires an owned handle or view");
+        }
+        val name = compiler_check_type_name(base);
+        if name == "owned[buffer]" || name == "view[buffer]" {
+            compiler_check_error(first, "array.slice(source) requires an owned array or view");
+        }
+        compiler_check_memory_provenance(node, first);
+        compiler_check_borrow_add(first);
+        compiler_check_set_origin(node, compiler_check_origin(first));
+        if own_frame { compiler_check_borrow_end(); }
+        return compiler_check_scoped_type(9, compiler_check_element(base));
+    }
     if second == 0 { compiler_check_error(node, "expected three positional arguments"); }
     val third = compiler_check_child(second, 3);
     if allocates && third == 0 && compiler_check_kind(first) != "named_arg" && compiler_check_kind(second) != "named_arg" {
@@ -166,8 +199,11 @@ func check_memory_call(node: int, allocates: bool, context: CheckContext) -> int
     if third == 0 || compiler_check_child(third, 3) != 0 ||
         compiler_check_kind(first) == "named_arg" || compiler_check_kind(second) == "named_arg" ||
         compiler_check_kind(third) == "named_arg" {
-        compiler_check_error(node, "expected three positional arguments");
+        if allocates { compiler_check_error(node, "expected three positional arguments"); }
+        compiler_check_error(node, "expected array.slice(source) or array.slice(source, start, end)");
     }
+    val own_frame = !allocates && !compiler_check_borrow_active();
+    if own_frame { compiler_check_borrow_begin(); }
     val base = check_value(first, context);
     val kind = compiler_check_type_kind(base);
     if allocates {
@@ -178,6 +214,7 @@ func check_memory_call(node: int, allocates: bool, context: CheckContext) -> int
         compiler_check_error(first, "slice requires an owned handle or view");
     }
     compiler_check_memory_provenance(node, first);
+    if !allocates { compiler_check_borrow_add(first); }
     val integer = compiler_check_primitive(1);
     check_require_type(second, check_value(second, context), integer);
     val last = check_value(third, context);
@@ -188,6 +225,7 @@ func check_memory_call(node: int, allocates: bool, context: CheckContext) -> int
         return compiler_check_scoped_type(8, last);
     }
     check_require_type(third, last, integer);
+    if own_frame { compiler_check_borrow_end(); }
     compiler_check_scoped_type(9, compiler_check_element(base));
 }
 
@@ -329,13 +367,15 @@ func check_call(node: int, context: CheckContext, expected: int = 0) -> int {
                 compiler_check_error(expression, "print expects a primitive value");
             }
         } else {
+            if check_owned_view_argument(actual, expected_type) {
+                compiler_check_error(expression, "type mismatch: expected " +
+                    compiler_check_type_name(expected_type) + ", got " + compiler_check_type_name(actual) +
+                    "; use array.slice(...) to create a read-only view");
+            }
             if !compiler_check_generic_accepts(node, actual, parameter_type) {
                 check_require_type(expression, actual, parameter_type);
             }
-            val borrows_view = compiler_check_view_borrow(node, actual, parameter);
-            if borrows_view {
-                compiler_check_borrow_add(expression);
-            } else if !compiler_check_native(target) || !buffer_borrow(name) {
+            if !compiler_check_native(target) || !buffer_borrow(name) {
                 check_move(expression, actual, context);
             }
         }

@@ -1,8 +1,10 @@
 # Views
 
 A `view[T]` is a read-only, copyable window over arena-backed storage. Create
-one with `slice`. It sees mutations through a writable owner, but cannot write
-itself and cannot escape the backing arena's lifetime.
+one with `array.slice(source)` for the full current storage or
+`array.slice(source, start, end)` for a subrange. It sees mutations through a
+writable owner, but cannot write itself and cannot escape the backing arena's
+lifetime.
 
 Slices retain their original storage and length across [array growth](../builtins/array-push.md).
 
@@ -17,14 +19,14 @@ Reading a string through a view saves its current value. The saved text
 can outlive the array, even when a later write changes what the view sees.
 See [saving a label](../../examples/memory/collection-text.hlo).
 
-## Automatic full-view borrows
+## Full-view slices
 
-When an `owned[T]` array is passed directly to a parameter declared as
-`view[T]` (after generic specialization), the call automatically creates a
-read-only full-length view of the owner. The owner is not moved and remains
-usable after the call. The view covers the owner's current length at the
-argument's evaluation point; no elements are copied and no `slice` call or
-temporary array is created.
+`array.slice(source)` returns a read-only view over all of `source` at that
+evaluation point. It is equivalent in result to
+`array.slice(source, 0, source.len)`, but evaluates `source` exactly once.
+`source` may be an `owned[T]` array or an existing `view[T]`; the owner is not
+moved and remains usable afterward. No elements are copied, and no temporary
+array or new backing buffer is allocated.
 
 ```helio
 import array;
@@ -37,54 +39,55 @@ func total(values: view[int]) -> int {
 }
 
 func main() {
-    val values = array.alloc(3, 7);
-    io.println(total(values));
-    io.println(total(values));
+    var values = array.alloc(3, 7);
+    val full = array.slice(values);
+    io.println(total(full));
+    values[0] = 5;
+    io.println(total(full));
     io.println(values[0]);
 }
 ```
 
-This prints `21`, `21`, and `7`. Use explicit
-[`slice`](../builtins/slice.md) when a function needs a subrange or when a
-view must be stored in a binding.
+This prints `21`, `19`, and `5`: the explicit full view remains usable while
+the owner is updated. The existing three-argument
+[`array.slice`](../builtins/slice.md) form remains supported for subranges.
 
-The conversion follows these exact rules:
+The rules are:
 
-- It applies only to array `owned[T]` arguments passed to a `view[T]`
-  parameter with the same element type. It does not apply to bindings,
-  assignments, returns, struct fields, array elements, tagged payloads, or
-  fixed-size arrays. A generic parameter `T` inferred as `owned[U]` still
-  consumes the argument; an explicit type argument `view[U]`, or a declared
-  `view[T]` parameter, enables the borrow. Length-specialized `[T]` parameters
-  accept only fixed arrays.
-- Passing an argument to an `owned[T]` parameter still transfers ownership and
-  leaves the caller's binding moved. Mutating operations remain explicit and
-  require a mutable owner.
-- Buffers are not covered by this array conversion. Use an explicit
-  `owned[buffer]` parameter and the buffer built-ins; passing `owned[buffer]`
-  to `view[buffer]` is rejected.
-- Arguments still evaluate once in source order, including named arguments,
-  and the borrow uses that argument's value at its evaluation point.
-  Borrowing the same owner for multiple read-only view parameters is allowed,
-  and explicit slices may alias the same storage.
-- If an earlier argument of a call borrows an owner, a later argument of the
-  same call cannot move or mutate that owner. Moving after the borrow is
-  rejected with `cannot move an owned handle while it is borrowed`; array
-  growth, popping, or assignment through the owner is rejected with
+- There is no automatic `owned[T]` to `view[T]` conversion at call arguments.
+  Passing an owned array directly to a `view[T]` parameter is rejected with a
+  diagnostic that suggests `array.slice(...)`. This applies to concrete
+  `view[T]` parameters, generic `view[T]` parameters, and explicit type
+  arguments such as an explicit `read[view[int]]` call. Owned parameters still move
+  their argument, existing `view[T]` arguments pass normally, and a bare
+  generic parameter inferred as `owned[U]` still consumes the handle.
+- The full-view form accepts owned arrays and views, not fixed-size arrays or
+  buffers. Buffers keep their explicit handle APIs and are not converted to
+  `view[buffer]`. Use the three-argument form for a subrange of an owned array
+  or view.
+- Arguments still evaluate once in source order, including named arguments.
+  An explicit `array.slice` in a call argument borrows that owned source for
+  the rest of the same call's argument evaluation. Multiple read-only slices or
+  view arguments of the same owner are allowed. If a later argument moves or
+  mutates that owner, the call is rejected with
+  `cannot move an owned handle while it is borrowed` or
   `cannot mutate an owned array while it is borrowed`. A mutation evaluated
-  before a later borrow is allowed, and the view then sees the updated state.
-- The borrow lasts only for the call. It preserves the caller's arena identity
-  but does not let the callee return or store the view. A function returning a
-  `view[T]` still needs an explicit `in` arena contract, and an input view
-  parameter cannot satisfy that contract by itself. Moving the owner after the
-  call does not invalidate the call-time view inside the callee, and the
-  owner's arena still governs storage.
+  before a later slice is allowed, and that view observes the updated state.
+  The same source-order conflict rule applies while evaluating the slice's
+  own start and end arguments.
+- A slice borrow ends after its enclosing call. The owner remains usable for
+  later statements, and the resulting view follows the existing lifetime and
+  provenance rules: it preserves the caller's arena identity, cannot escape
+  the backing arena, and cannot be returned by a function without an explicit
+  `in arena_parameter` contract. An input view parameter cannot satisfy that
+  contract by itself. Moving the owner after the call does not invalidate an
+  existing view, and the owner's arena still governs storage.
 - A conditional or `match` expression that selects an existing owner evaluates
   its branch as an owned value and moves that branch's binding. Bind the chosen
   owner first when it must remain usable after the call.
 
-See [automatic view borrows](../../examples/memory/automatic_view_borrows.hlo)
-and [view and borrow reference checks](../builtins/slice.md#example).
+See [full-view slice example](../../examples/memory/full_view_slices.hlo)
+and [view and slice reference checks](../builtins/slice.md#example).
 
 ## Example
 

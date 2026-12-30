@@ -17,12 +17,15 @@ snapshot.
   fallbacks. Explicit `tag` remains available, ambiguous calls diagnose the
   explicit form, and user functions with those names keep their ordinary call
   meaning.
-- Automatic read-only full-view borrows: passing an `owned[T]` array to a
-  `view[T]` parameter borrows the full array for the call and keeps the owner
-  usable. Owned parameters still move, explicit `array.slice` still selects
-  subranges, `in` return provenance is unchanged, generic `view[T]` and
-  explicit `view[U]` calls borrow, and same-call moves or mutations after a
-  borrow are rejected. Buffers remain explicit.
+- Explicit full-view slices: `array.slice(source)` creates a read-only view
+  over a whole owned array or view, evaluates `source` once, copies no
+  elements, and keeps the owner usable. The three-argument `array.slice`
+  subrange form remains. Implicit `owned[T]` to `view[T]` call conversion is
+  removed, including generic `view[T]` and explicit type-argument calls;
+  direct owned arguments to view parameters are rejected with a diagnostic
+  suggesting `array.slice(...)`. Owned parameters still move, existing views
+  pass, buffers remain explicit, and source-order moves or mutations after an
+  explicit slice borrow in the same call are rejected.
 
 - Tuple literals and destructuring declarations or assignments accept string
   leaves. String expressions use automatic text storage placement and arena

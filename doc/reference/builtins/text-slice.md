@@ -16,8 +16,9 @@ are positional only. Receiver calls require explicit parentheses:
 receiver form does not require `import text;` and does not make unqualified
 `slice(...)` available. Qualified `text.text_slice(value, start, end)` still
 requires `import text;` and retains the same behavior. Without a local binding
-named `array`, `array.slice(buffer, start, end)` remains a qualified
-array-library call; collection receiver migration is not included. A local
+named `array`, `array.slice(source)` and `array.slice(buffer, start, end)`
+remain qualified array-library calls; collection receiver migration is not
+included. A local
 binding named `array` acts as a string receiver, except that an imported local
 module with that basename keeps qualified-call precedence.
 

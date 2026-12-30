@@ -11,12 +11,13 @@ handle arguments are accepted only when no generic result uses their type.
 Generic function parameters may also use scoped types directly with a generic
 element (`view[T]` and `owned[T]`), which specialize alongside other generic
 forms; generic scoped results remain rejected. An `owned[U]` argument passed to
-a specialized `view[T]` parameter binds `T` to `U` and borrows the full view.
+a specialized `view[T]` parameter binds `T` to `U` from an explicit `array.slice` view; passing the owned array directly is rejected with a diagnostic suggesting `array.slice(...)`.
 For generic structs, a scoped argument requires every occurrence of its type
 parameter to be a direct field associated with an `arena_owner` field. The
 concrete instance then follows the ordinary owner struct checks. See
 [ADR 0024](decisions/0024-explicit-and-owned-generics.md) and
-[ADR 0034](decisions/0034-automatic-full-view-borrows.md).
+[ADR 0036](decisions/0036-explicit-full-view-slices.md) (superseding
+[ADR 0034](decisions/0034-automatic-full-view-borrows.md)).
 
 ## Arrays and specialization
 

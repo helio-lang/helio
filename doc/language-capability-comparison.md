@@ -26,8 +26,8 @@ but is not implemented; **Partial** means a more restricted facility exists.
 | Exhaustive tagged-value matching | Yes | No | No | Yes | Yes | Yes |
 | Structured failure propagation | Yes (`?`) | Manual | Manual | Yes (`?`) | Yes (`try`) | Manual or `or_return` |
 | Garbage collector-free | Yes | Yes | No | Yes | Yes | Yes |
-| Compile-time ownership and move checks | Partial (scoped handles, owners, owner structs, and automatic read-only array borrows) | No | No | Yes | No | No |
-| Automatic read-only array borrows | Yes (`owned[T]` passed to a `view[T]` call parameter; owner stays usable; conflicts rejected; buffers stay explicit) | No | Slices share backing arrays | Yes (`&[T]` borrows without transfer) | Yes (slices borrow memory) | Yes (slices borrow memory) |
+| Compile-time ownership and move checks | Partial (scoped handles, owners, owner structs, and explicit read-only full-view slices) | No | No | Yes | No | No |
+| Explicit read-only full-view slices | Yes (`array.slice(source)` over owned arrays and views; owner stays usable; no copy; direct owned-to-view call arguments rejected with suggestion; same-call slice conflicts; buffers explicit) | No | Slices share backing arrays | Yes (`&[T]` borrows without transfer) | Yes (slices borrow memory) | Yes (slices borrow memory) |
 | Built-in lexical arenas | Yes | No | No | No | No | No |
 | Zero-copy nested lexical arena relocation | Yes | No | No | No | No | No |
 | First-class transferable arena owners | [Move-only structs](reference/types/structs.md#move-only-owner-structs) carry an owner and its data, with scoped borrows and automatic cleanup | Manual allocation | No built-in arena owner | No built-in arena owner | No | No |

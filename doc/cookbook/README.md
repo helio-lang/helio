@@ -81,7 +81,7 @@ contracts; the book shows how to use them.
 | Structured failure propagation | [Return failures early](04-a-recoverable-errors.md#return-failures-early-with-) and [propagate a result](04-a-recoverable-errors.md#propagate-a-result-from-one-function-to-another) |
 | Garbage collector-free memory management and lexical arenas | [Understand an arena](05-arenas-and-ownership.md#understand-an-arena-before-using-it), [choose where storage lives](05-arenas-and-ownership.md#choose-where-storage-lives) |
 | Scoped ownership and move checking | [Moving a handle](05-b-ownership.md#moving-a-handle-does-not-move-the-storage), [lifetime mistakes](05-b-ownership.md#lifetime-mistakes-and-scope-exits) |
-| Automatic read-only array borrows | [Borrow an owner without moving it](05-b-ownership.md#borrow-an-owner-without-moving-it) |
+| Explicit full-view slices | [Take a full view without moving the owner](05-b-ownership.md#take-a-full-view-without-moving-the-owner) |
 | Zero-copy nested arena relocation | [Promote a nested arena](05-d-advanced-arenas.md#promote-a-nested-arena-without-copying) |
 | Move-only structs carrying arena-backed data | [Move an arena with its data](05-d-advanced-arenas.md#move-an-arena-with-its-data), [keep the totals and free the readings](05-d-advanced-arenas.md#keep-the-totals-and-free-the-readings) |
 | First-class transferable arena owners | [Transfer an arena](05-d-advanced-arenas.md#transfer-an-arena-between-functions) and [move its data](05-d-advanced-arenas.md#move-an-arena-with-its-data) |
@@ -235,7 +235,7 @@ Use Find in your browser or editor to look up a name. Each row links to the less
 | `arena.relocate` | [Promote allocations](05-d-advanced-arenas.md#promote-a-nested-arena-without-copying) | [`arena.relocate`](../reference/builtins/relocate.md) |
 | `math.round` | [Estimate materials](06-math-and-algorithms.md#estimate-materials-for-a-floor) | [`math.round`](../reference/builtins/round.md) |
 | `math.sin` | [Calculate coordinates](06-math-and-algorithms.md#locate-a-point-on-a-circle) | [`math.sin`](../reference/builtins/sin.md) |
-| `array.slice` | [Read through a view](05-b-ownership.md#read-dynamic-storage-through-a-function) | [`array.slice`](../reference/builtins/slice.md) |
+| `array.slice` | [Take a full view without moving the owner](05-b-ownership.md#take-a-full-view-without-moving-the-owner) | [`array.slice`](../reference/builtins/slice.md) |
 | `math.sqrt` | [Estimate materials](06-math-and-algorithms.md#estimate-materials-for-a-floor) | [`math.sqrt`](../reference/builtins/sqrt.md) |
 | `text.text_byte` | [Read and slice bytes](04-b-io.md#inspect-bytes-and-slice-text) | [`text.text_byte`](../reference/builtins/text-byte.md) |
 | `text.text_slice` | [Read and slice bytes](04-b-io.md#inspect-bytes-and-slice-text) | [`text.text_slice`](../reference/builtins/text-slice.md) |

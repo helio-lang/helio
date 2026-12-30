@@ -27,8 +27,8 @@ correctness and capability.
 ## Consequences
 
 The [human ergonomics plan](../human-ergonomics-plan.md) proposes the next
-design slices: concise tagged-result construction, automatic read-only array
-borrows, and recoverable file I/O with scoped streams. Their syntax and API
+design slices: concise tagged-result construction, read-only array views,
+and recoverable file I/O with scoped streams. Their syntax and API
 contracts remain open until each slice is accepted and implemented. The
 earlier T2-first feature sequence is paused while these slices are evaluated.
 Accepted architectural changes need their own ADRs and public reference pages.

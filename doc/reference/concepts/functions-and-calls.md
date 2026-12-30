@@ -23,24 +23,29 @@ Functions can also return [multiple primitive results](tuple-assignment.md)
 with a nested return shape. A caller destructures the whole call, and a
 matching function can forward it with `return other();`.
 
-## Read-only array borrows
+## Read-only array views
 
-Passing an `owned[T]` array to a `view[T]` parameter automatically borrows a
-full-length read-only view while leaving the owner usable. Passing the same
-argument to an `owned[T]` parameter still moves it. The conversion is limited
-to array call arguments and to parameters that resolve to `view[T]`; explicit
-`slice` remains the way to select a subrange, and buffers keep their explicit
-handle APIs. Generic `view[T]` parameters infer `T` from the element type,
-and an explicit type argument such as `read[view[int]]` also borrows.
-Bare type parameters inferred as `owned[T]` still consume the handle, and
-length-specialized `[T]` parameters do not accept owned handles.
+Pass `view[T]` values to `view[T]` parameters; create one explicitly with
+[`array.slice`](../builtins/slice.md), using `array.slice(owner)` for a full
+read-only view or the three-argument form for a subrange. There is no
+automatic `owned[T]` to `view[T]` conversion at call arguments: a direct owned
+argument to a `view[T]` parameter is rejected with a diagnostic suggesting
+`array.slice(...)`. This rule covers concrete `view[T]` parameters, generic
+`view[T]` parameters, and explicit type-argument calls such as
+`read[view[int]]`. Passing an argument to an `owned[T]` parameter
+still moves it, existing view arguments pass normally, and a bare generic
+parameter inferred as `owned[T]` still consumes the handle. Buffers keep
+their explicit handle APIs and are not converted to views.
 
-Arguments are evaluated once in source order. If an earlier argument borrows
-an owner, a later argument in the same call cannot move or mutate that owner;
-read-only aliasing through multiple view arguments is allowed. The borrow
-does not extend the owner's arena lifetime or permit returning the view. See
-[views](views.md#automatic-full-view-borrows) for the complete contract and
-[automatic view borrows](../../examples/memory/automatic_view_borrows.hlo).
+Arguments are evaluated once in source order. If an argument contains an
+explicit `array.slice` of an owned binding, that borrow remains active while
+later arguments of the same call evaluate: a later move or mutation of the
+owner is rejected, while multiple read-only slices or views are allowed. A
+mutation evaluated before a later slice is allowed, and that view sees the
+updated state. The borrow ends with the call and does not extend the owner's
+arena lifetime or permit returning the view. See
+[views](views.md#full-view-slices) for the complete contract and
+[full-view slices](../../examples/memory/full_view_slices.hlo).
 
 ## Receiver calls
 
@@ -58,9 +63,9 @@ Receiver calls do not require `import text;` and do not add unqualified
 functions; the qualified forms still require their import. A local binding
 named `text` or `array` works as a string receiver, so
 `val array = "ABC"; array.slice(0, 2)` slices that local string. Without such a
-binding, `array.slice(buffer, start, end)` remains the qualified array-library
-call and still requires `import array;`; imported local module basenames keep
-qualified-call precedence. The receiver-based parsing forms `value.parse_int`,
+binding, `array.slice(source)` and `array.slice(buffer, start, end)` remain
+qualified array-library calls and still require `import array;`; imported
+local module basenames keep qualified-call precedence. The receiver-based parsing forms `value.parse_int`,
 `value.parse_int()`, and `value.parse_float` remain available with their
 existing rules.
 
@@ -88,11 +93,12 @@ one deterministic C99 specialization. Recursive calls can reuse a signature.
 The compiler rejects more than 128 specializations of one function. Type
 parameters accept copyable values, move-only arena owners and owner structs.
 Scoped `owned[T]` and `view[T]` handles may be type arguments when the generic
-parameter does not appear in the function result. An owned array passed to a
-generic `view[T]` parameter is borrowed automatically and binds `T` to its
-element type; an explicit `view[U]` type argument does the same. A bare type
-parameter inferred as `owned[U]` moves the handle, and views remain scoped to
-their arena. Owner values also move, so their
+parameter does not appear in the function result. An explicit `array.slice(owner)` view passed to a
+generic `view[T]` parameter binds `T` to its element type; an explicit
+`view[U]` type argument accepts a view value, while passing the owned array
+directly is rejected with a diagnostic suggesting `array.slice(...)`. A bare
+type parameter inferred as `owned[U]` moves the handle, and views remain
+scoped to their arena. Owner values also move, so their
 original bindings cannot be reused. `void` and arena capabilities are excluded.
 Generic scoped parameters may use a generic element (`view[T]` and `owned[T]`),
 with specialized call checking. Generic functions cannot return a scoped

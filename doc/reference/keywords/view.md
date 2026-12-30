@@ -1,10 +1,12 @@
 # `view[T]`
 
 The type of a copyable, read-only view of arena-backed elements. It has `.len`
-and checked read indexing. Construct it with `slice`, or let a call borrow a
-full view from an `owned[T]` array argument; it does not keep its
-arena alive and cannot be written through. See [views](../concepts/views.md)
-and [automatic full-view borrows](../concepts/views.md#automatic-full-view-borrows).
+and checked read indexing. Construct it explicitly with `array.slice(source)`
+for a full view or `array.slice(source, start, end)` for a subrange; it does
+not keep its arena alive and cannot be written through. Owned array arguments
+are not converted automatically to view parameters. See
+[views](../concepts/views.md) and
+[full-view slices](../concepts/views.md#full-view-slices).
 
 ## Example
 
