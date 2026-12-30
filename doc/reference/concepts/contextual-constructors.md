@@ -33,6 +33,10 @@ The checker passes an expected type into these positions:
 - the value branches of an `if` or `match` expression;
 - the explicit fallback of [`? else return`](../keywords/propagation.md).
 
+For an `if` or `match` used as a value, the expected type flows into each
+branch. For example, when a function returns `option[int]`, each value branch
+of its final `match` can return `some(7)` or `none()`.
+
 Context flows through nested constructors. For example, in
 `result[option[int], string]`, `ok(some(7))` uses `result[option[int], string]`
 for `ok` and supplies `option[int]` to `some`.
@@ -43,11 +47,18 @@ call. Use the explicit `tag` form there, for example
 `val value = tag result[int, string].ok(1);`. Ambiguous diagnostics name the
 matching explicit spelling.
 
+A generic parameter by itself is not a known tagged type. For example,
+`func wrap[T](value: T) -> T { value; }` cannot be called as `wrap(some(1))`:
+the constructor cannot infer `T` from its payload. Give the type explicitly,
+such as `wrap[option[int]](some(1))`, or pass an explicitly tagged value.
+
 ## Rules
 
 - The expected type must be `option[T]` or `result[T, E]`.
 - `some` and `ok` require one argument; `none()` takes none and `err` requires
   one argument. Named arguments are not accepted.
+- In a `match`, `none` is a pattern that recognizes an existing value. In an
+  expression, `none()` is a constructor call that creates one.
 - The variant must belong to the expected type, and the payload type must
   match the selected payload.
 - The payload is evaluated once. Payload moves, scoped-payload escape checks,

@@ -138,7 +138,11 @@ compiler already knows which tagged type an expression must have, you can use
 the shorter constructors `some(value)`, `none()`, `ok(value)`, and
 `err(value)`. The expected type is the type required by that position: a
 function result, a typed binding, a call parameter, an assignment target, a
-struct field, an array element, or the fallback of `? else return`.
+struct field, an array element, or the fallback of `? else return`. When an
+`if` or `match` supplies a value for one of those positions, each value branch
+receives that expected type. The `if` branches in `choose` below both use its
+`result[int, string]` return type; value branches of a `match` work the same
+way.
 
 The following program uses those contexts. Notice that the inner `some(9)`
 learns its type from the outer `ok(...)`, which learns it from the typed
@@ -204,7 +208,11 @@ that points to the explicit `tag` form. Explicit `tag` remains available
 everywhere, including default parameter values and cases where a user-defined
 function has the same name as a variant. A user function named `ok`, `err`,
 `some`, or `none` always keeps its ordinary call meaning; use `tag` when both
-exist in one program.
+exist in one program. A generic parameter such as `T` alone is not enough
+context: `wrap(some(1))` cannot infer `T` from the constructor. Supply an
+explicit type argument, as in `wrap[option[int]](some(1))`, or use an explicit
+`tag` value. In a `match`, bare `none` is a pattern for an existing value;
+`none()` is a call that constructs a new value.
 
 ## Return failures early with `?`
 
