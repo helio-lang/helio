@@ -24,9 +24,10 @@ pinned TypeScript dev dependency:
 (cd editors/vscode-helio && npm ci && npm run build)
 ```
 
-Node.js and npm are only needed to rebuild the client; VS Code loads the
-generated `extension.js` without installing extension dependencies. Do not edit
-`extension.js` by hand.
+Run `npm test` in `editors/vscode-helio` after `npm ci` to verify the TextMate
+grammar's token scopes. Node.js and npm are only needed to rebuild the client
+or run the grammar tests; VS Code loads the generated `extension.js` without
+installing extension dependencies. Do not edit `extension.js` by hand.
 
 If `$HOME/.vscode/extensions/helio` already exists, remove the previous
 installation before switching methods. The same instructions work for VS Code
@@ -134,7 +135,7 @@ extension across profiles.
 The server currently provides diagnostics only. Completion, hover, go to
 definition, references, rename, formatting and code actions are not implemented.
 Syntax highlighting and bracket behavior come from the extension itself.
-See the [LSP command reference](../../doc/reference/cli/lsp.md) for protocol details.
+See the [LSP command reference](https://github.com/helio-lang/helio/blob/main/doc/reference/cli/lsp.md) for protocol details.
 
 ## Syntax features
 
@@ -144,8 +145,11 @@ The editor highlights and toggles Helio's `//` line comments and
 For recoverable errors it highlights `option[T]` and `result[T, E]` types,
 `tag` constructors, and variant names and payload bindings in one-level and
 nested `match` arms.
-It also highlights `stream` scopes, `io.Stream`, and the typed and scoped I/O
-operations `open_read`, `open_write`, `open_append`, `stream_read_line`,
-`stream_write`, and `stream_close`. Parenthesis-free zero-argument receiver
-calls such as `.parse_int`, `.capacity`, `.pop`, `.len`, `.abs`, and `.sqrt`
-are highlighted after the dot.
+It also highlights `stream` scopes, including the contextual `read`, `write`,
+and `append` modes immediately after `stream` and the `as` separator before
+the scope binding, while keeping those spellings as ordinary identifiers
+elsewhere. It highlights `io.Stream` and the typed and scoped I/O operations
+`open_read`, `open_write`, `open_append`, `stream_read_line`, `stream_write`,
+and `stream_close`. Parenthesis-free zero-argument receiver calls such as
+`.parse_int`, `.capacity`, `.pop`, `.len`, `.abs`, and `.sqrt` are highlighted
+after the dot.

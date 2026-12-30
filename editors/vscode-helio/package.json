@@ -4,13 +4,21 @@
   "description": "Helio syntax highlighting and compiler diagnostics.",
   "version": "0.0.1",
   "publisher": "helio-local",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/helio-lang/helio.git",
+    "directory": "editors/vscode-helio"
+  },
   "main": "./extension.js",
   "extensionKind": ["workspace"],
   "scripts": {
-    "build": "tsc -p tsconfig.json"
+    "build": "tsc -p tsconfig.json",
+    "test": "node test/syntax.test.cjs"
   },
   "devDependencies": {
-    "typescript": "5.9.3"
+    "typescript": "5.9.3",
+    "vscode-oniguruma": "1.7.0",
+    "vscode-textmate": "9.4.1"
   },
   "activationEvents": ["onLanguage:helio"],
   "engines": {

@@ -55,6 +55,7 @@
         "2": { "name": "support.function.helio" }
       }
     },
+    { "include": "#stream-scope" },
     {
       "name": "storage.type.helio",
       "match": "\\b(?:val|var|func|struct|pub|native)\\b"
@@ -130,6 +131,31 @@
     }
   ],
   "repository": {
+    "stream-scope": {
+      "begin": "\\b(stream)\\b",
+      "beginCaptures": {
+        "1": { "name": "keyword.control.helio" }
+      },
+      "end": "(?=\\S)",
+      "applyEndPatternLast": 1,
+      "patterns": [
+        { "include": "#comments" },
+        {
+          "begin": "\\b(read|write|append)\\b",
+          "beginCaptures": {
+            "1": { "name": "keyword.control.helio" }
+          },
+          "end": "(?<!\\.)\\b(as)\\b([ \\t]+)([A-Za-z_][A-Za-z_0-9]*)",
+          "endCaptures": {
+            "1": { "name": "keyword.control.helio" },
+            "3": { "name": "variable.other.binding.helio" }
+          },
+          "patterns": [
+            { "include": "$self" }
+          ]
+        }
+      ]
+    },
     "comments": {
       "patterns": [
         {

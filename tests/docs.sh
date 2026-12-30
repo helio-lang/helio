@@ -89,7 +89,9 @@ printf 'ok - cookbook indexes cover types, concepts and CLI commands\n'
 # fetched, and fenced program text is not interpreted as documentation links.
 (
     cd "$root"
-    find README.md ROADMAP.md CONTRIBUTING.md CHANGELOG.md doc benchmarks editors -name '*.md' -type f -print |
+    find README.md ROADMAP.md CONTRIBUTING.md CHANGELOG.md doc benchmarks editors \
+        -name node_modules -type d -prune -o \
+        -name '*.md' -type f -print |
     while IFS= read -r document; do
         awk '
             /^```/ { fenced = !fenced; next }
