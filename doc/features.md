@@ -196,10 +196,11 @@ results carrying `io.IoError`; the existing trapping calls remain. H3b,
 recoverable scoped streams and guaranteed cleanup, is implemented with the
 opaque move-only `io.Stream` type, typed stream operations, and the `stream`
 scope with close-error precedence. See
-[ADR 0037](internals/decisions/0037-recoverable-scoped-streams.md). The previous
-T2-first sequence is paused pending review of these slices against ordinary
-programs. Existing checked features and explicit forms remain supported.
-P1, exhaustive nested `option`/`result` match patterns, is implemented per
+[ADR 0037](internals/decisions/0037-recoverable-scoped-streams.md). T2, text
+leaves in multiple return shapes with forwarding and caller storage, is
+implemented per [ADR 0040](internals/decisions/0040-text-tuple-results.md);
+existing checked features and explicit forms remain supported. P1, exhaustive
+nested `option`/`result` match patterns, is implemented per
 [the design record](internals/nested-match-patterns-proposal.md). Scoped
 stream cleanup already exists and required no new `defer` feature.
 
@@ -222,7 +223,7 @@ Compiler and runtime changes also require bootstrap checks.
 | [x] | S0 | Move public builtins into qualified standard libraries and remove global aliases | 4/5 | — |
 | [x] | T0 | Primitive tuple patterns and multiple returns | 4/5 | — |
 | [x] | T1 | Text leaves in tuple literals and destructuring | 3/5 | — |
-| [ ] | T2 | Text return shapes, forwarding and caller storage | 4/5 | T1 |
+| [x] | T2 | Text return shapes, forwarding and caller storage | 4/5 | T1 |
 | [ ] | T3 | Owned resource leaves and move tracking | 5/5 | — |
 | [ ] | T4 | Resource cleanup, wildcard disposal and parallel reassignment | 5/5 | T3 |
 | [ ] | T5 | Scoped view leaves and escape checks | 5/5 | — |
@@ -250,9 +251,9 @@ Compiler and runtime changes also require bootstrap checks.
 | [ ] | C1 | Foreign declaration and ABI design | 4/5 | — |
 | [ ] | C2 | Checked C bindings and verification | 5/5 | C1 |
 
-S0, T0, T1, E1, H1, H2, H3a, H3b, and P1 are complete. The earlier sequence is paused: T2, followed by S2,
-S4, S3, E2, E3, E4, E6, E5, E7, T3, T4, T5, M1, M2, M3,
-S5, S6, S7, G1, C1, C2.
+S0, T0, T1, T2, E1, H1, H2, H3a, H3b, and P1 are complete. The earlier
+sequence resumes with S2, followed by S4, S3, E2, E3, E4, E6, E5, E7, T3, T4,
+T5, M1, M2, M3, S5, S6, S7, G1, C1, C2.
 That earlier sequence favored small independent work and useful foundations
 while scheduling the harder ownership work later. Reorder as needed when a feature needs a
 particular chunk. For S5, evaluate text ownership and collection needs when
@@ -361,9 +362,20 @@ A1 and F1 are design candidates without a delivery order yet.
       0–2 with focused suite cases, placement-report assertions, `make test`
       (493 cases plus storage placement and book checks), `make docs-check`, and
       `make bootstrap-check` (468 cases per stage).
-  - [ ] **Milestone 3. Text return shapes, forwarding and caller storage (T2).**
-    Extend return shapes and tuple-returning calls to carry text with the
-    required forwarding and caller-storage rules.
+  - [x] **Milestone 3. Text return shapes, forwarding and caller storage (T2).**
+    Return shapes accept `string` leaves alongside `int`, `float`, and `bool`.
+    Text-bearing tuple results use one caller-selected destination shared by
+    their string leaves, direct concatenation and interpolation build there,
+    borrowed leaves copy before return, and forwarding passes the destination
+    through. Destructuring calls join string target demands across function,
+    iteration, caller-result, and process storage, owned collection writes keep
+    copying into their backing arena, and tuple return leaves reject explicit
+    arena escapes. Explicit `in arena` clauses remain limited to scalar string
+    and scoped results, and resource or view leaves remain pending in T3–T5.
+    Verified with `make test` (565 cases plus storage placement and book
+    project/diagnostic checks), `make docs-check` (131 reference pages), and
+    `make bootstrap-check` (540 cases per stage; compiler C, fixture C,
+    diagnostics, and native behavior agree across Stages 0–2).
   - [ ] **Remaining typed leaves (T3–T5).** Add owned resource leaves and move
     tracking (T3), resource cleanup and wildcard disposal during parallel
     reassignment (T4), and scoped view leaves with escape checks (T5).

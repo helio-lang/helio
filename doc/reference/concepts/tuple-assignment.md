@@ -2,13 +2,14 @@
 
 Tuple patterns let one statement declare or update several bindings. Functions
 can return the same nested shape. This is syntax for parallel assignment and
-multiple returns, not a tuple value type. Tuple literals and destructuring
-declarations or assignments accept `int`, `float`, `bool`, and `string` leaves.
-Function return shapes currently accept only `int`, `float`, and `bool` leaves.
+multiple returns, not a tuple value type. Tuple literals, destructuring
+declarations or assignments, and function return shapes accept `int`, `float`,
+`bool`, and `string` leaves. Owned resources, scoped views, `void`, `generic`
+leaves, and composites remain unavailable in return shapes.
 
 ```text
 ReturnShape = "(" ReturnPart "," ReturnPart {"," ReturnPart} ")"
-ReturnPart  = int | float | bool | ReturnShape
+ReturnPart  = int | float | bool | string | ReturnShape
 TupleRhs    = "(" RhsPart "," RhsPart {"," RhsPart} ")"
 RhsPart     = ScalarExpr | TupleRhs
 Pattern     = "(" (name | "_" | Pattern) "," (name | "_" | Pattern)
@@ -23,10 +24,10 @@ val (title, count) = ("ready", 3);
 var (label, (left, _)) = ("draft", (1, 99));
 (label, (left, _)) = ("ready $left", (left, 0));
 
-func inspect(n: int) -> (int, (bool, float)) {
-    return (n + 1, (n > 0, 1.5));
+func inspect(n: int) -> (int, (bool, string)) {
+    return (n + 1, (n > 0, "item $n"));
 }
-val (number, (ready, weight)) = inspect(4);
+val (number, (ready, label)) = inspect(4);
 ```
 
 Each tuple node needs at least two elements. Patterns can nest and contain
@@ -71,16 +72,28 @@ several values can be used only as the whole RHS of a destructuring statement
 or as the whole expression of a matching return. It cannot initialize one
 binding, be passed as a scalar argument, appear inside a tuple literal, or be
 discarded as a bare statement. A wildcard in a pattern can discard one leaf.
-The current return shape accepts only `int`, `float`, and `bool`; text,
-resources, `void`, and generic leaves are rejected. A scalar leaf in a
-destructuring RHS may still be a call returning `string`; that is different
-from a tuple-returning call.
+
+String leaves in a return shape use caller-supplied result storage. The
+caller selects one destination for all string leaves in a tuple result based
+on how the destructured bindings are used, just as for an ordinary string
+return. Direct concatenation or interpolation is built in that destination;
+a returned parameter, local binding, field, element, or slice is copied into
+it before the callee exits. A forwarding `return other();` passes the same
+destination through. A local print can use function or iteration storage, a
+result stored outside a loop can use the enclosing function's storage, and a
+retained use falls back to process storage. Owned collection writes still copy
+active bytes into the collection's backing arena. Temporary text built inside
+an explicit arena cannot escape through a return-shape leaf, and an explicit
+`in arena` contract remains limited to scalar string or scoped return types,
+not tuple return shapes. Use a struct for named fields or other data.
 
 Run the [nested assignment example](../../examples/basics/tuple_assignment.hlo)
 for evaluation order, wildcards, and a swap. Run the
 [text tuple assignment example](../../examples/basics/tuple_text_assignment.hlo)
 for string leaves, interpolation, concatenation, and nested reassignment. Run
 the [multiple return example](../../examples/functions/multiple_returns.hlo)
-for forwarding and call-based destructuring. See the
+for primitive forwarding and call-based destructuring, and the
+[text return shape example](../../examples/functions/text_return_shapes.hlo)
+for nested text returns, forwarding, and caller storage. See the
 [assignment lesson](../../cookbook/01-basics-and-ergonomics.md#update-several-variables-at-once)
 and [function lesson](../../cookbook/03-functions-and-data.md#return-several-values).

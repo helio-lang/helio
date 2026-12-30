@@ -166,10 +166,10 @@ and `right`, checks they are mutable during reassignment, and captures the
 old values before either write. `val (a, b) = (1, 2);` also works when no
 later update is needed. Try changing the RHS to `(true, (left, 0))` and
 observe the type error. Then put a printing function call in the wildcard
-position to confirm that it still runs. Tuple literals and destructuring
-accept `int`, `float`, `bool`, and `string` leaves; function return shapes
-still accept only `int`, `float`, and `bool`, as the
-[function lesson](03-functions-and-data.md#return-several-values) shows.
+position to confirm that it still runs. Tuple literals, destructuring, and
+function return shapes accept `int`, `float`, `bool`, and `string` leaves; the
+[function lesson](03-functions-and-data.md#return-several-values) shows how
+returned text uses caller storage.
 
 String leaves work like any other scalar leaf. The right side can use string
 literals, concatenation, interpolation, or a function call that returns a
@@ -212,7 +212,9 @@ copy into caller storage. A destructured string retained in an owned array is
 copied into that array's backing arena, while another retaining use keeps
 process storage, so the saved value stays valid after its loop or block ends.
 Building text inside an explicit `arena` block and assigning it to a binding
-outside that arena is rejected at compile time.
+outside that arena is rejected at compile time. The same caller-storage rules
+apply when a function returns string leaves in a named multi-result shape, as
+[the function lesson](03-functions-and-data.md#return-several-values) shows.
 Read the [tuple assignment reference](../reference/concepts/tuple-assignment.md)
 for the complete rules and run the
 [text example](../examples/basics/tuple_text_assignment.hlo) or the
@@ -506,9 +508,9 @@ func main() {
 ```
 
 The inner pattern matches the inner tuple. Predict the values if you replace
-the swap with two separate assignments. Tuple assignment leaves may be `int`,
-`float`, `bool`, or `string`; function return shapes still use only the numeric
-and boolean leaves. Try binding the boolean instead of discarding it.
+the swap with two separate assignments. Tuple assignment leaves and function
+return shapes may be `int`, `float`, `bool`, or `string`. Try binding the
+boolean instead of discarding it.
 
 **Trace the swap.** Start with `left = 1` and `right = 2`. The right side
 produces `(2, (1, false))`. The pattern stores 2 in `left`, stores 1 in

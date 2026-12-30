@@ -175,8 +175,10 @@ int64_t h_compiler_return_shape(int64_t start, int64_t width) {
 void h_compiler_return_part(int64_t shape_id, int64_t part_id, int64_t start, int64_t width) {
     Type *shape = record(shape_id, HANDLE_TYPE);
     Type *part = record(part_id, HANDLE_TYPE);
-    if (part->kind != T_TUPLE && part->kind != T_INT && part->kind != T_FLOAT && part->kind != T_BOOL)
-        error(bridge->program, compiler_span(start, width), "multiple return leaves must be int, float, or bool");
+    if (part->kind != T_TUPLE && part->kind != T_INT && part->kind != T_FLOAT &&
+        part->kind != T_BOOL && part->kind != T_STRING)
+        error(bridge->program, compiler_span(start, width),
+              "multiple return leaves must be int, float, bool, or string");
     Field **tail = &shape->fields;
     while (*tail) tail = &(*tail)->next;
     *tail = allocate(sizeof(**tail));

@@ -45,8 +45,12 @@ snapshot.
 - Tuple literals and destructuring declarations or assignments accept string
   leaves. String expressions use automatic text storage placement and arena
   escape checks; retained destructured text survives its producing scope via
-  collection copying or process storage; tuple return shapes remain primitive
-  for now.
+  collection copying or process storage.
+- Multiple return shapes accept `string` leaves. Tuple-returning calls share
+  one caller-selected result destination across their string leaves, matching
+  functions forward that destination, borrowed text leaves are copied before
+  return, and temporary text from an explicit arena cannot escape through a
+  return-shape leaf.
 - String parsing accepts `text.parse_int` and `text.parse_float`, with or
   without empty parentheses. Function forms require the `text` import and prefix.
 - Read-only text byte access and slicing accept concrete receiver calls with

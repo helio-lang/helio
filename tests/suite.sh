@@ -124,6 +124,20 @@ false
 1
 true
 '
+positive text-return-shapes "$examples/functions/text_return_shapes.hlo" '4
+true
+ready 3
+ready 0
+ready 1
+12
+ready 11
+ready 7
+'
+grep -q 'h_f_status(h_result_text,' "$suite/emitted.c" &&
+    grep -q 'h_interpolate_in(h_result_text,' "$suite/emitted.c" &&
+    grep -q 'h_f_forward(h_iteration_' "$suite/emitted.c" &&
+    grep -q 'h_f_forward(h_function_text,' "$suite/emitted.c" ||
+    fail "text return shapes did not use caller and loop destinations"
 source='func pair() -> (int, bool) { return (1, true); } func main() { val x = pair(); }'
 negative tuple-call-scalar 'func pair() -> (int, bool) { return (1, true); } func main() { val x = pair(); }' 1:72 'multiple return call requires destructuring or return' 'func pair() -> (int, bool) { return (1, true); } func main() { val x = pair(); }' '                                                                       ^^^^'
 source='func pair() -> (int, bool) { return (1, true); } func main() { val (a, (b, c)) = pair(); }'
@@ -138,8 +152,18 @@ source='func bad() -> (int, bool) { return (1, 2); } func main() {}'
 negative tuple-return-leaf 'func bad() -> (int, bool) { return (1, 2); } func main() {}' 1:40 'type mismatch: expected bool, got int' 'func bad() -> (int, bool) { return (1, 2); } func main() {}' '                                       ^'
 source='func bad() -> int { return (1, 2); } func main() {}'
 negative tuple-return-in-scalar 'func bad() -> int { return (1, 2); } func main() {}' 1:28 'tuple return requires a multiple return signature' 'func bad() -> int { return (1, 2); } func main() {}' '                           ^'
-source='func bad() -> (int, string) { return (1, "text"); } func main() {}'
-negative tuple-return-text-pending 'func bad() -> (int, string) { return (1, "text"); } func main() {}' 1:21 'multiple return leaves must be int, float, or bool' 'func bad() -> (int, string) { return (1, "text"); } func main() {}' '                    ^^^^^^'
+source='func bad() -> (int, [int; 2]) { return (1, [1, 2]); } func main() {}'
+negative tuple-return-leaf-unsupported 'func bad() -> (int, [int; 2]) { return (1, [1, 2]); } func main() {}' 1:21 'multiple return leaves must be int, float, bool, or string' 'func bad() -> (int, [int; 2]) { return (1, [1, 2]); } func main() {}' '                    ^'
+source='func bad() -> (int, string) { return (1, 2); } func main() {}'
+negative tuple-return-text-leaf 'func bad() -> (int, string) { return (1, 2); } func main() {}' 1:42 'type mismatch: expected string, got int' 'func bad() -> (int, string) { return (1, 2); } func main() {}' '                                         ^'
+source='func bad() -> (int, string) { arena scratch { return (1, "a" + "b"); } } func main() {}'
+negative tuple-return-text-escape 'func bad() -> (int, string) { arena scratch { return (1, "a" + "b"); } } func main() {}' 1:62 'scoped value would escape its arena' 'func bad() -> (int, string) { arena scratch { return (1, "a" + "b"); } } func main() {}' '                                                             ^'
+source='func bad() -> (int, string) { arena scratch { val (label, n) = ("a" + "b", 1); return (n, label); } } func main() {}'
+negative tuple-return-text-declaration-escape 'func bad() -> (int, string) { arena scratch { val (label, n) = ("a" + "b", 1); return (n, label); } } func main() {}' 1:91 'scoped value would escape its arena' 'func bad() -> (int, string) { arena scratch { val (label, n) = ("a" + "b", 1); return (n, label); } } func main() {}' '                                                                                          ^^^^^'
+source='func bad(m: arena) -> (int, string) in m { return (1, "a" + "b"); } func main() {}'
+negative tuple-return-text-in-clause 'func bad(m: arena) -> (int, string) in m { return (1, "a" + "b"); } func main() {}' 1:6 'only arena-backed or temporary string return types may use an in clause' 'func bad(m: arena) -> (int, string) in m { return (1, "a" + "b"); } func main() {}' '     ^^^'
+source='func pair() -> (int, string) { return (1, "x"); } func bad() -> (string, int) { return pair(); } func main() {}'
+negative tuple-return-text-shape 'func pair() -> (int, string) { return (1, "x"); } func bad() -> (string, int) { return pair(); } func main() {}' 1:88 'tuple return shape mismatch: expected (string, int), got (int, string)' 'func pair() -> (int, string) { return (1, "x"); } func bad() -> (string, int) { return pair(); } func main() {}' '                                                                                       ^^^^'
 source='import io;
 func bad() -> (int, bool) { io.println(1); } func main() {}'
 negative tuple-missing-return 'import io;
@@ -729,6 +753,120 @@ grep -q 'h_interpolate_in(h_v_inner_' "$suite/emitted.c" &&
     grep -q 'h_result_copy(h_tmp_[0-9]*\.arena' "$suite/emitted.c" &&
     grep -q 'h_arena_fill' "$suite/emitted.c" ||
     fail "retained explicit tuple text was not copied into its collection"
+
+cat > "$suite/text-return-storage.hlo" <<'PROGRAM'
+import array;
+import io;
+struct Row { text: string }
+func pair(n: int) -> (int, string) {
+    return (n, "row $n");
+}
+func echo(n: int, text: string) -> (int, string) {
+    return (n, text);
+}
+func forward(n: int) -> (int, string) {
+    return pair(n);
+}
+func relay(n: int) -> (int, string) {
+    return forward(n);
+}
+func alias(n: int) -> (int, string) {
+    val (_, label) = pair(n);
+    return echo(n, label);
+}
+func keep(value: string) {
+    var row = Row { text: "" };
+    row.text = value;
+    io.println("kept ${row.text}");
+}
+func main() {
+    val (count, label) = forward(2);
+    io.println(count);
+    io.println(label);
+    val (a, copied) = alias(3);
+    io.println(a);
+    io.println(copied);
+    val (relay_n, relay_label) = relay(4);
+    io.println(relay_n);
+    io.println(relay_label);
+    var (saved_n, saved_label) = (0, "");
+    for i in 0..2 {
+        val (n, local) = pair(i);
+        io.println(local);
+        (saved_n, saved_label) = forward(i + 10);
+    }
+    io.println(saved_n);
+    io.println(saved_label);
+    var rows = array.alloc(1, "");
+    for i in 0..2 {
+        val (_, label) = pair(i + 20);
+        rows[0] = label;
+    }
+    io.println(rows[0]);
+    val (kept_n, retained) = pair(5);
+    keep(retained);
+    io.println(kept_n);
+    val (_, _) = pair(9);
+}
+PROGRAM
+positive text-return-storage "$suite/text-return-storage.hlo" '2
+row 2
+3
+row 3
+4
+row 4
+row 0
+row 1
+11
+row 11
+row 21
+kept row 5
+5
+'
+grep -q 'h_f_forward(h_result_text,' "$suite/emitted.c" &&
+    grep -q 'h_f_pair(h_iteration_' "$suite/emitted.c" &&
+    grep -q 'h_f_forward(h_function_text,' "$suite/emitted.c" &&
+    grep -q 'h_f_pair(NULL,' "$suite/emitted.c" &&
+    grep -q 'h_f_echo(h_result_text,' "$suite/emitted.c" &&
+    grep -q 'h_interpolate_in(h_result_text,' "$suite/emitted.c" &&
+    grep -q 'h_result_copy(h_result_text,' "$suite/emitted.c" &&
+    grep -q 'h_result_copy(h_tmp_[0-9]*\.arena' "$suite/emitted.c" ||
+    fail "text return forwarding, copying or caller storage placement"
+
+cat > "$suite/text-return-cleanup.hlo" <<'PROGRAM'
+import io;
+func pair(n: int) -> (int, string) {
+    return (n, "temp $n");
+}
+func forward(n: int) -> (int, string) {
+    return pair(n);
+}
+func main() {
+    for i in 0..3 {
+        val (_, label) = forward(i);
+        io.println(label);
+    }
+    val (n, value) = pair(8);
+    io.println(n);
+    io.println(value);
+}
+PROGRAM
+positive text-return-local "$suite/text-return-cleanup.hlo" 'temp 0
+temp 1
+temp 2
+8
+temp 8
+'
+grep -q 'h_f_pair(h_result_text,' "$suite/emitted.c" &&
+    grep -q 'h_f_forward(h_iteration_' "$suite/emitted.c" &&
+    grep -q 'h_f_pair(h_function_text,' "$suite/emitted.c" &&
+    grep -q 'h_interpolate_in(h_result_text,' "$suite/emitted.c" ||
+    fail "text return cleanup destinations"
+if grep -Eq 'h_(concat|interpolate)\(' "$suite/emitted.c"; then
+    fail "local tuple return text escaped to process storage"
+fi
+check_text_cleanup
+pass text-return-cleanup
 
 cat > "$suite/text-escape.hlo" <<'PROGRAM'
 import io;

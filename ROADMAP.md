@@ -16,7 +16,7 @@ the memory work independently of the language and library backlog.
 | 1. Function storage | Implemented | [Print temporary messages](doc/examples/memory/function-text.hlo) and release their bytes on function exit. |
 | 2. Escape analysis | Implemented | [Use local bindings and slices](doc/examples/memory/local-text.hlo) without naming an arena. |
 | 3. Iteration storage | Implemented | [Reclaim temporary text each iteration](doc/examples/memory/iteration-text.hlo) while preserving values needed by an outer scope. |
-| 4. Caller storage | Implemented | [Return strings](doc/examples/memory/caller-text.hlo) and text inside copyable structs, fixed arrays, options and results. |
+| 4. Caller storage | Implemented | [Return strings](doc/examples/memory/caller-text.hlo) and text inside copyable structs, fixed arrays, options, results, and multiple-return shapes. |
 | 5. Dynamic collections | Implemented | Infer storage for growable arrays and byte buffers while preserving explicit arena calls. |
 
 ### Phase 5 progress
@@ -56,16 +56,15 @@ slices, recoverable whole-file I/O, recoverable scoped streams, and nested
 tagged match patterns. The
 [human ergonomics plan](doc/internals/human-ergonomics-plan.md)
 defines accepted contracts, remaining proposals, and safety gates. The earlier
-feature sequence, starting with text return shapes (T2), is paused while those
-slices are evaluated. Existing features and advanced explicit forms remain
-available.
+feature sequence has completed through text return shapes (T2). Existing
+features and advanced explicit forms remain available.
 
 Syntax-only tuple destructuring and multiple returns are implemented through
-text leaves in literals and destructuring (T0–T1), including nested patterns,
-wildcards, swaps, interpolation and automatic text placement, plus forwarding
-for primitive return shapes. Text return shapes, their forwarding and caller
-storage (T2), owned resources (T3–T4) and scoped views (T5) still need their
-respective lifetime and cleanup rules. Built-in string parsing receivers and
+text leaves in literals, destructuring, and return shapes (T0–T2), including
+nested patterns, wildcards, swaps, interpolation, automatic text placement,
+forwarding, and caller-supplied result storage for string leaves. Owned
+resources (T3–T4) and scoped views (T5) still need their respective lifetime
+and cleanup rules. Built-in string parsing receivers and
 read-only byte/slice receiver calls with explicit arguments are implemented
 (E0–E1); general extension declarations, remaining builtin migrations,
 parenthesis-free calls, mutating or consuming receivers, and generic receivers

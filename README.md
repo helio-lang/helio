@@ -79,7 +79,7 @@ is captured at build time; rebuild if you move the checkout.
 - Value structs, fixed-size arrays, checked indexing, integer arithmetic, and
   compile-time specialization of length-independent array parameters.
 - Expression-oriented conditionals, range and condition loops, and recursion.
-- Nested tuple assignment and multiple returns for `int`, `float`, and `bool`, with `string` leaves in tuple literals and destructuring.
+- Nested tuple assignment and multiple returns for `int`, `float`, `bool`, and `string`, including text forwarding and caller-supplied result storage.
 - Strings, interpolation, recoverable errors using `option`, `result`,
   context-typed `some`/`none`/`ok`/`err`, `match`, and postfix `?`, and
   built-in read-only text receiver calls such as `value.byte(i)` and
@@ -187,7 +187,7 @@ exceptions. Lexical arenas support nested relocation. Transferable arena
 owners can travel with their data in move-only structs. Concatenated and interpolated
 text built inside a lexical arena is reclaimed with that arena; outside one,
 local text can be reclaimed on iteration or function exit. Callers supply
-storage for ordinary returned text, including strings in copyable aggregates.
+storage for ordinary returned text, including strings in copyable aggregates and text leaves in multiple-return shapes.
 Repeated assignments to outer bindings can accumulate bytes until their
 arena ends. Retained values and uncertain lifetimes can use process storage.
 See the [memory roadmap](ROADMAP.md#memory-management) and

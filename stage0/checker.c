@@ -2485,7 +2485,10 @@ static void tuple_return(Check *ctx, Node *group, Type *shape) {
         if ((item->kind == N_TUPLE) != (part->type->kind == T_TUPLE))
             error(ctx->program, item->span, "tuple shape mismatch");
         if (item->kind == N_TUPLE) tuple_return(ctx, item, part->type);
-        else require_type(ctx, item->span, value(ctx, item), part->type);
+        else {
+            require_type(ctx, item->span, value(ctx, item), part->type);
+            check_escape(ctx, item, 0);
+        }
     }
     if (item || part) error(ctx->program, group->span, "tuple shape mismatch");
 }
@@ -2625,6 +2628,7 @@ static void statement(Check *ctx, Node *node) {
                 if (actual_shape->kind != T_TUPLE || !same_shape(actual_shape, ctx->function->result))
                     error(p, node->a->span, "tuple return shape mismatch: expected %s, got %s",
                           type_name(ctx->function->result), type_name(actual_shape));
+                check_escape(ctx, node->a, 0);
             }
             node->stops = true;
             break;
@@ -2679,6 +2683,16 @@ static void order_type(Program *p, Type *type, unsigned depth) {
         type->contains_resource |= type_forbids_copy(field->type) || field->type->contains_resource;
     }
     type->order = ++p->order;
+}
+
+static void tuple_shape_text(Type *shape) {
+    if (!shape || shape->kind != T_TUPLE) return;
+    shape->contains_text = false;
+    for (Field *part = shape->fields; part; part = part->next) {
+        if (part->type->kind == T_TUPLE) tuple_shape_text(part->type);
+        if (part->type->contains_text || part->type->kind == T_STRING)
+            shape->contains_text = true;
+    }
 }
 
 static void resolve_lifetimes(Program *p, Function *function) {
@@ -3061,6 +3075,41 @@ static void demand_tuple_targets(StoragePlan *plan, Node *pattern, Node *rhs, bo
     }
 }
 
+// A tuple-returning call carries all text leaves in one caller-selected
+// destination. Join every string target's demand so that destination covers
+// the longest-lived binding or wildcard in the pattern.
+static void demand_tuple_call_targets(StoragePlan *plan, Node *pattern, Type *shape,
+                                      bool declare, TextDemand local, StorageLoop *loop,
+                                      TextDemand *combined) {
+    Node *target = pattern->a;
+    Field *part = shape->fields;
+    for (; target && part; target = target->next, part = part->next) {
+        if (part->type->kind == T_TUPLE) {
+            demand_tuple_call_targets(plan, target, part->type, declare, local, loop, combined);
+            continue;
+        }
+        if (!part->type->contains_text) continue;
+        TextDemand use = local;
+        if (!is(target->span, "_")) {
+            if (declare) {
+                if (plan->first) target->symbol->text_use = local;
+                use = target->symbol->text_use;
+            } else {
+                use = join_text(local, target->symbol->text_use);
+                demand_text(plan, target, local, loop);
+            }
+        }
+        *combined = join_text(*combined, use);
+    }
+}
+
+static void demand_tuple_return(StoragePlan *plan, Node *group, TextDemand use, StorageLoop *loop) {
+    for (Node *item = group->a; item; item = item->next) {
+        if (item->kind == N_TUPLE) demand_tuple_return(plan, item, use, loop);
+        else demand_text(plan, item, use, loop);
+    }
+}
+
 static void place_text(StoragePlan *plan, Node *node, TextDemand use, StorageLoop *loop, bool explicit_arena) {
     if (explicit_arena) node->placement = STORAGE_EXPLICIT;
     else if (use.flags == TEXT_TO_RESULT && !plan->fallback) node->placement = STORAGE_RESULT;
@@ -3169,7 +3218,11 @@ static void demand_text(StoragePlan *plan, Node *node, TextDemand use, StorageLo
     case N_DESTRUCT:
         if (b->kind == N_TUPLE)
             demand_tuple_targets(plan, a, b, node->op != '=', local, loop);
-        else demand_text(plan, b, local, loop);
+        else if (b->type && b->type->kind == T_TUPLE) {
+            TextDemand use = local;
+            demand_tuple_call_targets(plan, a, b->type, node->op != '=', local, loop, &use);
+            demand_text(plan, b, use, loop);
+        } else demand_text(plan, b, local, loop);
         break;
     case N_TUPLE:
         for (Node *item = a; item; item = item->next) demand_text(plan, item, local, loop);
@@ -3179,7 +3232,8 @@ static void demand_text(StoragePlan *plan, Node *node, TextDemand use, StorageLo
         demand_text(plan, b, use, loop);
         break;
     case N_RETURN:
-        demand_text(plan, a, returned, loop);
+        if (a && a->kind == N_TUPLE) demand_tuple_return(plan, a, returned, loop);
+        else demand_text(plan, a, returned, loop);
         break;
     case N_BIND:
         if (plan->first) node->symbol->text_use = local;
@@ -3430,6 +3484,8 @@ void check(Program *p) {
     }
     primitive(p, T_STRING)->contains_text = true;
     for (Type *type = p->types; type; type = type->next) order_type(p, type, 0);
+    for (Function *function = p->functions; function; function = function->next)
+        tuple_shape_text(function->result);
     // Reading a text element would copy a pointer that could outlive the owner.
     for (Type *type = p->types; type; type = type->next) {
         if (!type->owner_field) continue;

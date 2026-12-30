@@ -1,0 +1,39 @@
+// Execute: ./helio run doc/examples/functions/text_return_shapes.hlo
+// Behavior: Return and forward text in multiple results with caller-supplied storage.
+// Expected output (exit 0):
+// 4
+// true
+// ready 3
+// ready 0
+// ready 1
+// 12
+// ready 11
+// ready 7
+import io;
+
+func status(n: int) -> (int, (bool, string)) {
+    return (n + 1, (n >= 0, "ready $n"));
+}
+
+func forward(n: int) -> (int, (bool, string)) {
+    return status(n);
+}
+
+func main() {
+    val (count, (ok, label)) = forward(3);
+    io.println(count);
+    io.println(ok);
+    io.println(label);
+
+    var (last_count, (last_ok, last_label)) = (0, (false, ""));
+    for i in 0..2 {
+        val (_, (_, text)) = forward(i);
+        io.println(text);
+        (last_count, (last_ok, last_label)) = forward(i + 10);
+    }
+    io.println(last_count);
+    io.println(last_label);
+
+    val (_, (_, only_text)) = forward(7);
+    io.println(only_text);
+}

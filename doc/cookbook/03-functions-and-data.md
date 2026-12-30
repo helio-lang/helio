@@ -66,14 +66,61 @@ true
 passes the whole result directly to its caller. The call runs once, and the
 pattern names its first two leaves. A multiple return function needs an
 explicit `return`; its final expression cannot supply the shape. Return
-shapes currently accept only `int`, `float`, and `bool`, and the nesting must
-match at the call site. Tuple literals in declarations and assignments can
-also carry string leaves, as [Chapter 01](01-basics-and-ergonomics.md#update-several-variables-at-once)
-shows; text return shapes are not available yet. Try replacing
-`(count, (ready, _))` with `(count, ready)` to see the shape error. See the
+shapes accept `int`, `float`, `bool`, and `string` leaves, and the nesting must
+match at the call site. Try replacing `(count, (ready, _))` with
+`(count, ready)` to see the shape error. See the
 [multiple return example](../examples/functions/multiple_returns.hlo) and
 [reference](../reference/concepts/tuple-assignment.md) for assignment and
 placement rules.
+
+A return shape can also include text. The caller supplies storage for returned
+string leaves based on how the destructured bindings are used, just as it does
+for a scalar string result:
+
+```helio
+import io;
+
+func label(n: int) -> (int, string) {
+    return (n + 1, "row $n" + "!");
+}
+
+func forward(n: int) -> (int, string) {
+    return label(n);
+}
+
+func main() {
+    var (last, saved) = (0, "");
+    for i in 0..2 {
+        val (number, text) = forward(i);
+        io.println("$number: $text");
+        (last, saved) = forward(i + 10);
+    }
+    io.println(last);
+    io.println(saved);
+}
+```
+
+```text
+1: row 0!
+2: row 1!
+12
+row 11!
+```
+
+The two string expressions in `label` build directly in the caller's chosen
+destination. `forward` passes that destination along instead of copying the
+whole result. In the loop, `text` is printed immediately, so the call can use
+that iteration's storage. `saved` is printed after the loop, so calls assigned
+to it use the enclosing function's storage. A destructured text leaf can also
+be copied into an owned array or retained by a callee; retaining uses fall back
+to process storage when their lifetime is unknown. Returning text built inside
+an explicit `arena` block is rejected as an escape. An explicit `in arena`
+clause still applies only to scalar string or scoped results, not to a tuple
+return shape. Run the
+[text return shapes example](../examples/functions/text_return_shapes.hlo) for
+nested text results, forwarding, wildcards, and caller storage. The
+[text tuple assignment example](../examples/basics/tuple_text_assignment.hlo)
+shows string leaves in literal declarations and assignments.
 
 ### Reuse a function, including from itself
 
@@ -672,9 +719,9 @@ true
 The first line comes from inside `measure`. The float is computed and
 discarded. Change the call to `forward(0)` and predict all three lines.
 Tuples are syntax for multiple results and parallel assignment, not a
-first-class value. Return shapes support primitive leaves; string leaves work
-in destructuring literals and assignments, not in return shapes yet. Use a
-struct for named fields or other data.
+first-class value. Return shapes support primitive and string leaves; a
+forwarded text result passes the caller's result storage through as well. Use
+a struct for named fields or other data.
 
 ### Explore generic boundaries
 

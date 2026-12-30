@@ -929,7 +929,10 @@ func check_tuple_return(group: int, shape: int, context: CheckContext) {
             compiler_check_error(item, "tuple shape mismatch");
         }
         if nested { check_tuple_return(item, expected, context); }
-        else { check_require_type(item, check_value(item, context), expected); }
+        else {
+            check_require_type(item, check_value(item, context), expected);
+            check_escape(item, 0);
+        }
         item = compiler_check_child(item, 3);
         part = compiler_check_field_next(part);
     }
@@ -947,8 +950,10 @@ func check_tuple_call_targets(pattern: int, shape: int, declare: bool, mutable: 
         }
         if nested { check_tuple_call_targets(target, expected, declare, mutable, boundary); }
         else if compiler_check_text(target) != "_" {
-            if declare { check_declare(compiler_check_bind_span(target), expected, mutable, target, boundary); }
-            else {
+            if declare {
+                check_declare(compiler_check_bind_span(target), expected, mutable, target, boundary);
+                compiler_check_set_type(target, expected);
+            } else {
                 val actual = compiler_check_binding(target);
                 if actual == 0 { compiler_check_error(target, "undefined binding '" + compiler_check_text(target) + "'"); }
                 if !compiler_check_mutable(target) { compiler_check_error(target, "cannot assign to val binding"); }
@@ -1069,6 +1074,7 @@ func check_statement(node: int, context: CheckContext, boundary: int) {
                     compiler_check_error(expression, "tuple return shape mismatch: expected " +
                         compiler_check_type_name(context.result) + ", got " + compiler_check_type_name(shape));
                 }
+                check_escape(expression, 0);
             }
             compiler_check_set_stops(node, true);
             return;

@@ -15,6 +15,8 @@ Token kinds share an ABI: single-byte punctuation is its ASCII value and multi-b
 
 Tuple RHS lookahead cannot copy the parser's current token stream blindly once a string part appears, because the lexer stops at the opening of an interpolation. Both `stage0/seed_parser.c` and `compiler/parser.hlo` scan forward to the closing quote (including nested `${...}` holes, escapes, and nested strings) before resuming token lookahead, so commas or parentheses inside interpolation do not affect tuple detection.
 
+Return shapes use the ordinary type parser for each leaf and validate that leaves are `int`, `float`, `bool`, or `string` in both parsers' bridge paths. The C descriptor records the same spans for nested groups as Stage 0, and `string` leaves make the result shape text-bearing for caller result storage.
+
 ## AST and spans
 
 `Node` carries `kind`, `Span`, child/next links, type/annotation, symbol/function links, call arguments, operator, scope-origin metadata, and flags. `Type` describes primitives, arrays, structs, arenas, scoped handles, and tagged values. `Function` holds parameters, result and body; `Symbol` records mutability, identity, scope depth, origin depth, arena provenance, and move state. The records belong to C allocation; hosted code addresses selected records by typed integer handles.

@@ -1,12 +1,12 @@
 # Syntax-only tuple destructuring and multiple returns
 
-Status: **primitive and text-leaf destructuring milestones implemented**.
-Nested declaration and assignment patterns, wildcards, parallel tuple
-literals, and tuple literals with `int`, `float`, `bool`, or `string` leaves
-work, including automatic text placement, arena provenance, and escape checks.
-Multiple returns, call RHSs, and forwarding work for `int`, `float`, and
-`bool` leaves. Text return shapes (T2), owned resources (T3–T4), and scoped
-views (T5) remain pending.
+Status: **primitive and text-leaf destructuring and return milestones
+implemented**. Nested declaration and assignment patterns, wildcards, parallel
+tuple literals, and tuple literals with `int`, `float`, `bool`, or `string`
+leaves work, including automatic text placement, arena provenance, and escape
+checks. Multiple returns, call RHSs, forwarding, and caller-supplied result
+storage work for `int`, `float`, `bool`, and `string` leaves (T2). Owned
+resources (T3–T4) and scoped views (T5) remain pending.
 This is an implementation plan; public semantics belong in the language
 reference when the feature is delivered.
 
@@ -50,10 +50,9 @@ var (left, right) = (1, 2);
 val (_, (flag, _)) = split();
 ```
 
-The `split()` snippet remains proposed because return shapes do not yet carry
-`string` leaves (T2). Call-based forms with primitive leaves are implemented,
-and literal declarations and assignments accept string leaves (T1), for
-example `val (label, count) = ("ready", 4);`.
+Call-based forms, forwarding, and string leaves in literal declarations,
+assignments, and return shapes are implemented (T0–T2), for example
+`val (label, count) = ("ready", 4);`.
 Only identifiers and `_` may be leaves of an LHS pattern in this slice;
 field and index targets need separate address and aliasing rules.
 
@@ -79,20 +78,29 @@ the checker must reject two reads or moves of the same consumed source.
 `void` and a bare arena capability cannot be return leaves. A discarded
 move-only leaf must still receive its normal cleanup in the temporary scope.
 
-In the implemented text slice, tuple literal RHS expressions and destructuring
-patterns also accept `string` leaves. The storage planner routes each string
-leaf's target-binding demand to its RHS expression: declarations initialize
-the new binding's demand, assignments join the target's demand with local use,
-and wildcards demand local use so their bytes are cleaned up even though no
-target is written. Declared string symbols copy arena provenance from their
-RHS and record their origin depth. Assignment checks the source against the
-target's scope depth and rejects a temporary string escaping into a binding.
-Retained leaves still select process storage when passed to a retaining callee
-or stored through a non-automatic projection. Writes, pushes and fills into an
-owned array copy active text bytes into the array's backing arena, so a leaf
-survives its producing iteration, function or inner explicit arena once it is
-retained in that collection. Return-shape leaves remain primitive-only until
-T2 supplies forwarding and caller-storage rules.
+In the implemented text slices, tuple literal RHS expressions, destructuring
+patterns, and return shapes accept `string` leaves. The storage planner routes
+each string leaf's target-binding demand to its RHS expression: declarations
+initialize the new binding's demand, assignments join the target's demand with
+local use, and wildcards demand local use so their bytes are cleaned up even
+though no target is written. Declared string symbols copy arena provenance
+from their RHS and record their origin depth. Assignment checks the source
+against the target's scope depth and rejects a temporary string escaping into
+a binding. Retained leaves still select process storage when passed to a
+retaining callee or stored through a non-automatic projection. Writes, pushes
+and fills into an owned array copy active text bytes into the array's backing
+arena, so a leaf survives its producing iteration, function or inner explicit
+arena once it is retained in that collection.
+
+A return shape whose leaves include text sets `contains_text` recursively and
+uses the same caller-provided `h_result_text` parameter as an ordinary string
+result. Return literal leaves are demanded with `TEXT_TO_RESULT` so direct
+concatenation and interpolation build in that destination and borrowed names,
+fields, elements, or slices copy through `copy_result` before teardown;
+forwarded calls pass the destination through. A destructuring call joins the
+demands of its string targets and wildcards into one destination for the whole
+tuple result. Each tuple return leaf is checked for explicit-arena escape, and
+an explicit `in arena` contract is not accepted for a tuple return shape.
 
 All RHS leaf expressions evaluate exactly once, left to right in depth-first
 flattening order, before any target is written. This includes `_` positions.
@@ -124,10 +132,10 @@ in the frontend before invoking `cc`.
 The current implementation uses a private `T_TUPLE` descriptor with ordered
 child types and source spans for return shapes. A function signature stores
 either an ordinary result type or this return shape. The descriptor cannot be
-bound to a Helio symbol. Destructuring literals and patterns accept concrete
-`int`, `float`, `bool`, and `string` leaves; return shapes accept only
-`int`, `float`, and `bool`; generic, owned-resource, and scoped-view leaves
-need further specialization and lifetime rules.
+bound to a Helio symbol. Destructuring literals, patterns, and return shapes
+accept concrete `int`, `float`, `bool`, and `string` leaves; generic,
+owned-resource, and scoped-view leaves need further specialization and
+lifetime rules.
 
 Add `PatternName`, `PatternWildcard`, and `PatternGroup` nodes for LHS syntax;
 add `TupleRhsGroup` nodes for RHS/return syntax. Keep scalar expressions as
@@ -161,18 +169,21 @@ typedef struct {
     int64_t f0;
     bool f1;
     HString f2;
-} h_ret_i_b_s__nested;
+} h_return_g2_i_g2_b_s_e_e;
 
-static h_ret_i_b_s__nested h_f_split(void) {
+static h_return_g2_i_g2_b_s_e_e h_f_split(HArena *h_result_text) {
     int64_t __tmp_0 = 4;
     bool __tmp_1 = true;
     HString __tmp_2 = h_string("ready", 5);
-    h_ret_i_b_s__nested __ret = { __tmp_0, __tmp_1, __tmp_2 };
+    h_return_g2_i_g2_b_s_e_e __ret = { __tmp_0, __tmp_1, __tmp_2 };
     return __ret;
 }
 ```
 
-Snapshot return leaves before struct initialization because C does not
+The mangled name appends `s` for a string leaf. Any shape containing text
+adds the leading `h_result_text` destination; direct concatenation and
+interpolation build in it, and borrowed leaves copy into it. Snapshot return
+leaves before struct initialization because C does not
 guarantee source order for initializer expressions with side effects. Existing
 return cleanup and caller-provided storage rules must be applied per leaf
 before returning the struct. For a nested call result, unpack fields in the
@@ -239,6 +250,9 @@ so the C block preserves Helio's ownership rules.
   are syntax errors in tuple positions.
 - String leaves in tuple RHS expressions may use interpolation and
   concatenation; the parser lookahead must skip those literals as units.
+- String return-shape leaves use the same caller-storage placement as scalar
+  string results, while explicit-arena temporary text cannot escape through a
+  return leaf and an `in` clause remains unsupported on tuple shapes.
 - A scalar return function and a multi-return function with one leaf are
   distinct concepts; the latter cannot be spelled with this grammar.
 - Tuple syntax is unavailable in parameters, struct fields, arrays, generic

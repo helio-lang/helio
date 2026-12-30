@@ -152,8 +152,9 @@ static Type *return_type(Program *p) {
     if (!at(p, '(')) {
         Span site = p->current.span;
         Type *leaf = parse_type(p);
-        if (leaf->kind != T_INT && leaf->kind != T_FLOAT && leaf->kind != T_BOOL)
-            error(p, site, "multiple return leaves must be int, float, or bool");
+        if (leaf->kind != T_INT && leaf->kind != T_FLOAT && leaf->kind != T_BOOL &&
+            leaf->kind != T_STRING)
+            error(p, site, "multiple return leaves must be int, float, bool, or string");
         return leaf;
     }
     enter(p);

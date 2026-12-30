@@ -46,6 +46,7 @@ guided path, see the [cookbook](../cookbook/README.md).
 | --- | --- |
 | [explicit_and_final_expression_returns.hlo](functions/explicit_and_final_expression_returns.hlo) | Typed parameters, explicit and final-expression returns, and early void return. |
 | [multiple_returns.hlo](functions/multiple_returns.hlo) | Nested primitive return shapes, forwarding, and call-based destructuring. |
+| [text_return_shapes.hlo](functions/text_return_shapes.hlo) | Nested text return shapes, forwarding, wildcards, and caller-supplied result storage. |
 | [named_and_default_arguments.hlo](functions/named_and_default_arguments.hlo) | Positional and named calls, constant defaults, and source-order evaluation of named arguments. |
 | [recursive_fibonacci.hlo](functions/recursive_fibonacci.hlo) | Recursion and an `if` expression as the return value. |
 | [generic_identity.hlo](functions/generic_identity.hlo) | Inferred generic function specializations for primitives and fixed arrays, repeated type checks, and recursion. |

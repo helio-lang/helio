@@ -12,7 +12,7 @@ Parameters are immutable and typed. The default result is `void`; a non-void
 function must return a matching expression on every path that reaches its end.
 The final expression of its block is an implicit return for a scalar result.
 A [multiple return shape](../concepts/tuple-assignment.md) requires an explicit
-return. Calls may be
+return; its `string` leaves use caller-supplied result storage. Calls may be
 recursive or refer to later declarations. `main` takes no parameters and
 returns `void` or `int`.
 

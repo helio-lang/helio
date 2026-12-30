@@ -99,6 +99,26 @@ func tupleRetainCollection() {
     }
     io.println(saved[1]);
 }
+func textPair(n: int) -> (int, string) {
+    return (n, "pair $n");
+}
+func textPairForward(n: int) -> (int, string) {
+    return textPair(n);
+}
+func textPairLocal() {
+    val (_, label) = textPair(7);
+    io.println(label);
+}
+func textPairLoop() {
+    for i in 0..2 {
+        val (_, label) = textPairForward(i);
+        io.println(label);
+    }
+}
+func textReturnCopy(n: int) -> (int, string) {
+    val (_, label) = textPairForward(n);
+    return (n, label + "!");
+}
 HLO
 for stage in 0 1 2; do
     "$work/stage$stage" emit-c "$work/input.hlo" >"$work/$stage.c" 2>"$work/$stage.report" ||
@@ -124,6 +144,10 @@ grep -Eq '^tupleLoop:[0-9]+:[0-9]+ function text \(local use\)$' "$report"
 grep -Eq '^tupleLoop:[0-9]+:[0-9]+ iteration text \(local use\)$' "$report"
 grep -Eq '^tupleRetainCallee:[0-9]+:[0-9]+ process text \(retained or unknown\)$' "$report"
 grep -Eq '^tupleRetainCollection:[0-9]+:[0-9]+ process text \(retained or unknown\)$' "$report"
+grep -Eq '^textPair:[0-9]+:[0-9]+ result text \(caller destination\)$' "$report"
+grep -Eq '^textReturnCopy:[0-9]+:[0-9]+ result text \(caller destination\)$' "$report"
+grep -Eq '^textPairLocal:[0-9]+:[0-9]+ function text \(local use\)$' "$report"
+grep -Eq '^textPairLoop:[0-9]+:[0-9]+ iteration text \(local use\)$' "$report"
 
 echo 'func main() -> int { 1 + 2; }' >"$work/arithmetic.hlo"
 "$work/stage2" emit-c "$work/arithmetic.hlo" >"$work/arithmetic.c" 2>"$work/arithmetic.report"

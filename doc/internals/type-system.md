@@ -28,3 +28,8 @@ An ordinary `[T; N]` is a fixed-size value type. A parameter written `[T]` is a 
 `option[T]` and `result[T, E]` lower as tagged C representations. `owned[T]` and `view[T]` are scoped types with different mutability and move rules; `arena` is a capability-like type. Type layout, tags, and generated declarations are emitted by C lowering. Changing a type kind requires coordinated enum/ABI work across `helio.h`, seed and hosted parser/checker, C codegen, runtime if applicable, and tests.
 
 There are no implicit primitive coercions. Keep type rules explicit and reject unsupported composite formatting, equality, or conversions at compile time rather than relying on C behavior.
+
+Return shapes are private `T_TUPLE` descriptors whose leaves are concrete
+`int`, `float`, `bool`, or `string` types. The checker computes recursive
+`contains_text` on each result shape before selecting caller result storage, and
+compares shapes structurally instead of creating a value type.

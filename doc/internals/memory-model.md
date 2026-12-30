@@ -77,6 +77,14 @@ a loop for fixed arrays and checks tags before reading active payloads.
 A propagated error follows the same copy rule before early return. See
 [ADR 0017](decisions/0017-result-text.md).
 
+Multiple-return shapes containing text use one leading `h_result_text`
+destination like ordinary text results. Return literal leaves are demanded
+with `TEXT_TO_RESULT`, direct builders allocate there, borrowed leaves use
+`copy_result`, and forwarding calls pass the destination through. A
+destructuring tuple call joins the demands of its string targets and wildcards
+to choose that single destination for all leaves. See
+[ADR 0040](decisions/0040-text-tuple-results.md).
+
 ## Explicit arenas
 
 Helio uses lexical arenas, not a garbage collector. The normative rules are [arenas and lifetimes](../reference/concepts/arenas-and-lifetimes.md), [ownership and moves](../reference/concepts/ownership-and-moves.md), and [views](../reference/concepts/views.md).

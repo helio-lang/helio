@@ -19,9 +19,11 @@ associated return contracts retain their declared meaning.
 
 See the [named/default argument example](../../examples/functions/named_and_default_arguments.hlo).
 
-Functions can also return [multiple primitive results](tuple-assignment.md)
-with a nested return shape. A caller destructures the whole call, and a
-matching function can forward it with `return other();`.
+Functions can also return [multiple results](tuple-assignment.md), including
+`string` leaves, with a nested return shape. A caller destructures the whole
+call and supplies one result destination for any string leaves according to
+their use. A matching function forwards the shape and destination with
+`return other();`.
 
 ## Read-only array views
 

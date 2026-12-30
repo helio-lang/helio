@@ -29,7 +29,7 @@ These retrospective ADRs record durable decisions evidenced by the repository. T
 | [0022](0022-inferred-generic-functions.md) | Accepted, inference and copyability restrictions superseded by [0024](0024-explicit-and-owned-generics.md) | Infer type parameters and specialize checked functions. |
 | [0023](0023-generic-value-structs.md) | Accepted, resource restriction superseded by [0024](0024-explicit-and-owned-generics.md) | Compose type parameters through arrays, tags and value structs. |
 | [0024](0024-explicit-and-owned-generics.md) | Accepted | Add explicit and defaulted type arguments with guarded owner and scoped handle specialization. |
-| [0025](0025-syntax-only-multiple-returns.md) | Accepted for primitive leaves | Use signature-only return shapes and shape-specific C99 result structs. |
+| [0025](0025-syntax-only-multiple-returns.md) | Accepted for primitive leaves; text leaves extended by [0040](0040-text-tuple-results.md) | Use signature-only return shapes and shape-specific C99 result structs. |
 | [0026](0026-qualified-io.md) | Accepted; export mechanism superseded by [0028](0028-native-bindings.md) | Expose console and file I/O through `import io;`, aliases superseded by [0029](0029-qualified-standard-libraries.md). |
 | [0027](0027-qualified-process.md) | Accepted; export mechanism superseded by [0028](0028-native-bindings.md) | Expose arguments and exit status through `import process;`, aliases superseded by [0029](0029-qualified-standard-libraries.md). |
 | [0028](0028-native-bindings.md) | Accepted | Declare and validate bundled native bindings in Helio source. |
@@ -44,5 +44,6 @@ These retrospective ADRs record durable decisions evidenced by the repository. T
 | [0037](0037-recoverable-scoped-streams.md) | Accepted | Add opaque move-only `io.Stream`, recoverable typed stream operations, and a `stream` scope with guaranteed cleanup and close-error precedence. |
 | [0038](0038-nested-match-patterns.md) | Accepted | Add recursive exhaustive nested `option`/`result` match patterns with non-overlapping coverage and preserved move/lifetime rules. |
 | [0039](0039-editor-checking-and-language-server.md) | Accepted | Add request-local check/overlay diagnostics, `helio check`, and a diagnostics-only `helio lsp` server with a local VS Code client. |
+| [0040](0040-text-tuple-results.md) | Accepted | Allow `string` leaves in multiple-return shapes with caller-selected result storage, forwarding, and escape checks. |
 
 When a decision materially changes, add a new ADR that supersedes the old one; do not rewrite accepted history.

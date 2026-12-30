@@ -61,10 +61,13 @@ rules. A destructured string printed locally can use function or iteration
 storage, and a returned string binding is copied for the caller when needed.
 A destructured string retained in an owned array or retained by a callee stays
 valid after its producing scope ends; array writes copy its bytes into the
-array's backing arena. Temporary text built inside an explicit arena still
-cannot escape into an outer binding through a tuple assignment. See the
-[text tuple example](../examples/basics/tuple_text_assignment.hlo) and
-[tuple rules](../reference/concepts/tuple-assignment.md).
+array's backing arena. Tuple-returning calls choose one caller destination from
+how their string targets are used, and forwarding passes that destination
+along. Temporary text built inside an explicit arena still cannot escape into
+an outer binding or multiple-return shape. See the
+[text tuple example](../examples/basics/tuple_text_assignment.hlo), the
+[text return shapes example](../examples/functions/text_return_shapes.hlo),
+and [tuple rules](../reference/concepts/tuple-assignment.md).
 
 Run [local text and slices](../examples/memory/local-text.hlo) to see how
 a local label can pass through another function and a slice. Change the
@@ -105,9 +108,10 @@ Hello, guest 1!
 
 Try changing the loop to build ten greetings. Each greeting goes directly
 into the current iteration's storage. An ordinary function returning a
-struct, fixed array, option or result can also return strings this way.
-When a function explicitly promises a result `in` a named arena, that
-promise still determines its lifetime.
+struct, fixed array, option, result, or multiple-return shape with string
+leaves can also return strings this way. When a function explicitly promises
+a scalar string or scoped result `in` a named arena, that promise still
+determines its lifetime.
 
 ### Keep a label after a loop
 

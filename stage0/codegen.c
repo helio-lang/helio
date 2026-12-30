@@ -49,7 +49,9 @@ HString h_f_emit_type(int64_t kind, HString name, int64_t id);
 
 static void return_name_parts(Buffer *out, Type *shape) {
     if (shape->kind != T_TUPLE) {
-        append(out, "%c", shape->kind == T_INT ? 'i' : shape->kind == T_FLOAT ? 'f' : 'b');
+        append(out, "%c", shape->kind == T_INT ? 'i' :
+                          shape->kind == T_FLOAT ? 'f' :
+                          shape->kind == T_STRING ? 's' : 'b');
         return;
     }
     unsigned count = 0;
@@ -797,12 +799,26 @@ static const char *interpolation(Code *code, Node *node) {
 #endif
 }
 
+static void copy_tuple_text(Code *code, Type *shape, const char *slot, const char *destination,
+                            unsigned *index) {
+    for (Field *part = shape->fields; part; part = part->next) {
+        if (part->type->kind == T_TUPLE)
+            copy_tuple_text(code, part->type, slot, destination, index);
+        else if (part->type->contains_text)
+            copy_text(code, part->type, format("%s.f%u", slot, (*index)++), destination);
+        else (*index)++;
+    }
+}
+
 /* Copy only the active text leaves of a saved value. Array lengths can be
    large, so emit a loop rather than expanding one assignment per element. */
 static void copy_text(Code *code, Type *type, const char *slot, const char *destination) {
     if (!type->contains_text) return;
     if (type->kind == T_STRING) {
         line(code, "%s = h_result_copy(%s, %s);", slot, destination, slot);
+    } else if (type->kind == T_TUPLE) {
+        unsigned index = 0;
+        copy_tuple_text(code, type, slot, destination, &index);
     } else if (type->kind == T_ARRAY) {
         const char *i = temp(code);
         line(code, "for (size_t %s = 0; %s < %" PRId64 "; ++%s) {", i, i, type->length, i);
@@ -1178,7 +1194,9 @@ static void statement(Code *code, Node *node) {
             value = format("(%s){%s}", c_type(code->function->result), values.data);
         } else if (node->a) value = expression(code, node->a);
         if (node->a && node->a->stops) break;
-        if (value && code->arena) value = save(code, node->a->type, value);
+        Type *value_type = node->a && node->a->kind == N_TUPLE ?
+            code->function->result : (node->a ? node->a->type : NULL);
+        if (value && code->arena) value = save(code, value_type, value);
         if (has_stream_scope(code)) return_teardown(code, value, code->function->result);
         else teardown(code, NULL);
         if (value) line(code, "return %s;", value);

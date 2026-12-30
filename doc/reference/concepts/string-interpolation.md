@@ -37,18 +37,29 @@ bytes into that array's backing arena, so the saved value stays valid after
 its iteration or inner arena ends. Text built inside an explicit arena still
 cannot escape into an outer binding through tuple assignment or return.
 
+Tuple-returning calls use one caller-selected destination for all string
+leaves. Destructuring joins the demands of its string bindings and wildcards,
+so a local print can use function or iteration storage, an outer binding can
+keep function storage, and a retained result keeps process storage. Returning
+a tuple literal or forwarding a matching tuple-returning call applies the same
+copy and storage rules as a scalar string result.
+
 ### Returned text
 
 For an ordinary function returning a string, the caller supplies storage
 based on where the result is used. This also applies to strings inside
-copyable structs, fixed arrays, options and results. Source signatures,
-argument order and default values are unchanged.
+copyable structs, fixed arrays, options and results, and to string leaves of
+a multiple-return shape. Source signatures, argument order and default values
+are unchanged.
 
 Direct concatenation and interpolation can build the final string in that
 storage. Forwarding a call can pass the destination along. A literal can
 use static storage. A returned parameter, local binding or slice may
 require a byte-for-byte copy before the function exits. Only the active
 payload of a tagged value is copied, including errors propagated by `?`.
+Tuple results share one destination across their string leaves; each leaf
+uses the same direct-build or copy rule, and direct forwarding of a matching
+tuple call passes that destination through.
 
 An ordinary greeting printed in a loop can use iteration storage. A
 greeting saved outside the loop can use the caller's function storage.
