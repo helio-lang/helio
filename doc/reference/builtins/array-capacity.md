@@ -2,6 +2,9 @@
 
 `array.array_capacity(array) -> int`
 
+`value.capacity` and `value.capacity()` are equivalent receiver calls and do
+not require `import array;`; see [receiver calls](../concepts/functions-and-calls.md#receiver-calls).
+
 Pass one positional `owned[T]` expression. The call reads the number of
 allocated element slots in constant time without moving the owner. Both
 `val` and `var` work. Views, byte buffers and fixed arrays are type errors.

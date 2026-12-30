@@ -2,6 +2,10 @@
 
 `math.isqrt(n: int) -> int`
 
+`value.isqrt` and `value.isqrt()` are equivalent receiver calls on an `int`
+and do not require `import math;`; see
+[receiver calls](../concepts/functions-and-calls.md#receiver-calls).
+
 Returns the floor of the nonnegative integer square root. A negative input
 traps; the maximum signed input returns `3037000499`.
 

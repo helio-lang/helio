@@ -64,11 +64,12 @@ text leaves in literals, destructuring, and return shapes (T0–T2), including
 nested patterns, wildcards, swaps, interpolation, automatic text placement,
 forwarding, and caller-supplied result storage for string leaves. Owned
 resources (T3–T4) and scoped views (T5) still need their respective lifetime
-and cleanup rules. Built-in string parsing receivers and
-read-only byte/slice receiver calls with explicit arguments are implemented
-(E0–E1); general extension declarations, remaining builtin migrations,
-parenthesis-free calls, mutating or consuming receivers, and generic receivers
-remain open (E2–E7).
+and cleanup rules. Built-in string parsing receivers, read-only byte/slice receiver calls with
+explicit arguments, and parenthesis-free zero-argument receiver calls on
+text, arrays, buffers, and numeric primitives are implemented (E0–E2);
+general extension declarations, remaining builtin migrations, explicit-argument
+collection receivers, consuming receivers, and generic receivers remain open
+(E3–E7).
 
 Generic functions and value structs already support type parameters, explicit
 arguments and concrete defaults within the documented limits. G1 covers

@@ -2,6 +2,10 @@
 
 `array.array_pop(array) -> T`
 
+`value.pop` and `value.pop()` are equivalent mutating receiver calls; they
+require a mutable array receiver and do not require `import array;`; see
+[receiver calls](../concepts/functions-and-calls.md#receiver-calls).
+
 Pass one positional argument naming a live `var` of type `owned[T]` from
 [alloc](alloc.md). A view, fixed array, byte buffer, temporary or immutable
 binding is a compile-time error. The operation borrows the owner, returns

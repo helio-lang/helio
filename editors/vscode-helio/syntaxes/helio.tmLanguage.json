@@ -49,6 +49,13 @@
       }
     },
     {
+      "match": "(\\.)(parse_int|parse_float|capacity|pop|len|string|clear|to_int|to_float|abs|isqrt|sqrt|floor|ceil|round|sin|cos)\\b(?!\\s*\\()",
+      "captures": {
+        "1": { "name": "punctuation.accessor.helio" },
+        "2": { "name": "support.function.helio" }
+      }
+    },
+    {
       "name": "storage.type.helio",
       "match": "\\b(?:val|var|func|struct|pub|native)\\b"
     },

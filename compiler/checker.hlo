@@ -138,7 +138,7 @@ func check_escape(node: int, target_depth: int) {
     }
 }
 
-func check_array_call(node: int, name: string, context: CheckContext) -> int {
+func check_array_call(node: int, name: string, context: CheckContext, prechecked: int = 0) -> int {
     val owner = compiler_check_child(node, 0);
     val item = if owner == 0 { 0; } else { compiler_check_child(owner, 3); };
     if owner == 0 || compiler_check_kind(owner) == "named_arg" ||
@@ -146,7 +146,7 @@ func check_array_call(node: int, name: string, context: CheckContext) -> int {
         (item != 0 && (compiler_check_kind(item) == "named_arg" || compiler_check_child(item, 3) != 0)) {
         compiler_check_error(node, "expected array_push(array, value), array_pop(array) or array_capacity(array)");
     }
-    val type = check_value(owner, context);
+    val type = if prechecked != 0 { prechecked; } else { check_value(owner, context); };
     if compiler_check_type_kind(type) != 8 || compiler_check_type_name(type) == "owned[buffer]" {
         compiler_check_error(owner, "expected an owned typed array");
     }
@@ -317,17 +317,30 @@ func check_contextual_tag(node: int, name: string, expected: int, context: Check
 }
 
 // Child slots are the AST's a, b, c, and next links, in that order.
-func check_call(node: int, context: CheckContext, expected: int = 0) -> int {
-    val target = compiler_check_target(node);
-    val name = compiler_check_text(node);
+func check_call(node: int, context: CheckContext, expected: int = 0, prechecked_receiver: int = 0) -> int {
+    compiler_check_resolve_syntax(node);
+    val receiver = compiler_check_receiver(node);
+    val member_name = compiler_check_text(node);
+    var target = 0;
+    var receiver_type = prechecked_receiver;
+    if receiver {
+        val receiver_node = compiler_check_child(node, 0);
+        if receiver_node == 0 { compiler_check_error(node, "unknown field '" + member_name + "'"); }
+        if receiver_type == 0 { receiver_type = check_value(receiver_node, context); }
+        target = compiler_check_receiver_target(node, receiver_type);
+        if target == 0 { compiler_check_error(node, "unknown field '" + member_name + "'"); }
+    } else {
+        target = compiler_check_target(node);
+    }
+    var name = if receiver { compiler_check_function_name(target); } else { member_name; };
     if target == 0 {
-        if name == "some" || name == "none" || name == "ok" || name == "err" {
+        if !receiver && (name == "some" || name == "none" || name == "ok" || name == "err") {
             return check_contextual_tag(node, name, expected, context);
         }
         compiler_check_error(node, "undefined function '" + name + "'");
     }
     if compiler_check_native(target) && (name == "array_push" || name == "array_pop" || name == "array_capacity") {
-        return check_array_call(node, name, context);
+        return check_array_call(node, name, context, receiver_type);
     }
     if compiler_check_native(target) {
         if name == "alloc" || (name == "slice" && !compiler_check_receiver(node)) {
@@ -349,6 +362,7 @@ func check_call(node: int, context: CheckContext, expected: int = 0) -> int {
     val first = compiler_check_params(target);
     var positional = first;
     var named = false;
+    var receiver_pending = receiver;
     compiler_check_borrow_begin();
     var argument = compiler_check_child(node, 0);
     for argument != 0 {
@@ -373,7 +387,13 @@ func check_call(node: int, context: CheckContext, expected: int = 0) -> int {
         }
         val parameter_type = compiler_check_field_type(parameter);
         val expected_type = compiler_check_parameter_type(node, parameter);
-        val actual = check_value(expression, context, expected_type);
+        var actual = 0;
+        if receiver_pending {
+            actual = receiver_type;
+            receiver_pending = false;
+        } else {
+            actual = check_value(expression, context, expected_type);
+        }
         if compiler_check_native(target) && compiler_check_type_kind(parameter_type) == 0 {
             if !printable_type(compiler_check_type_kind(actual)) {
                 compiler_check_error(expression, "print expects a primitive value");
@@ -762,10 +782,17 @@ func check_value_type(node: int, context: CheckContext, expected: int) -> int {
     if kind == "field" {
         val name = compiler_check_text(node);
         val base = compiler_check_type_kind(left);
-        if (base == 4 || base == 5 || base == 8 || base == 9) && name == "len" { return compiler_check_primitive(1); }
+        val buffer_handle = base == 8 && compiler_check_type_name(left) == "owned[buffer]";
+        if !buffer_handle && (base == 4 || base == 5 || base == 8 || base == 9) && name == "len" {
+            return compiler_check_primitive(1);
+        }
         val field = check_find_field(left, name);
-        if field == 0 { compiler_check_error(node, "unknown field '" + name + "'"); }
-        return compiler_check_field_type(field);
+        if field != 0 { return compiler_check_field_type(field); }
+        if compiler_check_rewrite_member(node, left) {
+            return check_call(node, context, expected, left);
+        }
+        compiler_check_error(node, "unknown field '" + name + "'");
+        compiler_check_primitive(0);
     }
     val op = compiler_check_op(node);
     if kind == "unary" {

@@ -581,6 +581,16 @@ static const char *call(Code *code, Node *node) {
         line(code, "%s(%s);", name, trap(code, node->span, "isqrt requires a nonnegative integer"));
         return NULL;
     }
+    if (node->function->native && strcmp(name, "h_abs_int") == 0) {
+        const char *value = freeze(code, node->arguments[0]);
+        return save(code, node->type, format("h_abs_int(%s, %s)", value,
+            trap(code, node->span, "integer overflow")));
+    }
+    if (node->function->native && strcmp(name, "h_isqrt") == 0) {
+        const char *value = freeze(code, node->arguments[0]);
+        return save(code, node->type, format("h_isqrt(%s, %s)", value,
+            trap(code, node->span, "isqrt requires a nonnegative integer")));
+    }
     if (node->function->native && (strcmp(name, "h_arena_fill") == 0 || strcmp(name, "h_view_slice") == 0))
         return memory_call(code, node, name);
     if (node->collection_form == COLLECTION_AUTOMATIC) {

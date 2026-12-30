@@ -364,7 +364,11 @@ so prefer saving a single number when you only need that number.
 Suppose you calculate how many readings you will need. A fixed array annotation
 cannot use an arbitrary variable as its length, but `alloc` can take a computed
 count. The initial value tells Helio what its element type is. Use
-`array_push` and `array_pop` to change the length later.
+`array_push` and `array_pop` to change the length later. Owned arrays also
+accept zero-argument receiver spellings such as `readings.capacity` and
+`readings.pop` (parentheses optional); `.pop` still requires a mutable `var`
+binding, and `.capacity` reads without moving the owner. See
+[call zero-argument receivers](04-b-io.md#call-zero-argument-receivers).
 
 ```helio
 import array;

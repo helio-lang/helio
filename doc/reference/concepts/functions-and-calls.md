@@ -51,30 +51,82 @@ arena lifetime or permit returning the view. See
 
 ## Receiver calls
 
-Concrete read-only text operations support receiver notation as an alternative
-to their qualified functions. `value.byte(index)` matches
-`text.text_byte(value, index)`, and `value.slice(start, end)` matches
-`text.text_slice(value, start, end)`. The receiver is any string expression; it
-is evaluated once, before explicit arguments are evaluated left to right.
-Explicit arguments are positional only. The operations are read-only, so they
-work on both `val` and `var` string bindings.
+Built-in operations support receiver notation as an alternative to their
+qualified functions. The receiver expression is evaluated once. Explicit
+arguments, where supported, are positional and evaluated left to right after
+the receiver.
 
-The byte and slice forms require parentheses. Writing `value.byte` or
-`value.slice` without a call is ordinary member access, not a receiver call.
-Receiver calls do not require `import text;` and do not add unqualified
-functions; the qualified forms still require their import. A local binding
-named `text` or `array` works as a string receiver, so
+### Explicit-argument receiver calls
+
+`value.byte(index)` matches `text.text_byte(value, index)`, and
+`value.slice(start, end)` matches `text.text_slice(value, start, end)`. The
+receiver is any string expression and both operations are read-only, so `val`
+and `var` string bindings work. The byte and slice forms require parentheses;
+writing `value.byte` or `value.slice` without a call remains ordinary member
+access and is an unknown field on a string. Receiver calls do not require
+`import text;`, do not add unqualified functions, and leave the qualified forms
+unchanged.
+
+### Zero-argument receiver calls
+
+Parentheses may be omitted when an operation has no explicit arguments.
+`value.member` and `value.member()` are equivalent calls in both cases; the
+receiver is evaluated once and is not a function reference. Built-in
+zero-argument receiver operations are:
+
+| Receiver | Receiver call | Equivalent qualified call |
+| --- | --- | --- |
+| `string` | `value.parse_int`, `value.parse_int()` | `text.parse_int(value)` |
+| `string` | `value.parse_float`, `value.parse_float()` | `text.parse_float(value)` |
+| `owned[T]` array | `values.capacity`, `values.capacity()` | `array.array_capacity(values)` |
+| `var` `owned[T]` array | `values.pop`, `values.pop()` | `array.array_pop(values)` |
+| `owned[buffer]` | `buffer.len`, `buffer.len()` | `buffer.buffer_len(buffer)` |
+| `owned[buffer]` | `buffer.capacity`, `buffer.capacity()` | `buffer.buffer_capacity(buffer)` |
+| `owned[buffer]` | `buffer.string`, `buffer.string()` | `buffer.buffer_string(buffer)` |
+| `owned[buffer]` | `buffer.clear`, `buffer.clear()` | `buffer.buffer_clear(buffer)` |
+| `owned[buffer]` | `buffer.pop`, `buffer.pop()` | `buffer.buffer_pop(buffer)` |
+| `int` / `float` | `value.abs`, `value.abs()` | `math.abs_int(value)` / `math.fabs(value)` |
+| `int` | `value.isqrt`, `value.isqrt()` | `math.isqrt(value)` |
+| `float` | `value.to_int`, `value.to_int()` | `math.to_int(value)` |
+| `int` | `value.to_float`, `value.to_float()` | `math.to_float(value)` |
+| `float` | `value.sqrt`, `value.sqrt()` | `math.sqrt(value)` |
+| `float` | `value.floor`, `value.floor()` | `math.floor(value)` |
+| `float` | `value.ceil`, `value.ceil()` | `math.ceil(value)` |
+| `float` | `value.round`, `value.round()` | `math.round(value)` |
+| `float` | `value.sin`, `value.sin()` | `math.sin(value)` |
+| `float` | `value.cos`, `value.cos()` | `math.cos(value)` |
+
+Zero-argument receiver calls do not require the corresponding library import,
+and they do not make unqualified `parse_int`, `sqrt`, `pop`, or other names
+available. The qualified forms still require their imports. The operation is
+selected statically from the receiver type and member name. A wrong receiver
+type, a wrong argument count, or an unsupported member is rejected before C
+compilation. `array.pop`/`.pop()` mutates, so it requires a mutable `var`
+binding just like `array.array_pop`; `.capacity` reads without moving the
+owner. Buffer receiver operations borrow the move-only handle, so they work on
+both `val` and `var` buffer bindings.
+
+String and fixed/owned arrays keep `.len` as the built-in length field; byte
+buffers use `.len`/`.len()` as the `buffer_len` receiver call. Ordinary struct
+fields take precedence for parenthesis-free spelling: if a struct has a field
+named `capacity`, `value.capacity` reads the field and `value.capacity()` is a
+receiver call attempt on that value. The parsing names `.parse_int` and
+`.parse_float` continue to select their built-ins even without parentheses.
+Zero-argument receiver syntax does not support explicit arguments; for example
+`values.pop(1)` and `value.sqrt(1.0)` are rejected.
+
+A local binding named `text` or `array` works as a receiver, so
 `val array = "ABC"; array.slice(0, 2)` slices that local string. Without such a
-binding, `array.slice(source)` and `array.slice(buffer, start, end)` remain
-qualified array-library calls and still require `import array;`; imported
-local module basenames keep qualified-call precedence. The receiver-based parsing forms `value.parse_int`,
-`value.parse_int()`, and `value.parse_float` remain available with their
-existing rules.
+local binding, `array.slice(source)` and `array.slice(buffer, start, end)`
+remain qualified array-library calls and still require `import array;`;
+imported local module basenames keep qualified-call precedence.
 
-User-defined extensions, chaining, mutating or consuming receivers, and
-collection receiver forms are not implemented yet. Keep using qualified
-functions for those operations. See the [extension backlog](../../features.md#extensions),
-[byte access](../builtins/text-byte.md), and [slicing](../builtins/text-slice.md).
+User-defined extension declarations, generic receivers, explicit-argument
+collection operations, chaining, consuming receivers, and allocation through
+receiver syntax are not implemented yet. Keep using qualified functions for
+those operations. See the [extension backlog](../../features.md#extensions),
+[byte access](../builtins/text-byte.md), and
+[slicing](../builtins/text-slice.md).
 
 ## Generic functions
 

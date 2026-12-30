@@ -1143,6 +1143,27 @@ static inline int64_t h_mod(int64_t a, int64_t b, const char *message) {
     return a % b;
 }
 
+static inline int64_t h_abs_int(int64_t value, const char *message) {
+    if (value < 0) {
+        if (value == INT64_MIN) h_fail(message);
+        return -value;
+    }
+    return value;
+}
+
+static inline int64_t h_isqrt(int64_t value, const char *message) {
+    if (value < 0) h_fail(message);
+    if (value < 2) return value;
+    int64_t low = 1;
+    int64_t high = value < INT64_C(3037000499) ? value : INT64_C(3037000499);
+    while (low < high) {
+        int64_t middle = low + (high - low + 1) / 2;
+        if (middle <= value / middle) low = middle;
+        else high = middle - 1;
+    }
+    return low;
+}
+
 static inline double h_float_from_int(int64_t value) { return (double)value; }
 
 static inline int64_t h_int_from_float(double value) {

@@ -2,6 +2,10 @@
 
 `buffer.buffer_clear(buffer: owned[buffer]) -> void`
 
+`value.clear` and `value.clear()` are equivalent receiver calls on an
+`owned[buffer]` handle and do not require `import buffer;`; see
+[receiver calls](../concepts/functions-and-calls.md#receiver-calls).
+
 Sets the logical length to zero while retaining allocated capacity for reuse.
 It borrows the handle and does not erase or free backing storage.
 

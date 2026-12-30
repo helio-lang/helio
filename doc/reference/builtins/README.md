@@ -2,6 +2,12 @@
 
 These public operations require their library import and qualified name. Ordinary builtins take only
 positional arguments. The [math library](../concepts/math-library.md) also supports named calls for functions defined in Helio.
+Many operations also have built-in receiver forms: explicit-argument text
+`.byte(index)`/`.slice(start, end)` and parenthesis-free or empty-parenthesis
+zero-argument calls such as `.parse_int`, `.capacity`, `.pop`, `.len`,
+`.string`, `.clear`, `.to_int`, `.to_float`, `.abs`, `.isqrt`, `.sqrt`, and
+`.floor`. Receiver forms do not require a library import; see
+[receiver calls](../concepts/functions-and-calls.md#receiver-calls).
 
 For console and file operations, use `import io;` with qualified calls such
 as `io.println` and `io.read_file`. Global aliases have been removed. See the [I/O library](../concepts/io-library.md).

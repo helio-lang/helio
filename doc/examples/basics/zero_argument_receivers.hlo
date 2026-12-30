@@ -1,0 +1,75 @@
+// Execute: ./helio run doc/examples/basics/zero_argument_receivers.hlo
+// Behavior: Parenthesis-free zero-argument receiver calls on arrays, buffers, text, and primitives, with optional empty parentheses and ordinary fields taking precedence.
+// Expected output (exit 0):
+// 42
+// 3.5
+// 99
+// 98
+// 2
+// 2
+// 5
+// 5
+// 0
+// 5
+// true
+// hello
+// 0
+// 65
+// 1
+// 3.5
+// 7
+// 3
+// 2.5
+// 3
+// 2
+// 1
+// 84
+
+import array;
+import buffer;
+import io;
+
+struct Fields { capacity: int, sqrt: int }
+
+func shadow_text() -> int {
+    val text = "42";
+    val a = match text.parse_int { some(n) { n; } none { 0; } };
+    val b = match text.parse_int() { some(n) { n; } none { 0; } };
+    a + b;
+}
+
+func main() {
+    match "42".parse_int { some(n) { io.println(n); } none { io.println(-1); } }
+    match "3.5".parse_float() { some(n) { io.println(n); } none { io.println(-1.0); } }
+
+    val fields = Fields { capacity: 99, sqrt: 98 };
+    io.println(fields.capacity);
+    io.println(fields.sqrt);
+
+    var xs = array.alloc(2, 5);
+    io.println(xs.capacity);
+    io.println(xs.capacity());
+    io.println(xs.pop);
+    io.println(xs.pop());
+    io.println(xs.len);
+
+    val bytes = buffer.buffer_new();
+    buffer.buffer_append(bytes, "hello");
+    io.println(bytes.len);
+    io.println(bytes.len() == 5 && bytes.capacity >= bytes.len);
+    io.println(bytes.string);
+    buffer.buffer_clear(bytes);
+    io.println(bytes.len);
+    buffer.buffer_push(bytes, 65);
+    io.println(bytes.pop);
+
+    io.println((1.9).to_int);
+    io.println(7.to_float / 2.0);
+    io.println((-7).abs);
+    io.println(9.isqrt);
+    io.println((-2.5).abs);
+    io.println(2.3.ceil);
+    io.println(2.3.floor);
+    io.println(0.0.cos);
+    io.println(shadow_text());
+}

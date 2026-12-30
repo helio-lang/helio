@@ -99,6 +99,8 @@ Place `import math;` before the first declaration to use the math library. Call 
 
 Helio has no implicit numeric conversion: C math functions require floats, so write `math.sqrt(81.0)`, not `math.sqrt(81)`. Integer helpers trap on overflow; `isqrt` traps on a negative value. C math edge behavior follows the platform library.
 
+Single-receiver math operations also have zero-argument receiver forms that need no import: `x.sqrt`, `x.floor`, `x.ceil`, `x.round`, `x.sin`, `x.cos` on floats, `n.abs`, `n.isqrt` on integers, `x.abs` on floats, and `x.to_int`/`n.to_float` for conversions. For example, `9.isqrt` is `3` and `(-2.5).abs` is `2.5`. Parentheses are optional (`9.isqrt()` is the same), the receiver is evaluated once, and `.abs` selects integer or floating-point magnitude from the receiver type. See [call zero-argument receivers](04-b-io.md#call-zero-argument-receivers) for the full built-in set; qualified `math.` calls remain available.
+
 ## Choose integer helpers for exact whole numbers
 
 Named arguments make the bounds of a clamp clear. In

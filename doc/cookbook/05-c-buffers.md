@@ -10,8 +10,13 @@ use `buffer.buffer_new(memory)` or `buffer.buffer_with_capacity(memory, n)`.
 The following operations borrow the handle and leave it usable.
 `buffer_push` and `buffer_append` add bytes. `buffer_clear` and `buffer_pop`
 remove them. `buffer_len`, `buffer_capacity` and `buffer_string` read the buffer.
-The handle itself remains move-only when assigned, returned,
-or passed to an ordinary `owned[buffer]` parameter.
+The borrowed operations also accept zero-argument receiver spelling without
+parentheses: `buffer.len`, `buffer.capacity`, `buffer.string`, `buffer.clear`,
+and `buffer.pop` (or the equivalent `.len()`, `.capacity()`, `.string()`,
+`.clear()`, and `.pop()` forms). The receiver must be an `owned[buffer]`; the
+handle itself remains move-only when assigned, returned,
+or passed to an ordinary `owned[buffer]` parameter. See
+[call zero-argument receivers](04-b-io.md#call-zero-argument-receivers).
 
 Growth allocates replacement bytes in the same arena and copies the old
 contents. Earlier backing allocations remain until arena exit, which keeps

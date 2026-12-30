@@ -501,6 +501,14 @@ func parse_bracket_call(source: string) -> bool {
     false;
 }
 
+func parse_zero_argument_member(name: string) -> bool {
+    name == "parse_int" || name == "parse_float" || name == "capacity" ||
+    name == "pop" || name == "len" || name == "string" || name == "clear" ||
+    name == "to_int" || name == "to_float" || name == "abs" || name == "isqrt" ||
+    name == "sqrt" || name == "floor" || name == "ceil" || name == "round" ||
+    name == "sin" || name == "cos";
+}
+
 func parse_expression(source: string, minimum: int) -> ParseNode {
     parse_enter();
     var left = parse_prefix(source);
@@ -582,6 +590,21 @@ func parse_expression(source: string, minimum: int) -> ParseNode {
                 val result = parse_node("call", member);
                 compiler_node_receiver(result.id);
                 compiler_node_children(result.id, left.id, 0, 0);
+                left = result;
+                continue;
+            }
+            if parse_zero_argument_member(member_name) &&
+                !(left.kind == "name" &&
+                  (receiver_name == "io" || receiver_name == "process" ||
+                   receiver_name == "text" || receiver_name == "math")) &&
+                !(left.kind == "name" && compiler_parse_local_module(left.start, left.width)) &&
+                parse_at("(") {
+                parse_expect(source, "(");
+                val args = parse_arguments(source, ")");
+                val result = parse_node("call", member);
+                compiler_node_receiver(result.id);
+                compiler_node_children(result.id, left.id, 0, 0);
+                if args != 0 { compiler_node_link(left.id, args); }
                 left = result;
                 continue;
             }

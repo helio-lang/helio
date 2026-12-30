@@ -2,6 +2,10 @@
 
 `math.floor(x: float) -> float`
 
+`value.floor` and `value.floor()` are equivalent receiver calls on a `float`
+and do not require `import math;`; see
+[receiver calls](../concepts/functions-and-calls.md#receiver-calls).
+
 Returns the greatest integral-valued float no larger than `x`; it rounds toward
 negative infinity. IEEE special-value behaviour follows the platform library.
 

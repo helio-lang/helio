@@ -109,7 +109,9 @@ user modules.
 - [x] **Text and parsing.** Byte length, checked byte access and slicing, and
   fallible integer and float parsing through `option[T]` and exhaustive `match`.
   Read-only byte and slice operations also accept concrete receiver calls with
-  explicit arguments (`value.byte(i)`, `value.slice(a, b)`).
+  explicit arguments (`value.byte(i)`, `value.slice(a, b)`). Parenthesis-free
+  zero-argument receiver calls cover parsing, array capacity/pop, buffer
+  queries and mutations, and single-receiver numeric operations.
 - [x] **Fallible early return.** Postfix `?` propagates `none` or a compatible
   `err`; `? else return value` supplies an explicit failure return. This is
   structured control flow, not stack-unwinding exceptions.
@@ -229,7 +231,7 @@ Compiler and runtime changes also require bootstrap checks.
 | [ ] | T5 | Scoped view leaves and escape checks | 5/5 | — |
 | [x] | E0 | Built-in string parsing receiver forms | 2/5 | — |
 | [x] | E1 | Concrete receiver calls with explicit arguments | 3/5 | — |
-| [ ] | E2 | Parenthesis-free zero argument calls | 2/5 | E1 |
+| [x] | E2 | Parenthesis-free zero argument calls | 2/5 | E1 |
 | [ ] | E3 | User-defined declarations and overload resolution | 4/5 | E1 |
 | [ ] | E4 | Imports, visibility and name conflicts | 4/5 | E3 |
 | [ ] | E5 | Generic receiver extensions | 5/5 | E3 |
@@ -251,8 +253,8 @@ Compiler and runtime changes also require bootstrap checks.
 | [ ] | C1 | Foreign declaration and ABI design | 4/5 | — |
 | [ ] | C2 | Checked C bindings and verification | 5/5 | C1 |
 
-S0, T0, T1, T2, E1, H1, H2, H3a, H3b, and P1 are complete. The earlier
-sequence resumes with S2, followed by S4, S3, E2, E3, E4, E6, E5, E7, T3, T4,
+S0, T0, T1, T2, E0, E1, E2, H1, H2, H3a, H3b, and P1 are complete. The earlier
+sequence resumes with S2, followed by S4, S3, E3, E4, E6, E5, E7, T3, T4,
 T5, M1, M2, M3, S5, S6, S7, G1, C1, C2.
 That earlier sequence favored small independent work and useful foundations
 while scheduling the harder ownership work later. Reorder as needed when a feature needs a
@@ -397,6 +399,25 @@ A1 and F1 are design candidates without a delivery order yet.
   checks), `make docs-check`, and `make bootstrap-check` (466 cases
   per stage; compiler C, fixture C, diagnostics, and native behavior agree
   across Stages 0–2).
+- [x] **E2. Parenthesis-free zero-argument calls.** Built-in zero-argument
+  receiver calls accept both `value.member` and `value.member()` and evaluate
+  the receiver once. The supported built-in forms cover text parsing, array
+  `.capacity`/`.pop`, buffer `.len`/`.capacity`/`.string`/`.clear`/`.pop`, and
+  numeric `.to_int`/`.to_float`/`.abs`/`.isqrt`/`.sqrt`/`.floor`/`.ceil`/
+  `.round`/`.sin`/`.cos`, without requiring the corresponding library import.
+  Ordinary struct fields and string/array `.len` keep field precedence when
+  parentheses are omitted; array `.pop` requires a mutable `var` binding,
+  buffer operations borrow their handle, and qualified calls keep their
+  imports and precedence. Explicit-argument `.byte(...)`/`.slice(...)` and
+  existing parsing spellings remain unchanged. Both parsers resolve
+  parenthesized zero-argument receivers, and the shared checker selects
+  type-dependent operations such as buffer/array `.capacity` and int/float
+  `.abs` across Stages 0–2. User-defined extensions, explicit-argument
+  collection receivers, chaining, and consuming receivers remain in E3–E7.
+  Verified with `make test` (572 cases plus storage placement and book
+  project/diagnostic checks), `make docs-check` (131 reference pages), and
+  `make bootstrap-check` (547 cases per stage; compiler C, fixture C,
+  diagnostics, and native behavior agree across Stages 0–2).
 - [ ] **Extension functions.** Allow functions declared outside a type to
   be called with receiver syntax such as `value.transform()`. Start with
   concrete receiver types and resolve calls at compile time. Define how imports
@@ -450,33 +471,37 @@ Extensions are ordinary functions associated with a receiver type, providing
 receiver-oriented syntax without requiring classes, inheritance, or dynamic
 dispatch.
 
-The implemented slice covers built-in read-only string receivers: zero-argument
-parsing forms and explicit-argument byte access and slicing. The other
+The implemented slice covers built-in receiver syntax: parenthesis-free and
+empty-parenthesis zero-argument calls on strings, arrays, buffers, and numeric
+primitives, plus explicit-argument text byte access and slicing. The other
 spellings in the table are proposed. Existing function calls remain available
 throughout the extension rollout. Retire a single-purpose function only after
 its extension has matching checked behavior, including errors, evaluation
 order, mutability, moves and lifetimes, and the compatibility transition has
 been documented.
 
-The built-in parsing and byte/slice receiver forms are language syntax, not
-user-defined extension declarations. Explicit parentheses are required for
-`.byte(...)` and `.slice(...)`; writing `.byte` or `.slice` without a call is
-ordinary member access. General extension declarations, static member
-resolution, collection receiver APIs and conflict handling remain open. In
-particular, `parse_int`, `parse_float`, `byte` and `slice` after a dot with
-call syntax select these built-ins, so avoid calling struct members with those
-names until general extension resolution is implemented.
+The built-in receiver forms are language syntax, not user-defined extension
+declarations. Explicit parentheses are required for `.byte(...)` and
+`.slice(...)`; writing `.byte` or `.slice` without a call is ordinary member
+access. Zero-argument receiver calls such as `.pop`/`.pop()`, `.capacity`/
+`.capacity()`, or `.sqrt`/`.sqrt()` do not create function values. Ordinary
+struct fields and string/array `.len` take precedence for bare spelling.
+General extension declarations, explicit-argument collection receiver APIs,
+chaining, and conflict handling remain open. In particular, `parse_int`,
+`parse_float`, `byte`, and `slice` after a dot with call syntax select these
+built-ins, so avoid calling struct members with those names until general
+extension resolution is implemented.
 
 | Existing function | Proposed receiver syntax |
 | --- | --- |
 | `text.parse_int(text)`, `text.parse_float(text)` | Implemented: `value.parse_int`, `value.parse_float` (also `()`) |
 | `text.text_byte(text, i)`, `text.text_slice(text, a, b)` | Implemented: `value.byte(i)`, `value.slice(a, b)` (explicit parentheses) |
-| `array.array_push(xs, value)`, `array.array_pop(xs)`, `array.array_capacity(xs)` | `xs.push(value)`, `xs.pop`, `xs.capacity` |
+| `array.array_push(xs, value)`, `array.array_pop(xs)`, `array.array_capacity(xs)` | Implemented: `xs.pop`, `xs.capacity` (also `()`); `xs.push(value)` proposed |
 | `array.slice(xs, a, b)` | `xs.slice(a, b)` |
-| `buffer_len`, `buffer_capacity`, `buffer_clear`, `buffer_pop`, `buffer_push`, `buffer_append`, `buffer_string` | `buf.len`, `buf.capacity`, `buf.clear`, `buf.pop`, `buf.push(byte)`, `buf.append(text)`, `buf.string` |
-| `math.to_int(x)`, `math.to_float(x)` | `x.to_int`, `x.to_float` |
-| `abs_int`, `isqrt`, `clamp_int`, `clamp_float` | `n.abs`, `n.isqrt`, `n.clamp(low, high)` |
-| `sqrt`, `floor`, `ceil`, `round`, `sin`, `cos`, `fabs` | `x.sqrt`, `x.floor`, `x.ceil`, `x.round`, `x.sin`, `x.cos`, `x.abs` |
+| `buffer_len`, `buffer_capacity`, `buffer_clear`, `buffer_pop`, `buffer_push`, `buffer_append`, `buffer_string` | Implemented: `buf.len`, `buf.capacity`, `buf.clear`, `buf.pop`, `buf.string` (also `()`); `buf.push(byte)`, `buf.append(text)` proposed |
+| `math.to_int(x)`, `math.to_float(x)` | Implemented: `x.to_int`, `x.to_float` (also `()`) |
+| `abs_int`, `isqrt`, `clamp_int`, `clamp_float` | Implemented: `n.abs`, `n.isqrt` (also `()`, plus float `x.abs`); `n.clamp(low, high)` proposed |
+| `sqrt`, `floor`, `ceil`, `round`, `sin`, `cos`, `fabs` | Implemented: `x.sqrt`, `x.floor`, `x.ceil`, `x.round`, `x.sin`, `x.cos`, `x.abs` (also `()`) |
 
 `pow`, `gcd`, `lcm`, `min_int`, and `max_int` remain ordinary functions for now:
 neither operand is an obvious receiver. File operations also remain functions
@@ -496,10 +521,11 @@ Constructors, process I/O, and arena relocation need separate design decisions.
       - `numbers.pop`
       - `numbers.push(42)`
       - `numbers.insert(1, 42)`
-- [ ] Allow parentheses to be omitted when no explicit arguments are supplied.
+- [x] Allow parentheses to be omitted when no explicit arguments are supplied.
       `numbers.pop` and `numbers.pop()` must be semantically equivalent.
       Access without parentheses invokes the extension immediately rather
-      than producing a function reference.
+      than producing a function reference. Implemented for built-in
+      zero-argument receivers; user-defined declarations join in E3.
 - [ ] Support ordinary function capabilities, including typed parameters,
       return values, named arguments, default parameters, recursion, and
       overloading. Extensions must reuse the ordinary function-overload

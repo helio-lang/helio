@@ -2,6 +2,10 @@
 
 `buffer.buffer_string(buffer: owned[buffer]) -> string`
 
+`value.string` and `value.string()` are equivalent receiver calls on an
+`owned[buffer]` handle and do not require `import buffer;`; see
+[receiver calls](../concepts/functions-and-calls.md#receiver-calls).
+
 Copies the current buffer bytes into an immutable runtime-owned string. The
 copy remains valid after later buffer mutations and after the buffer's arena
 exits. The operation borrows the handle.

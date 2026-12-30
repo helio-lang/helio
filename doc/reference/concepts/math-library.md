@@ -12,8 +12,14 @@ does not yet provide independent declaration namespaces for colliding functions.
 Integer helpers and `clamp_float` are implemented in Helio in
 [stdlib/math.hlo](../../../stdlib/math.hlo). The transcendental and other
 floating-point functions use C99 `math.h`, including its behavior for
-infinity, NaN, and signed zero. See the [builtin index](../builtins/README.md#import-math)
-for individual contracts.
+infinity, NaN, and signed zero. The single-receiver operations also have
+parenthesis-free receiver forms that need no import: `n.abs`, `n.isqrt`,
+`x.to_int`, `x.to_float`, `x.sqrt`, `x.floor`, `x.ceil`, `x.round`, `x.sin`,
+`x.cos`, and the optional empty-parentheses spellings of each. Receiver
+`.abs` selects `abs_int` for an `int` receiver and `fabs` for a `float`
+receiver; see [receiver calls](functions-and-calls.md#receiver-calls). Qualified
+forms such as `math.sqrt(4.0)` still require `import math;`. See the
+[builtin index](../builtins/README.md#import-math) for individual contracts.
 
 When linking emitted C manually, include the runtime headers and put `-lm`
 after the source or object files:

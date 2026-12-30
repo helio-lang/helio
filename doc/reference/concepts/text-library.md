@@ -37,8 +37,13 @@ library functions remain available after `import text;`. A local binding named
 and subranges. Numeric
 conversions use `math.to_int` and `math.to_float`, not text parsing.
 
-User-defined extension declarations, mutating or consuming receivers, and
-collection receiver forms are still planned. See
+Built-in zero-argument receivers such as `value.parse_int`, array `.capacity`/
+`.pop`, buffer `.len`/`.capacity`/`.string`/`.clear`/`.pop`, and numeric
+`.to_int`/`.to_float`/`.abs`/`.isqrt`/`.sqrt`/`.floor`/`.ceil`/`.round`/
+`.sin`/`.cos` also accept empty parentheses and are described in
+[receiver calls](functions-and-calls.md#receiver-calls). User-defined extension
+declarations, explicit-argument collection receiver forms, chaining, and
+consuming receivers are still planned. See
 [extension functions](../../features.md#extensions).
 
 [Complete example](../../examples/memory/qualified-libraries.hlo).

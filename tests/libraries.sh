@@ -71,6 +71,152 @@ HLO
 "$compiler" run "$work/array-named-receiver.hlo" > "$work/out"
 printf 'AB\n' > "$work/expected"
 cmp "$work/expected" "$work/out"
+cat > "$work/zero-argument-receivers.hlo" <<'HLO'
+import array;
+import buffer;
+import io;
+
+struct Fields { capacity: int, sqrt: int, abs: int, pop: int, len: int }
+
+func next_float() -> float {
+    io.println("source once");
+    2.25;
+}
+func next_text() -> string {
+    io.println("text once");
+    "17";
+}
+func make_buffer() -> owned[buffer] {
+    io.println("buffer once");
+    val created = buffer.buffer_new();
+    buffer.buffer_append(created, "xy");
+    created;
+}
+func shadow_math() -> bool {
+    val math = 9.0;
+    math.sqrt == 3.0 && math.sqrt() == 3.0;
+}
+func shadow_text() -> int {
+    val text = "42";
+    val a = match text.parse_int { some(n) { n; } none { 0; } };
+    val b = match text.parse_int() { some(n) { n; } none { 0; } };
+    a + b;
+}
+func main() {
+    val text = "42";
+    match text.parse_int { some(n) { io.println(n); } none { io.println(-1); } }
+    match "42".parse_int() { some(n) { io.println(n); } none { io.println(-1); } }
+    match "3.5".parse_float { some(n) { io.println(n); } none { io.println(-1.0); } }
+    match "3.5".parse_float() { some(n) { io.println(n); } none { io.println(-1.0); } }
+    match next_text().parse_int { some(n) { io.println(n); } none { io.println(-1); } }
+    val fields = Fields { capacity: 11, sqrt: 12, abs: 13, pop: 14, len: 15 };
+    io.println(fields.capacity);
+    io.println(fields.sqrt);
+    io.println(fields.abs);
+    io.println(fields.pop);
+    io.println(fields.len);
+    var xs = array.alloc(2, 5);
+    io.println(xs.capacity);
+    io.println(xs.capacity());
+    io.println(xs.pop);
+    io.println(xs.pop());
+    io.println(xs.len);
+    var grown = array.alloc(0, 0);
+    array.array_push(grown, 7);
+    io.println(grown.capacity);
+    io.println(grown.pop);
+    io.println(grown.len);
+    val b = buffer.buffer_new();
+    buffer.buffer_append(b, "hello");
+    io.println(b.len);
+    io.println(b.len());
+    io.println(b.capacity == b.capacity() && b.capacity >= b.len);
+    io.println(b.string);
+    buffer.buffer_clear(b);
+    io.println(b.len);
+    buffer.buffer_push(b, 65);
+    io.println(b.pop);
+    buffer.buffer_push(b, 66);
+    io.println(b.pop());
+    buffer.buffer_append(b, "z");
+    io.println(b.string());
+    io.println(b.len);
+    io.println((1.9).to_int);
+    io.println(7.to_float / 2.0);
+    io.println((-7).abs);
+    io.println((-7).abs());
+    io.println((-7.0).abs);
+    io.println(9.isqrt);
+    io.println(next_float().sqrt);
+    io.println((-2.5).abs);
+    io.println(2.3.floor);
+    io.println(2.3.ceil);
+    io.println(2.6.round);
+    io.println(0.0.sin);
+    io.println(0.0.cos);
+    io.println(make_buffer().len);
+    io.println(shadow_math());
+    io.println(shadow_text());
+}
+HLO
+"$compiler" run "$work/zero-argument-receivers.hlo" > "$work/out"
+printf '42\n42\n3.5\n3.5\ntext once\n17\n11\n12\n13\n14\n15\n2\n2\n5\n5\n0\n1\n7\n0\n5\n5\ntrue\nhello\n0\n65\n66\nz\n1\n1\n3.5\n7\n7\n7\n3\nsource once\n1.5\n2.5\n2\n3\n3\n0\n1\nbuffer once\n2\ntrue\n84\n' > "$work/expected"
+cmp "$work/expected" "$work/out"
+cat > "$work/zero-argument-receiver-moves.hlo" <<'HLO'
+import array;
+import buffer;
+import io;
+
+func consume_buffer(value: owned[buffer]) -> owned[buffer] {
+    buffer.buffer_len(value);
+    val fresh = buffer.buffer_new();
+    buffer.buffer_append(fresh, "xy");
+    fresh;
+}
+func consume_byte(value: owned[buffer]) -> owned[buffer] {
+    buffer.buffer_len(value);
+    val fresh = buffer.buffer_new();
+    buffer.buffer_push(fresh, 65);
+    fresh;
+}
+func consume_array(value: owned[int]) -> owned[int] {
+    array.alloc(value.len, 5);
+}
+func consume_len(value: owned[buffer]) -> int {
+    value.len - 7;
+}
+
+func main() {
+    val bytes = buffer.buffer_new();
+    buffer.buffer_append(bytes, "old");
+    io.println(consume_buffer(bytes).len);
+
+    val sized = buffer.buffer_new();
+    buffer.buffer_append(sized, "abc");
+    io.println(consume_buffer(sized).capacity >= 2);
+
+    val text = buffer.buffer_new();
+    buffer.buffer_append(text, "tail");
+    io.println(consume_buffer(text).string);
+
+    val byte = buffer.buffer_new();
+    buffer.buffer_append(byte, "seed");
+    io.println(consume_byte(byte).pop);
+
+    val parenthesized = buffer.buffer_new();
+    buffer.buffer_append(parenthesized, "seed");
+    io.println(consume_byte(parenthesized).pop());
+
+    val values = array.alloc(2, 5);
+    io.println(consume_array(values).capacity);
+
+    val count = buffer.buffer_new();
+    io.println(consume_len(count).abs);
+}
+HLO
+"$compiler" run "$work/zero-argument-receiver-moves.hlo" > "$work/out"
+printf '2\ntrue\nxy\n65\n65\n2\n7\n' > "$work/expected"
+cmp "$work/expected" "$work/out"
 cat > "$work/forbidden-cc" <<'SHIM'
 #!/bin/sh
 exit 90
@@ -113,6 +259,18 @@ reject 'func main() { 1.byte(0); }' 'type mismatch: expected string, got int'
 reject 'func main() { true.slice(0, 1); }' 'type mismatch: expected string, got bool'
 reject 'func main() { val array = "A"; array.slice(0); }' 'wrong argument count'
 reject 'func main() { val array = 1; array.slice(0, 2); }' 'type mismatch: expected string, got int'
+reject 'func main() { 1.sqrt; }' 'type mismatch: expected float, got int'
+reject 'func main() { "A".sqrt(); }' 'type mismatch: expected float, got string'
+reject 'func main() { 1.0.isqrt; }' 'type mismatch: expected int, got float'
+reject 'func main() { true.to_int; }' 'type mismatch: expected float, got bool'
+reject 'func main() { val xs = [1, 2]; xs.capacity; }' 'expected an owned typed array'
+reject 'func main() { val x = 1; x.pop; }' 'expected an owned typed array'
+reject 'func main() { val x = 1; x.len(); }' "unknown field 'len'"
+reject 'func main() { val x = 1; x.string; }' "unknown field 'string'"
+reject 'import array; func main() { val xs = array.alloc(1, 1); xs.pop(2); }' 'expected array_push(array, value), array_pop(array) or array_capacity(array)'
+reject 'import array; func main() { val xs = array.alloc(1, 1); xs.pop; }' 'array mutation requires a var binding'
+reject 'func main() { "A".parse_int(1); }' 'parsing extension takes no arguments'
+reject 'import buffer; import io; func take(value: owned[buffer]) -> int { value.len; } func main() { val b = buffer.buffer_new(); io.println(take(b).abs); io.println(b.len); }' 'use of moved owned handle'
 if [ "${HELIO_BOOTSTRAP_SEED:-0}" != 1 ]; then
     cat > "$work/helper.hlo" <<'HLO'
 import math;

@@ -1,5 +1,5 @@
 // Execute: ./helio run doc/examples/basics/parsing_extensions.hlo
-// Behavior: Built-in text receiver forms for parsing, byte access and slicing return option values; explicit parentheses are required and the receiver is evaluated once.
+// Behavior: Built-in text receiver forms for parsing, byte access and slicing return option values; explicit parentheses are required for byte/slice, optional for zero-argument parsing, and the receiver is evaluated once.
 // Expected output (exit 0):
 // 12
 // 134

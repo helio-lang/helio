@@ -25,6 +25,53 @@ static const char *receiver_function_name(Span member) {
     return NULL;
 }
 
+static bool zero_argument_member(Span member) {
+    static const char *const members[] = {
+        "parse_int", "parse_float", "capacity", "pop", "len", "string", "clear",
+        "to_int", "to_float", "abs", "isqrt", "sqrt", "floor", "ceil", "round",
+        "sin", "cos"
+    };
+    for (size_t i = 0; i < sizeof(members) / sizeof(members[0]); i++)
+        if (is(member, members[i])) return true;
+    return false;
+}
+
+static bool is_buffer_handle(Program *p, Type *type) {
+    return type && type->kind == T_OWNED && type->element == p->buffer_type;
+}
+
+// Resolve the built-in receiver operation for a member name and receiver type.
+// Explicit-argument byte/slice keep their own slots; zero-argument operations
+// select their checked native by receiver type.
+static const char *receiver_operation(Program *p, Span member, Type *type) {
+    if (is(member, "parse_int")) return "parse_int";
+    if (is(member, "parse_float")) return "parse_float";
+    if (is(member, "byte")) return "text_byte";
+    if (is(member, "slice")) return "text_slice";
+    if (is(member, "capacity"))
+        return is_buffer_handle(p, type) ? "buffer_capacity" : "array_capacity";
+    if (is(member, "pop"))
+        return is_buffer_handle(p, type) ? "buffer_pop" : "array_pop";
+    if (is(member, "len"))
+        return is_buffer_handle(p, type) ? "buffer_len" : NULL;
+    if (is(member, "string"))
+        return is_buffer_handle(p, type) ? "buffer_string" : NULL;
+    if (is(member, "clear"))
+        return is_buffer_handle(p, type) ? "buffer_clear" : NULL;
+    if (is(member, "to_int")) return "to_int";
+    if (is(member, "to_float")) return "to_float";
+    if (is(member, "abs"))
+        return type && type->kind == T_FLOAT ? "compiler_member_fabs" : "compiler_member_abs_int";
+    if (is(member, "isqrt")) return "compiler_member_isqrt";
+    if (is(member, "sqrt")) return "compiler_member_sqrt";
+    if (is(member, "floor")) return "compiler_member_floor";
+    if (is(member, "ceil")) return "compiler_member_ceil";
+    if (is(member, "round")) return "compiler_member_round";
+    if (is(member, "sin")) return "compiler_member_sin";
+    if (is(member, "cos")) return "compiler_member_cos";
+    return NULL;
+}
+
 static Function *unqualified_call(Program *p, Node *node) {
     const char *receiver = node->parsing_receiver ? receiver_function_name(node->span) : NULL;
     Function *target = receiver ?
@@ -192,12 +239,12 @@ static void resolve_array_slice_receiver(Check *ctx, Node *node) {
     }
 }
 
-// A local string named text retains its zero-argument parsing receiver form.
-// An explicit argument always denotes the qualified library function.
+// A local binding with the same name as a module retains zero-argument
+// receiver form for that binding. Explicit arguments continue to denote the
+// qualified library call.
 static void resolve_text_receiver(Check *ctx, Node *node) {
     resolve_array_slice_receiver(ctx, node);
-    if (!is(node->name, "text") || node->a ||
-        !(is(node->span, "parse_int") || is(node->span, "parse_float"))) return;
+    if (!node->name.data || node->a || !zero_argument_member(node->span)) return;
     for (Symbol *symbol = ctx->scope; symbol; symbol = symbol->next) {
         if (!same(symbol->name, node->name)) continue;
         Node *receiver = allocate(sizeof(*receiver));
@@ -297,11 +344,22 @@ static void check_owner_projection(Program *p, Node *field, Type *type) {
     if (!type_is_scoped(type)) return;
     Node *use = field->parent;
     if (use && use->a == field) {
-        if (type->element != p->buffer_type &&
-            (use->kind == N_INDEX || (use->kind == N_FIELD && is(use->span, "len")))) return;
-        if (use->kind == N_CALL && use->function && use->function->native &&
-            (is(use->span, "array_capacity") || is(use->span, "buffer_len") ||
-             is(use->span, "buffer_capacity") || is(use->span, "buffer_string"))) return;
+        if (use->kind == N_INDEX) return;
+        if (use->kind == N_FIELD && is(use->span, "len") && type->element != p->buffer_type) return;
+        const char *operation = NULL;
+        if (use->kind == N_CALL && use->function && use->function->native) {
+            if (is(use->span, "array_capacity")) operation = "array_capacity";
+            else if (is(use->span, "buffer_len")) operation = "buffer_len";
+            else if (is(use->span, "buffer_capacity")) operation = "buffer_capacity";
+            else if (is(use->span, "buffer_string")) operation = "buffer_string";
+        } else if ((use->kind == N_FIELD && zero_argument_member(use->span)) ||
+                   (use->kind == N_CALL && use->parsing_receiver)) {
+            operation = receiver_operation(p, use->span, type);
+        }
+        if (operation && (strcmp(operation, "array_capacity") == 0 ||
+                          strcmp(operation, "buffer_len") == 0 ||
+                          strcmp(operation, "buffer_capacity") == 0 ||
+                          strcmp(operation, "buffer_string") == 0)) return;
     }
     error(p, field->span, "cannot extract an arena-backed field from its owner struct");
 }
@@ -413,6 +471,15 @@ void install_builtins(Program *p) {
     static const Builtin builtins[] = {
         {"to_int", "h_int_from_float", T_INT, 1, {T_FLOAT}, false},
         {"to_float", "h_float_from_int", T_FLOAT, 1, {T_INT}, false},
+        {"compiler_member_abs_int", "h_abs_int", T_INT, 1, {T_INT}, false},
+        {"compiler_member_fabs", "fabs", T_FLOAT, 1, {T_FLOAT}, false},
+        {"compiler_member_isqrt", "h_isqrt", T_INT, 1, {T_INT}, false},
+        {"compiler_member_sqrt", "sqrt", T_FLOAT, 1, {T_FLOAT}, false},
+        {"compiler_member_floor", "floor", T_FLOAT, 1, {T_FLOAT}, false},
+        {"compiler_member_ceil", "ceil", T_FLOAT, 1, {T_FLOAT}, false},
+        {"compiler_member_round", "round", T_FLOAT, 1, {T_FLOAT}, false},
+        {"compiler_member_sin", "sin", T_FLOAT, 1, {T_FLOAT}, false},
+        {"compiler_member_cos", "cos", T_FLOAT, 1, {T_FLOAT}, false},
         {"print", "print", T_VOID, 1, {T_VOID}, false},
         {"println", "println", T_VOID, 1, {T_VOID}, false},
         {"eprint", "eprint", T_VOID, 1, {T_VOID}, false},
@@ -535,6 +602,10 @@ void install_builtins(Program *p) {
         {"compiler_check_function_stream_error", "h_compiler_check_function_stream_error", T_BOOL, 1, {T_INT}, true},
 
         {"compiler_check_receiver", "h_compiler_check_receiver", T_BOOL, 1, {T_INT}, true},
+        {"compiler_check_resolve_syntax", "h_compiler_check_resolve_syntax", T_VOID, 1, {T_INT}, true},
+        {"compiler_check_receiver_target", "h_compiler_check_receiver_target", T_INT, 2, {T_INT, T_INT}, true},
+        {"compiler_check_function_name", "h_compiler_check_function_name", T_STRING, 1, {T_INT}, true},
+        {"compiler_check_rewrite_member", "h_compiler_check_rewrite_member", T_BOOL, 2, {T_INT, T_INT}, true},
         {"compiler_check_fields", "h_compiler_check_fields", T_INT, 1, {T_INT}, true},
         {"compiler_check_field_next", "h_compiler_check_field_next", T_INT, 1, {T_INT}, true},
         {"compiler_check_field_type", "h_compiler_check_field_type", T_INT, 1, {T_INT}, true},
@@ -1604,6 +1675,41 @@ bool h_compiler_check_receiver(int64_t handle) {
     return node->parsing_receiver;
 }
 
+void h_compiler_check_resolve_syntax(int64_t handle) {
+    Node *node = check_record(handle, HANDLE_NODE);
+    resolve_text_receiver(current_check(), node);
+}
+
+int64_t h_compiler_check_receiver_target(int64_t handle, int64_t type_handle) {
+    Check *ctx = current_check();
+    Program *p = ctx->program;
+    Node *node = check_record(handle, HANDLE_NODE);
+    Type *type = check_record(type_handle, HANDLE_TYPE);
+    const char *operation = receiver_operation(p, node->span, type);
+    if (!operation) return 0;
+    Function *target = find_function(p, (Span){.data = operation, .len = strlen(operation)});
+    if (!target) return 0;
+    node->function = target;
+    return host_handle(check_handles(), target, HANDLE_FUNCTION);
+}
+
+HString h_compiler_check_function_name(int64_t handle) {
+    Function *function = check_record(handle, HANDLE_FUNCTION);
+    return h_string(function->name.data, function->name.len);
+}
+
+bool h_compiler_check_rewrite_member(int64_t handle, int64_t type_handle) {
+    Program *p = current_check()->program;
+    Node *node = check_record(handle, HANDLE_NODE);
+    Type *type = check_record(type_handle, HANDLE_TYPE);
+    if (!zero_argument_member(node->span) || !receiver_operation(p, node->span, type))
+        return false;
+    node->kind = N_CALL;
+    node->parsing_receiver = true;
+    node->name = (Span){0};
+    return true;
+}
+
 int64_t h_compiler_check_fields(int64_t handle) {
     Type *type = check_record(handle, HANDLE_TYPE);
     return field_id(type->fields);
@@ -2046,16 +2152,17 @@ static Type *binary_type(Check *ctx, Span span, int op, Type *left, Type *right)
     }
 }
 
-static Type *array_call(Check *ctx, Node *node) {
+static Type *array_call(Check *ctx, Node *node, const char *operation, Type *prechecked_owner) {
     Program *p = ctx->program;
     Node *owner = node->a, *item = owner ? owner->next : NULL;
-    if (!owner || owner->kind == N_NAMED_ARG || is(node->span, "array_push") != (item != NULL) ||
+    if (!owner || owner->kind == N_NAMED_ARG ||
+        (strcmp(operation, "array_push") == 0) != (item != NULL) ||
         (item && (item->kind == N_NAMED_ARG || item->next)))
         error(p, node->span, "expected array_push(array, value), array_pop(array) or array_capacity(array)");
-    Type *type = value(ctx, owner);
+    Type *type = prechecked_owner ? prechecked_owner : value(ctx, owner);
     if (type->kind != T_OWNED || type->element == p->buffer_type)
         error(p, owner->span, "expected an owned typed array");
-    if (is(node->span, "array_capacity")) return primitive(p, T_INT);
+    if (strcmp(operation, "array_capacity") == 0) return primitive(p, T_INT);
     if (owner->kind != N_NAME || !owner->symbol->mutable)
         error(p, owner->span, "array mutation requires a var binding");
     if (!item) { check_unborrowed_mutation(p, owner->symbol, owner->span); return type->element; }
@@ -2148,11 +2255,31 @@ static Type *relocate_call(Check *ctx, Node *node) {
     return primitive(p, T_VOID);
 }
 
-static Type *call(Check *ctx, Node *node, Type *expected) {
+static bool call_is(Node *node, const char *operation, const char *name) {
+    if (operation) return strcmp(operation, name) == 0;
+    return is(node->span, name);
+}
+
+static Type *call(Check *ctx, Node *node, Type *expected, Type *prechecked_receiver) {
     Program *p = ctx->program;
     resolve_text_receiver(ctx, node);
     Function *target = NULL;
-    if (node->name.data) {
+    const char *operation = NULL;
+    bool receiver_call = node->parsing_receiver;
+    bool borrow_open = false;
+    if (receiver_call) {
+        Node *receiver = node->a;
+        if (!receiver)
+            error(p, node->span, "unknown field '%.*s'", (int)node->span.len, node->span.data);
+        begin_borrows(ctx);
+        borrow_open = true;
+        if (!prechecked_receiver) prechecked_receiver = value(ctx, receiver);
+        operation = receiver_operation(p, node->span, prechecked_receiver);
+        if (!operation)
+            error(p, node->span, "unknown field '%.*s'", (int)node->span.len, node->span.data);
+        target = find_function(p, (Span){.data = operation, .len = strlen(operation)});
+        if (!target) h_fail(format("internal error: missing receiver operation '%s'", operation));
+    } else if (node->name.data) {
         if (is(node->name, "math")) {
             target = qualified_math_function(p, node);
         } else {
@@ -2173,8 +2300,15 @@ static Type *call(Check *ctx, Node *node, Type *expected) {
     }
     node->function = target;
     prepare_generic_call(p, node, target);
-    if (target->native && (is(node->span, "array_push") || is(node->span, "array_pop") ||
-                           is(node->span, "array_capacity"))) return array_call(ctx, node);
+    const char *array_operation = NULL;
+    if (call_is(node, operation, "array_push")) array_operation = "array_push";
+    else if (call_is(node, operation, "array_pop")) array_operation = "array_pop";
+    else if (call_is(node, operation, "array_capacity")) array_operation = "array_capacity";
+    if (target->native && array_operation) {
+        Type *result = array_call(ctx, node, array_operation, prechecked_receiver);
+        if (borrow_open) end_borrows(ctx);
+        return result;
+    }
     if (target->native && (is(node->span, "alloc") || (is(node->span, "slice") && !node->parsing_receiver)))
         return memory_call(ctx, node, is(node->span, "alloc"));
     Node *arg = node->a;
@@ -2191,7 +2325,8 @@ static Type *call(Check *ctx, Node *node, Type *expected) {
     if (is(node->span, "relocate")) return relocate_call(ctx, node);
     Field *positional = target->params;
     bool named = false;
-    begin_borrows(ctx);
+    bool receiver_pending = receiver_call;
+    if (!borrow_open) begin_borrows(ctx);
     for (Node *arg = node->a; arg; arg = arg->next) {
         Field *parameter = positional;
         Node *expression = arg;
@@ -2210,7 +2345,13 @@ static Type *call(Check *ctx, Node *node, Type *expected) {
             positional = parameter->next;
         }
         Type *expected_type = call_parameter_type(p, node, parameter->type);
-        Type *actual = value_expected(ctx, expression, expected_type);
+        Type *actual;
+        if (receiver_pending) {
+            actual = prechecked_receiver;
+            receiver_pending = false;
+        } else {
+            actual = value_expected(ctx, expression, expected_type);
+        }
         if (target->native && parameter->type->kind == T_VOID) {
             const char *reason = rule("print", actual, NULL, false);
             if (*reason) error(p, expression->span, "%s", reason);
@@ -2222,13 +2363,13 @@ static Type *call(Check *ctx, Node *node, Type *expected) {
             if (!seed_generic_accepts(ctx, node, actual, parameter->type))
                 require_type(ctx, expression->span, actual, parameter->type);
             bool buffer_borrow = target->native &&
-                (is(node->span, "buffer_len") || is(node->span, "buffer_capacity") ||
-                 is(node->span, "buffer_clear") || is(node->span, "buffer_pop") ||
-                 is(node->span, "buffer_push") ||
-                 is(node->span, "buffer_append") || is(node->span, "buffer_string")) &&
+                (call_is(node, operation, "buffer_len") || call_is(node, operation, "buffer_capacity") ||
+                 call_is(node, operation, "buffer_clear") || call_is(node, operation, "buffer_pop") ||
+                 call_is(node, operation, "buffer_push") ||
+                 call_is(node, operation, "buffer_append") || call_is(node, operation, "buffer_string")) &&
                 parameter->type == scoped_type(p, T_OWNED, p->buffer_type);
             bool stream_borrow = target->native &&
-                (is(node->span, "stream_read_line") || is(node->span, "stream_write")) &&
+                (call_is(node, operation, "stream_read_line") || call_is(node, operation, "stream_write")) &&
                 parameter->type->kind == T_STREAM;
             if (!buffer_borrow && !stream_borrow)
                 move_value(ctx, expression, actual);
@@ -2253,7 +2394,7 @@ static Type *call(Check *ctx, Node *node, Type *expected) {
             error(p, argument->span, "value is not associated with required arena '%.*s'",
                   (int)parameter->lifetime->name.len, parameter->lifetime->name.data);
     }
-    if (is(node->span, "buffer_push") && node->arguments[1] &&
+    if (call_is(node, operation, "buffer_push") && node->arguments[1] &&
         node->arguments[1]->kind == N_INT) {
         errno = 0;
         char *end = NULL;
@@ -2269,7 +2410,7 @@ static Type *call(Check *ctx, Node *node, Type *expected) {
         node->arena = arena->arena;
         node->origin_depth = arena->origin_depth;
     }
-    if (is(node->span, "text_slice") || (node->parsing_receiver && is(node->span, "slice"))) {
+    if (call_is(node, operation, "text_slice")) {
         node->arena = node->arguments[0]->arena;
         node->origin_depth = node->arguments[0]->origin_depth;
     }
@@ -2358,7 +2499,7 @@ static Type *value_expected(Check *ctx, Node *node, Type *expected) {
         type = node->symbol->type;
         break;
     case N_CALL:
-        type = call(ctx, node, expected);
+        type = call(ctx, node, expected, NULL);
         break;
     case N_TAG:
         type = tag_value(ctx, node);
@@ -2404,12 +2545,23 @@ static Type *value_expected(Check *ctx, Node *node, Type *expected) {
     }
     case N_FIELD: {
         Type *base = value(ctx, node->a);
-        if ((base->kind == T_STRING || base->kind == T_ARRAY || base->kind == T_OWNED || base->kind == T_VIEW) && is(node->span, "len")) {
+        bool buffer_handle = is_buffer_handle(p, base);
+        if (!buffer_handle &&
+            (base->kind == T_STRING || base->kind == T_ARRAY || base->kind == T_OWNED || base->kind == T_VIEW) &&
+            is(node->span, "len")) {
             type = primitive(p, T_INT);
         } else {
             Field *field = find_field(base, node->span);
-            if (!field) error(p, node->span, "unknown field '%.*s'", (int)node->span.len, node->span.data);
-            type = field->type;
+            if (field) {
+                type = field->type;
+            } else if (zero_argument_member(node->span) && receiver_operation(p, node->span, base)) {
+                node->kind = N_CALL;
+                node->parsing_receiver = true;
+                node->name = (Span){0};
+                type = call(ctx, node, expected, base);
+            } else {
+                error(p, node->span, "unknown field '%.*s'", (int)node->span.len, node->span.data);
+            }
         }
         break;
     }

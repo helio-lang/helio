@@ -146,4 +146,6 @@ For recoverable errors it highlights `option[T]` and `result[T, E]` types,
 nested `match` arms.
 It also highlights `stream` scopes, `io.Stream`, and the typed and scoped I/O
 operations `open_read`, `open_write`, `open_append`, `stream_read_line`,
-`stream_write`, and `stream_close`.
+`stream_write`, and `stream_close`. Parenthesis-free zero-argument receiver
+calls such as `.parse_int`, `.capacity`, `.pop`, `.len`, `.abs`, and `.sqrt`
+are highlighted after the dot.

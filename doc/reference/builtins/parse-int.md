@@ -2,11 +2,12 @@
 
 `text.parse_int(text: string) -> option[int]`
 
-`value.parse_int` and `value.parse_int()` are equivalent calls. Both return
-`option[int]` and preserve the behavior of `text.parse_int(value)`. Here
-`value` is a string expression; receiver forms do not require an import. The
-receiver is evaluated once. These forms are the initial built-in extension support;
-user-defined extensions are still planned.
+`value.parse_int` and `value.parse_int()` are equivalent zero-argument receiver
+calls. Both return `option[int]` and preserve the behavior of
+`text.parse_int(value)`. Here `value` is a string expression; receiver forms do
+not require an import. The receiver is evaluated once; see
+[receiver calls](../concepts/functions-and-calls.md#receiver-calls). These forms
+are built-in receiver syntax; user-defined extensions are still planned.
 The qualified `text.parse_int(value)` call requires `import text;`. For other receivers, `.parse_int` selects this builtin even if a struct or module defines
 a member named `parse_int`; avoid that member name until general extension
 resolution is implemented.

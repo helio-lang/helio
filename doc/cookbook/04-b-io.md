@@ -894,12 +894,86 @@ while a wrong argument count, wrong argument type, or non-string receiver is a
 compile error reported before C compilation. Writing `text.byte` or
 `text.slice` without parentheses is ordinary field access, not a call; for a
 string it is rejected as an unknown field. Qualified `text.text_byte` and
-`text.text_slice` remain available after `import text;`. Collection receiver
-forms and user-defined extensions are not implemented yet.
+`text.text_slice` remain available after `import text;`. Explicit-argument
+collection receiver forms such as `values.push(item)` and user-defined
+extensions are not implemented yet.
 
 See [byte access](../reference/builtins/text-byte.md),
 [slicing](../reference/builtins/text-slice.md), and the
 [receiver rules](../reference/concepts/functions-and-calls.md#receiver-calls).
+
+#### Call zero-argument receivers
+
+When a built-in operation takes only its receiver, parentheses are optional.
+`value.parse_int` and `value.parse_int()` do the same thing, as do
+`items.capacity` and `items.capacity()`, or `bytes.len` and `bytes.len()`.
+The receiver expression is evaluated once. Omitting parentheses does not
+create a function value; it invokes the operation immediately.
+
+The built-in forms cover string parsing, array capacity and pop, buffer length,
+capacity, string snapshot, clear and pop, and the single-argument conversions
+and math operations such as `.to_int`, `.to_float`, `.abs`, `.isqrt`, and
+`.sqrt`. These receiver operations do not need `import math;` or `import text;`.
+The qualified functions remain available and require their module imports.
+String and array `.len` stays the length field; on a byte buffer `.len` invokes
+`buffer_len`. Ordinary struct fields take precedence when parentheses are
+omitted: a field named `capacity` is read as a field by `record.capacity`.
+
+`array.pop` mutates its array, so it requires a `var` binding just like
+`array.array_pop`. Buffer operations borrow the handle, so a `val` buffer can
+still change its bytes. This program combines parsing, arrays, buffers, and
+math without importing `math`:
+
+```helio
+import array;
+import buffer;
+import io;
+
+func main() {
+    match "42".parse_int {
+        some(count) { io.println(count); }
+        none { io.println(-1); }
+    }
+    var items = array.alloc(1, 8);
+    io.println(items.capacity);
+    io.println(items.pop);
+    val bytes = buffer.buffer_new();
+    buffer.buffer_append(bytes, "Hi");
+    io.println(bytes.len);
+    io.println(bytes.string);
+    io.println(7.to_float / 2.0);
+    io.println((-9).abs);
+    io.println(9.isqrt);
+    io.println(2.3.ceil);
+}
+```
+
+```text
+42
+1
+8
+2
+Hi
+3.5
+9
+3
+3
+```
+
+`items.capacity` is `1` because `array.alloc(1, 8)` reserved one slot, and
+`.pop` removes the `8`. `items.len` is now `0`, while the allocated capacity
+stays `1`. The buffer starts empty,
+grows when `"Hi"` is appended, and reports two bytes; `.string` copies them so
+the result remains valid after later buffer changes. Integer conversions and
+math select their checked behavior from the receiver type, so `7.to_float` is a
+float conversion and `(-9).abs` uses integer absolute value. Passing an
+explicit argument to a zero-argument receiver, or using one on the wrong
+receiver type, is a compile-time diagnostic before C compilation. User-defined
+extensions, explicit-argument collection receivers, chaining, and consuming
+receivers remain planned; use the qualified library functions for those today.
+
+See the [receiver rules](../reference/concepts/functions-and-calls.md#receiver-calls)
+and the [zero-argument receiver example](../examples/basics/zero_argument_receivers.hlo).
 
 ## Practice
 

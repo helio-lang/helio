@@ -82,8 +82,9 @@ is captured at build time; rebuild if you move the checkout.
 - Nested tuple assignment and multiple returns for `int`, `float`, `bool`, and `string`, including text forwarding and caller-supplied result storage.
 - Strings, interpolation, recoverable errors using `option`, `result`,
   context-typed `some`/`none`/`ok`/`err`, `match`, and postfix `?`, and
-  built-in read-only text receiver calls such as `value.byte(i)` and
-  `value.slice(a, b)`.
+  built-in receiver calls such as `value.byte(i)`, `value.slice(a, b)`,
+  `values.capacity`, and `value.parse_int` (zero-argument receivers may omit
+  parentheses).
 - Automatic storage for local, per-iteration and returned text.
 - Lexical arenas, move-only `owned[T]` handles, read-only `view[T]` aliases,
   explicit full-view slices with `array.slice(source)`, caller-provided arena

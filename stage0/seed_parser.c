@@ -513,6 +513,17 @@ static bool bracket_call(Program *p) {
     return false;
 }
 
+static bool zero_argument_member(Span member) {
+    static const char *const members[] = {
+        "parse_int", "parse_float", "capacity", "pop", "len", "string", "clear",
+        "to_int", "to_float", "abs", "isqrt", "sqrt", "floor", "ceil", "round",
+        "sin", "cos"
+    };
+    for (size_t i = 0; i < sizeof(members) / sizeof(members[0]); i++)
+        if (is(member, members[i])) return true;
+    return false;
+}
+
 static Node *expression(Program *p, int minimum) {
     enter(p);
     Node *left = prefix(p);
@@ -584,9 +595,27 @@ static Node *expression(Program *p, int minimum) {
                     (*tail)->next = args;
                 }
             } else if (is(member, "parse_int") || is(member, "parse_float")) {
-                if (accept(p, '(')) expect(p, ')');
+                if (accept(p, '(')) {
+                    if (!at(p, ')')) error(p, p->current.span, "parsing extension takes no arguments");
+                    expect(p, ')');
+                }
                 result = node(N_CALL, member);
                 result->parsing_receiver = true;
+            } else if (zero_argument_member(member) &&
+                       !(left->kind == N_NAME &&
+                         (is(left->span, "io") || is(left->span, "process") ||
+                          is(left->span, "text") || is(left->span, "math"))) &&
+                       !(left->kind == N_NAME && local_module_import(p, left->span)) &&
+                       accept(p, '(')) {
+                Node *args = arguments(p, ')', false);
+                result = node(N_CALL, member);
+                result->parsing_receiver = true;
+                result->a = left;
+                if (args) {
+                    Node **tail = &result->a;
+                    while ((*tail)->next) tail = &(*tail)->next;
+                    (*tail)->next = args;
+                }
             } else result = node(N_FIELD, member);
             result->a = left;
             break;

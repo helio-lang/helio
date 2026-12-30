@@ -45,5 +45,6 @@ These retrospective ADRs record durable decisions evidenced by the repository. T
 | [0038](0038-nested-match-patterns.md) | Accepted | Add recursive exhaustive nested `option`/`result` match patterns with non-overlapping coverage and preserved move/lifetime rules. |
 | [0039](0039-editor-checking-and-language-server.md) | Accepted | Add request-local check/overlay diagnostics, `helio check`, and a diagnostics-only `helio lsp` server with a local VS Code client. |
 | [0040](0040-text-tuple-results.md) | Accepted | Allow `string` leaves in multiple-return shapes with caller-selected result storage, forwarding, and escape checks. |
+| [0041](0041-builtin-zero-argument-receiver-calls.md) | Accepted | Add parenthesis-free zero-argument receiver calls for built-in text, array, buffer, and numeric operations with field precedence and type-based dispatch. |
 
 When a decision materially changes, add a new ADR that supersedes the old one; do not rewrite accepted history.

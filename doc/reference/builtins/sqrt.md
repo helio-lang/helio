@@ -2,6 +2,10 @@
 
 `math.sqrt(x: float) -> float`
 
+`value.sqrt` and `value.sqrt()` are equivalent receiver calls on a `float` and
+do not require `import math;`; see
+[receiver calls](../concepts/functions-and-calls.md#receiver-calls).
+
 Returns the nonnegative square root through C99 `math.h`. Negative finite
 inputs may yield NaN; special-value behaviour follows the platform library.
 

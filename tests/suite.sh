@@ -390,6 +390,30 @@ once
 once
 55
 '
+positive zero-argument-receivers "$examples/basics/zero_argument_receivers.hlo" '42
+3.5
+99
+98
+2
+2
+5
+5
+0
+5
+true
+hello
+0
+65
+1
+3.5
+7
+3
+2.5
+3
+2
+1
+84
+'
 positive if-statements-and-expressions "$examples/control-flow/if_statements_and_expressions.hlo" 'cool
 bring a jacket
 nonzero reading
@@ -2526,6 +2550,11 @@ negative receiver-slice-arity 'func main() { "A".slice(0); }' 1:19 'wrong argume
 negative receiver-byte-type 'func main() { "A".byte("x"); }' 1:24 'type mismatch: expected int, got string' 'func main() { "A".byte("x"); }' '                       ^^^'
 negative receiver-slice-type 'func main() { "A".slice(0, "x"); }' 1:28 'type mismatch: expected int, got string' 'func main() { "A".slice(0, "x"); }' '                           ^^^'
 negative receiver-byte-non-string 'func main() { 1.byte(0); }' 1:15 'type mismatch: expected string, got int' 'func main() { 1.byte(0); }' '              ^'
+negative receiver-zeroarg-type 'func main() { 1.sqrt; }' 1:15 'type mismatch: expected float, got int' 'func main() { 1.sqrt; }' '              ^'
+negative receiver-zeroarg-paren-type 'func main() { "A".sqrt(); }' 1:15 'type mismatch: expected float, got string' 'func main() { "A".sqrt(); }' '              ^^^'
+negative receiver-zeroarg-isqrt-type 'func main() { 1.0.isqrt; }' 1:15 'type mismatch: expected int, got float' 'func main() { 1.0.isqrt; }' '              ^^^'
+negative receiver-zeroarg-capacity-type 'func main() { "A".capacity; }' 1:15 'expected an owned typed array' 'func main() { "A".capacity; }' '              ^^^'
+negative receiver-zeroarg-len-parens 'func main() { "A".len(); }' 1:19 "unknown field 'len'" 'func main() { "A".len(); }' '                  ^^^'
 
 cat > "$suite/tagged-values.hlo" <<'PROGRAM'
 import io;

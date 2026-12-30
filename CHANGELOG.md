@@ -59,6 +59,14 @@ snapshot.
   binding named `array` works as a string receiver, and qualified
   `array.slice` plus the `text.text_byte` and `text.text_slice` functions remain
   unchanged.
+- Parenthesis-free zero-argument receiver calls: `value.parse_int`/
+  `parse_float`, array `.capacity`/`.pop`, buffer `.len`/`.capacity`/
+  `.string`/`.clear`/`.pop`, and numeric `.to_int`/`.to_float`/`.abs`/`.isqrt`/
+  `.sqrt`/`.floor`/`.ceil`/`.round`/`.sin`/`.cos` are equivalent to their
+  empty-parenthesized forms and do not require the corresponding library
+  import. Receivers evaluate once, struct fields take precedence for bare
+  access, array `.pop` still requires a `var` binding, and qualified library
+  calls keep their imports and precedence.
 - Automatic arrays preserve strings inside structs, fixed arrays, options and results across writes, reads and removal.
 - Helpers can return fresh `owned[T]` arrays and
   `owned[buffer]` values. Callers supply storage automatically.

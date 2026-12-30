@@ -2,6 +2,10 @@
 
 `buffer.buffer_capacity(buffer: owned[buffer]) -> int`
 
+`value.capacity` and `value.capacity()` are equivalent receiver calls on an
+`owned[buffer]` handle and do not require `import buffer;`; see
+[receiver calls](../concepts/functions-and-calls.md#receiver-calls).
+
 Returns currently allocated byte capacity. It borrows the handle and does not
 transfer it. Capacity can grow after pushes or appends.
 
