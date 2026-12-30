@@ -23,7 +23,7 @@ Concatenation also copies bytes, so its operands can be shorter lived.
 Assigning a new value does not immediately free the old bytes.
 
 The compiler also applies these rules to independent copies made by
-`buffer_string` and data read by `read_file`, `read_file_result`, `read_line`
+`buffer.string` and data read by `read_file`, `read_file_result`, `read_line`
 and `file_read_line`. This includes the error strings inside an
 `io.read_file_result` or `io.write_file_result` error struct. These values
 remain independent of any explicit arena at the call site.

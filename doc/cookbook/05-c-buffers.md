@@ -4,29 +4,30 @@ A log writer can reuse one buffer for many lines. First learn how to add bytes, 
 
 ## Build text incrementally
 
-Use `buffer.buffer_new()` for an empty byte buffer or `buffer.buffer_with_capacity(n)`
+Use `buffer.new()` for an empty byte buffer or `buffer.with_capacity(n)`
 when you can estimate the size in bytes. To choose the arena yourself,
-use `buffer.buffer_new(memory)` or `buffer.buffer_with_capacity(memory, n)`.
+use `buffer.new(memory)` or `buffer.with_capacity(memory, n)`.
 The following operations borrow the handle and leave it usable.
-`buffer_push` and `buffer_append` add bytes. `buffer_clear` and `buffer_pop`
-remove them. `buffer_len`, `buffer_capacity` and `buffer_string` read the buffer.
+`buffer.push` and `buffer.append` add bytes. `buffer.clear` and `buffer.pop`
+remove them. `buffer.len`, `buffer.capacity`, and `buffer.string` read the buffer.
 The borrowed operations also accept zero-argument receiver spelling without
-parentheses: `buffer.len`, `buffer.capacity`, `buffer.string`, `buffer.clear`,
-and `buffer.pop` (or the equivalent `.len()`, `.capacity()`, `.string()`,
-`.clear()`, and `.pop()` forms). The receiver must be an `owned[buffer]`; the
+parentheses: for a handle `value`, `value.len`, `value.capacity`, `value.string`,
+`value.clear`, and `value.pop` (or the equivalent `.len()`, `.capacity()`,
+`.string()`, `.clear()`, and `.pop()` forms) call the same operations. The
+receiver must be an `owned[buffer]`; the
 handle itself remains move-only when assigned, returned,
 or passed to an ordinary `owned[buffer]` parameter. See
 [call zero-argument receivers](04-b-io.md#call-zero-argument-receivers).
 
 Growth allocates replacement bytes in the same arena and copies the old
 contents. Earlier backing allocations remain until arena exit, which keeps
-growth safe without a garbage collector. Use `buffer_clear` to reuse current
-capacity. `buffer_push` takes an `int` in `0..255`; invalid literals are
+growth safe without a garbage collector. Use `buffer.clear` to reuse current
+capacity. `buffer.push` takes an `int` in `0..255`; invalid literals are
 rejected by the checker and invalid dynamic values terminate with a runtime
-error. `buffer_pop` removes and returns the last byte, and reports a runtime
+error. `buffer.pop` removes and returns the last byte, and reports a runtime
 error for an empty buffer.
 
-`buffer_string` makes an immutable runtime-owned copy, not a borrowed view.
+`buffer.string` makes an immutable runtime-owned copy, not a borrowed view.
 It is valid after later buffer mutations and after the arena ends. See the
 [reusable buffers example](../examples/memory/reusable_buffers.hlo).
 
@@ -35,8 +36,8 @@ It is valid after later buffer mutations and after the arena ends. See the
 When building a message incrementally, repeatedly concatenating strings can
 retain earlier versions until the owning arena ends. A mutable byte buffer
 can instead be reused, growing its arena-backed storage when it needs more
-space. `buffer.buffer_push(buffer, byte)` takes a numeric byte, `buffer_append`
-appends a whole string, `buffer_len` gives used bytes, and `buffer_capacity`
+space. `buffer.push(buffer, byte)` takes a numeric byte, `buffer.append`
+appends a whole string, `buffer.len` gives used bytes, and `buffer.capacity`
 gives allocated capacity.
 
 ```helio
@@ -45,17 +46,17 @@ import io;
 
 func main() {
     arena memory {
-        val buffer = buffer.buffer_with_capacity(memory, 2);
-        buffer.buffer_push(buffer, 72);
-        buffer.buffer_append(buffer, "elio");
-        io.println(buffer.buffer_len(buffer));
-        io.println(buffer.buffer_capacity(buffer) >= buffer.buffer_len(buffer));
-        val saved = buffer.buffer_string(buffer);
-        io.println(buffer.buffer_pop(buffer));
-        io.println(buffer.buffer_string(buffer));
-        buffer.buffer_clear(buffer);
-        buffer.buffer_append(buffer, "reused");
-        io.println(buffer.buffer_string(buffer));
+        val buffer = buffer.with_capacity(memory, 2);
+        buffer.push(buffer, 72);
+        buffer.append(buffer, "elio");
+        io.println(buffer.len(buffer));
+        io.println(buffer.capacity(buffer) >= buffer.len(buffer));
+        val saved = buffer.string(buffer);
+        io.println(buffer.pop(buffer));
+        io.println(buffer.string(buffer));
+        buffer.clear(buffer);
+        buffer.append(buffer, "reused");
+        io.println(buffer.string(buffer));
         io.println(saved);
     }
 }
@@ -72,8 +73,8 @@ Helio
 
 The byte for `H` is 72, the byte for `o` is 111. Capacity may exceed length, so
 the program checks the relationship rather than assuming an exact growth
-strategy. `buffer_clear` removes the logical contents without discarding the
-current capacity. `buffer_string` copies the contents: `saved` stays `Helio`
+strategy. `buffer.clear` removes the logical contents without discarding the
+current capacity. `buffer.string` copies the contents: `saved` stays `Helio`
 even after the buffer changes. Here the buffer binding is a `val` because
 the buffer builtins operate on its backing storage without replacing the
 handle. An immutable handle is not the same thing as immutable buffer bytes.

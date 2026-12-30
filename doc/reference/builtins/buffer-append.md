@@ -1,6 +1,6 @@
-# `buffer.buffer_append`
+# `buffer.append`
 
-`buffer.buffer_append(buffer: owned[buffer], text: string) -> void`
+`buffer.append(buffer: owned[buffer], text: string) -> void`
 
 Appends every byte of `text`, including NUL bytes. It borrows the handle and
 may grow storage in the same arena.
@@ -14,10 +14,10 @@ import buffer;
 import io;
 
 func main() {
-    val word = buffer.buffer_new();
-    buffer.buffer_push(word, 72);
-    buffer.buffer_append(word, "ello");
-    io.println(buffer.buffer_string(word));
+    val word = buffer.new();
+    buffer.push(word, 72);
+    buffer.append(word, "ello");
+    io.println(buffer.string(word));
 }
 ```
 

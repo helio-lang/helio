@@ -38,11 +38,11 @@ func main() {
             io.println(previous[0]);
         }
         val moved = xs;
-        val bytes = buffer.buffer_new(m);
-        val reserved = buffer.buffer_with_capacity(m, 8);
+        val bytes = buffer.new(m);
+        val reserved = buffer.with_capacity(m, 8);
         val localArray = array.alloc(0, 0);
-        val localBytes = buffer.buffer_new();
-        val localReserved = buffer.buffer_with_capacity(8);
+        val localBytes = buffer.new();
+        val localReserved = buffer.with_capacity(8);
         io.println(view2[0]);
     }
 }
@@ -52,7 +52,7 @@ func local(n: int) {
     io.println("value $n");
     for i in 0..n {
         val values = array.alloc(1, i);
-        val label = buffer.buffer_new();
+        val label = buffer.new();
         io.println("row $i");
     }
 }

@@ -1,7 +1,7 @@
 # Array library
 
-`import array;` exposes `array.alloc`, `array.slice`, `array.array_push`,
-`array.array_pop`, and `array.array_capacity`. There are no global aliases.
+`import array;` exposes `array.alloc`, `array.slice`, `array.push`,
+`array.pop`, and `array.capacity`. There are no global aliases.
 Fixed array literals, indexing, `.len`, and `owned[T]`/`view[T]` remain language
 syntax and need no import.
 
@@ -10,7 +10,7 @@ import array;
 import io;
 func main() {
     var values = array.alloc(0, 0);
-    array.array_push(values, 7);
+    array.push(values, 7);
     val first = array.slice(values, 0, 1);
     io.println(first[0]);
 }
@@ -23,8 +23,8 @@ selects a subrange. Passing an owned array directly to a `view[T]` parameter
 is rejected with a diagnostic suggesting `array.slice(...)`; see
 [full-view slices](views.md#full-view-slices). Owned arrays also accept
 parenthesis-free zero-argument receiver calls: `values.capacity` (or
-`values.capacity()`) for `array.array_capacity`, and `values.pop` (or
-`values.pop()`) for a mutable `array.array_pop`. Receiver calls do not require
+`values.capacity()`) for `array.capacity`, and `values.pop` (or
+`values.pop()`) for a mutable `array.pop`. Receiver calls do not require
 `import array;`; see [receiver calls](functions-and-calls.md#receiver-calls).
 Owned array fills, pushes and element writes copy active text bytes into the
 array's backing arena. The compiler infers element types and enforces moves,

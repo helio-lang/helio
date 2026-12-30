@@ -19,7 +19,7 @@ func main() -> int {
             some(line) {
                 line_number += 1;
                 match amounts.parse_amount(line) {
-                    ok(amount) { array.array_push(entries, amount); }
+                    ok(amount) { array.push(entries, amount); }
                     err(reason) {
                         io.eprintln("line $line_number: $reason");
                         valid = false;

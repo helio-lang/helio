@@ -96,7 +96,7 @@ Arguments are still evaluated from left to right. When an argument contains an
 explicit `array.slice`, that borrow lasts while the rest of the same call's
 arguments evaluate. A later argument cannot move or mutate the owner, while
 multiple read-only slices or views are allowed. For example,
-`combine(array.slice(values), array.array_pop(values))` fails because the pop
+`combine(array.slice(values), array.pop(values))` fails because the pop
 would mutate an already borrowed array; popping first and slicing afterward is
 allowed. The borrow ends with the call, so a helper still cannot return the
 input view without an explicit `in` arena contract. See the
@@ -238,22 +238,22 @@ import io;
 
 func readings() -> owned[int] {
     var values = array.alloc(0, 0);
-    array.array_push(values, 12);
+    array.push(values, 12);
     values;
 }
 
 func label() -> owned[buffer] {
-    val text = buffer.buffer_new();
-    buffer.buffer_append(text, "total");
+    val text = buffer.new();
+    buffer.append(text, "total");
     text;
 }
 
 func main() {
     var values = readings();
-    array.array_push(values, 8);
+    array.push(values, 8);
     val heading = label();
-    buffer.buffer_append(heading, ": ");
-    io.print(buffer.buffer_string(heading));
+    buffer.append(heading, ": ");
+    io.print(buffer.string(heading));
     io.println(values[0] + values[1]);
 }
 ```

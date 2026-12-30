@@ -155,10 +155,10 @@ Import each module you use in the source file that calls it.
 | `import process;` | Read command-line arguments or set exit status | `process.arg_count()`, `process.arg_at(0)` |
 | `import path;` | Join paths and inspect their components without opening files | `path.join("data", "sales.txt")`, `path.extension("sales.txt")` |
 | `import math;` | Calculate with numeric helpers and conversions | `math.gcd(12, 18)`, `math.to_float(3)` |
-| `import text;` | Inspect string bytes, slice text and parse numbers when using qualified calls | `text.text_byte("abc", 0)`, `text.parse_int("42")` |
-| `import array;` | Allocate and work with growable typed arrays | `array.array_push`, `array.array_capacity` |
-| `import buffer;` | Build text incrementally in a growable byte buffer | `buffer.buffer_new`, `buffer.buffer_append` |
-| `import arena;` | Create, release or relocate explicitly managed arena storage | `arena.arena_new()`, `arena.arena_destroy` |
+| `import text;` | Inspect string bytes, slice text and parse numbers when using qualified calls | `text.byte("abc", 0)`, `text.parse_int("42")` |
+| `import array;` | Allocate and work with growable typed arrays | `array.push`, `array.capacity` |
+| `import buffer;` | Build text incrementally in a growable byte buffer | `buffer.new`, `buffer.append` |
+| `import arena;` | Create, release or relocate explicitly managed arena storage | `arena.new()`, `arena.destroy` |
 
 For example, this program imports two modules and uses each name to identify
 where a function comes from.

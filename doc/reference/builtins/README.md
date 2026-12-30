@@ -40,18 +40,18 @@ identifiers for compatibility.
 
 ## Text
 
-[text.text_byte](text-byte.md), [text.text_slice](text-slice.md), [text.parse_int](parse-int.md),
+[text.byte](text-byte.md), [text.slice](text-slice.md), [text.parse_int](parse-int.md),
 [text.parse_float](parse-float.md).
 
 ## Arena storage
 
-[arena.arena_new](arena-new.md), [arena.arena_destroy](arena-destroy.md),
-[array.array_push](array-push.md), [array.array_pop](array-pop.md), [array.array_capacity](array-capacity.md),
-[array.alloc](alloc.md), [array.slice](slice.md), [arena.relocate](relocate.md), [buffer.buffer_new](buffer-new.md),
-[buffer.buffer_with_capacity](buffer-with-capacity.md), [buffer.buffer_len](buffer-len.md),
-[buffer.buffer_capacity](buffer-capacity.md), [buffer.buffer_clear](buffer-clear.md),
-[buffer.buffer_pop](buffer-pop.md), [buffer.buffer_push](buffer-push.md), [buffer.buffer_append](buffer-append.md),
-[buffer.buffer_string](buffer-string.md).
+[arena.new](arena-new.md), [arena.destroy](arena-destroy.md),
+[array.push](array-push.md), [array.pop](array-pop.md), [array.capacity](array-capacity.md),
+[array.alloc](alloc.md), [array.slice](slice.md), [arena.relocate](relocate.md), [buffer.new](buffer-new.md),
+[buffer.with_capacity](buffer-with-capacity.md), [buffer.len](buffer-len.md),
+[buffer.capacity](buffer-capacity.md), [buffer.clear](buffer-clear.md),
+[buffer.pop](buffer-pop.md), [buffer.push](buffer-push.md), [buffer.append](buffer-append.md),
+[buffer.string](buffer-string.md).
 
 ## `import math;`
 

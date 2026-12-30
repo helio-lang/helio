@@ -2,9 +2,9 @@
 
 | Type | Construct using | Access and transfer |
 | --- | --- | --- |
-| `owned[T]` | [`alloc`](../builtins/alloc.md) | Grow with [array_push](../builtins/array-push.md) and shrink with [array_pop](../builtins/array-pop.md). Checked indexing and `.len`; writes through a `var` root; move-only. |
-| `view[T]` | [`slice`](../builtins/slice.md) (`array.slice(source)` or a subrange) | Checked read-only indexing and `.len`; copyable alias. |
-| `owned[buffer]` | [`buffer_new`](../builtins/buffer-new.md), [`buffer_with_capacity`](../builtins/buffer-with-capacity.md) | Move-only growable byte buffer accessed through buffer builtins. |
+| `owned[T]` | [`array.alloc`](../builtins/alloc.md) | Grow with [array.push](../builtins/array-push.md) and shrink with [array.pop](../builtins/array-pop.md). Checked indexing and `.len`; writes through a `var` root; move-only. |
+| `view[T]` | [`array.slice`](../builtins/slice.md) (`array.slice(source)` or a subrange) | Checked read-only indexing and `.len`; copyable alias. |
+| `owned[buffer]` | [`buffer.new`](../builtins/buffer-new.md), [`buffer.with_capacity`](../builtins/buffer-with-capacity.md) | Move-only growable byte buffer accessed through `buffer` builtins. |
 | `arena` | Active lexical arena or forwarded capability parameter | Allocation access, without taking ownership of the arena. |
 | `io.Stream` | [`stream`](../keywords/stream.md) scope or [`io.open_read`](../builtins/open-read.md) family | Move-only typed file handle; not arena-backed. Scoped handles cannot be copied, moved, or manually closed. |
 
@@ -32,7 +32,7 @@ array, view or buffer together with its arena.
 
 ## Automatic local storage
 
-`array.alloc(count, initial)`, `buffer.buffer_new()` and `buffer.buffer_with_capacity(capacity)`
+`array.alloc(count, initial)`, `buffer.new()` and `buffer.with_capacity(capacity)`
 use a private arena shared with temporary text at the same lifetime.
 An explicit arena block does not change this choice. Automatic arrays can
 contain strings, including those nested in copyable values. Overwriting or

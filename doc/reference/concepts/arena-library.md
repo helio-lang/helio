@@ -1,6 +1,6 @@
 # Arena library
 
-`import arena;` exposes `arena.arena_new`, `arena.arena_destroy`, and
+`import arena;` exposes `arena.new`, `arena.destroy`, and
 `arena.relocate`. There are no global aliases. The `arena name { ... }`
 statement and `arena` parameter type remain language syntax and need no import.
 
@@ -9,12 +9,12 @@ import arena;
 import array;
 import io;
 func main() {
-    val owner = arena.arena_new();
+    val owner = arena.new();
     arena memory in owner {
         val values = array.alloc(memory, 2, 7);
         io.println(values[1]);
     }
-    arena.arena_destroy(owner);
+    arena.destroy(owner);
 }
 ```
 

@@ -15,12 +15,12 @@ func main() {
         var values: owned[int] = array.alloc(retained, 1, 1);
         arena scratch {
             val promoted = array.alloc(scratch, 3, 9);
-            val buffer = buffer.buffer_new(scratch);
-            buffer.buffer_append(buffer, "kept");
+            val buffer = buffer.new(scratch);
+            buffer.append(buffer, "kept");
             arena.relocate(scratch, retained);
             values = promoted;
-            buffer.buffer_append(buffer, "!");
-            io.println(buffer.buffer_string(buffer));
+            buffer.append(buffer, "!");
+            io.println(buffer.string(buffer));
         }
         io.println(values[2]);
     }

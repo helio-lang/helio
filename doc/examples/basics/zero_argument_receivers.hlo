@@ -53,14 +53,14 @@ func main() {
     io.println(xs.pop());
     io.println(xs.len);
 
-    val bytes = buffer.buffer_new();
-    buffer.buffer_append(bytes, "hello");
+    val bytes = buffer.new();
+    buffer.append(bytes, "hello");
     io.println(bytes.len);
     io.println(bytes.len() == 5 && bytes.capacity >= bytes.len);
     io.println(bytes.string);
-    buffer.buffer_clear(bytes);
+    buffer.clear(bytes);
     io.println(bytes.len);
-    buffer.buffer_push(bytes, 65);
+    buffer.push(bytes, 65);
     io.println(bytes.pop);
 
     io.println((1.9).to_int);

@@ -40,7 +40,7 @@ func main() {
     match "A".byte(2) { some(value) { io.println(value); } none { io.println("invalid"); } }
     match "Hello".slice(1, 4) { some(part) { io.println(part); } none { io.println("invalid"); } }
     match "Hello".slice(4, 1) { some(part) { io.println(part); } none { io.println("invalid"); } }
-    match text.text_slice("Hello", 1, 4) { some(part) { io.println(part); } none { io.println("invalid"); } }
+    match text.slice("Hello", 1, 4) { some(part) { io.println(part); } none { io.println("invalid"); } }
     match source().slice(0, 1) { some(part) { io.println(part); } none { io.println("invalid"); } }
     match source().byte(0) { some(value) { io.println(value); } none { io.println("invalid"); } }
 }

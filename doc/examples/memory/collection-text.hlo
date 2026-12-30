@@ -12,7 +12,7 @@ import io;
 func labels() -> owned[string] {
     var rows = array.alloc(0, "");
     for i in 0..3 {
-        array.array_push(rows, "row $i");
+        array.push(rows, "row $i");
     }
     rows;
 }
@@ -22,7 +22,7 @@ func main() {
     val first = array.slice(rows, 0, 2);
     val saved = first[1];
     rows[1] = "edited";
-    array.array_pop(rows);
+    array.pop(rows);
     io.println(saved);
-    io.println(array.array_pop(rows));
+    io.println(array.pop(rows));
 }

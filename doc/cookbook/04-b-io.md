@@ -781,8 +781,8 @@ tickets: 0
 
 ### Inspect bytes and slice text
 
-For byte-level text inspection, `text.text_byte(text, index)` returns `option[int]`
-and `text.text_slice(text, start, end)` returns `option[string]`. Unlike array
+For byte-level text inspection, `text.byte(text, index)` returns `option[int]`
+and `text.slice(text, start, end)` returns `option[string]`. Unlike array
 indexing, these operations return `none` when their bounds are invalid.
 See [text inspection and parsing](../examples/basics/text_inspection_and_parsing.hlo)
 and the [tagged types reference](../reference/types/tagged-types.md).
@@ -797,17 +797,17 @@ import text;
 import io;
 
 func main() {
-    val text = "Helio";
-    io.println(text.len);
-    match text.text_byte(text, 0) {
+    val word = "Helio";
+    io.println(word.len);
+    match text.byte(word, 0) {
         some(byte) { io.println(byte); }
         none { io.println("no byte"); }
     }
-    match text.text_slice(text, 1, 4) {
+    match text.slice(word, 1, 4) {
         some(part) { io.println(part); }
         none { io.println("invalid slice"); }
     }
-    match text.text_slice(text, 1, 9) {
+    match text.slice(word, 1, 9) {
         some(part) { io.println(part); }
         none { io.println("invalid slice"); }
     }
@@ -828,8 +828,8 @@ encoding; there is no higher-level Unicode character operation here.
 #### Call text receivers with explicit arguments
 
 The same read-only operations have receiver forms with explicit arguments:
-`text.byte(index)` and `text.slice(start, end)`. The expression before the dot
-acts as the first argument, so `text.byte(i)` means `text.text_byte(text, i)`.
+`value.byte(index)` and `value.slice(start, end)`. The expression before the
+dot is the source string, so `word.byte(i)` means `text.byte(word, i)`.
 These receiver calls need explicit parentheses and do not require
 `import text;`. They return the same `option` values as the qualified library
 calls.
@@ -884,19 +884,21 @@ H
 ```
 
 A local binding named `text` is still an ordinary string receiver, as shown
-above; the receiver form does not conflict with the library name. A local
-binding named `array` works the same way: if `array` is a string,
+above; one explicit argument to `text.byte(...)` or two to `text.slice(...)`
+selects the receiver form, while the two-argument `text.byte(value, index)` and
+three-argument `text.slice(value, start, end)` forms still select the library
+functions. A local binding named `array` works similarly for string slicing:
 `array.slice(0, 2)` slices that string; without such a binding,
-`array.slice(buffer, start, end)` is still the array-library function. The
-slice borrows its source, so normal text-storage rules keep the source alive
-when a slice is retained or returned. Invalid bounds are runtime `none` values,
-while a wrong argument count, wrong argument type, or non-string receiver is a
-compile error reported before C compilation. Writing `text.byte` or
-`text.slice` without parentheses is ordinary field access, not a call; for a
-string it is rejected as an unknown field. Qualified `text.text_byte` and
-`text.text_slice` remain available after `import text;`. Explicit-argument
-collection receiver forms such as `values.push(item)` and user-defined
-extensions are not implemented yet.
+`array.slice(source)` and `array.slice(source, start, end)` are array-library
+calls. The slice borrows its source, so normal text-storage rules keep the
+source alive when a slice is retained or returned. Invalid bounds are runtime
+`none` values, while a wrong argument count, wrong argument type, or
+non-string receiver is a compile error reported before C compilation. Writing
+`value.byte` or `value.slice` without parentheses is ordinary field access,
+not a call; for a string it is rejected as an unknown field. Qualified
+`text.byte` and `text.slice` remain available after `import text;`.
+Explicit-argument collection receiver forms such as `values.push(item)` and
+user-defined extensions are not implemented yet.
 
 See [byte access](../reference/builtins/text-byte.md),
 [slicing](../reference/builtins/text-slice.md), and the
@@ -916,11 +918,12 @@ and math operations such as `.to_int`, `.to_float`, `.abs`, `.isqrt`, and
 `.sqrt`. These receiver operations do not need `import math;` or `import text;`.
 The qualified functions remain available and require their module imports.
 String and array `.len` stays the length field; on a byte buffer `.len` invokes
-`buffer_len`. Ordinary struct fields take precedence when parentheses are
-omitted: a field named `capacity` is read as a field by `record.capacity`.
+the `buffer.len` operation. Ordinary struct fields take precedence when
+parentheses are omitted: a field named `capacity` is read as a field by
+`record.capacity`.
 
-`array.pop` mutates its array, so it requires a `var` binding just like
-`array.array_pop`. Buffer operations borrow the handle, so a `val` buffer can
+The receiver `.pop` mutates its array, so it requires a `var` binding just like
+`array.pop`. Buffer operations borrow the handle, so a `val` buffer can
 still change its bytes. This program combines parsing, arrays, buffers, and
 math without importing `math`:
 
@@ -937,8 +940,8 @@ func main() {
     var items = array.alloc(1, 8);
     io.println(items.capacity);
     io.println(items.pop);
-    val bytes = buffer.buffer_new();
-    buffer.buffer_append(bytes, "Hi");
+    val bytes = buffer.new();
+    buffer.append(bytes, "Hi");
     io.println(bytes.len);
     io.println(bytes.string);
     io.println(7.to_float / 2.0);

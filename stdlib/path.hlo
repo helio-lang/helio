@@ -1,14 +1,14 @@
 import text;
 // Lexical, slash-separated path operations. No filesystem access is performed.
 func byte_at(text: string, index: int) -> int {
-    match text.text_byte(text, index) {
+    match text.byte(text, index) {
         some(byte) { byte; }
         none { 0; }
     };
 }
 
 func part(text: string, start: int, end: int) -> string {
-    match text.text_slice(text, start, end) {
+    match text.slice(text, start, end) {
         some(value) { value; }
         none { ""; }
     };

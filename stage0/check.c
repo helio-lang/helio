@@ -307,9 +307,23 @@ void native_begin(Program *p, Span name) {
     p->native_decl = true;
 }
 
+static Function *find_builtin_declaration(Program *p, Module *module, Span name) {
+    Function *fallback = NULL;
+    for (Function *candidate = p->functions; candidate; candidate = candidate->next) {
+        if (!candidate->native || candidate->math_private || candidate->module ||
+            !same(function_export_name(candidate), name)) continue;
+        if (candidate->builtin_module) {
+            if (strcmp(candidate->builtin_module, module->alias) == 0) return candidate;
+        } else if (!fallback) {
+            fallback = candidate;
+        }
+    }
+    return fallback;
+}
+
 void native_declaration(Program *p, Span name, Field *params, Type *result) {
     Module *module = module_for_source(p, name.source);
-    Function *function = find_function(p, name);
+    Function *function = find_builtin_declaration(p, module, name);
     if (!function || !function->native || function->math_private || function->module)
         error(p, name, "unknown or duplicate native binding '%.*s'", (int)name.len, name.data);
     Field *actual = params, *expected = function->params;

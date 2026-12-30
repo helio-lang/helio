@@ -31,15 +31,15 @@ func print_float(text: string) {
 func main() {
     val text = "A\0z";
     io.println("bytes: ${text.len}");
-    match text.text_byte(text, 1) {
+    match text.byte(text, 1) {
         some(value) { io.println("middle byte: $value"); }
         none { io.println("missing byte"); }
     }
-    match text.text_slice(text, 1, text.len) {
+    match text.slice(text, 1, text.len) {
         some(part) { io.println("tail bytes: ${part.len}"); }
         none { io.println("invalid slice"); }
     }
-    match text.text_slice(text, 2, 1) {
+    match text.slice(text, 2, 1) {
         some(part) { io.println(part); }
         none { io.println("invalid slice"); }
     }

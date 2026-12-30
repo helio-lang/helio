@@ -1,6 +1,6 @@
-# `text.text_slice`
+# `text.slice`
 
-`text.text_slice(value: string, start: int, end: int) -> option[string]`
+`text.slice(value: string, start: int, end: int) -> option[string]`
 
 `value.slice(start, end)`
 
@@ -9,16 +9,17 @@ only for `0 <= start <= end <= value.len`; equal endpoints give `some("")` and
 invalid bounds return `none`.
 
 `value.slice(start, end)` is the concrete receiver form of
-`text.text_slice(value, start, end)`. The receiver may be any string expression
+`text.slice(value, start, end)`. The receiver may be any string expression
 and is evaluated once before the explicit arguments, which run left to right and
 are positional only. Receiver calls require explicit parentheses:
 `value.slice` without `(start, end)` is ordinary field access, not a call. The
 receiver form does not require `import text;` and does not make unqualified
-`slice(...)` available. Qualified `text.text_slice(value, start, end)` still
-requires `import text;` and retains the same behavior. Without a local binding
-named `array`, `array.slice(source)` and `array.slice(buffer, start, end)`
-remain qualified array-library calls; collection receiver migration is not
-included. A local
+`slice(...)` available. Qualified `text.slice(value, start, end)` requires
+`import text;` and retains the same behavior. A local binding named `text`
+still works as a receiver; the two-argument receiver form and three-argument
+qualified form remain distinct. Without a local binding named `array`,
+`array.slice(source)` and `array.slice(source, start, end)` remain qualified
+array-library calls; collection receiver migration is not included. A local
 binding named `array` acts as a string receiver, except that an imported local
 module with that basename keeps qualified-call precedence.
 

@@ -1,6 +1,6 @@
 # Text library
 
-`import text;` exposes `text.text_byte`, `text.text_slice`, `text.parse_int`,
+`import text;` exposes `text.byte`, `text.slice`, `text.parse_int`,
 and `text.parse_float`. There are no global aliases.
 
 ```helio
@@ -22,8 +22,8 @@ Slicing retains the source string's storage lifetime. See
 
 Built-in receiver calls are also language syntax:
 
-- `"AB".byte(1)` is equivalent to `text.text_byte("AB", 1)`.
-- `"Hello".slice(1, 4)` is equivalent to `text.text_slice("Hello", 1, 4)`.
+- `"AB".byte(1)` is equivalent to `text.byte("AB", 1)`.
+- `"Hello".slice(1, 4)` is equivalent to `text.slice("Hello", 1, 4)`.
 - `"42".parse_int`, `"42".parse_int()`, and `"4.5".parse_float` select the
   parsing forms described on their reference pages.
 
@@ -32,9 +32,12 @@ require `import text;`. Receiver expressions are evaluated once, before their
 explicit arguments. These built-in forms do not make unqualified `byte`,
 `slice`, `parse_int`, or `parse_float` functions available. The qualified
 library functions remain available after `import text;`. A local binding named
-`array` also works as a string receiver; without such a binding,
-`array.slice(...)` remains the qualified array-library call for full views
-and subranges. Numeric
+`text` still works as a receiver: one explicit argument to `byte(...)` or two
+to `slice(...)` selects the receiver form, while `text.byte(value, index)` and
+`text.slice(value, start, end)` with module arity remain qualified calls. A
+local binding named `array` also works as a string receiver; without such a
+binding, `array.slice(...)` remains the qualified array-library call for full
+views and subranges. Numeric
 conversions use `math.to_int` and `math.to_float`, not text parsing.
 
 Built-in zero-argument receivers such as `value.parse_int`, array `.capacity`/

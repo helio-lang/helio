@@ -1,6 +1,6 @@
-# `arena.arena_destroy`
+# `arena.destroy`
 
-`arena.arena_destroy(owner: arena_owner) -> void` consumes one positional owner
+`arena.destroy(owner: arena_owner) -> void` consumes one positional owner
 and releases its allocations immediately, including any relocated chunks.
 Other arenas remain active regardless of creation order. Passing a borrowed
 capability, a currently borrowed owner, or an already moved owner is a
@@ -19,11 +19,11 @@ import array;
 import io;
 
 func main() {
-    val pool = arena.arena_new();
+    val pool = arena.new();
     arena work in pool {
         val values = array.alloc(work, 2, 7);
         io.println(values[0]);
     }
-    arena.arena_destroy(pool);
+    arena.destroy(pool);
 }
 ```

@@ -1,4 +1,4 @@
-pub native func text_byte(value: string, index: int) -> option[int];
-pub native func text_slice(value: string, start: int, end: int) -> option[string];
+pub native func byte(value: string, index: int) -> option[int];
+pub native func slice(value: string, start: int, end: int) -> option[string];
 pub native func parse_int(value: string) -> option[int];
 pub native func parse_float(value: string) -> option[float];

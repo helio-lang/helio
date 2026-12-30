@@ -20,7 +20,7 @@ owner and its associated handles together across function boundaries.
 
 A separate [arena_owner](../types/arena-owner.md) transfers responsibility
 for releasing the entire arena. Borrow it to allocate, then end the borrow
-before passing it on or calling [arena_destroy](../builtins/arena-destroy.md).
+before passing it on or calling [arena.destroy](../builtins/arena-destroy.md).
 
 An explicit [`io.Stream`](../types/io-stream.md) is also move-only:
 `io.stream_close` consumes it, so use after close and double close are

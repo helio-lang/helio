@@ -1,6 +1,6 @@
-# `text.text_byte`
+# `text.byte`
 
-`text.text_byte(value: string, index: int) -> option[int]`
+`text.byte(value: string, index: int) -> option[int]`
 
 `value.byte(index)`
 
@@ -8,13 +8,14 @@ Safely returns a byte in `0..255` at a zero-based index. It returns `none` for
 negative or one-past-end positions and preserves embedded NUL as `0`.
 
 `value.byte(index)` is the concrete receiver form of
-`text.text_byte(value, index)`. The receiver may be any string expression and is
+`text.byte(value, index)`. The receiver may be any string expression and is
 evaluated once before the index argument. Arguments are positional only.
 Receiver calls require explicit parentheses: `value.byte` without `(index)` is
 ordinary field access, not a call. The receiver form does not require
-`import text;` and does not make `byte(...)` or `text_byte(...)` available as
-unqualified functions. Qualified `text.text_byte(value, index)` still requires
-`import text;` and retains the same behavior.
+`import text;` and does not make `byte(...)` an unqualified function.
+Qualified `text.byte(value, index)` requires `import text;` and retains the
+same behavior. A local binding named `text` still works as a receiver; the
+one-argument receiver form and two-argument qualified form remain distinct.
 
 A wrong argument count, a non-`int` index, or a non-string receiver is rejected
 before C compilation. Out-of-range indices return `none` at run time. A call

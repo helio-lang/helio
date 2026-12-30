@@ -1,6 +1,6 @@
-# `buffer.buffer_clear`
+# `buffer.clear`
 
-`buffer.buffer_clear(buffer: owned[buffer]) -> void`
+`buffer.clear(buffer: owned[buffer]) -> void`
 
 `value.clear` and `value.clear()` are equivalent receiver calls on an
 `owned[buffer]` handle and do not require `import buffer;`; see
@@ -18,13 +18,13 @@ import buffer;
 import io;
 
 func main() {
-    val b = buffer.buffer_new();
-    buffer.buffer_append(b, "old");
-    val saved = buffer.buffer_string(b);
-    buffer.buffer_clear(b);
-    buffer.buffer_append(b, "new");
+    val b = buffer.new();
+    buffer.append(b, "old");
+    val saved = buffer.string(b);
+    buffer.clear(b);
+    buffer.append(b, "new");
     io.println(saved);
-    io.println(buffer.buffer_string(b));
+    io.println(buffer.string(b));
 }
 ```
 

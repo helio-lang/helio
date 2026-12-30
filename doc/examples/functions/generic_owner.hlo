@@ -13,7 +13,7 @@ import io;
 struct Dataset[T] { pool: arena_owner; data: T in pool; }
 
 func prepare() -> Dataset[owned[int]] {
-    val owner = arena.arena_new();
+    val owner = arena.new();
     arena memory in owner {
         val items = array.alloc(memory, 1, 42);
         return Dataset[owned[int]] { pool: owner, data: items };

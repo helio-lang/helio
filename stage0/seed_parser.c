@@ -562,7 +562,8 @@ static Node *expression(Program *p, int minimum) {
         case '.': {
             Span member = expect(p, ID);
             if (left->kind == N_NAME &&
-                (is(left->span, "io") || is(left->span, "process") || is(left->span, "text")) &&
+                (is(left->span, "io") || is(left->span, "process") || is(left->span, "text") ||
+                 is(left->span, "array") || is(left->span, "buffer")) &&
                 !is(member, "byte") && !is(member, "slice") &&
                 accept(p, '(')) {
                 result = node(N_CALL, member);
@@ -583,6 +584,7 @@ static Node *expression(Program *p, int minimum) {
                 break;
             } else if ((is(member, "byte") || is(member, "slice")) &&
                        !(left->kind == N_NAME && is(left->span, "array") && is(member, "slice")) &&
+                       !(left->kind == N_NAME && is(left->span, "text")) &&
                        !(left->kind == N_NAME && local_module_import(p, left->span)) &&
                        accept(p, '(')) {
                 Node *args = arguments(p, ')', false);

@@ -1,6 +1,6 @@
-# `buffer.buffer_capacity`
+# `buffer.capacity`
 
-`buffer.buffer_capacity(buffer: owned[buffer]) -> int`
+`buffer.capacity(buffer: owned[buffer]) -> int`
 
 `value.capacity` and `value.capacity()` are equivalent receiver calls on an
 `owned[buffer]` handle and do not require `import buffer;`; see
@@ -18,10 +18,10 @@ import buffer;
 import io;
 
 func main() {
-    val b = buffer.buffer_with_capacity(8);
-    buffer.buffer_append(b, "Hi");
-    io.println(buffer.buffer_len(b));
-    io.println(buffer.buffer_capacity(b));
+    val b = buffer.with_capacity(8);
+    buffer.append(b, "Hi");
+    io.println(buffer.len(b));
+    io.println(buffer.capacity(b));
 }
 ```
 

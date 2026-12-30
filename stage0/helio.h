@@ -190,6 +190,9 @@ struct Function {
     Symbol *symbols;
     Node *body;
     const char *native;
+    /* Registry identity is internal; public_name is the module export name. */
+    const char *public_name;
+    const char *builtin_module;
     bool math_private;
     bool public;
     Module *module;
@@ -204,6 +207,11 @@ struct Function {
 };
 
 typedef HBuffer Buffer;
+
+static inline Span function_export_name(const Function *function) {
+    if (!function->public_name) return function->name;
+    return (Span){.data = function->public_name, .len = strlen(function->public_name)};
+}
 
 static inline bool is_specialization_template(Function *function) {
     if (function->generic_params) return true;

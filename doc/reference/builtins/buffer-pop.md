@@ -1,6 +1,6 @@
-# `buffer.buffer_pop`
+# `buffer.pop`
 
-`buffer.buffer_pop(buffer: owned[buffer]) -> int`
+`buffer.pop(buffer: owned[buffer]) -> int`
 
 `value.pop` and `value.pop()` are equivalent receiver calls on an
 `owned[buffer]` handle and do not require `import buffer;`; see
@@ -18,12 +18,12 @@ import buffer;
 import io;
 
 func main() {
-    val b = buffer.buffer_new();
-    buffer.buffer_append(b, "AB");
-    if buffer.buffer_len(b) > 0 {
-        io.println(buffer.buffer_pop(b));
+    val b = buffer.new();
+    buffer.append(b, "AB");
+    if buffer.len(b) > 0 {
+        io.println(buffer.pop(b));
     }
-    io.println(buffer.buffer_len(b));
+    io.println(buffer.len(b));
 }
 ```
 

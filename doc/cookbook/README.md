@@ -50,7 +50,7 @@ to find which module to import for each task and how to qualify its calls.
 | `io.Stream` | [Use scoped streams with guaranteed cleanup](04-b-io.md#use-scoped-streams-with-guaranteed-cleanup) | [Stream handle](../reference/types/io-stream.md) |
 | `arena`, `owned[T]`, `view[T]` | [Choose between an array, an owned handle, and a view](05-arenas-and-ownership.md#choose-between-an-array-an-owned-handle-and-a-view) | [Scoped handles](../reference/types/scoped-handles.md) |
 | `owned[buffer]` | [Build text incrementally](05-c-buffers.md#build-text-incrementally) | [Scoped handles](../reference/types/scoped-handles.md) |
-| `arena_owner`, `arena_new`, `arena_destroy` | [Transfer an arena between functions](05-d-advanced-arenas.md#transfer-an-arena-between-functions) | [Arena owners](../reference/types/arena-owner.md) |
+| `arena_owner`, `arena.new`, `arena.destroy` | [Transfer an arena between functions](05-d-advanced-arenas.md#transfer-an-arena-between-functions) | [Arena owners](../reference/types/arena-owner.md) |
 
 ## Where to learn each capability
 
@@ -100,7 +100,7 @@ contracts; the book shows how to use them.
 | Recoverable whole-file I/O and `io.IoError` | [Handle file errors without trapping](04-b-io.md#handle-file-errors-without-trapping) |
 | Recoverable scoped streams and typed handles | [Use scoped streams with guaranteed cleanup](04-b-io.md#use-scoped-streams-with-guaranteed-cleanup) |
 | Lexical path manipulation | [Assemble a path](04-b-io.md#assemble-a-path-before-opening-a-file) |
-| Growable typed arrays (`array_push`, `array_pop`, `array_capacity`) | [Grow a typed array](05-arenas-and-ownership.md#grow-a-typed-array) |
+| Growable typed arrays (`array.push`, `array.pop`, `array.capacity`) | [Grow a typed array](05-arenas-and-ownership.md#grow-a-typed-array) |
 | Growable byte buffers | [Reuse a growable buffer](05-c-buffers.md#reuse-a-growable-buffer) |
 | Check-only validation and VS Code diagnostics | [Check a program without building](07-c99-and-debugging.md#check-a-program-without-building), [See diagnostics in VS Code](07-c99-and-debugging.md#see-diagnostics-in-vs-code) |
 
@@ -193,22 +193,22 @@ Use Find in your browser or editor to look up a name. Each row links to the less
 | --- | --- | --- |
 | `math.abs_int` | [Pack and schedule deliveries](06-math-and-algorithms.md#pack-a-shipment-and-schedule-deliveries) | [`math.abs_int`](../reference/builtins/abs-int.md) |
 | `array.alloc` | [Allocate an array](05-arenas-and-ownership.md#allocate-using-a-size-decided-at-runtime) | [`array.alloc`](../reference/builtins/alloc.md) |
-| `arena.arena_destroy` | [Transfer and release arenas](05-d-advanced-arenas.md#transfer-an-arena-between-functions) | [`arena.arena_destroy`](../reference/builtins/arena-destroy.md) |
-| `arena.arena_new` | [Transfer and release arenas](05-d-advanced-arenas.md#transfer-an-arena-between-functions) | [`arena.arena_new`](../reference/builtins/arena-new.md) |
+| `arena.destroy` | [Transfer and release arenas](05-d-advanced-arenas.md#transfer-an-arena-between-functions) | [`arena.destroy`](../reference/builtins/arena-destroy.md) |
+| `arena.new` | [Transfer and release arenas](05-d-advanced-arenas.md#transfer-an-arena-between-functions) | [`arena.new`](../reference/builtins/arena-new.md) |
 | `process.arg_at` | [Use arguments and status](04-b-io.md#pass-arguments-and-return-process-status) | [`process.arg_at`](../reference/builtins/arg-at.md) |
 | `process.arg_count` | [Use arguments and status](04-b-io.md#pass-arguments-and-return-process-status) | [`process.arg_count`](../reference/builtins/arg-count.md) |
-| `array.array_capacity` | [Grow a typed array](05-arenas-and-ownership.md#grow-a-typed-array) | [`array.array_capacity`](../reference/builtins/array-capacity.md) |
-| `array.array_pop` | [Grow a typed array](05-arenas-and-ownership.md#grow-a-typed-array) | [`array.array_pop`](../reference/builtins/array-pop.md) |
-| `array.array_push` | [Grow a typed array](05-arenas-and-ownership.md#grow-a-typed-array) | [`array.array_push`](../reference/builtins/array-push.md) |
-| `buffer.buffer_append` | [Build and save text](05-c-buffers.md#reuse-a-growable-buffer) | [`buffer.buffer_append`](../reference/builtins/buffer-append.md) |
-| `buffer.buffer_capacity` | [Build and save text](05-c-buffers.md#reuse-a-growable-buffer) | [`buffer.buffer_capacity`](../reference/builtins/buffer-capacity.md) |
-| `buffer.buffer_clear` | [Build and save text](05-c-buffers.md#reuse-a-growable-buffer) | [`buffer.buffer_clear`](../reference/builtins/buffer-clear.md) |
-| `buffer.buffer_len` | [Build and save text](05-c-buffers.md#reuse-a-growable-buffer) | [`buffer.buffer_len`](../reference/builtins/buffer-len.md) |
-| `buffer.buffer_new` | [Create a byte buffer](05-c-buffers.md#build-text-incrementally) | [`buffer.buffer_new`](../reference/builtins/buffer-new.md) |
-| `buffer.buffer_pop` | [Build and save text](05-c-buffers.md#reuse-a-growable-buffer) | [`buffer.buffer_pop`](../reference/builtins/buffer-pop.md) |
-| `buffer.buffer_push` | [Build and save text](05-c-buffers.md#reuse-a-growable-buffer) | [`buffer.buffer_push`](../reference/builtins/buffer-push.md) |
-| `buffer.buffer_string` | [Build and save text](05-c-buffers.md#reuse-a-growable-buffer) | [`buffer.buffer_string`](../reference/builtins/buffer-string.md) |
-| `buffer.buffer_with_capacity` | [Create a byte buffer](05-c-buffers.md#build-text-incrementally) | [`buffer.buffer_with_capacity`](../reference/builtins/buffer-with-capacity.md) |
+| `array.capacity` | [Grow a typed array](05-arenas-and-ownership.md#grow-a-typed-array) | [`array.capacity`](../reference/builtins/array-capacity.md) |
+| `array.pop` | [Grow a typed array](05-arenas-and-ownership.md#grow-a-typed-array) | [`array.pop`](../reference/builtins/array-pop.md) |
+| `array.push` | [Grow a typed array](05-arenas-and-ownership.md#grow-a-typed-array) | [`array.push`](../reference/builtins/array-push.md) |
+| `buffer.append` | [Build and save text](05-c-buffers.md#reuse-a-growable-buffer) | [`buffer.append`](../reference/builtins/buffer-append.md) |
+| `buffer.capacity` | [Build and save text](05-c-buffers.md#reuse-a-growable-buffer) | [`buffer.capacity`](../reference/builtins/buffer-capacity.md) |
+| `buffer.clear` | [Build and save text](05-c-buffers.md#reuse-a-growable-buffer) | [`buffer.clear`](../reference/builtins/buffer-clear.md) |
+| `buffer.len` | [Build and save text](05-c-buffers.md#reuse-a-growable-buffer) | [`buffer.len`](../reference/builtins/buffer-len.md) |
+| `buffer.new` | [Create a byte buffer](05-c-buffers.md#build-text-incrementally) | [`buffer.new`](../reference/builtins/buffer-new.md) |
+| `buffer.pop` | [Build and save text](05-c-buffers.md#reuse-a-growable-buffer) | [`buffer.pop`](../reference/builtins/buffer-pop.md) |
+| `buffer.push` | [Build and save text](05-c-buffers.md#reuse-a-growable-buffer) | [`buffer.push`](../reference/builtins/buffer-push.md) |
+| `buffer.string` | [Build and save text](05-c-buffers.md#reuse-a-growable-buffer) | [`buffer.string`](../reference/builtins/buffer-string.md) |
+| `buffer.with_capacity` | [Create a byte buffer](05-c-buffers.md#build-text-incrementally) | [`buffer.with_capacity`](../reference/builtins/buffer-with-capacity.md) |
 | `math.ceil` | [Estimate materials](06-math-and-algorithms.md#estimate-materials-for-a-floor) | [`math.ceil`](../reference/builtins/ceil.md) |
 | `math.clamp_float` | [Estimate materials](06-math-and-algorithms.md#estimate-materials-for-a-floor) | [`math.clamp_float`](../reference/builtins/clamp-float.md) |
 | `math.clamp_int` | [Pack and schedule deliveries](06-math-and-algorithms.md#pack-a-shipment-and-schedule-deliveries) | [`math.clamp_int`](../reference/builtins/clamp-int.md) |
@@ -250,8 +250,8 @@ Use Find in your browser or editor to look up a name. Each row links to the less
 | `math.sin` | [Calculate coordinates](06-math-and-algorithms.md#locate-a-point-on-a-circle) | [`math.sin`](../reference/builtins/sin.md) |
 | `array.slice` | [Take a full view without moving the owner](05-b-ownership.md#take-a-full-view-without-moving-the-owner) | [`array.slice`](../reference/builtins/slice.md) |
 | `math.sqrt` | [Estimate materials](06-math-and-algorithms.md#estimate-materials-for-a-floor) | [`math.sqrt`](../reference/builtins/sqrt.md) |
-| `text.text_byte` | [Read and slice bytes](04-b-io.md#inspect-bytes-and-slice-text) | [`text.text_byte`](../reference/builtins/text-byte.md) |
-| `text.text_slice` | [Read and slice bytes](04-b-io.md#inspect-bytes-and-slice-text) | [`text.text_slice`](../reference/builtins/text-slice.md) |
+| `text.byte` | [Read and slice bytes](04-b-io.md#inspect-bytes-and-slice-text) | [`text.byte`](../reference/builtins/text-byte.md) |
+| `text.slice` | [Read and slice bytes](04-b-io.md#inspect-bytes-and-slice-text) | [`text.slice`](../reference/builtins/text-slice.md) |
 | `io.write_file` | [Work with whole files](04-b-io.md#read-and-write-an-entire-file) | [`io.write_file`](../reference/builtins/write-file.md) |
 | `io.write_file_result` | [Handle file errors without trapping](04-b-io.md#handle-file-errors-without-trapping) | [`io.write_file_result`](../reference/builtins/write-file-result.md) |
 

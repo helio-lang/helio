@@ -1,6 +1,6 @@
-# `array.array_capacity`
+# `array.capacity`
 
-`array.array_capacity(array) -> int`
+`array.capacity(array) -> int`
 
 `value.capacity` and `value.capacity()` are equivalent receiver calls and do
 not require `import array;`; see [receiver calls](../concepts/functions-and-calls.md#receiver-calls).
@@ -25,9 +25,9 @@ import io;
 
 func main() {
     var values = array.alloc(0, 0);
-    array.array_push(values, 42);
-    io.println(array.array_pop(values));
+    array.push(values, 42);
+    io.println(array.pop(values));
     io.println(values.len);
-    io.println(array.array_capacity(values));
+    io.println(array.capacity(values));
 }
 ```

@@ -1,6 +1,6 @@
-# `array.array_pop`
+# `array.pop`
 
-`array.array_pop(array) -> T`
+`array.pop(array) -> T`
 
 `value.pop` and `value.pop()` are equivalent mutating receiver calls; they
 require a mutable array receiver and do not require `import array;`; see
@@ -26,9 +26,9 @@ import io;
 
 func main() {
     var values = array.alloc(0, 0);
-    array.array_push(values, 42);
-    io.println(array.array_pop(values));
+    array.push(values, 42);
+    io.println(array.pop(values));
     io.println(values.len);
-    io.println(array.array_capacity(values));
+    io.println(array.capacity(values));
 }
 ```

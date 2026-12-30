@@ -1,8 +1,8 @@
-# `buffer.buffer_with_capacity`
+# `buffer.with_capacity`
 
-`buffer.buffer_with_capacity(capacity: int) -> owned[buffer]`
+`buffer.with_capacity(capacity: int) -> owned[buffer]`
 
-`buffer.buffer_with_capacity(arena: arena, capacity: int) -> owned[buffer]`
+`buffer.with_capacity(arena: arena, capacity: int) -> owned[buffer]`
 
 Creates an empty byte buffer with space reserved for `capacity` bytes.
 The initial length is zero. The buffer can grow beyond its initial capacity,
@@ -23,9 +23,9 @@ import buffer;
 import io;
 
 func main() {
-    val b = buffer.buffer_with_capacity(8);
-    buffer.buffer_append(b, "Hi");
-    io.println(buffer.buffer_len(b));
-    io.println(buffer.buffer_capacity(b));
+    val b = buffer.with_capacity(8);
+    buffer.append(b, "Hi");
+    io.println(buffer.len(b));
+    io.println(buffer.capacity(b));
 }
 ```

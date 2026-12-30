@@ -190,7 +190,7 @@ import io;
 
 func samples() -> owned[int] {
     var values = array.alloc(1, 0);
-    array.array_push(values, 9);
+    array.push(values, 9);
     values;
 }
 
@@ -213,7 +213,7 @@ func main() {
 7
 ```
 
-The first collection grows when `array_push` adds an element. The caller
+The first collection grows when `array.push` adds an element. The caller
 owns its storage. The second collection lives in `scratch` and is released
 when that block ends. Trying to use `shared` outside the block would exceed
 its scope. A view reads existing storage and cannot keep it alive on its own.
@@ -235,13 +235,13 @@ import io;
 
 func main() {
     var values = array.alloc(0, 0);
-    array.array_push(values, 42);
+    array.push(values, 42);
     val first = array.slice(values, 0, 1);
-    val message = buffer.buffer_new();
-    buffer.buffer_append(message, "answer");
-    val line = buffer.buffer_with_capacity(0);
-    buffer.buffer_append(line, buffer.buffer_string(message));
-    io.println(buffer.buffer_string(line));
+    val message = buffer.new();
+    buffer.append(message, "answer");
+    val line = buffer.with_capacity(0);
+    buffer.append(line, buffer.string(message));
+    io.println(buffer.string(line));
     io.println(first[0]);
 }
 ```
@@ -251,13 +251,13 @@ answer
 ```
 
 In `array.alloc(0, 0)`, the first zero means no entries yet. The second tells
-Helio that entries are integers. Use `var` so `array_push` can change the
+Helio that entries are integers. Use `var` so `array.push` can change the
 length. The slice reads the first entry without copying it.
 
-`buffer.buffer_new()` starts empty. Use `buffer.buffer_with_capacity(n)` when you can
+`buffer.new()` starts empty. Use `buffer.with_capacity(n)` when you can
 estimate how many bytes you will append. A capacity of zero still allows
 growth. Both handles can be `val` because appending changes the buffer
-through the handle. `buffer_string` takes a snapshot.
+through the handle. `buffer.string` takes a snapshot.
 
 For local use outside loops, Helio releases storage when the function exits.
 Omitting the arena inside an explicit block still asks Helio to choose
@@ -281,7 +281,7 @@ import io;
 func labels() -> owned[string] {
     var rows = array.alloc(0, "");
     for i in 0..3 {
-        array.array_push(rows, "row $i");
+        array.push(rows, "row $i");
     }
     rows;
 }
@@ -291,9 +291,9 @@ func main() {
     val first = array.slice(rows, 0, 2);
     val saved = first[1];
     rows[1] = "edited";
-    array.array_pop(rows);
+    array.pop(rows);
     io.println(saved);
-    io.println(array.array_pop(rows));
+    io.println(array.pop(rows));
 }
 ```
 ```text
@@ -327,10 +327,10 @@ func main() {
     var last = "";
     for row in 0..3 {
         var numbers = array.alloc(0, 0);
-        array.array_push(numbers, row * 10);
-        val label = buffer.buffer_new();
-        buffer.buffer_append(label, "row $row");
-        last = buffer.buffer_string(label);
+        array.push(numbers, row * 10);
+        val label = buffer.new();
+        buffer.append(label, "row $row");
+        last = buffer.string(label);
         io.println(numbers[0]);
     }
     io.println(last);
@@ -344,7 +344,7 @@ row 2
 ```
 
 The list and byte buffer are used only during one trip through the loop.
-Helio releases their storage before the next trip. `buffer_string` copies
+Helio releases their storage before the next trip. `buffer.string` copies
 the bytes, so the saved string can survive independently.
 
 If you save the list or a slice in a variable declared outside the loop,
@@ -364,7 +364,7 @@ so prefer saving a single number when you only need that number.
 Suppose you calculate how many readings you will need. A fixed array annotation
 cannot use an arbitrary variable as its length, but `alloc` can take a computed
 count. The initial value tells Helio what its element type is. Use
-`array_push` and `array_pop` to change the length later. Owned arrays also
+`array.push` and `array.pop` to change the length later. Owned arrays also
 accept zero-argument receiver spellings such as `readings.capacity` and
 `readings.pop` (parentheses optional); `.pop` still requires a mutable `var`
 binding, and `.capacity` reads without moving the owner. See
@@ -421,11 +421,11 @@ func main() {
     arena day {
         var readings = array.alloc(day, 0, 0);
         for i in 1..4 {
-            array.array_push(readings, i * 10);
+            array.push(readings, i * 10);
         }
-        io.println("size ${readings.len}, capacity ${array.array_capacity(readings)}");
+        io.println("size ${readings.len}, capacity ${array.capacity(readings)}");
         val first = array.slice(readings, 0, 1);
-        io.println(array.array_pop(readings));
+        io.println(array.pop(readings));
         readings[0] = 12;
         io.println(first[0]);
         io.println(readings.len);
@@ -474,7 +474,7 @@ import io;
 func main() {
     var values = array.alloc(2, 7);
     val old = array.slice(values, 0, 2);
-    array.array_push(values, 9);
+    array.push(values, 9);
     io.println(old.len);
     io.println(old[0]);
     io.println(values.len);
@@ -515,16 +515,16 @@ import buffer;
 import io;
 
 func main() {
-    val owner = arena.arena_new();
+    val owner = arena.new();
     arena memory in owner {
         var values = array.alloc(memory, 0, 0);
-        array.array_push(values, 7);
-        val message = buffer.buffer_new(memory);
-        buffer.buffer_append(message, "Value: ");
-        buffer.buffer_append(message, "${values[0]}");
-        io.println(buffer.buffer_string(message));
+        array.push(values, 7);
+        val message = buffer.new(memory);
+        buffer.append(message, "Value: ");
+        buffer.append(message, "${values[0]}");
+        io.println(buffer.string(message));
     }
-    arena.arena_destroy(owner);
+    arena.destroy(owner);
 }
 ```
 
@@ -537,11 +537,11 @@ The array and byte buffer allocate in that arena. Appending formatted text
 builds a message, and printing reads a copied string. After the borrow ends,
 explicit destruction consumes the owner and releases all its storage.
 Automatic storage remains available: `array.alloc(0, 0)` and
-`buffer.buffer_new()` let the compiler choose storage for local collections.
+`buffer.new()` let the compiler choose storage for local collections.
 
-The old global calls, such as `alloc(...)` or `arena_new()`, are rejected.
-Use the prefix even after importing the library. Qualification preserves the
-same move and escape rules; it does not extend a value's lifetime.
+Unqualified calls such as `alloc(...)` are rejected. Use the module prefix even
+after importing the library. Qualification preserves the same move and escape
+rules; it does not extend a value's lifetime.
 
 Practice: change the example to use automatic storage, remove the owner and
 explicit arena block, and keep its output unchanged. Then add a second array

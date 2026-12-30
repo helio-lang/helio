@@ -15,7 +15,7 @@ struct Report {
 }
 
 func summarize() -> Report {
-    val report_owner = arena.arena_new();
+    val report_owner = arena.new();
     arena storage in report_owner {
         // The report needs these totals after summarize returns.
         var daily_totals = array.alloc(storage, 2, 0);

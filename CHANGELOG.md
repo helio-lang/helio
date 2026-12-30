@@ -21,6 +21,12 @@ snapshot.
 - Breaking: public library calls now require imports and module prefixes. Added
   `arena`, `array`, `buffer`, and `text`; removed global I/O, process, storage,
   text, and math aliases. Conversions are `math.to_int` and `math.to_float`.
+- Breaking: module-qualified builtins drop repeated module prefixes. `arena`
+  exports `new`/`destroy`, `array` exports `push`/`pop`/`capacity`, `buffer`
+  exports `new`/`with_capacity`/`len`/`capacity`/`clear`/`pop`/`push`/`append`/`string`,
+  and `text` exports `byte`/`slice`; signatures, behavior, and receiver forms
+  are unchanged. The legacy qualified spellings are rejected without aliases,
+  and stable builtin reference URLs are preserved.
 - Context-typed `some(value)`, `none()`, `ok(value)`, and `err(value)` construct
   options and results where one expected tagged type is known, including
   function returns, typed bindings, call arguments, assignments, struct fields,
@@ -57,7 +63,7 @@ snapshot.
   explicit arguments: `value.byte(index)` and `value.slice(start, end)`. The
   receiver is evaluated once, slice lifetime follows the receiver, a local
   binding named `array` works as a string receiver, and qualified
-  `array.slice` plus the `text.text_byte` and `text.text_slice` functions remain
+  `array.slice` plus the `text.byte` and `text.slice` functions remain
   unchanged.
 - Parenthesis-free zero-argument receiver calls: `value.parse_int`/
   `parse_float`, array `.capacity`/`.pop`, buffer `.len`/`.capacity`/

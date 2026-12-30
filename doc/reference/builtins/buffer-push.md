@@ -1,6 +1,6 @@
-# `buffer.buffer_push`
+# `buffer.push`
 
-`buffer.buffer_push(buffer: owned[buffer], byte: int) -> void`
+`buffer.push(buffer: owned[buffer], byte: int) -> void`
 
 Appends one byte. `byte` must be in `0..255`: an invalid integer literal is a
 compile error, while an invalid dynamic value traps. The operation borrows the
@@ -15,10 +15,10 @@ import buffer;
 import io;
 
 func main() {
-    val word = buffer.buffer_new();
-    buffer.buffer_push(word, 72);
-    buffer.buffer_append(word, "ello");
-    io.println(buffer.buffer_string(word));
+    val word = buffer.new();
+    buffer.push(word, 72);
+    buffer.append(word, "ello");
+    io.println(buffer.string(word));
 }
 ```
 

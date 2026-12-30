@@ -58,8 +58,8 @@ the receiver.
 
 ### Explicit-argument receiver calls
 
-`value.byte(index)` matches `text.text_byte(value, index)`, and
-`value.slice(start, end)` matches `text.text_slice(value, start, end)`. The
+`value.byte(index)` matches `text.byte(value, index)`, and
+`value.slice(start, end)` matches `text.slice(value, start, end)`. The
 receiver is any string expression and both operations are read-only, so `val`
 and `var` string bindings work. The byte and slice forms require parentheses;
 writing `value.byte` or `value.slice` without a call remains ordinary member
@@ -78,13 +78,13 @@ zero-argument receiver operations are:
 | --- | --- | --- |
 | `string` | `value.parse_int`, `value.parse_int()` | `text.parse_int(value)` |
 | `string` | `value.parse_float`, `value.parse_float()` | `text.parse_float(value)` |
-| `owned[T]` array | `values.capacity`, `values.capacity()` | `array.array_capacity(values)` |
-| `var` `owned[T]` array | `values.pop`, `values.pop()` | `array.array_pop(values)` |
-| `owned[buffer]` | `buffer.len`, `buffer.len()` | `buffer.buffer_len(buffer)` |
-| `owned[buffer]` | `buffer.capacity`, `buffer.capacity()` | `buffer.buffer_capacity(buffer)` |
-| `owned[buffer]` | `buffer.string`, `buffer.string()` | `buffer.buffer_string(buffer)` |
-| `owned[buffer]` | `buffer.clear`, `buffer.clear()` | `buffer.buffer_clear(buffer)` |
-| `owned[buffer]` | `buffer.pop`, `buffer.pop()` | `buffer.buffer_pop(buffer)` |
+| `owned[T]` array | `values.capacity`, `values.capacity()` | `array.capacity(values)` |
+| `var` `owned[T]` array | `values.pop`, `values.pop()` | `array.pop(values)` |
+| `owned[buffer]` | `value.len`, `value.len()` | `buffer.len(value)` |
+| `owned[buffer]` | `value.capacity`, `value.capacity()` | `buffer.capacity(value)` |
+| `owned[buffer]` | `value.string`, `value.string()` | `buffer.string(value)` |
+| `owned[buffer]` | `value.clear`, `value.clear()` | `buffer.clear(value)` |
+| `owned[buffer]` | `value.pop`, `value.pop()` | `buffer.pop(value)` |
 | `int` / `float` | `value.abs`, `value.abs()` | `math.abs_int(value)` / `math.fabs(value)` |
 | `int` | `value.isqrt`, `value.isqrt()` | `math.isqrt(value)` |
 | `float` | `value.to_int`, `value.to_int()` | `math.to_int(value)` |
@@ -102,12 +102,12 @@ available. The qualified forms still require their imports. The operation is
 selected statically from the receiver type and member name. A wrong receiver
 type, a wrong argument count, or an unsupported member is rejected before C
 compilation. `array.pop`/`.pop()` mutates, so it requires a mutable `var`
-binding just like `array.array_pop`; `.capacity` reads without moving the
+binding just like `array.pop`; `.capacity` reads without moving the
 owner. Buffer receiver operations borrow the move-only handle, so they work on
 both `val` and `var` buffer bindings.
 
 String and fixed/owned arrays keep `.len` as the built-in length field; byte
-buffers use `.len`/`.len()` as the `buffer_len` receiver call. Ordinary struct
+buffers use `.len`/`.len()` as the `buffer.len` operation. Ordinary struct
 fields take precedence for parenthesis-free spelling: if a struct has a field
 named `capacity`, `value.capacity` reads the field and `value.capacity()` is a
 receiver call attempt on that value. The parsing names `.parse_int` and
@@ -116,10 +116,14 @@ Zero-argument receiver syntax does not support explicit arguments; for example
 `values.pop(1)` and `value.sqrt(1.0)` are rejected.
 
 A local binding named `text` or `array` works as a receiver, so
-`val array = "ABC"; array.slice(0, 2)` slices that local string. Without such a
-local binding, `array.slice(source)` and `array.slice(buffer, start, end)`
-remain qualified array-library calls and still require `import array;`;
-imported local module basenames keep qualified-call precedence.
+`val array = "ABC"; array.slice(0, 2)` slices that local string. For a local
+binding named `text`, one explicit argument to `text.byte(...)` or two to
+`text.slice(...)` selects the receiver; the two-argument `text.byte(value,
+index)` and three-argument `text.slice(value, start, end)` forms remain
+qualified `text` calls. Without a local binding named `array`,
+`array.slice(source)` and `array.slice(source, start, end)` remain qualified
+array-library calls and still require `import array;`; imported local module
+basenames keep qualified-call precedence.
 
 User-defined extension declarations, generic receivers, explicit-argument
 collection operations, chaining, consuming receivers, and allocation through

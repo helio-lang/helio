@@ -18,9 +18,9 @@ func prepare(pool: arena_owner) -> arena_owner {
 }
 
 func main() {
-    val first = prepare(arena.arena_new());
-    val second = arena.arena_new();
-    arena.arena_destroy(first);
+    val first = prepare(arena.new());
+    val second = arena.new();
+    arena.destroy(first);
     arena work in second {
         io.println("still alive");
     }

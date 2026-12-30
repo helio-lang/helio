@@ -142,21 +142,21 @@ func check_array_call(node: int, name: string, context: CheckContext, prechecked
     val owner = compiler_check_child(node, 0);
     val item = if owner == 0 { 0; } else { compiler_check_child(owner, 3); };
     if owner == 0 || compiler_check_kind(owner) == "named_arg" ||
-        (name == "array_push") != (item != 0) ||
+        (name == "array.push") != (item != 0) ||
         (item != 0 && (compiler_check_kind(item) == "named_arg" || compiler_check_child(item, 3) != 0)) {
-        compiler_check_error(node, "expected array_push(array, value), array_pop(array) or array_capacity(array)");
+        compiler_check_error(node, "expected array.push(array, value), array.pop(array) or array.capacity(array)");
     }
     val type = if prechecked != 0 { prechecked; } else { check_value(owner, context); };
     if compiler_check_type_kind(type) != 8 || compiler_check_type_name(type) == "owned[buffer]" {
         compiler_check_error(owner, "expected an owned typed array");
     }
-    if name == "array_capacity" { return compiler_check_primitive(1); }
+    if name == "array.capacity" { return compiler_check_primitive(1); }
     if compiler_check_kind(owner) != "name" || !compiler_check_mutable(owner) {
         compiler_check_error(owner, "array mutation requires a var binding");
     }
     compiler_check_mutating(owner);
     val element = compiler_check_element(type);
-    if name == "array_pop" { return element; }
+    if name == "array.pop" { return element; }
     check_require_type(item, check_value(item, context, element), element);
     check_escape(item, 0);
     if compiler_check_moved(owner) { compiler_check_error(owner, "array moved during push"); }
@@ -258,8 +258,8 @@ func check_relocate(node: int, context: CheckContext) -> int {
 }
 
 func buffer_borrow(name: string) -> bool {
-    name == "buffer_len" || name == "buffer_capacity" || name == "buffer_clear" || name == "buffer_pop" ||
-    name == "buffer_push" || name == "buffer_append" || name == "buffer_string";
+    name == "buffer.len" || name == "buffer.capacity" || name == "buffer.clear" || name == "buffer.pop" ||
+    name == "buffer.push" || name == "buffer.append" || name == "buffer.string";
 }
 
 func stream_borrow(name: string) -> bool {
@@ -332,23 +332,23 @@ func check_call(node: int, context: CheckContext, expected: int = 0, prechecked_
     } else {
         target = compiler_check_target(node);
     }
-    var name = if receiver { compiler_check_function_name(target); } else { member_name; };
+    var name = if target != 0 { compiler_check_function_name(target); } else { member_name; };
     if target == 0 {
         if !receiver && (name == "some" || name == "none" || name == "ok" || name == "err") {
             return check_contextual_tag(node, name, expected, context);
         }
         compiler_check_error(node, "undefined function '" + name + "'");
     }
-    if compiler_check_native(target) && (name == "array_push" || name == "array_pop" || name == "array_capacity") {
+    if compiler_check_native(target) && (name == "array.push" || name == "array.pop" || name == "array.capacity") {
         return check_array_call(node, name, context, receiver_type);
     }
     if compiler_check_native(target) {
-        if name == "alloc" || (name == "slice" && !compiler_check_receiver(node)) {
-            return check_memory_call(node, name == "alloc", context);
+        if name == "array.alloc" || (name == "array.slice" && !compiler_check_receiver(node)) {
+            return check_memory_call(node, name == "array.alloc", context);
         }
         val arg = compiler_check_child(node, 0);
-        if (name == "buffer_new" && arg == 0) ||
-            (name == "buffer_with_capacity" && arg != 0 && compiler_check_child(arg, 3) == 0 && compiler_check_kind(arg) != "named_arg") {
+        if (name == "buffer.new" && arg == 0) ||
+            (name == "buffer.with_capacity" && arg != 0 && compiler_check_child(arg, 3) == 0 && compiler_check_kind(arg) != "named_arg") {
             if arg != 0 {
                 val capacity = check_value(arg, context);
                 if compiler_check_type_kind(capacity) == 7 { compiler_check_error(node, "wrong argument count"); }
@@ -358,7 +358,7 @@ func check_call(node: int, context: CheckContext, expected: int = 0, prechecked_
             return compiler_check_result(target);
         }
     }
-    if name == "relocate" { return check_relocate(node, context); }
+    if name == "arena.relocate" { return check_relocate(node, context); }
     val first = compiler_check_params(target);
     var positional = first;
     var named = false;
@@ -428,7 +428,7 @@ func check_call(node: int, context: CheckContext, expected: int = 0, prechecked_
         }
         parameter = compiler_check_field_next(parameter);
     }
-    if name == "buffer_push" {
+    if name == "buffer.push" {
         val handle = compiler_check_child(node, 0);
         if handle != 0 { check_buffer_byte_literal(compiler_check_child(handle, 3)); }
     }
@@ -436,7 +436,7 @@ func check_call(node: int, context: CheckContext, expected: int = 0, prechecked_
     // The host interns a copy of an open-array template for this type tuple.
     val specialized = compiler_check_specialize_call(node);
     compiler_check_call_provenance(node);
-    if name == "text_slice" || (name == "slice" && compiler_check_receiver(node)) {
+    if name == "text.slice" || (name == "array.slice" && compiler_check_receiver(node)) {
         val source = compiler_check_child(node, 0);
         compiler_check_set_provenance(node, source);
         compiler_check_set_origin(node, compiler_check_origin(source));

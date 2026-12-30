@@ -1,6 +1,6 @@
-# `array.array_push`
+# `array.push`
 
-`array.array_push(array, value) -> void`
+`array.push(array, value) -> void`
 
 Appends one value to a growable [owned array](../types/scoped-handles.md).
 Use two positional arguments. The first must name a live `var` of type
@@ -11,7 +11,7 @@ also rejects a value with a temporary arena origin, even in the same arena.
 Accepted text-bearing values are copied into the array's backing arena, so
 appended text stays valid after its producer ends.
 
-The value evaluates once before growth, so `array.array_push(xs, xs[0])` copies
+The value evaluates once before growth, so `array.push(xs, xs[0])` copies
 the first element of a nonempty array. The operation borrows the owner,
 writes to the end and increments `.len`. Indexing and slicing always check
 the current length. Ordinary moves and arena lifetime rules still apply.
@@ -41,9 +41,9 @@ import io;
 
 func main() {
     var values = array.alloc(0, 0);
-    array.array_push(values, 42);
-    io.println(array.array_pop(values));
+    array.push(values, 42);
+    io.println(array.pop(values));
     io.println(values.len);
-    io.println(array.array_capacity(values));
+    io.println(array.capacity(values));
 }
 ```

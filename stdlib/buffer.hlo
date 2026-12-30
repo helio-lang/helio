@@ -1,10 +1,10 @@
 // Optional automatic storage and result lifetimes are intrinsic contracts.
-pub native func buffer_new(memory: arena) -> owned[buffer];
-pub native func buffer_with_capacity(memory: arena, capacity: int) -> owned[buffer];
-pub native func buffer_len(value: owned[buffer]) -> int;
-pub native func buffer_capacity(value: owned[buffer]) -> int;
-pub native func buffer_clear(value: owned[buffer]);
-pub native func buffer_pop(value: owned[buffer]) -> int;
-pub native func buffer_push(value: owned[buffer], byte: int);
-pub native func buffer_append(value: owned[buffer], text: string);
-pub native func buffer_string(value: owned[buffer]) -> string;
+pub native func new(memory: arena) -> owned[buffer];
+pub native func with_capacity(memory: arena, capacity: int) -> owned[buffer];
+pub native func len(value: owned[buffer]) -> int;
+pub native func capacity(value: owned[buffer]) -> int;
+pub native func clear(value: owned[buffer]);
+pub native func pop(value: owned[buffer]) -> int;
+pub native func push(value: owned[buffer], byte: int);
+pub native func append(value: owned[buffer], text: string);
+pub native func string(value: owned[buffer]) -> string;

@@ -569,7 +569,8 @@ func parse_expression(source: string, minimum: int) -> ParseNode {
                 continue;
             }
             if (member_name == "byte" || member_name == "slice") &&
-                !(left.kind == "name" && receiver_name == "array" && member_name == "slice") &&
+                !(left.kind == "name" && (receiver_name == "text" ||
+                    (receiver_name == "array" && member_name == "slice"))) &&
                 !(left.kind == "name" && compiler_parse_local_module(left.start, left.width)) &&
                 parse_at("(") {
                 parse_expect(source, "(");
@@ -596,7 +597,8 @@ func parse_expression(source: string, minimum: int) -> ParseNode {
             if parse_zero_argument_member(member_name) &&
                 !(left.kind == "name" &&
                   (receiver_name == "io" || receiver_name == "process" ||
-                   receiver_name == "text" || receiver_name == "math")) &&
+                   receiver_name == "text" || receiver_name == "math" ||
+                   receiver_name == "array" || receiver_name == "buffer")) &&
                 !(left.kind == "name" && compiler_parse_local_module(left.start, left.width)) &&
                 parse_at("(") {
                 parse_expect(source, "(");

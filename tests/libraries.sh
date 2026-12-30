@@ -45,8 +45,8 @@ func array_receiver() {
     match array.slice(0, 2) { some(part) { io.println(part); } none {} }
 }
 func main() {
-    match text.text_byte("AB", 0) { some(value) { io.println(value); } none {} }
-    match text.text_slice("Hello", 1, 4) { some(part) { io.println(part); } none {} }
+    match text.byte("AB", 0) { some(value) { io.println(value); } none {} }
+    match text.slice("Hello", 1, 4) { some(part) { io.println(part); } none {} }
     val text = "42";
     match text.parse_int() { some(value) { io.println(value); } none {} }
     match text.parse_int("7") { some(value) { io.println(value); } none {} }
@@ -88,8 +88,8 @@ func next_text() -> string {
 }
 func make_buffer() -> owned[buffer] {
     io.println("buffer once");
-    val created = buffer.buffer_new();
-    buffer.buffer_append(created, "xy");
+    val created = buffer.new();
+    buffer.append(created, "xy");
     created;
 }
 func shadow_math() -> bool {
@@ -122,23 +122,23 @@ func main() {
     io.println(xs.pop());
     io.println(xs.len);
     var grown = array.alloc(0, 0);
-    array.array_push(grown, 7);
+    array.push(grown, 7);
     io.println(grown.capacity);
     io.println(grown.pop);
     io.println(grown.len);
-    val b = buffer.buffer_new();
-    buffer.buffer_append(b, "hello");
+    val b = buffer.new();
+    buffer.append(b, "hello");
     io.println(b.len);
     io.println(b.len());
     io.println(b.capacity == b.capacity() && b.capacity >= b.len);
     io.println(b.string);
-    buffer.buffer_clear(b);
+    buffer.clear(b);
     io.println(b.len);
-    buffer.buffer_push(b, 65);
+    buffer.push(b, 65);
     io.println(b.pop);
-    buffer.buffer_push(b, 66);
+    buffer.push(b, 66);
     io.println(b.pop());
-    buffer.buffer_append(b, "z");
+    buffer.append(b, "z");
     io.println(b.string());
     io.println(b.len);
     io.println((1.9).to_int);
@@ -168,15 +168,15 @@ import buffer;
 import io;
 
 func consume_buffer(value: owned[buffer]) -> owned[buffer] {
-    buffer.buffer_len(value);
-    val fresh = buffer.buffer_new();
-    buffer.buffer_append(fresh, "xy");
+    buffer.len(value);
+    val fresh = buffer.new();
+    buffer.append(fresh, "xy");
     fresh;
 }
 func consume_byte(value: owned[buffer]) -> owned[buffer] {
-    buffer.buffer_len(value);
-    val fresh = buffer.buffer_new();
-    buffer.buffer_push(fresh, 65);
+    buffer.len(value);
+    val fresh = buffer.new();
+    buffer.push(fresh, 65);
     fresh;
 }
 func consume_array(value: owned[int]) -> owned[int] {
@@ -187,30 +187,30 @@ func consume_len(value: owned[buffer]) -> int {
 }
 
 func main() {
-    val bytes = buffer.buffer_new();
-    buffer.buffer_append(bytes, "old");
+    val bytes = buffer.new();
+    buffer.append(bytes, "old");
     io.println(consume_buffer(bytes).len);
 
-    val sized = buffer.buffer_new();
-    buffer.buffer_append(sized, "abc");
+    val sized = buffer.new();
+    buffer.append(sized, "abc");
     io.println(consume_buffer(sized).capacity >= 2);
 
-    val text = buffer.buffer_new();
-    buffer.buffer_append(text, "tail");
+    val text = buffer.new();
+    buffer.append(text, "tail");
     io.println(consume_buffer(text).string);
 
-    val byte = buffer.buffer_new();
-    buffer.buffer_append(byte, "seed");
+    val byte = buffer.new();
+    buffer.append(byte, "seed");
     io.println(consume_byte(byte).pop);
 
-    val parenthesized = buffer.buffer_new();
-    buffer.buffer_append(parenthesized, "seed");
+    val parenthesized = buffer.new();
+    buffer.append(parenthesized, "seed");
     io.println(consume_byte(parenthesized).pop());
 
     val values = array.alloc(2, 5);
     io.println(consume_array(values).capacity);
 
-    val count = buffer.buffer_new();
+    val count = buffer.new();
     io.println(consume_len(count).abs);
 }
 HLO
@@ -231,13 +231,13 @@ reject() {
     grep -E 'bad.hlo:[0-9]+:[0-9]+: error:' "$work/err" > /dev/null
     grep '\^' "$work/err" > /dev/null
 }
-for name in print println eprint eprintln read_line read_file write_file file_open_read file_open_write file_open_append file_read_line file_write file_close open_read open_write open_append stream_read_line stream_write stream_close arg_count arg_at exit_code arena_new arena_destroy relocate alloc slice byte array_push array_pop array_capacity buffer_new buffer_with_capacity buffer_len buffer_capacity buffer_clear buffer_pop buffer_push buffer_append buffer_string text_byte text_slice parse_int parse_float int float to_int to_float sqrt floor ceil round sin cos pow fabs abs_int min_int max_int clamp_int gcd lcm isqrt clamp_float; do
+for name in print println eprint eprintln read_line read_file write_file file_open_read file_open_write file_open_append file_read_line file_write file_close open_read open_write open_append stream_read_line stream_write stream_close arg_count arg_at exit_code arena_new arena_destroy relocate alloc slice byte array_push array_pop array_capacity buffer_new buffer_with_capacity buffer_len buffer_capacity buffer_clear buffer_pop buffer_push buffer_append buffer_string text_byte text_slice new destroy push pop capacity with_capacity len clear append string parse_int parse_float int float to_int to_float sqrt floor ceil round sin cos pow fabs abs_int min_int max_int clamp_int gcd lcm isqrt clamp_float; do
     reject "func main() { $name(); }" "undefined function '$name'"
     reject "import arena; import array; import buffer; import text; import io; import process; import math; func main() { $name(); }" "undefined function '$name'"
 done
 for module in arena array buffer text math; do
     case "$module" in
-        arena) name=arena_new ;; array) name=alloc ;; buffer) name=buffer_new ;;
+        arena) name=new ;; array) name=alloc ;; buffer) name=new ;;
         text) name=parse_int ;; math) name=to_int ;;
     esac
     reject "func main() { $module.$name(); }" "unknown module '$module'"
@@ -247,8 +247,13 @@ reject 'import math; func main() { val value = PI; }' "undefined binding 'PI'"
 reject 'import math; func main() { val value = E; }' "undefined binding 'E'"
 reject 'import math; func main() { math.to_int(1); }' 'type mismatch: expected float, got int'
 reject 'import math; func main() { math.to_float(1.0); }' 'type mismatch: expected int, got float'
+for pair in arena:arena_new arena:arena_destroy array:array_push array:array_pop array:array_capacity buffer:buffer_new buffer:buffer_with_capacity buffer:buffer_len buffer:buffer_capacity buffer:buffer_clear buffer:buffer_pop buffer:buffer_push buffer:buffer_append buffer:buffer_string text:text_byte text:text_slice; do
+    module=${pair%:*}
+    old=${pair#*:}
+    reject "import $module; func main() { $module.$old(); }" "unknown export '$old'"
+done
 reject 'import text; func main() { text.parse_int(); }' 'wrong argument count'
-reject 'import arena; func main() { val owner = arena.arena_new(); arena.arena_destroy(owner); arena.arena_destroy(owner); }' 'use of moved arena owner'
+reject 'import arena; func main() { val owner = arena.new(); arena.destroy(owner); arena.destroy(owner); }' 'use of moved arena owner'
 reject 'func main() { "A".byte; }' "unknown field 'byte'"
 reject 'func main() { "A".slice; }' "unknown field 'slice'"
 reject 'func main() { "A".byte(); }' 'wrong argument count'
@@ -267,10 +272,10 @@ reject 'func main() { val xs = [1, 2]; xs.capacity; }' 'expected an owned typed 
 reject 'func main() { val x = 1; x.pop; }' 'expected an owned typed array'
 reject 'func main() { val x = 1; x.len(); }' "unknown field 'len'"
 reject 'func main() { val x = 1; x.string; }' "unknown field 'string'"
-reject 'import array; func main() { val xs = array.alloc(1, 1); xs.pop(2); }' 'expected array_push(array, value), array_pop(array) or array_capacity(array)'
+reject 'import array; func main() { val xs = array.alloc(1, 1); xs.pop(2); }' 'expected array.push(array, value), array.pop(array) or array.capacity(array)'
 reject 'import array; func main() { val xs = array.alloc(1, 1); xs.pop; }' 'array mutation requires a var binding'
 reject 'func main() { "A".parse_int(1); }' 'parsing extension takes no arguments'
-reject 'import buffer; import io; func take(value: owned[buffer]) -> int { value.len; } func main() { val b = buffer.buffer_new(); io.println(take(b).abs); io.println(b.len); }' 'use of moved owned handle'
+reject 'import buffer; import io; func take(value: owned[buffer]) -> int { value.len; } func main() { val b = buffer.new(); io.println(take(b).abs); io.println(b.len); }' 'use of moved owned handle'
 if [ "${HELIO_BOOTSTRAP_SEED:-0}" != 1 ]; then
     cat > "$work/helper.hlo" <<'HLO'
 import math;

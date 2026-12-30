@@ -16,10 +16,10 @@ func main() {
             var values = array.alloc(1, row * 10 + col);
             val window = array.slice(values, 0, 1);
             last = array.slice(window, 0, 1);
-            array.array_push(values, 99);
+            array.push(values, 99);
             values[0] = 100;
-            val buffer = buffer.buffer_new();
-            buffer.buffer_append(buffer, "item $col");
+            val buffer = buffer.new();
+            buffer.append(buffer, "item $col");
         }
         io.println(last[0]);
     }

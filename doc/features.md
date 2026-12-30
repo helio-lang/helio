@@ -52,6 +52,11 @@ user modules.
   `exit_code` calls. Calls require `import process;` and the `process.` prefix.
 - [x] Bundled `arena`, `array`, `buffer`, `text`, `io`, and `process` declare their native exports and signatures
   in `.hlo` files; the compiler validates them against runtime intrinsics.
+- [x] Concise module-qualified builtin names follow ADR 0042: `arena.new`/
+  `destroy`, `array.push`/`pop`/`capacity`, `buffer.new`/`with_capacity`/`len`/
+  `capacity`/`clear`/`pop`/`push`/`append`/`string`, and `text.byte`/`slice`.
+  Legacy qualified spellings and unqualified calls are rejected, receiver
+  forms keep their behavior, and stable reference URLs are preserved.
 - [x] Bundled lexical path module with joining, parent, filename, stem,
   extension, and absolute-path inspection. Use `import path;` from any source directory.
 - [x] File-relative user modules with `pub func`/`pub struct` exports and
@@ -138,7 +143,7 @@ user modules.
   only through the owning arena capability.
 - [x] **Growable typed arrays.** Arena-backed `owned[T]` supports checked
   indexing, push, pop and capacity queries without general generics. Slices
-  retain their original storage across growth. See [array_push](reference/builtins/array-push.md).
+  retain their original storage across growth. See [array.push](reference/builtins/array-push.md).
 - [x] **First-class transferable arena owners.** [Move-only owners](reference/types/arena-owner.md)
   support bindings, assignment, calls, returns, exclusive scoped borrows and
   out-of-order teardown. [Move-only structs](reference/types/structs.md#move-only-owner-structs)
@@ -175,7 +180,7 @@ arenas remain available for shorter lifetimes.
 - [x] **5A. Shared placement.** Represent automatic collection origins separately
   from explicit capabilities and share private cleanup scopes with text.
 - [x] **5B. Local construction.** Allow an omitted arena for `alloc`,
-  `buffer_new` and `buffer_with_capacity` while preserving existing forms.
+  `buffer.new` and `buffer.with_capacity` while preserving explicit-arena forms.
 - [x] **5C. Owner and view lifetimes.** Infer the required scope across
   moves, growth, slices, nested loops and control-flow joins.
 - [x] **5D. Fresh owned results.** Supply a non-null caller destination
@@ -223,6 +228,7 @@ Compiler and runtime changes also require bootstrap checks.
 | [x] | H3b | Recoverable scoped streams and guaranteed cleanup | 5/5 | H3a design |
 | [x] | P1 | Exhaustive nested `option`/`result` match patterns with non-overlapping coverage and move/lifetime safety | 3/5 | — |
 | [x] | S0 | Move public builtins into qualified standard libraries and remove global aliases | 4/5 | — |
+| [x] | S0b | Remove repeated module prefixes from qualified builtin names (ADR 0042) | 2/5 | S0 |
 | [x] | T0 | Primitive tuple patterns and multiple returns | 4/5 | — |
 | [x] | T1 | Text leaves in tuple literals and destructuring | 3/5 | — |
 | [x] | T2 | Text return shapes, forwarding and caller storage | 4/5 | T1 |
@@ -336,6 +342,15 @@ A1 and F1 are design candidates without a delivery order yet.
   storage placement and book project/diagnostic checks), `make docs-check`,
   and `make bootstrap-check` (449 cases per stage; compiler C, fixture C,
   diagnostics, and native behavior agree across Stages 0–2).
+- [x] **S0b. Concise qualified builtin names.** Per [ADR 0042](internals/decisions/0042-unprefixed-qualified-builtin-names.md),
+  `arena` exports `new`/`destroy`, `array` exports `push`/`pop`/`capacity`,
+  `buffer` exports `new`/`with_capacity`/`len`/`capacity`/`clear`/`pop`/`push`/`append`/`string`,
+  and `text` exports `byte`/`slice`. The legacy qualified spellings are
+  rejected with no aliases. Receiver forms and stable builtin reference URLs
+  remain, while local bindings named `text` still work as receivers and keep
+  module-arity qualified calls distinct. Verified with `make test` (572 cases
+  plus storage placement and book project/diagnostic checks), `make docs-check`
+  (131 reference pages), and `make bootstrap-check` (547 cases per stage).
 - [ ] **Syntax-only tuple destructuring and multiple returns.** Add nested
   return shapes, declaration and assignment patterns, wildcard targets, and
   parallel assignment literals. These are syntax, not first-class tuple values;
@@ -384,7 +399,7 @@ A1 and F1 are design candidates without a delivery order yet.
 - [x] **E1. Concrete receiver calls with explicit arguments.** Built-in
   read-only string operations accept receiver syntax with explicit positional
   arguments: `value.byte(index)` and `value.slice(start, end)`. Qualified
-  `text.text_byte` and `text.text_slice` and the zero-argument parsing receiver
+  `text.byte` and `text.slice` and the zero-argument parsing receiver
   forms remain unchanged. Receiver expressions evaluate once before explicit
   arguments, slice provenance follows the receiver, parentheses are required,
   and no `text` import is needed. A local binding named `array` resolves as a
@@ -425,7 +440,7 @@ A1 and F1 are design candidates without a delivery order yet.
   receivers using the current generic type support where practical. Keep existing
   function forms available until equivalent extensions pass behavior and
   compatibility tests; only then consider retiring single-purpose forms.
-- [ ] **Independently evictable arena-backed entries.** `arena.arena_destroy(owner)`
+- [ ] **Independently evictable arena-backed entries.** `arena.destroy(owner)`
   already closes an owned arena early and rejects reuse of its moved owner.
   Design a container that can hold independently owned entry arenas and release
   one on eviction. Define safe access to an entry's handles and views after
@@ -495,10 +510,10 @@ extension resolution is implemented.
 | Existing function | Proposed receiver syntax |
 | --- | --- |
 | `text.parse_int(text)`, `text.parse_float(text)` | Implemented: `value.parse_int`, `value.parse_float` (also `()`) |
-| `text.text_byte(text, i)`, `text.text_slice(text, a, b)` | Implemented: `value.byte(i)`, `value.slice(a, b)` (explicit parentheses) |
-| `array.array_push(xs, value)`, `array.array_pop(xs)`, `array.array_capacity(xs)` | Implemented: `xs.pop`, `xs.capacity` (also `()`); `xs.push(value)` proposed |
+| `text.byte(text, i)`, `text.slice(text, a, b)` | Implemented: `value.byte(i)`, `value.slice(a, b)` (explicit parentheses) |
+| `array.push(xs, value)`, `array.pop(xs)`, `array.capacity(xs)` | Implemented: `xs.pop`, `xs.capacity` (also `()`); `xs.push(value)` proposed |
 | `array.slice(xs, a, b)` | `xs.slice(a, b)` |
-| `buffer_len`, `buffer_capacity`, `buffer_clear`, `buffer_pop`, `buffer_push`, `buffer_append`, `buffer_string` | Implemented: `buf.len`, `buf.capacity`, `buf.clear`, `buf.pop`, `buf.string` (also `()`); `buf.push(byte)`, `buf.append(text)` proposed |
+| `buffer.len`, `buffer.capacity`, `buffer.clear`, `buffer.pop`, `buffer.push`, `buffer.append`, `buffer.string` | Implemented: `buf.len`, `buf.capacity`, `buf.clear`, `buf.pop`, `buf.string` (also `()`); `buf.push(byte)`, `buf.append(text)` proposed |
 | `math.to_int(x)`, `math.to_float(x)` | Implemented: `x.to_int`, `x.to_float` (also `()`) |
 | `abs_int`, `isqrt`, `clamp_int`, `clamp_float` | Implemented: `n.abs`, `n.isqrt` (also `()`, plus float `x.abs`); `n.clamp(low, high)` proposed |
 | `sqrt`, `floor`, `ceil`, `round`, `sin`, `cos`, `fabs` | Implemented: `x.sqrt`, `x.floor`, `x.ceil`, `x.round`, `x.sin`, `x.cos`, `x.abs` (also `()`) |

@@ -1,6 +1,13 @@
 #include "helio_host.h"
 #include "helio.h"
 
+static Function *find_qualified_function(Program *p, Module *module, Span name) {
+    for (Function *candidate = p->functions; candidate; candidate = candidate->next)
+        if (candidate->module == module && same(function_export_name(candidate), name))
+            return candidate;
+    return NULL;
+}
+
 static Function *qualified_math_function(Program *p, Node *node) {
     if (!has_math_import(p, node->name.source)) error(p, node->name, "unknown module 'math'");
     static const char *const native[] = {
@@ -20,8 +27,8 @@ static Function *qualified_math_function(Program *p, Node *node) {
 static const char *receiver_function_name(Span member) {
     if (is(member, "parse_int")) return "parse_int";
     if (is(member, "parse_float")) return "parse_float";
-    if (is(member, "byte")) return "text_byte";
-    if (is(member, "slice")) return "text_slice";
+    if (is(member, "byte")) return "text.byte";
+    if (is(member, "slice")) return "text.slice";
     return NULL;
 }
 
@@ -46,18 +53,18 @@ static bool is_buffer_handle(Program *p, Type *type) {
 static const char *receiver_operation(Program *p, Span member, Type *type) {
     if (is(member, "parse_int")) return "parse_int";
     if (is(member, "parse_float")) return "parse_float";
-    if (is(member, "byte")) return "text_byte";
-    if (is(member, "slice")) return "text_slice";
+    if (is(member, "byte")) return "text.byte";
+    if (is(member, "slice")) return "text.slice";
     if (is(member, "capacity"))
-        return is_buffer_handle(p, type) ? "buffer_capacity" : "array_capacity";
+        return is_buffer_handle(p, type) ? "buffer.capacity" : "array.capacity";
     if (is(member, "pop"))
-        return is_buffer_handle(p, type) ? "buffer_pop" : "array_pop";
+        return is_buffer_handle(p, type) ? "buffer.pop" : "array.pop";
     if (is(member, "len"))
-        return is_buffer_handle(p, type) ? "buffer_len" : NULL;
+        return is_buffer_handle(p, type) ? "buffer.len" : NULL;
     if (is(member, "string"))
-        return is_buffer_handle(p, type) ? "buffer_string" : NULL;
+        return is_buffer_handle(p, type) ? "buffer.string" : NULL;
     if (is(member, "clear"))
-        return is_buffer_handle(p, type) ? "buffer_clear" : NULL;
+        return is_buffer_handle(p, type) ? "buffer.clear" : NULL;
     if (is(member, "to_int")) return "to_int";
     if (is(member, "to_float")) return "to_float";
     if (is(member, "abs"))
@@ -219,11 +226,27 @@ static void check_unborrowed_move(Program *p, Symbol *symbol, Span span) {
         error(p, span, "cannot move an owned handle while it is borrowed");
 }
 
+static int argument_count(Node *node) {
+    int count = 0;
+    for (Node *arg = node; arg; arg = arg->next) count++;
+    return count;
+}
+
+static bool module_receiver_shape(Span module, Span member, Node *arguments) {
+    if (is(module, "array")) return is(member, "slice");
+    if (!is(module, "text")) return false;
+    if (is(member, "byte")) return argument_count(arguments) != 2;
+    if (is(member, "slice")) return argument_count(arguments) != 3;
+    return false;
+}
+
 // Resolve receiver syntax that shares a spelling with a module-qualified call.
 // A local binding named `array` makes `array.slice(...)` a text receiver unless
 // a local module owns the basename; otherwise it remains the array library call.
-static void resolve_array_slice_receiver(Check *ctx, Node *node) {
-    if (!is(node->name, "array") || !is(node->span, "slice") ||
+// For `text.byte` and `text.slice`, the module arity keeps qualified calls
+// usable when a local binding named `text` exists.
+static void resolve_module_receiver(Check *ctx, Node *node) {
+    if (!node->name.data || !module_receiver_shape(node->name, node->span, node->a) ||
         local_module_import(ctx->program, node->name)) return;
     for (Symbol *symbol = ctx->scope; symbol; symbol = symbol->next) {
         if (!same(symbol->name, node->name)) continue;
@@ -243,7 +266,7 @@ static void resolve_array_slice_receiver(Check *ctx, Node *node) {
 // receiver form for that binding. Explicit arguments continue to denote the
 // qualified library call.
 static void resolve_text_receiver(Check *ctx, Node *node) {
-    resolve_array_slice_receiver(ctx, node);
+    resolve_module_receiver(ctx, node);
     if (!node->name.data || node->a || !zero_argument_member(node->span)) return;
     for (Symbol *symbol = ctx->scope; symbol; symbol = symbol->next) {
         if (!same(symbol->name, node->name)) continue;
@@ -348,18 +371,18 @@ static void check_owner_projection(Program *p, Node *field, Type *type) {
         if (use->kind == N_FIELD && is(use->span, "len") && type->element != p->buffer_type) return;
         const char *operation = NULL;
         if (use->kind == N_CALL && use->function && use->function->native) {
-            if (is(use->span, "array_capacity")) operation = "array_capacity";
-            else if (is(use->span, "buffer_len")) operation = "buffer_len";
-            else if (is(use->span, "buffer_capacity")) operation = "buffer_capacity";
-            else if (is(use->span, "buffer_string")) operation = "buffer_string";
+            if (is(use->function->name, "array.capacity")) operation = "array.capacity";
+            else if (is(use->function->name, "buffer.len")) operation = "buffer.len";
+            else if (is(use->function->name, "buffer.capacity")) operation = "buffer.capacity";
+            else if (is(use->function->name, "buffer.string")) operation = "buffer.string";
         } else if ((use->kind == N_FIELD && zero_argument_member(use->span)) ||
                    (use->kind == N_CALL && use->parsing_receiver)) {
             operation = receiver_operation(p, use->span, type);
         }
-        if (operation && (strcmp(operation, "array_capacity") == 0 ||
-                          strcmp(operation, "buffer_len") == 0 ||
-                          strcmp(operation, "buffer_capacity") == 0 ||
-                          strcmp(operation, "buffer_string") == 0)) return;
+        if (operation && (strcmp(operation, "array.capacity") == 0 ||
+                          strcmp(operation, "buffer.len") == 0 ||
+                          strcmp(operation, "buffer.capacity") == 0 ||
+                          strcmp(operation, "buffer.string") == 0)) return;
     }
     error(p, field->span, "cannot extract an arena-backed field from its owner struct");
 }
@@ -447,6 +470,25 @@ static void install_typed_builtin(Program *p, const char *name, const char *nati
     }
 }
 
+static void install_exported_builtin(Program *p, const char *module, const char *name,
+                                     const char *public_name, const char *native,
+                                     Type *result, unsigned argc, Type **args) {
+    install_typed_builtin(p, name, native, result, argc, args);
+    p->functions->public_name = public_name;
+    p->functions->builtin_module = module;
+}
+
+static void mark_exported_builtin(Program *p, const char *name, const char *public_name,
+                                  const char *module) {
+    for (Function *function = p->functions; function; function = function->next)
+        if (function->native && is(function->name, name)) {
+            function->public_name = public_name;
+            function->builtin_module = module;
+            return;
+        }
+    h_fail(format("internal error: missing builtin '%s'", name));
+}
+
 void install_math_builtins(Program *p) {
     static const Builtin math[] = {
         {"sqrt", "sqrt", T_FLOAT, 1, {T_FLOAT}, false},
@@ -494,12 +536,12 @@ void install_builtins(Program *p) {
         {"arg_count", "h_arg_count", T_INT, 0, {0}, false},
         {"arg_at", "h_arg_at", T_STRING, 1, {T_INT}, false},
         {"exit_code", "h_exit_code", T_VOID, 1, {T_INT}, false},
-        {"array_push", "h_array_push", T_VOID, 0, {0}, false},
-        {"array_pop", "h_array_pop", T_VOID, 0, {0}, false},
-        {"array_capacity", "h_array_capacity", T_VOID, 0, {0}, false},
-        {"alloc", "h_arena_fill", T_VOID, 0, {0}, false},
-        {"slice", "h_view_slice", T_VOID, 0, {0}, false},
-        {"relocate", "h_arena_relocate", T_VOID, 0, {0}, false},
+        {"array.push", "h_array_push", T_VOID, 0, {0}, false},
+        {"array.pop", "h_array_pop", T_VOID, 0, {0}, false},
+        {"array.capacity", "h_array_capacity", T_VOID, 0, {0}, false},
+        {"array.alloc", "h_arena_fill", T_VOID, 0, {0}, false},
+        {"array.slice", "h_view_slice", T_VOID, 0, {0}, false},
+        {"arena.relocate", "h_arena_relocate", T_VOID, 0, {0}, false},
         {"compiler_text_size", "h_text_size", T_INT, 1, {T_STRING}, true},
         {"compiler_text_byte", "h_text_byte", T_INT, 2, {T_STRING, T_INT}, true},
         {"compiler_text_slice", "h_text_slice", T_STRING, 3, {T_STRING, T_INT, T_INT}, true},
@@ -654,6 +696,12 @@ void install_builtins(Program *p) {
         if (builtin->internal && !p->internal) continue;
         install_builtin(p, builtin, false);
     }
+    mark_exported_builtin(p, "array.push", "push", "array");
+    mark_exported_builtin(p, "array.pop", "pop", "array");
+    mark_exported_builtin(p, "array.capacity", "capacity", "array");
+    mark_exported_builtin(p, "array.alloc", "alloc", "array");
+    mark_exported_builtin(p, "array.slice", "slice", "array");
+    mark_exported_builtin(p, "arena.relocate", "relocate", "arena");
     Type *integer = primitive(p, T_INT);
     Type *string = primitive(p, T_STRING);
     Type *arena = &p->arena_type;
@@ -677,20 +725,20 @@ void install_builtins(Program *p) {
                      .next = p->types};
     p->types = stream;
     p->stream_type = stream;
-    install_typed_builtin(p, "arena_new", "h_arena_init", &p->owner_type, 0, NULL);
-    install_typed_builtin(p, "arena_destroy", "h_arena_destroy", primitive(p, T_VOID), 1, (Type *[]){&p->owner_type});
+    install_exported_builtin(p, "arena", "arena.new", "new", "h_arena_init", &p->owner_type, 0, NULL);
+    install_exported_builtin(p, "arena", "arena.destroy", "destroy", "h_arena_destroy", primitive(p, T_VOID), 1, (Type *[]){&p->owner_type});
     Type *owned_buffer = scoped_type(p, T_OWNED, p->buffer_type);
     Type *floating = primitive(p, T_FLOAT);
-    Type *option_int = tagged_type(p, integer, NULL, (Span){.data = "text_byte", .len = 9});
-    Type *option_string = tagged_type(p, string, NULL, (Span){.data = "text_slice", .len = 10});
+    Type *option_int = tagged_type(p, integer, NULL, (Span){.data = "text.byte", .len = 9});
+    Type *option_string = tagged_type(p, string, NULL, (Span){.data = "text.slice", .len = 10});
     Type *option_float = tagged_type(p, floating, NULL, (Span){.data = "parse_float", .len = 11});
     Type *byte_args[] = {string, integer};
     Type *slice_args[] = {string, integer, integer};
     Type *parse_args[] = {string};
-    install_typed_builtin(p, "text_byte", "h_text_byte_checked", option_int, 2, byte_args);
-    install_typed_builtin(p, "text_slice", "h_text_slice_checked", option_string, 3, slice_args);
-    install_typed_builtin(p, "parse_int", "h_parse_int", option_int, 1, parse_args);
-    install_typed_builtin(p, "parse_float", "h_parse_float", option_float, 1, parse_args);
+    install_exported_builtin(p, "text", "text.byte", "byte", "h_text_byte_checked", option_int, 2, byte_args);
+    install_exported_builtin(p, "text", "text.slice", "slice", "h_text_slice_checked", option_string, 3, slice_args);
+    install_exported_builtin(p, "text", "parse_int", NULL, "h_parse_int", option_int, 1, parse_args);
+    install_exported_builtin(p, "text", "parse_float", NULL, "h_parse_float", option_float, 1, parse_args);
     install_typed_builtin(p, "read_line", "h_read_line", option_string, 0, NULL);
     Type *file_args[] = {integer};
     install_typed_builtin(p, "file_read_line", "h_file_read_line", option_string, 1, file_args);
@@ -722,17 +770,17 @@ void install_builtins(Program *p) {
     Type *buffer_args[] = {owned_buffer};
     Type *buffer_push_args[] = {owned_buffer, integer};
     Type *buffer_append_args[] = {owned_buffer, string};
-    install_typed_builtin(p, "buffer_new", "h_buffer_new", owned_buffer, 1, buffer_new_args);
+    install_exported_builtin(p, "buffer", "buffer.new", "new", "h_buffer_new", owned_buffer, 1, buffer_new_args);
     p->functions->result_lifetime = p->functions->params;
-    install_typed_builtin(p, "buffer_with_capacity", "h_buffer_with_capacity", owned_buffer, 2, buffer_capacity_args);
+    install_exported_builtin(p, "buffer", "buffer.with_capacity", "with_capacity", "h_buffer_with_capacity", owned_buffer, 2, buffer_capacity_args);
     p->functions->result_lifetime = p->functions->params;
-    install_typed_builtin(p, "buffer_len", "h_buffer_len", integer, 1, buffer_args);
-    install_typed_builtin(p, "buffer_capacity", "h_buffer_capacity", integer, 1, buffer_args);
-    install_typed_builtin(p, "buffer_clear", "h_buffer_clear", primitive(p, T_VOID), 1, buffer_args);
-    install_typed_builtin(p, "buffer_pop", "h_buffer_pop", integer, 1, buffer_args);
-    install_typed_builtin(p, "buffer_push", "h_buffer_push_byte", primitive(p, T_VOID), 2, buffer_push_args);
-    install_typed_builtin(p, "buffer_append", "h_buffer_append_text", primitive(p, T_VOID), 2, buffer_append_args);
-    install_typed_builtin(p, "buffer_string", "h_buffer_string", string, 1, buffer_args);
+    install_exported_builtin(p, "buffer", "buffer.len", "len", "h_buffer_len", integer, 1, buffer_args);
+    install_exported_builtin(p, "buffer", "buffer.capacity", "capacity", "h_buffer_capacity", integer, 1, buffer_args);
+    install_exported_builtin(p, "buffer", "buffer.clear", "clear", "h_buffer_clear", primitive(p, T_VOID), 1, buffer_args);
+    install_exported_builtin(p, "buffer", "buffer.pop", "pop", "h_buffer_pop", integer, 1, buffer_args);
+    install_exported_builtin(p, "buffer", "buffer.push", "push", "h_buffer_push_byte", primitive(p, T_VOID), 2, buffer_push_args);
+    install_exported_builtin(p, "buffer", "buffer.append", "append", "h_buffer_append_text", primitive(p, T_VOID), 2, buffer_append_args);
+    install_exported_builtin(p, "buffer", "buffer.string", "string", "h_buffer_string", string, 1, buffer_args);
 }
 
 // The source argument list stays intact for evaluation. This table maps
@@ -1636,13 +1684,12 @@ int64_t h_compiler_check_target(int64_t handle) {
             node->function = qualified_math_function(p, node);
         } else {
             Module *module = find_module(p, node->name);
-            for (Function *candidate = p->functions; candidate; candidate = candidate->next)
-                if (candidate->module == module && same(candidate->name, node->span)) {
-                    if (!candidate->public)
-                        error(p, node->span, "private member '%.*s'", (int)node->span.len, node->span.data);
-                    node->function = candidate;
-                    break;
-                }
+            Function *candidate = find_qualified_function(p, module, node->span);
+            if (candidate) {
+                if (!candidate->public)
+                    error(p, node->span, "private member '%.*s'", (int)node->span.len, node->span.data);
+                node->function = candidate;
+            }
         }
         if (!node->function) error(p, node->span, "unknown export '%.*s'", (int)node->span.len, node->span.data);
     } else node->function = unqualified_call(p, node);
@@ -2156,13 +2203,13 @@ static Type *array_call(Check *ctx, Node *node, const char *operation, Type *pre
     Program *p = ctx->program;
     Node *owner = node->a, *item = owner ? owner->next : NULL;
     if (!owner || owner->kind == N_NAMED_ARG ||
-        (strcmp(operation, "array_push") == 0) != (item != NULL) ||
+        (strcmp(operation, "array.push") == 0) != (item != NULL) ||
         (item && (item->kind == N_NAMED_ARG || item->next)))
-        error(p, node->span, "expected array_push(array, value), array_pop(array) or array_capacity(array)");
+        error(p, node->span, "expected array.push(array, value), array.pop(array) or array.capacity(array)");
     Type *type = prechecked_owner ? prechecked_owner : value(ctx, owner);
     if (type->kind != T_OWNED || type->element == p->buffer_type)
         error(p, owner->span, "expected an owned typed array");
-    if (strcmp(operation, "array_capacity") == 0) return primitive(p, T_INT);
+    if (strcmp(operation, "array.capacity") == 0) return primitive(p, T_INT);
     if (owner->kind != N_NAME || !owner->symbol->mutable)
         error(p, owner->span, "array mutation requires a var binding");
     if (!item) { check_unborrowed_mutation(p, owner->symbol, owner->span); return type->element; }
@@ -2255,9 +2302,8 @@ static Type *relocate_call(Check *ctx, Node *node) {
     return primitive(p, T_VOID);
 }
 
-static bool call_is(Node *node, const char *operation, const char *name) {
-    if (operation) return strcmp(operation, name) == 0;
-    return is(node->span, name);
+static bool callee_is(Function *target, const char *name) {
+    return target && target->native && is(target->name, name);
 }
 
 static Type *call(Check *ctx, Node *node, Type *expected, Type *prechecked_receiver) {
@@ -2284,12 +2330,9 @@ static Type *call(Check *ctx, Node *node, Type *expected, Type *prechecked_recei
             target = qualified_math_function(p, node);
         } else {
             Module *module = find_module(p, node->name);
-            for (Function *candidate = p->functions; candidate; candidate = candidate->next)
-                if (candidate->module == module && same(candidate->name, node->span)) {
-                    target = candidate;
-                    if (!target->public) error(p, node->span, "private member '%.*s'", (int)node->span.len, node->span.data);
-                    break;
-                }
+            target = find_qualified_function(p, module, node->span);
+            if (target && !target->public)
+                error(p, node->span, "private member '%.*s'", (int)node->span.len, node->span.data);
         }
         if (!target) error(p, node->span, "unknown export '%.*s'", (int)node->span.len, node->span.data);
     } else target = unqualified_call(p, node);
@@ -2301,19 +2344,19 @@ static Type *call(Check *ctx, Node *node, Type *expected, Type *prechecked_recei
     node->function = target;
     prepare_generic_call(p, node, target);
     const char *array_operation = NULL;
-    if (call_is(node, operation, "array_push")) array_operation = "array_push";
-    else if (call_is(node, operation, "array_pop")) array_operation = "array_pop";
-    else if (call_is(node, operation, "array_capacity")) array_operation = "array_capacity";
-    if (target->native && array_operation) {
+    if (callee_is(target, "array.push")) array_operation = "array.push";
+    else if (callee_is(target, "array.pop")) array_operation = "array.pop";
+    else if (callee_is(target, "array.capacity")) array_operation = "array.capacity";
+    if (array_operation) {
         Type *result = array_call(ctx, node, array_operation, prechecked_receiver);
         if (borrow_open) end_borrows(ctx);
         return result;
     }
-    if (target->native && (is(node->span, "alloc") || (is(node->span, "slice") && !node->parsing_receiver)))
-        return memory_call(ctx, node, is(node->span, "alloc"));
+    if (callee_is(target, "array.alloc") || (callee_is(target, "array.slice") && !node->parsing_receiver))
+        return memory_call(ctx, node, callee_is(target, "array.alloc"));
     Node *arg = node->a;
-    if (target->native && ((!arg && is(node->span, "buffer_new")) ||
-        (arg && !arg->next && arg->kind != N_NAMED_ARG && is(node->span, "buffer_with_capacity")))) {
+    if ((!arg && callee_is(target, "buffer.new")) ||
+        (arg && !arg->next && arg->kind != N_NAMED_ARG && callee_is(target, "buffer.with_capacity"))) {
         if (arg) {
             Type *capacity = value(ctx, arg);
             if (capacity->kind == T_ARENA) error(p, node->span, "wrong argument count");
@@ -2322,7 +2365,7 @@ static Type *call(Check *ctx, Node *node, Type *expected, Type *prechecked_recei
         automatic_collection(node);
         return target->result;
     }
-    if (is(node->span, "relocate")) return relocate_call(ctx, node);
+    if (callee_is(target, "arena.relocate")) return relocate_call(ctx, node);
     Field *positional = target->params;
     bool named = false;
     bool receiver_pending = receiver_call;
@@ -2363,13 +2406,13 @@ static Type *call(Check *ctx, Node *node, Type *expected, Type *prechecked_recei
             if (!seed_generic_accepts(ctx, node, actual, parameter->type))
                 require_type(ctx, expression->span, actual, parameter->type);
             bool buffer_borrow = target->native &&
-                (call_is(node, operation, "buffer_len") || call_is(node, operation, "buffer_capacity") ||
-                 call_is(node, operation, "buffer_clear") || call_is(node, operation, "buffer_pop") ||
-                 call_is(node, operation, "buffer_push") ||
-                 call_is(node, operation, "buffer_append") || call_is(node, operation, "buffer_string")) &&
+                (callee_is(target, "buffer.len") || callee_is(target, "buffer.capacity") ||
+                 callee_is(target, "buffer.clear") || callee_is(target, "buffer.pop") ||
+                 callee_is(target, "buffer.push") ||
+                 callee_is(target, "buffer.append") || callee_is(target, "buffer.string")) &&
                 parameter->type == scoped_type(p, T_OWNED, p->buffer_type);
             bool stream_borrow = target->native &&
-                (call_is(node, operation, "stream_read_line") || call_is(node, operation, "stream_write")) &&
+                (callee_is(target, "stream_read_line") || callee_is(target, "stream_write")) &&
                 parameter->type->kind == T_STREAM;
             if (!buffer_borrow && !stream_borrow)
                 move_value(ctx, expression, actual);
@@ -2394,7 +2437,7 @@ static Type *call(Check *ctx, Node *node, Type *expected, Type *prechecked_recei
             error(p, argument->span, "value is not associated with required arena '%.*s'",
                   (int)parameter->lifetime->name.len, parameter->lifetime->name.data);
     }
-    if (call_is(node, operation, "buffer_push") && node->arguments[1] &&
+    if (callee_is(target, "buffer.push") && node->arguments[1] &&
         node->arguments[1]->kind == N_INT) {
         errno = 0;
         char *end = NULL;
@@ -2410,7 +2453,7 @@ static Type *call(Check *ctx, Node *node, Type *expected, Type *prechecked_recei
         node->arena = arena->arena;
         node->origin_depth = arena->origin_depth;
     }
-    if (call_is(node, operation, "text_slice")) {
+    if (callee_is(target, "text.slice")) {
         node->arena = node->arguments[0]->arena;
         node->origin_depth = node->arguments[0]->origin_depth;
     }
@@ -3351,7 +3394,7 @@ static void demand_text(StoragePlan *plan, Node *node, TextDemand use, StorageLo
     Node *a = node->a, *b = node->b;
     if (node->type && node->type->contains_text &&
         ((node->kind == N_INDEX && a->type->kind != T_ARRAY) ||
-         (node->kind == N_CALL && node->function->native && is(node->span, "array_pop")))) {
+         (node->kind == N_CALL && node->function->native && is(node->function->name, "array.pop")))) {
         node->copy_element = true;
         place_text(plan, node, use, loop, false);
         use = local;
@@ -3479,7 +3522,7 @@ static void demand_text(StoragePlan *plan, Node *node, TextDemand use, StorageLo
         break;
     case N_CALL: {
         Function *callee = node->function;
-        bool push = callee->native && is(node->span, "array_push");
+        bool push = callee->native && is(callee->name, "array.push");
         node->store_element = push && automatic_owner(a);
         // Wait for origin propagation before marking a pushed value retained.
         if (plan->first && push) plan->changed = true;

@@ -13,7 +13,7 @@ import io;
 
 func samples(n: int) -> owned[int] {
     var xs = array.alloc(n, 0);
-    array.array_push(xs, 9);
+    array.push(xs, 9);
     xs;
 }
 
@@ -23,9 +23,9 @@ func main() {
     values[0] = 7;
     io.println(first[0]);
     for i in 0..2 {
-        val b = buffer.buffer_with_capacity(8);
-        buffer.buffer_append(b, "row $i");
-        io.println(buffer.buffer_string(b));
+        val b = buffer.with_capacity(8);
+        buffer.append(b, "row $i");
+        io.println(buffer.string(b));
     }
     io.println(values[2]);
 }

@@ -239,7 +239,7 @@ negative generic-function-arity 'func first[T](value: T) -> T { value; }
 func main() { first[int, string](1); }' 2:15 'wrong number of function type arguments: expected at most 1, got 2' 'func main() { first[int, string](1); }' '              ^^^^^'
 negative generic-owner-reuse 'import arena;
 func identity[T](value: T) -> T { value; }
-func main() { val owner = arena.arena_new(); val moved = identity(owner); arena.arena_destroy(owner); }' 3:95 'use of moved arena owner '"'"'owner'"'"'' 'func main() { val owner = arena.arena_new(); val moved = identity(owner); arena.arena_destroy(owner); }' '                                                                                              ^^^^^'
+func main() { val owner = arena.new(); val moved = identity(owner); arena.destroy(owner); }' 3:83 'use of moved arena owner '"'"'owner'"'"'' 'func main() { val owner = arena.new(); val moved = identity(owner); arena.destroy(owner); }' '                                                                                  ^^^^^'
 negative generic-scoped-reuse 'import array;
 import io;
 func length[T](value: T) -> int { value.len; }
@@ -466,10 +466,10 @@ import io;
 struct Batch { values: owned[int] in store, store: arena_owner, label: owned[buffer] in store }
 func fill(m: arena, n: int) -> owned[int] in m { array.alloc(m, 2, n); }
 func make(n: int) -> Batch {
-    val pool = arena.arena_new();
+    val pool = arena.new();
     arena m in pool {
-        var name = buffer.buffer_new(m);
-        buffer.buffer_append(name, "batch");
+        var name = buffer.new(m);
+        buffer.append(name, "batch");
         return Batch { store: pool, values: fill(m, n), label: name };
     }
 }
@@ -481,7 +481,7 @@ func main() {
     var current = make(3);
     val later = make(4);
     current = make(5);
-    io.println(buffer.buffer_string(later.label));
+    io.println(buffer.string(later.label));
     io.println(later.values[1]);
     val moved = if true { current; } else { make(6); };
     io.println(consume(moved, 4));
@@ -574,7 +574,7 @@ func main() {
         }
         show(outer);
     }
-    val pool = arena.arena_new();
+    val pool = arena.new();
     arena borrow in pool {
         io.println("borrow ${4}");
     }
@@ -626,7 +626,7 @@ func render(flag: bool) {
     val start = "ab" + "cd";
     var label = if flag { "first $start"; } else { "last " + start; };
     label += "!";
-    val piece = text.text_slice(echo(label), 0, 3);
+    val piece = text.slice(echo(label), 0, 3);
     val prefix = match piece { some(x) { x; } none { "empty"; } };
     io.println("$prefix ${inspect(label)}");
     io.println((start + "x") == "abcdx");
@@ -901,7 +901,7 @@ func select(flag: bool) -> option[string] {
     var value = "left" + "!";
     if flag { value = "right ${1}"; }
     val alias = echo(value);
-    text.text_slice(alias, 0, 4);
+    text.slice(alias, 0, 4);
 }
 func row(n: int) -> Row {
     val part = "item $n";
@@ -942,9 +942,9 @@ func keep(m: arena, text: string) -> owned[string] in m {
     array.alloc(m, 1, text);
 }
 func send(m: arena) -> owned[string] in m {
-    val copy = buffer.buffer_new(m);
-    buffer.buffer_append(copy, "retained");
-    keep(m, buffer.buffer_string(copy));
+    val copy = buffer.new(m);
+    buffer.append(copy, "retained");
+    keep(m, buffer.string(copy));
 }
 func main() {
     arena m {
@@ -963,18 +963,18 @@ import io;
 import process;
 func snapshot() -> string {
     arena scratch {
-        val data = buffer.buffer_new(scratch);
-        buffer.buffer_append(data, "saved");
-        return buffer.buffer_string(data);
+        val data = buffer.new(scratch);
+        buffer.append(data, "saved");
+        return buffer.string(data);
     }
 }
 func main() {
     var local = "";
     arena scratch {
-        val data = buffer.buffer_new(scratch);
-        buffer.buffer_append(data, "local");
-        local = buffer.buffer_string(data);
-        buffer.buffer_clear(data);
+        val data = buffer.new(scratch);
+        buffer.append(data, "local");
+        local = buffer.string(data);
+        buffer.clear(data);
     }
     io.println(local);
     io.println(snapshot());
@@ -1033,7 +1033,7 @@ func recursive(text: string, n: int) -> string {
 }
 func project() -> string {
     val label = recursive("ab" + "cd", 2);
-    val wrapped = text.text_slice(label, 1, 3);
+    val wrapped = text.slice(label, 1, 3);
     match wrapped { some(piece) { piece; } none { ""; } };
 }
 func main() {
@@ -1089,7 +1089,7 @@ func attempt(input: option[int]) -> option[int] {
     for i in 0..2 {
         val msg = "attempt $i";
         arena explicit {
-            val owner = arena.arena_new();
+            val owner = arena.new();
             val n = input?;
             io.println(msg);
             return tag option[int].some(n);
@@ -1104,7 +1104,7 @@ func main() {
         i += 1;
         val text = "step $i";
         arena explicit {
-            val owner = arena.arena_new();
+            val owner = arena.new();
             if i < 3 { continue; }
             io.println(text);
         }
@@ -1163,7 +1163,7 @@ func main() {
         for j in 0..2 {
             val target = "row $i-$j";
             outer = echo(target);
-            val piece = text.text_slice("keep $i-$j", 0, 8);
+            val piece = text.slice("keep $i-$j", 0, 8);
             match piece { some(s) { saved = s; } none {} }
             io.println("inner $j");
         }
@@ -1232,7 +1232,7 @@ func initial(n: int) -> Row {
 }
 func records(n: int) -> owned[Row] {
     var rows = array.alloc(2, initial(n));
-    array.array_push(rows, rows[0]);
+    array.push(rows, rows[0]);
     rows[0].names[0] = "changed $n";
     rows[0].names[0] += "!";
     rows;
@@ -1244,7 +1244,7 @@ func main() {
     for i in 0..3 {
         var rows = records(i);
         saved = read(array.slice(rows, 0, 1));
-        val row = array.array_pop(rows);
+        val row = array.pop(rows);
         popped = match row.detail { some(s) { s; } none { ""; } };
         io.println(row.names[0]);
         io.println(row.names[1].len);
@@ -1252,11 +1252,11 @@ func main() {
     io.println(saved);
     io.println(popped);
     var bytes = array.alloc(1, "a\0b");
-    array.array_push(bytes, bytes[0]);
-    io.println(array.array_pop(bytes).len);
+    array.push(bytes, bytes[0]);
+    io.println(array.pop(bytes).len);
     val failure = tag result[int, option[string]].err(tag option[string].some(saved));
     var results = array.alloc(1, failure);
-    match array.array_pop(results) {
+    match array.pop(results) {
         ok(n) { io.println(n); }
         err(reason) { match reason { some(s) { io.println(s); } none { io.println("missing"); } } }
     }
@@ -1304,10 +1304,10 @@ func even(n: int) -> owned[int] {
 }
 func odd(n: int) -> owned[int] { even(n - 1); }
 func fresh(n: int) -> owned[buffer] {
-    val scratch = buffer.buffer_new();
-    buffer.buffer_append(scratch, "row $n");
-    val out = buffer.buffer_with_capacity(0);
-    buffer.buffer_append(out, buffer.buffer_string(scratch));
+    val scratch = buffer.new();
+    buffer.append(scratch, "row $n");
+    val out = buffer.with_capacity(0);
+    buffer.append(out, buffer.string(scratch));
     out;
 }
 func choose(n: option[int]) -> owned[int] {
@@ -1317,15 +1317,15 @@ func choose(n: option[int]) -> owned[int] {
 func copyFirst(items: [int]) -> owned[int] { array.alloc(items.len, items[0]); }
 func main() {
     var a = forward(n: 4);
-    array.array_push(a, 19);
+    array.push(a, 19);
     io.println(a[0]);
     for i in 0..2 {
         val b = fresh(i);
-        buffer.buffer_append(b, "!");
-        io.println(buffer.buffer_string(b));
+        buffer.append(b, "!");
+        io.println(buffer.string(b));
     }
     var empty = choose(tag option[int].none());
-    array.array_push(empty, 8);
+    array.push(empty, 8);
     io.println(empty[0]);
     io.println(choose(tag option[int].some(0))[0]);
     io.println(choose(tag option[int].some(1))[0]);
@@ -1356,13 +1356,13 @@ cat > "$suite/fresh-moves.hlo" <<'PROGRAM'
 import array;
 import buffer;
 import io;
-func bytes() -> owned[buffer] { buffer.buffer_new(); }
+func bytes() -> owned[buffer] { buffer.new(); }
 func build(n: int) -> owned[int] {
     for i in 0..n {
         val temp = bytes();
-        buffer.buffer_append(temp, "hello");
+        buffer.append(temp, "hello");
         var xs = array.alloc(0, 0);
-        array.array_push(xs, buffer.buffer_len(temp));
+        array.push(xs, buffer.len(temp));
         val moved = xs;
         return moved;
     }
@@ -1440,7 +1440,7 @@ import io;
 func main() {
     var saved = array.slice(array.alloc(1, 0), 0, 1);
     var previous = saved;
-    var bytes = buffer.buffer_new();
+    var bytes = buffer.new();
     var snapshot = "";
     for i in 0..3 {
         previous = saved;
@@ -1448,15 +1448,15 @@ func main() {
         val moved = owner;
         val tagView = tag option[view[int]].some(array.slice(moved, 0, 1));
         saved = match tagView { some(v) { v; } none { previous; } };
-        bytes = buffer.buffer_with_capacity(0);
-        buffer.buffer_append(bytes, "saved $i");
-        val temp = buffer.buffer_new();
-        buffer.buffer_append(temp, "copy $i");
-        snapshot = buffer.buffer_string(temp);
+        bytes = buffer.with_capacity(0);
+        buffer.append(bytes, "saved $i");
+        val temp = buffer.new();
+        buffer.append(temp, "copy $i");
+        snapshot = buffer.string(temp);
     }
     io.println(previous[0]);
     io.println(saved[0]);
-    io.println(buffer.buffer_string(bytes));
+    io.println(buffer.string(bytes));
     io.println(snapshot);
 }
 PROGRAM
@@ -1478,8 +1478,8 @@ import buffer;
 import io;
 func attempt(input: option[int]) -> option[int] {
     for array.alloc(1, 0).len == 1 {
-        val b = buffer.buffer_new();
-        buffer.buffer_append(b, "hello");
+        val b = buffer.new();
+        buffer.append(b, "hello");
         val n = input?;
         return tag option[int].some(n);
     }
@@ -1487,22 +1487,22 @@ func attempt(input: option[int]) -> option[int] {
 }
 func grow(input: owned[int]) -> int {
     var items = input;
-    array.array_push(items, 3);
+    array.push(items, 3);
     items[0];
 }
 func main() {
     attempt(tag option[int].none());
     attempt(tag option[int].some(1));
     var i = 0;
-    for buffer.buffer_len(buffer.buffer_new()) == 0 && i < 3 {
+    for buffer.len(buffer.new()) == 0 && i < 3 {
         i += 1;
         if i == 1 { continue; }
         io.println(grow(array.alloc(0, 0)));
     }
     for j in 0..array.alloc(3, 0).len {
-        val scratch = buffer.buffer_with_capacity(0);
-        buffer.buffer_append(scratch, "ok");
-        io.println(buffer.buffer_len(scratch));
+        val scratch = buffer.with_capacity(0);
+        buffer.append(scratch, "ok");
+        io.println(buffer.len(scratch));
         break;
     }
 }
@@ -1544,10 +1544,10 @@ func main() {
     val count = if process.arg_count() == 0 { 1000; } else { 100000; };
     for i in 0..count {
         var values = array.alloc(0, 0);
-        array.array_push(values, i);
-        val bytes = buffer.buffer_with_capacity(0);
-        buffer.buffer_append(bytes, "item ");
-        buffer.buffer_append(bytes, "value");
+        array.push(values, i);
+        val bytes = buffer.with_capacity(0);
+        buffer.append(bytes, "item ");
+        buffer.append(bytes, "value");
         io.println("item $i");
     }
 }
@@ -1672,7 +1672,7 @@ import text;
 func identity(value: string) -> string { value; }
 func slice_of(n: int) -> option[string] {
     val base = "x$n\0end";
-    text.text_slice(base, 1, 6);
+    text.slice(base, 1, 6);
 }
 func fail(n: int) -> result[string, string] {
     val x = tag option[int].none()? else return tag result[string, string].err("error $n");
@@ -1754,7 +1754,7 @@ import arena;
 import io;
 struct Record { pool: arena_owner, label: string }
 func build(n: int) -> Record {
-    Record { pool: arena.arena_new(), label: "record $n" };
+    Record { pool: arena.new(), label: "record $n" };
 }
 func main() {
     val value = build(9);
@@ -1803,18 +1803,18 @@ source='struct D { p: arena_owner, a: owned[int] in q } func main() {}'
 negative owner-struct-invalid-link 'struct D { p: arena_owner, a: owned[int] in q } func main() {}' 1:45 'field association must name an arena_owner field' 'struct D { p: arena_owner, a: owned[int] in q } func main() {}' '                                            ^'
 source='import arena;
 import array;
-struct D { p: arena_owner, a: owned[int] in p } func f() -> D { val p = arena.arena_new(); arena m in p { arena n { return D { p: p, a: array.alloc(n, 1, 0) }; } } } func main() {}'
+struct D { p: arena_owner, a: owned[int] in p } func f() -> D { val p = arena.new(); arena m in p { arena n { return D { p: p, a: array.alloc(n, 1, 0) }; } } } func main() {}'
 negative owner-struct-wrong-arena 'import arena;
 import array;
-struct D { p: arena_owner, a: owned[int] in p } func f() -> D { val p = arena.arena_new(); arena m in p { arena n { return D { p: p, a: array.alloc(n, 1, 0) }; } } } func main() {}' 3:143 'field does not belong to the supplied arena owner' 'struct D { p: arena_owner, a: owned[int] in p } func f() -> D { val p = arena.arena_new(); arena m in p { arena n { return D { p: p, a: array.alloc(n, 1, 0) }; } } } func main() {}' '                                                                                                                                              ^^^^^'
+struct D { p: arena_owner, a: owned[int] in p } func f() -> D { val p = arena.new(); arena m in p { arena n { return D { p: p, a: array.alloc(n, 1, 0) }; } } } func main() {}' 3:137 'field does not belong to the supplied arena owner' 'struct D { p: arena_owner, a: owned[int] in p } func f() -> D { val p = arena.new(); arena m in p { arena n { return D { p: p, a: array.alloc(n, 1, 0) }; } } } func main() {}' '                                                                                                                                        ^^^^^'
 source='import io;
 struct D { p: arena_owner, a: owned[int] in p } func f(d: D) { val x = d; io.println(d.a[0]); } func main() {}'
 negative owner-struct-moved 'import io;
 struct D { p: arena_owner, a: owned[int] in p } func f(d: D) { val x = d; io.println(d.a[0]); } func main() {}' 2:86 'use of moved owner struct '"'"'d'"'"'' 'struct D { p: arena_owner, a: owned[int] in p } func f(d: D) { val x = d; io.println(d.a[0]); } func main() {}' '                                                                                     ^'
 source='import arena;
-struct D { p: arena_owner, a: owned[int] in p } func f(d: D) { arena.arena_destroy(d.p); } func main() {}'
+struct D { p: arena_owner, a: owned[int] in p } func f(d: D) { arena.destroy(d.p); } func main() {}'
 negative owner-struct-destroy-field 'import arena;
-struct D { p: arena_owner, a: owned[int] in p } func f(d: D) { arena.arena_destroy(d.p); } func main() {}' 2:86 'cannot extract an arena owner from its struct' 'struct D { p: arena_owner, a: owned[int] in p } func f(d: D) { arena.arena_destroy(d.p); } func main() {}' '                                                                                     ^'
+struct D { p: arena_owner, a: owned[int] in p } func f(d: D) { arena.destroy(d.p); } func main() {}' 2:80 'cannot extract an arena owner from its struct' 'struct D { p: arena_owner, a: owned[int] in p } func f(d: D) { arena.destroy(d.p); } func main() {}' '                                                                               ^'
 source='struct D { p: arena_owner, a: owned[int] in p } func f(d: D) { val x = d.a; } func main() {}'
 negative owner-struct-extract 'struct D { p: arena_owner, a: owned[int] in p } func f(d: D) { val x = d.a; } func main() {}' 1:74 'cannot extract an arena-backed field from its owner struct' 'struct D { p: arena_owner, a: owned[int] in p } func f(d: D) { val x = d.a; } func main() {}' '                                                                         ^'
 source='struct D { p: arena_owner, a: owned[int] in p } func f(d: D) { val x = [d]; } func main() {}'
@@ -1823,20 +1823,20 @@ source='struct D { p: arena_owner, a: owned[int] in p } func f(d: D) { var x = d
 negative owner-struct-write 'struct D { p: arena_owner, a: owned[int] in p } func f(d: D) { var x = d; x.a[0] = 2; } func main() {}' 1:82 'replace the whole owner struct instead of a field' 'struct D { p: arena_owner, a: owned[int] in p } func f(d: D) { var x = d; x.a[0] = 2; } func main() {}' '                                                                                 ^'
 source='import arena;
 import array;
-struct D { p: arena_owner, a: owned[int] in p } func f() -> D { val p = arena.arena_new(); arena m in p { val x = array.alloc(m, 1, 1); val d = D { p: p, a: x }; return d; } } func main() {}'
+struct D { p: arena_owner, a: owned[int] in p } func f() -> D { val p = arena.new(); arena m in p { val x = array.alloc(m, 1, 1); val d = D { p: p, a: x }; return d; } } func main() {}'
 negative owner-struct-active-borrow 'import arena;
 import array;
-struct D { p: arena_owner, a: owned[int] in p } func f() -> D { val p = arena.arena_new(); arena m in p { val x = array.alloc(m, 1, 1); val d = D { p: p, a: x }; return d; } } func main() {}' 3:152 'arena owner is borrowed' 'struct D { p: arena_owner, a: owned[int] in p } func f() -> D { val p = arena.arena_new(); arena m in p { val x = array.alloc(m, 1, 1); val d = D { p: p, a: x }; return d; } } func main() {}' '                                                                                                                                                       ^'
+struct D { p: arena_owner, a: owned[int] in p } func f() -> D { val p = arena.new(); arena m in p { val x = array.alloc(m, 1, 1); val d = D { p: p, a: x }; return d; } } func main() {}' 3:146 'arena owner is borrowed' 'struct D { p: arena_owner, a: owned[int] in p } func f() -> D { val p = arena.new(); arena m in p { val x = array.alloc(m, 1, 1); val d = D { p: p, a: x }; return d; } } func main() {}' '                                                                                                                                                 ^'
 source='import io;
 struct D { p: arena_owner, a: owned[int] in p } func take(d: D) -> int { 0; } func f(d: D) { io.println(d.a[take(d)]); } func main() {}'
 negative owner-struct-index-move 'import io;
 struct D { p: arena_owner, a: owned[int] in p } func take(d: D) -> int { 0; } func f(d: D) { io.println(d.a[take(d)]); } func main() {}' 2:114 'cannot move an owner struct during indexing' 'struct D { p: arena_owner, a: owned[int] in p } func take(d: D) -> int { 0; } func f(d: D) { io.println(d.a[take(d)]); } func main() {}' '                                                                                                                 ^'
 source='import arena;
 import array;
-struct D { p: arena_owner, a: owned[int] in p } func f() -> D { arena n { val p = arena.arena_new(); arena m in p { var x = array.alloc(m, 1, 1); x = array.alloc(n, 1, 1); return D { p: p, a: x }; } } } func main() {}'
+struct D { p: arena_owner, a: owned[int] in p } func f() -> D { arena n { val p = arena.new(); arena m in p { var x = array.alloc(m, 1, 1); x = array.alloc(n, 1, 1); return D { p: p, a: x }; } } } func main() {}'
 negative owner-struct-reassigned 'import arena;
 import array;
-struct D { p: arena_owner, a: owned[int] in p } func f() -> D { arena n { val p = arena.arena_new(); arena m in p { var x = array.alloc(m, 1, 1); x = array.alloc(n, 1, 1); return D { p: p, a: x }; } } } func main() {}' 3:193 'field does not belong to the supplied arena owner' 'struct D { p: arena_owner, a: owned[int] in p } func f() -> D { arena n { val p = arena.arena_new(); arena m in p { var x = array.alloc(m, 1, 1); x = array.alloc(n, 1, 1); return D { p: p, a: x }; } } } func main() {}' '                                                                                                                                                                                                ^'
+struct D { p: arena_owner, a: owned[int] in p } func f() -> D { arena n { val p = arena.new(); arena m in p { var x = array.alloc(m, 1, 1); x = array.alloc(n, 1, 1); return D { p: p, a: x }; } } } func main() {}' 3:187 'field does not belong to the supplied arena owner' 'struct D { p: arena_owner, a: owned[int] in p } func f() -> D { arena n { val p = arena.new(); arena m in p { var x = array.alloc(m, 1, 1); x = array.alloc(n, 1, 1); return D { p: p, a: x }; } } } func main() {}' '                                                                                                                                                                                          ^'
 source='import io;
 struct D { p: arena_owner, a: owned[int] in p } func f(d: D) { if true { val x = d; } io.println(d.a.len); } func main() {}'
 negative owner-struct-conditional 'import io;
@@ -1853,22 +1853,22 @@ import array;
 import io;
 func choose(a: arena_owner, use: bool) -> arena_owner {
     if use { return a; }
-    arena.arena_new();
+    arena.new();
 }
 func main() {
-    var a = arena.arena_new();
+    var a = arena.new();
     arena m in a {
         arena scratch {
-            val another = arena.arena_new();
+            val another = arena.new();
             val x = array.alloc(scratch, 2, 9);
             arena.relocate(scratch, m);
             io.println(x[0]);
         }
     }
-    a = choose(arena.arena_new(), true);
-    val b = if true { a; } else { arena.arena_new(); };
+    a = choose(arena.new(), true);
+    val b = if true { a; } else { arena.new(); };
     for i in 0..3 {
-        val pool = choose(arena.arena_new(), false);
+        val pool = choose(arena.new(), false);
         arena p in pool {
             if i == 0 { continue; }
             io.println(array.alloc(p, 1, i)[0]);
@@ -1883,24 +1883,24 @@ positive owner-exits "$suite/owner-exits.hlo" '9
 5
 '
 negative owner-moved 'import arena;
-func main() { val a = arena.arena_new(); val b = a; arena.arena_destroy(a); }' 2:73 'use of moved arena owner '"'"'a'"'"'' 'func main() { val a = arena.arena_new(); val b = a; arena.arena_destroy(a); }' '                                                                        ^'
+func main() { val a = arena.new(); val b = a; arena.destroy(a); }' 2:61 'use of moved arena owner '"'"'a'"'"'' 'func main() { val a = arena.new(); val b = a; arena.destroy(a); }' '                                                            ^'
 negative owner-borrow 'import arena;
-func main() { val a = arena.arena_new(); arena m in a { arena.arena_destroy(a); } }' 2:77 'arena owner is borrowed' 'func main() { val a = arena.arena_new(); arena m in a { arena.arena_destroy(a); } }' '                                                                            ^'
+func main() { val a = arena.new(); arena m in a { arena.destroy(a); } }' 2:65 'arena owner is borrowed' 'func main() { val a = arena.new(); arena m in a { arena.destroy(a); } }' '                                                                ^'
 negative owner-relocate 'import arena;
-func main() { val a = arena.arena_new(); arena b { arena m in a { arena.relocate(m, b); } } }' 2:82 'cannot relocate a borrowed arena' 'func main() { val a = arena.arena_new(); arena b { arena m in a { arena.relocate(m, b); } } }' '                                                                                 ^'
+func main() { val a = arena.new(); arena b { arena m in a { arena.relocate(m, b); } } }' 2:76 'cannot relocate a borrowed arena' 'func main() { val a = arena.new(); arena b { arena m in a { arena.relocate(m, b); } } }' '                                                                           ^'
 negative owner-tag 'import arena;
-func main() { val a = arena.arena_new(); val x = tag option[arena_owner].some(a); }' 2:54 'arena owner cannot be a tagged payload' 'func main() { val a = arena.arena_new(); val x = tag option[arena_owner].some(a); }' '                                                     ^^^^^^'
+func main() { val a = arena.new(); val x = tag option[arena_owner].some(a); }' 2:48 'arena owner cannot be a tagged payload' 'func main() { val a = arena.new(); val x = tag option[arena_owner].some(a); }' '                                               ^^^^^^'
 negative owner-array 'import arena;
-func main() { val a = arena.arena_new(); val x = [a]; }' 2:51 'array element cannot be a scoped value' 'func main() { val a = arena.arena_new(); val x = [a]; }' '                                                  ^'
+func main() { val a = arena.new(); val x = [a]; }' 2:45 'array element cannot be a scoped value' 'func main() { val a = arena.new(); val x = [a]; }' '                                            ^'
 negative owner-buffer 'import arena;
 import array;
-func main() { val a = arena.arena_new(); arena b { val x = array.alloc(b, 1, a); } }' 3:78 'buffer element must be a value type' 'func main() { val a = arena.arena_new(); arena b { val x = array.alloc(b, 1, a); } }' '                                                                             ^'
+func main() { val a = arena.new(); arena b { val x = array.alloc(b, 1, a); } }' 3:72 'buffer element must be a value type' 'func main() { val a = arena.new(); arena b { val x = array.alloc(b, 1, a); } }' '                                                                       ^'
 escape='import arena;
 import array;
-func fill(m: arena) -> owned[int] in m { array.alloc(m, 1, 0); } func main() { val a = arena.arena_new(); arena b { var x = array.alloc(b, 1, 0); arena m in a { x = fill(m); } } }'
+func fill(m: arena) -> owned[int] in m { array.alloc(m, 1, 0); } func main() { val a = arena.new(); arena b { var x = array.alloc(b, 1, 0); arena m in a { x = fill(m); } } }'
 negative owner-associated-escape 'import arena;
 import array;
-func fill(m: arena) -> owned[int] in m { array.alloc(m, 1, 0); } func main() { val a = arena.arena_new(); arena b { var x = array.alloc(b, 1, 0); arena m in a { x = fill(m); } } }' 3:166 'scoped value would escape its arena' 'func fill(m: arena) -> owned[int] in m { array.alloc(m, 1, 0); } func main() { val a = arena.arena_new(); arena b { var x = array.alloc(b, 1, 0); arena m in a { x = fill(m); } } }' '                                                                                                                                                                     ^^^^'
+func fill(m: arena) -> owned[int] in m { array.alloc(m, 1, 0); } func main() { val a = arena.new(); arena b { var x = array.alloc(b, 1, 0); arena m in a { x = fill(m); } } }' 3:160 'scoped value would escape its arena' 'func fill(m: arena) -> owned[int] in m { array.alloc(m, 1, 0); } func main() { val a = arena.new(); arena b { var x = array.alloc(b, 1, 0); arena m in a { x = fill(m); } } }' '                                                                                                                                                               ^^^^'
 
 positive arena-allocation-and-owned-moves "$examples/memory/arena_allocation_and_owned_moves.hlo" 'initializer evaluated
 length: 3, last: 7
@@ -1972,14 +1972,14 @@ func named(v: view[int], n: int) -> int { n + v.len + v[0]; }
 func main() {
     var xs = array.alloc(2, 3);
     io.println(combine(array.slice(xs), mark(5), array.slice(xs)));
-    val popped = array.array_pop(xs);
+    val popped = array.pop(xs);
     io.println(combine(array.slice(xs), popped, array.slice(xs)));
     io.println(total(array.slice(make())));
     io.println(total(array.slice(array.alloc(2, 2))));
     var ys = array.alloc(2, 6);
-    io.println(use(array.array_pop(ys), array.slice(ys)));
+    io.println(use(array.pop(ys), array.slice(ys)));
     var zs = array.alloc(2, 6);
-    io.println(named(n: array.array_pop(zs), v: array.slice(zs)));
+    io.println(named(n: array.pop(zs), v: array.slice(zs)));
 }
 PROGRAM
 positive full-view-slices-order "$suite/full-view-slices-order.hlo" 'arg 5
@@ -2000,7 +2000,7 @@ func main() {
     var xs = array.alloc(2, 1);
     val full = array.slice(xs);
     xs[0] = 7;
-    array.array_push(xs, 9);
+    array.push(xs, 9);
     io.println(full.len);
     io.println(xs.len);
     io.println(full[0]);
@@ -2071,10 +2071,10 @@ negative owned-view-binding 'import array;
 func main() { val xs = array.alloc(2, 1); val bad: view[int] = xs; }' 2:64 'type mismatch: expected view[int], got owned[int]' 'func main() { val xs = array.alloc(2, 1); val bad: view[int] = xs; }' '                                                               ^^'
 negative owned-view-buffer 'import buffer;
 func read(v: view[buffer]) -> int { v.len; }
-func main() { val b = buffer.buffer_new(); read(b); }' 3:49 'type mismatch: expected view[buffer], got owned[buffer]' 'func main() { val b = buffer.buffer_new(); read(b); }' '                                                ^'
+func main() { val b = buffer.new(); read(b); }' 3:42 'type mismatch: expected view[buffer], got owned[buffer]' 'func main() { val b = buffer.new(); read(b); }' '                                         ^'
 negative full-view-slice-buffer 'import array;
 import buffer;
-func main() { val b = buffer.buffer_new(); val v = array.slice(b); }' 3:64 'array.slice(source) requires an owned array or view' 'func main() { val b = buffer.buffer_new(); val v = array.slice(b); }' '                                                               ^'
+func main() { val b = buffer.new(); val v = array.slice(b); }' 3:57 'array.slice(source) requires an owned array or view' 'func main() { val b = buffer.new(); val v = array.slice(b); }' '                                                        ^'
 negative full-view-slice-borrow-move-after 'import array;
 func both(v: view[int], x: owned[int]) {}
 func main() { val xs = array.alloc(2, 1); both(array.slice(xs), xs); }' 3:65 'cannot move an owned handle while it is borrowed' 'func main() { val xs = array.alloc(2, 1); both(array.slice(xs), xs); }' '                                                                ^^'
@@ -2083,15 +2083,15 @@ func both(x: owned[int], v: view[int]) {}
 func main() { val xs = array.alloc(2, 1); both(xs, array.slice(xs)); }' 3:64 'use of moved owned handle '"'"'xs'"'"'' 'func main() { val xs = array.alloc(2, 1); both(xs, array.slice(xs)); }' '                                                               ^^'
 negative full-view-slice-borrow-mutate-pop 'import array;
 func use(v: view[int], n: int) {}
-func main() { var xs = array.alloc(2, 1); use(array.slice(xs), array.array_pop(xs)); }' 3:80 'cannot mutate an owned array while it is borrowed' 'func main() { var xs = array.alloc(2, 1); use(array.slice(xs), array.array_pop(xs)); }' '                                                                               ^^'
+func main() { var xs = array.alloc(2, 1); use(array.slice(xs), array.pop(xs)); }' 3:74 'cannot mutate an owned array while it is borrowed' 'func main() { var xs = array.alloc(2, 1); use(array.slice(xs), array.pop(xs)); }' '                                                                         ^^'
 negative full-view-slice-borrow-mutate-assign 'import array;
 func use(v: view[int], n: int) {}
 func main() { var xs = array.alloc(2, 1); use(array.slice(xs), xs[0] = 3); }' 3:64 'cannot mutate an owned array while it is borrowed' 'func main() { var xs = array.alloc(2, 1); use(array.slice(xs), xs[0] = 3); }' '                                                               ^^'
 negative full-view-slice-borrow-index-mutate 'import array;
-func main() { var xs = array.alloc(2, 1); array.slice(xs, 0, array.array_pop(xs)); }' 2:78 'cannot mutate an owned array while it is borrowed' 'func main() { var xs = array.alloc(2, 1); array.slice(xs, 0, array.array_pop(xs)); }' '                                                                             ^^'
+func main() { var xs = array.alloc(2, 1); array.slice(xs, 0, array.pop(xs)); }' 2:72 'cannot mutate an owned array while it is borrowed' 'func main() { var xs = array.alloc(2, 1); array.slice(xs, 0, array.pop(xs)); }' '                                                                       ^^'
 negative full-view-slice-borrow-named-mutate 'import array;
 func use(v: view[int], n: int) {}
-func main() { var xs = array.alloc(2, 1); use(v: array.slice(xs), n: array.array_pop(xs)); }' 3:86 'cannot mutate an owned array while it is borrowed' 'func main() { var xs = array.alloc(2, 1); use(v: array.slice(xs), n: array.array_pop(xs)); }' '                                                                                     ^^'
+func main() { var xs = array.alloc(2, 1); use(v: array.slice(xs), n: array.pop(xs)); }' 3:80 'cannot mutate an owned array while it is borrowed' 'func main() { var xs = array.alloc(2, 1); use(v: array.slice(xs), n: array.pop(xs)); }' '                                                                               ^^'
 negative owned-parameter-moves 'import array;
 import io;
 func take(values: owned[int]) -> int { values[0]; }
@@ -2151,24 +2151,24 @@ import buffer;
 import io;
 func main() {
     arena outer {
-        var b = buffer.buffer_new(outer);
-        io.println(buffer.buffer_len(b));
-        io.println(buffer.buffer_capacity(b));
-        for i in 0..100 { buffer.buffer_push(b, 65); }
-        io.println(buffer.buffer_len(b));
-        io.println(buffer.buffer_capacity(b) >= 100);
-        io.println(buffer.buffer_pop(b));
-        io.println(buffer.buffer_len(b));
-        val saved = buffer.buffer_string(b);
-        buffer.buffer_clear(b);
-        io.println(buffer.buffer_len(b));
-        buffer.buffer_append(b, "ok");
-        io.println(buffer.buffer_string(b));
+        var b = buffer.new(outer);
+        io.println(buffer.len(b));
+        io.println(buffer.capacity(b));
+        for i in 0..100 { buffer.push(b, 65); }
+        io.println(buffer.len(b));
+        io.println(buffer.capacity(b) >= 100);
+        io.println(buffer.pop(b));
+        io.println(buffer.len(b));
+        val saved = buffer.string(b);
+        buffer.clear(b);
+        io.println(buffer.len(b));
+        buffer.append(b, "ok");
+        io.println(buffer.string(b));
         io.println(saved.len);
         arena inner {
-            var nested = buffer.buffer_with_capacity(inner, 1);
-            buffer.buffer_append(nested, "in");
-            io.println(buffer.buffer_string(nested));
+            var nested = buffer.with_capacity(inner, 1);
+            buffer.append(nested, "in");
+            io.println(buffer.string(nested));
         }
     }
 }
@@ -2185,14 +2185,14 @@ ok
 in
 '
 negative buffer-byte-literal 'import buffer;
-func main() { arena a { var b = buffer.buffer_new(a); buffer.buffer_push(b, 256); } }' 2:77 'buffer byte must be in 0..255' 'func main() { arena a { var b = buffer.buffer_new(a); buffer.buffer_push(b, 256); } }' '                                                                            ^^^'
+func main() { arena a { var b = buffer.new(a); buffer.push(b, 256); } }' 2:63 'buffer byte must be in 0..255' 'func main() { arena a { var b = buffer.new(a); buffer.push(b, 256); } }' '                                                              ^^^'
 negative buffer-moved 'import buffer;
-func main() { arena a { val b = buffer.buffer_new(a); val moved = b; buffer.buffer_len(b); } }' 2:88 'use of moved owned handle '"'"'b'"'"'' 'func main() { arena a { val b = buffer.buffer_new(a); val moved = b; buffer.buffer_len(b); } }' '                                                                                       ^'
+func main() { arena a { val b = buffer.new(a); val moved = b; buffer.len(b); } }' 2:74 'use of moved owned handle '"'"'b'"'"'' 'func main() { arena a { val b = buffer.new(a); val moved = b; buffer.len(b); } }' '                                                                         ^'
 negative buffer-arena-escape 'import buffer;
-func main() { arena a { var out = buffer.buffer_new(a); arena b { out = buffer.buffer_new(b); } } }' 2:80 'scoped value would escape its arena' 'func main() { arena a { var out = buffer.buffer_new(a); arena b { out = buffer.buffer_new(b); } } }' '                                                                               ^^^^^^^^^^'
+func main() { arena a { var out = buffer.new(a); arena b { out = buffer.new(b); } } }' 2:73 'scoped value would escape its arena' 'func main() { arena a { var out = buffer.new(a); arena b { out = buffer.new(b); } } }' '                                                                        ^^^'
 cat > "$suite/buffer-dynamic-byte.hlo" <<'PROGRAM'
 import buffer;
-func main() { arena a { var b = buffer.buffer_new(a); var byte = 256; buffer.buffer_push(b, byte); } }
+func main() { arena a { var b = buffer.new(a); var byte = 256; buffer.push(b, byte); } }
 PROGRAM
 status_is 0 "$compiler" build "$suite/buffer-dynamic-byte.hlo" -o "$suite/buffer-dynamic-byte"
 status_is 1 "$suite/buffer-dynamic-byte"
@@ -2201,7 +2201,7 @@ cmp -s "$suite/expected" "$suite/stderr" || fail 'buffer dynamic byte trap'
 pass buffer-dynamic-byte
 cat > "$suite/buffer-empty-pop.hlo" <<'PROGRAM'
 import buffer;
-func main() { arena a { var b = buffer.buffer_new(a); buffer.buffer_pop(b); } }
+func main() { arena a { var b = buffer.new(a); buffer.pop(b); } }
 PROGRAM
 status_is 0 "$compiler" build "$suite/buffer-empty-pop.hlo" -o "$suite/buffer-empty-pop"
 status_is 1 "$suite/buffer-empty-pop"
@@ -2395,13 +2395,13 @@ cat > "$suite/text-parsing-boundaries.hlo" <<'PROGRAM'
 import io;
 import text;
 func byte_or_missing(text: string, index: int) {
-    match text.text_byte(text, index) {
+    match text.byte(text, index) {
         some(value) { io.println(value); }
         none { io.println(-1); }
     }
 }
 func slice_length(text: string, start: int, end: int) {
-    match text.text_slice(text, start, end) {
+    match text.slice(text, start, end) {
         some(value) { io.println(value.len); }
         none { io.println(-1); }
     }
@@ -3809,21 +3809,21 @@ func read(v: view[Row]) -> int { v[0].cells[0]; }
 func main() {
     arena destination {
         var empty = array.alloc(mark(0), mark(9));
-        array.array_push(empty, 7);
+        array.push(empty, 7);
         io.println(empty[0]);
         var rows = array.alloc(1, Row { cells: [2, 3] });
         val old = array.slice(rows, 0, 1);
         rows[0].cells[0] = 5;
-        array.array_push(rows, Row { cells: [8, 9] });
+        array.push(rows, Row { cells: [8, 9] });
         rows[0].cells[0] = 6;
         val moved = rows;
         io.println(read(old));
         io.println(moved[0].cells[0]);
-        val b = buffer.buffer_with_capacity(mark(0));
-        buffer.buffer_append(b, "hello");
-        val other = buffer.buffer_new();
-        buffer.buffer_append(other, buffer.buffer_string(b));
-        io.println(buffer.buffer_string(other));
+        val b = buffer.with_capacity(mark(0));
+        buffer.append(b, "hello");
+        val other = buffer.new();
+        buffer.append(other, buffer.string(b));
+        io.println(buffer.string(other));
     }
 }
 PROGRAM
@@ -3850,14 +3850,14 @@ import buffer;
 import io;
 func main() {
     var data = array.alloc(0, 0);
-    var text = buffer.buffer_new();
+    var text = buffer.new();
     arena scratch {
         data = array.alloc(2, 7);
-        text = buffer.buffer_with_capacity(0);
-        buffer.buffer_append(text, "ok");
+        text = buffer.with_capacity(0);
+        buffer.append(text, "ok");
     }
     io.println(data[1]);
-    io.println(buffer.buffer_string(text));
+    io.println(buffer.string(text));
 }
 PROGRAM
 positive automatic-scope "$suite/automatic-scope.hlo" '7
@@ -3865,7 +3865,7 @@ ok
 '
 runtime_failure 'automatic-negative-count' 'import array; func main() { array.alloc(-1, 0); }' '1:35' 'invalid arena allocation count' '                                  ^^^^^'
 for capacity in '-1' 'm, -1'; do
-    echo "import buffer; func main() { arena m { buffer.buffer_with_capacity($capacity); } }" > "$suite/capacity.hlo"
+    echo "import buffer; func main() { arena m { buffer.with_capacity($capacity); } }" > "$suite/capacity.hlo"
     status_is 1 "$compiler" run "$suite/capacity.hlo"
     printf '%s\n' 'invalid buffer capacity' > "$suite/expected"
     cmp -s "$suite/expected" "$suite/stderr" || fail 'negative buffer capacity trap'
@@ -3876,27 +3876,27 @@ func main() { array.alloc(false, 0); }'
 negative automatic-count 'import array;
 func main() { array.alloc(false, 0); }' 2:27 'type mismatch: expected int, got bool' 'func main() { array.alloc(false, 0); }' '                          ^^^^^'
 source='import buffer;
-func main() { buffer.buffer_with_capacity("8"); }'
+func main() { buffer.with_capacity("8"); }'
 negative automatic-capacity 'import buffer;
-func main() { buffer.buffer_with_capacity("8"); }' 2:43 'type mismatch: expected int, got string' 'func main() { buffer.buffer_with_capacity("8"); }' '                                          ^^^'
+func main() { buffer.with_capacity("8"); }' 2:36 'type mismatch: expected int, got string' 'func main() { buffer.with_capacity("8"); }' '                                   ^^^'
 source='import array;
 func main() { arena m { array.alloc(m, 3); } }'
 negative incomplete-alloc 'import array;
 func main() { arena m { array.alloc(m, 3); } }' 2:31 'expected three positional arguments' 'func main() { arena m { array.alloc(m, 3); } }' '                              ^^^^^'
 source='import buffer;
-func main() { arena m { buffer.buffer_with_capacity(m); } }'
+func main() { arena m { buffer.with_capacity(m); } }'
 negative incomplete-buffer 'import buffer;
-func main() { arena m { buffer.buffer_with_capacity(m); } }' 2:32 'wrong argument count' 'func main() { arena m { buffer.buffer_with_capacity(m); } }' '                               ^^^^^^^^^^^^^^^^^^^^'
+func main() { arena m { buffer.with_capacity(m); } }' 2:32 'wrong argument count' 'func main() { arena m { buffer.with_capacity(m); } }' '                               ^^^^^^^^^^^^^'
 source='import array;
 import buffer;
-func main() { array.alloc(1, buffer.buffer_new()); }'
+func main() { array.alloc(1, buffer.new()); }'
 negative automatic-handle-element 'import array;
 import buffer;
-func main() { array.alloc(1, buffer.buffer_new()); }' 3:37 'buffer element must be a value type' 'func main() { array.alloc(1, buffer.buffer_new()); }' '                                    ^^^^^^^^^^'
+func main() { array.alloc(1, buffer.new()); }' 3:37 'buffer element must be a value type' 'func main() { array.alloc(1, buffer.new()); }' '                                    ^^^'
 source='import buffer;
-func main() { val b = buffer.buffer_new(); val c = b; buffer.buffer_len(b); }'
+func main() { val b = buffer.new(); val c = b; buffer.len(b); }'
 negative automatic-moved 'import buffer;
-func main() { val b = buffer.buffer_new(); val c = b; buffer.buffer_len(b); }' 2:73 'use of moved owned handle '"'"'b'"'"'' 'func main() { val b = buffer.buffer_new(); val c = b; buffer.buffer_len(b); }' '                                                                        ^'
+func main() { val b = buffer.new(); val c = b; buffer.len(b); }' 2:59 'use of moved owned handle '"'"'b'"'"'' 'func main() { val b = buffer.new(); val c = b; buffer.len(b); }' '                                                          ^'
 source='import array;
 func bad(m: arena) -> owned[int] in m { array.alloc(1, 0); } func main() {}'
 negative automatic-contract 'import array;
@@ -3918,34 +3918,34 @@ import io;
 struct Row { cells: [int; 2] }
 func rows(a: arena) -> owned[Row] in a {
     var data = array.alloc(a, 0, Row { cells: [0, 0] });
-    io.println(array.array_capacity(data));
-    for i in 0..4097 { array.array_push(data, Row { cells: [i, i + 1] }); }
+    io.println(array.capacity(data));
+    for i in 0..4097 { array.push(data, Row { cells: [i, i + 1] }); }
     data;
 }
 func main() {
     arena outer {
         var data = rows(outer);
         io.println(data[4000].cells[1]);
-        val last = array.array_pop(data);
+        val last = array.pop(data);
         io.println(last.cells[0]);
-        io.println(array.array_capacity(data));
+        io.println(array.capacity(data));
         arena inner {
             var x = array.alloc(inner, 1, 5);
             val old = array.slice(x, 0, 1);
             arena.relocate(inner, outer);
-            array.array_push(x, x[0] + 1);
+            array.push(x, x[0] + 1);
             x[0] = 9;
             io.println(old[0]);
             val both = array.slice(x, 0, 2);
-            io.println(array.array_pop(x));
-            array.array_push(x, 8);
+            io.println(array.pop(x));
+            array.push(x, 8);
             io.println(both[1]);
             val moved = x;
-            io.println(array.array_capacity(moved));
+            io.println(array.capacity(moved));
         }
         var words = array.alloc(outer, 0, "");
-        array.array_push(words, "hello");
-        io.println(array.array_pop(words));
+        array.push(words, "hello");
+        io.println(array.pop(words));
     }
 }
 PROGRAM
@@ -3960,29 +3960,29 @@ positive array-growth "$suite/array-growth.hlo" '0
 hello
 '
 source='import array;
-func main() { arena a { var x = array.alloc(a, 0, 0); array.array_push(x, true); } }'
+func main() { arena a { var x = array.alloc(a, 0, 0); array.push(x, true); } }'
 negative array-element-type 'import array;
-func main() { arena a { var x = array.alloc(a, 0, 0); array.array_push(x, true); } }' 2:75 'type mismatch: expected int, got bool' 'func main() { arena a { var x = array.alloc(a, 0, 0); array.array_push(x, true); } }' '                                                                          ^^^^'
+func main() { arena a { var x = array.alloc(a, 0, 0); array.push(x, true); } }' 2:69 'type mismatch: expected int, got bool' 'func main() { arena a { var x = array.alloc(a, 0, 0); array.push(x, true); } }' '                                                                    ^^^^'
 source='import array;
-func main() { arena a { val x = array.alloc(a, 0, 0); array.array_pop(x); } }'
+func main() { arena a { val x = array.alloc(a, 0, 0); array.pop(x); } }'
 negative array-immutable 'import array;
-func main() { arena a { val x = array.alloc(a, 0, 0); array.array_pop(x); } }' 2:71 'array mutation requires a var binding' 'func main() { arena a { val x = array.alloc(a, 0, 0); array.array_pop(x); } }' '                                                                      ^'
+func main() { arena a { val x = array.alloc(a, 0, 0); array.pop(x); } }' 2:65 'array mutation requires a var binding' 'func main() { arena a { val x = array.alloc(a, 0, 0); array.pop(x); } }' '                                                                ^'
 source='import array;
 import buffer;
-func main() { arena a { var x = buffer.buffer_new(a); array.array_pop(x); } }'
+func main() { arena a { var x = buffer.new(a); array.pop(x); } }'
 negative array-opaque-buffer 'import array;
 import buffer;
-func main() { arena a { var x = buffer.buffer_new(a); array.array_pop(x); } }' 3:71 'expected an owned typed array' 'func main() { arena a { var x = buffer.buffer_new(a); array.array_pop(x); } }' '                                                                      ^'
+func main() { arena a { var x = buffer.new(a); array.pop(x); } }' 3:58 'expected an owned typed array' 'func main() { arena a { var x = buffer.new(a); array.pop(x); } }' '                                                         ^'
 source='import array;
-func main() { arena a { var x = array.alloc(a, 0, 0); val y = x; array.array_pop(x); } }'
+func main() { arena a { var x = array.alloc(a, 0, 0); val y = x; array.pop(x); } }'
 negative array-moved 'import array;
-func main() { arena a { var x = array.alloc(a, 0, 0); val y = x; array.array_pop(x); } }' 2:82 'use of moved owned handle '"'"'x'"'"'' 'func main() { arena a { var x = array.alloc(a, 0, 0); val y = x; array.array_pop(x); } }' '                                                                                 ^'
+func main() { arena a { var x = array.alloc(a, 0, 0); val y = x; array.pop(x); } }' 2:76 'use of moved owned handle '"'"'x'"'"'' 'func main() { arena a { var x = array.alloc(a, 0, 0); val y = x; array.pop(x); } }' '                                                                           ^'
 source='import array;
-func main() { arena a { var x = array.alloc(a, 0, ""); array.array_push(x, "a" + "b"); } }'
+func main() { arena a { var x = array.alloc(a, 0, ""); array.push(x, "a" + "b"); } }'
 negative array-temporary 'import array;
-func main() { arena a { var x = array.alloc(a, 0, ""); array.array_push(x, "a" + "b"); } }' 2:80 'scoped value would escape its arena' 'func main() { arena a { var x = array.alloc(a, 0, ""); array.array_push(x, "a" + "b"); } }' '                                                                               ^'
-runtime_failure 'array-empty' 'import array; func main() { arena a { var x = array.alloc(a, 0, 0); array.array_pop(x); } }' '1:75' 'cannot pop an empty array' '                                                                          ^^^^^^^^^'
-runtime_failure 'array-after-pop' 'import array; import io; func main() { arena a { var x = array.alloc(a, 1, 0); array.array_pop(x); io.println(x[0]); } }' '1:112' 'view index out of bounds' '                                                                                                               ^'
+func main() { arena a { var x = array.alloc(a, 0, ""); array.push(x, "a" + "b"); } }' 2:74 'scoped value would escape its arena' 'func main() { arena a { var x = array.alloc(a, 0, ""); array.push(x, "a" + "b"); } }' '                                                                         ^'
+runtime_failure 'array-empty' 'import array; func main() { arena a { var x = array.alloc(a, 0, 0); array.pop(x); } }' '1:75' 'cannot pop an empty array' '                                                                          ^^^'
+runtime_failure 'array-after-pop' 'import array; import io; func main() { arena a { var x = array.alloc(a, 1, 0); array.pop(x); io.println(x[0]); } }' 1:106 'view index out of bounds' '                                                                                                         ^'
 runtime_failure 'upper-bound' 'import io; func main() { io.println([1][1]); }' '1:40' 'array index out of bounds' '                                       ^'
 runtime_failure 'lower-bound' 'import io; func main() { io.println([1][-1]); }' '1:40' 'array index out of bounds' '                                       ^'
 runtime_failure 'overflow' 'import io; func main() { io.println(9223372036854775807 + 1); }' '1:57' 'integer overflow' '                                                        ^'

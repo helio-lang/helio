@@ -12,19 +12,19 @@ import math;
 import text;
 
 func main() {
-    val owner = arena.arena_new();
+    val owner = arena.new();
     arena memory in owner {
         var values = array.alloc(memory, 0, 0);
-        array.array_push(values, math.to_int(7.9));
+        array.push(values, math.to_int(7.9));
         val first = array.slice(values, 0, 1);
-        val message = buffer.buffer_new(memory);
-        buffer.buffer_append(message, "Value: ");
-        buffer.buffer_append(message, "${first[0]}");
-        io.println(buffer.buffer_string(message));
+        val message = buffer.new(memory);
+        buffer.append(message, "Value: ");
+        buffer.append(message, "${first[0]}");
+        io.println(buffer.string(message));
         match text.parse_int("42") {
             some(value) { io.println(math.to_float(value)); }
             none { io.println("Invalid number"); }
         }
     }
-    arena.arena_destroy(owner);
+    arena.destroy(owner);
 }

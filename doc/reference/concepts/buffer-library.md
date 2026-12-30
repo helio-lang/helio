@@ -1,19 +1,19 @@
 # Buffer library
 
-`import buffer;` exposes `buffer.buffer_new`, `buffer.buffer_with_capacity`,
-`buffer.buffer_len`, `buffer.buffer_capacity`, `buffer.buffer_clear`,
-`buffer.buffer_pop`, `buffer.buffer_push`, `buffer.buffer_append`, and
-`buffer.buffer_string`. There are no global aliases. The opaque element type
+`import buffer;` exposes `buffer.new`, `buffer.with_capacity`,
+`buffer.len`, `buffer.capacity`, `buffer.clear`,
+`buffer.pop`, `buffer.push`, `buffer.append`, and
+`buffer.string`. There are no global aliases. The opaque element type
 `buffer` in `owned[buffer]` remains available without an import.
 
 ```helio
 import buffer;
 import io;
 func main() {
-    val message = buffer.buffer_new();
-    buffer.buffer_append(message, "Hello");
-    buffer.buffer_push(message, 33);
-    io.println(buffer.buffer_string(message));
+    val message = buffer.new();
+    buffer.append(message, "Hello");
+    buffer.push(message, 33);
+    io.println(buffer.string(message));
 }
 ```
 

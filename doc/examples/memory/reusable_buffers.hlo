@@ -12,15 +12,15 @@ import io;
 
 func main() {
     arena memory {
-        var buffer = buffer.buffer_with_capacity(memory, 2);
-        buffer.buffer_push(buffer, 72); // H
-        buffer.buffer_append(buffer, "elio");
-        io.println(buffer.buffer_string(buffer));
-        io.println(buffer.buffer_pop(buffer));
-        io.println(buffer.buffer_string(buffer));
+        var buffer = buffer.with_capacity(memory, 2);
+        buffer.push(buffer, 72); // H
+        buffer.append(buffer, "elio");
+        io.println(buffer.string(buffer));
+        io.println(buffer.pop(buffer));
+        io.println(buffer.string(buffer));
 
-        buffer.buffer_clear(buffer);
-        buffer.buffer_append(buffer, "reused");
-        io.println(buffer.buffer_string(buffer));
+        buffer.clear(buffer);
+        buffer.append(buffer, "reused");
+        io.println(buffer.string(buffer));
     }
 }

@@ -110,7 +110,7 @@
     },
     {
       "name": "support.function.builtin.helio",
-      "match": "\\b(?:print|println|read_file|write_file|arg_count|arg_at|exit_code|arena_new|arena_destroy|alloc|slice|array_push|array_pop|array_capacity)\\b(?=[ \\t]*\\()"
+      "match": "\\b(?:print|println|read_file|write_file|arg_count|arg_at|exit_code|new|destroy|relocate|alloc|slice|push|pop|capacity|with_capacity|len|clear|append|string|byte)\\b(?=[ \\t]*\\()"
     },
     { "include": "#match-arm" },
     {

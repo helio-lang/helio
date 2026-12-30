@@ -49,7 +49,7 @@ Strings support concatenation, byte-order comparison, and interpolation of
 primitive values. Their `.len` is the byte count, not the character count.
 The content is immutable; a mutable binding may be assigned a new string.
 Text inspection and parsing are provided by
-[`text_byte`](../builtins/text-byte.md), [`text_slice`](../builtins/text-slice.md),
+[`text.byte`](../builtins/text-byte.md), [`text.slice`](../builtins/text-slice.md),
 [`parse_int`](../builtins/parse-int.md), and
 [`parse_float`](../builtins/parse-float.md).
 

@@ -78,9 +78,9 @@ func prepare(pool: arena_owner) -> arena_owner {
 }
 
 func main() {
-    val first = prepare(arena.arena_new());
-    val second = arena.arena_new();
-    arena.arena_destroy(first);
+    val first = prepare(arena.new());
+    val second = arena.new();
+    arena.destroy(first);
     arena work in second {
         io.println("still alive");
     }
@@ -92,13 +92,13 @@ func main() {
 still alive
 ```
 
-1. `arena.arena_new()` creates an empty arena. Passing it to `prepare` gives that
+1. `arena.new()` creates an empty arena. Passing it to `prepare` gives that
    function responsibility for cleanup.
 2. `arena work in pool` borrows the arena. Use `work` for allocation. The
    name `values` ends with this block. Its storage stays in the pool.
 3. The last line of `prepare` moves the pool back to the caller. The caller
    names it `first` and creates another arena.
-4. `arena.arena_destroy(first)` frees the older arena immediately. The newer one
+4. `arena.destroy(first)` frees the older arena immediately. The newer one
    remains usable and is freed automatically when `main` finishes.
 
 Moving or destroying `pool` inside its borrow gives “arena owner is borrowed”.
@@ -126,12 +126,12 @@ struct Dataset {
 }
 
 func prepare() -> Dataset {
-    val dataset_owner = arena.arena_new();
+    val dataset_owner = arena.new();
     arena memory in dataset_owner {
         var items = array.alloc(memory, 2, 7);
         items[1] = 42;
         val first_item = array.slice(items, 0, 1);
-        array.array_push(items, 9);
+        array.push(items, 9);
         return Dataset { pool: dataset_owner, data: items, first: first_item };
     }
 }
@@ -172,7 +172,7 @@ func main() {
 
 Finish mutations before returning the struct. The receiving code can read
 the fields and move the entire struct. For text, use an `owned[buffer]`
-field and read a copy with `buffer_string`. Arrays containing strings
+field and read a copy with `buffer.string`. Arrays containing strings
 cannot be transferred this way.
 
 The generic `identity[T](value: T) -> T { value; }` from Chapter 03 can
@@ -202,7 +202,7 @@ struct Report {
 }
 
 func summarize() -> Report {
-    val report_owner = arena.arena_new();
+    val report_owner = arena.new();
     arena storage in report_owner {
         // The report needs these totals after summarize returns.
         var daily_totals = array.alloc(storage, 2, 0);

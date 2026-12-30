@@ -91,7 +91,7 @@ import io;
 struct Dataset { pool: arena_owner, data: owned[int] in pool }
 
 func prepare() -> Dataset {
-    val owner = arena.arena_new();
+    val owner = arena.new();
     arena work in owner {
         val items = array.alloc(work, 2, 42);
         return Dataset { pool: owner, data: items };
@@ -124,9 +124,9 @@ preserves allocation addresses and existing slices.
 ### Access and restrictions
 
 - Bind the struct before reading it. Read array and view elements with
-  checked indexing or query `.len`. Owned arrays support `array_capacity`.
-  For an `owned[buffer]` field use `buffer_len`, `buffer_capacity` or
-  `buffer_string` to obtain an independent string.
+  checked indexing or query `.len`. Owned arrays support `array.capacity`.
+  For an `owned[buffer]` field use `buffer.len`, `buffer.capacity` or
+  `buffer.string` to obtain an independent string.
 - Field access is read-only. Finish writes before transfer. The owner and
   handles cannot be extracted, independently destroyed or replaced. An
   index expression cannot consume or replace the struct being indexed.

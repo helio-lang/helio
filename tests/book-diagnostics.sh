@@ -22,6 +22,6 @@ source=doc/cookbook/projects/diagnostics/empty_array.hlo
 status=0
 "$work/trap" > "$work/out" 2> "$work/err" || status=$?
 [ "$status" -eq 1 ] && [ ! -s "$work/out" ] || exit 1
-printf '%s:5:15: error: cannot pop an empty array\n        array.array_pop(values);\n              ^^^^^^^^^\n' "$source" > "$work/expected"
+printf '%s:5:15: error: cannot pop an empty array\n        array.pop(values);\n              ^^^\n' "$source" > "$work/expected"
 diff -u "$work/expected" "$work/err"
 printf 'PASS: cookbook diagnostic locations and runtime trap\n'
