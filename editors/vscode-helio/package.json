@@ -1,15 +1,34 @@
 {
   "name": "helio",
   "displayName": "Helio",
-  "description": "Syntax highlighting for the Helio programming language.",
+  "description": "Helio syntax highlighting and compiler diagnostics.",
   "version": "0.0.1",
   "publisher": "helio-local",
+  "main": "./extension.js",
+  "extensionKind": ["workspace"],
+  "scripts": {
+    "build": "tsc -p tsconfig.json"
+  },
+  "devDependencies": {
+    "typescript": "5.9.3"
+  },
+  "activationEvents": ["onLanguage:helio"],
   "engines": {
     "vscode": "^1.80.0"
   },
   "icon": "icons/helio-icon.png",
   "categories": ["Programming Languages"],
   "contributes": {
+    "configuration": {
+      "title": "Helio",
+      "properties": {
+        "helio.languageServer.path": {
+          "type": "string",
+          "default": "",
+          "markdownDescription": "Path to the `helio` executable used with the `lsp` subcommand. Leave empty to use `helio` from the workspace root or `PATH`."
+        }
+      }
+    },
     "languages": [
       {
         "id": "helio",
