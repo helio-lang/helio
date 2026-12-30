@@ -879,6 +879,8 @@ static Field *fields(Program *p, int closing, bool structure) {
     return first;
 }
 
+void h_compiler_reset_parser(void) {}
+
 void parse(Program *p, const Source *source) {
     p->parsing = source;
     p->cursor = source->text.data;
@@ -886,9 +888,15 @@ void parse(Program *p, const Source *source) {
     p->current = lex(p);
     while (at(p, ID) && is(p->current.span, "import")) {
         advance(p);
-        Span module = at(p, ARENA) ? advance(p).span : expect(p, ID);
-        expect(p, ';');
-        import_module(p, module);
+        if (at(p, STRING)) {
+            Span path = advance(p).span;
+            expect(p, ';');
+            import_path(p, path);
+        } else {
+            Span module = at(p, ARENA) ? advance(p).span : expect(p, ID);
+            expect(p, ';');
+            import_module(p, module);
+        }
     }
     Function **tail = &p->functions;
     while (*tail) tail = &(*tail)->next;
@@ -943,6 +951,7 @@ void parse(Program *p, const Source *source) {
             if (accept(p, IN)) function->result_lifetime_name = expect(p, ID);
             function->body = block(p);
             function->public = public;
+            function->module = module_for_source(p, p->parsing);
             p->generic_params = NULL;
             *tail = function;
             tail = &function->next;

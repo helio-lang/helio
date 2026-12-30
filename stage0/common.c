@@ -5,6 +5,16 @@
 #include <math.h>
 #include <stdarg.h>
 
+HelioErrorTrap *h_active_error_trap;
+
+static char *duplicate_text(const char *text) {
+    size_t length = strlen(text);
+    char *copy = malloc(length + 1);
+    if (!copy) h_fail("out of memory");
+    memcpy(copy, text, length + 1);
+    return copy;
+}
+
 void *allocate(size_t len) {
     return memset(h_allocate(len), 0, len);
 }
@@ -415,6 +425,26 @@ void error(Program *program, Span span, const char *pattern, ...) {
     va_start(args, pattern);
     char *message = vformat(pattern, args);
     va_end(args);
+    if (h_active_error_trap) {
+        HelioErrorTrap *trap = h_active_error_trap;
+        HelioCheckResult *result = trap->result;
+        const Source *source = span.source ? span.source : &program->input;
+        size_t start = 0;
+        if (source->text.data && span.data >= source->text.data &&
+            (size_t)(span.data - source->text.data) <= source->text.len)
+            start = (size_t)(span.data - source->text.data);
+        size_t end = start + span.len;
+        if (end < start || end > source->text.len) end = source->text.len;
+        result->diagnostic.path = duplicate_text(source->path ? source->path : "");
+        result->diagnostic.rendered = duplicate_text(diagnostic(program, span, message));
+        result->diagnostic.message = duplicate_text(message);
+        result->diagnostic.start = start;
+        result->diagnostic.end = end;
+        result->diagnostic.severity = 1;
+        result->status = 1;
+        trap->kind = 1;
+        longjmp(trap->env, 1);
+    }
     h_fail(diagnostic(program, span, message));
 }
 

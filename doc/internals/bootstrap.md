@@ -1,6 +1,9 @@
 # Bootstrap and self-hosting
 
-`tests/bootstrap.sh` is the bootstrap oracle. It compiles a fresh C seed from `stage0/common.c`, `seed_parser.c`, `checker.c`, `codegen.c`, and `driver.c`; concatenates `compiler/*.hlo`; builds Stage 1 with Stage 0; then builds Stage 2 with Stage 1.
+`tests/bootstrap.sh` is the bootstrap oracle. It compiles a fresh C seed from
+`stage0/common.c`, `check.c`, `lsp.c`, `seed_parser.c`, `checker.c`,
+`codegen.c`, and `driver.c`; concatenates `compiler/*.hlo`; builds Stage 1
+with Stage 0; then builds Stage 2 with Stage 1.
 
 ```text
 C seed + seed parser -> Stage 0

@@ -3,6 +3,45 @@
 
 #include "helio_rt.h"
 
+#include <setjmp.h>
+
+typedef struct {
+    const char *path;
+    const char *text;
+    size_t length;
+} HelioOverlay;
+
+typedef struct {
+    char *path;
+    char *rendered;
+    char *message;
+    size_t start, end;
+    int severity;
+} HelioDiagnostic;
+
+typedef struct {
+    char *path;
+    char *text;
+    size_t length;
+} HelioSourceSnapshot;
+
+typedef struct {
+    int status;
+    HelioDiagnostic diagnostic;
+    char *host_message;
+    HelioSourceSnapshot *sources;
+    size_t source_count;
+} HelioCheckResult;
+
+typedef struct HelioErrorTrap {
+    jmp_buf env;
+    struct HelioErrorTrap *outer;
+    HelioCheckResult *result;
+    int kind;
+} HelioErrorTrap;
+
+extern HelioErrorTrap *h_active_error_trap;
+
 typedef struct {
     const char *path;
     HString text;
@@ -196,6 +235,8 @@ typedef struct {
     unsigned type_id, symbol_id, temp_id;
     int order, depth;
     bool internal, native_decl;
+    const HelioOverlay *overlays;
+    size_t overlay_count;
 #ifdef HELIO_HOSTED
     HBuffer check_handles;
 #endif
@@ -249,5 +290,16 @@ void finalize_generic_struct_instances(Program *program, Type *base);
 bool valid_float(Span span);
 void check(Program *program);
 void generate(Program *program, Buffer *output);
+
+/* Request-local checking and host services (stage0/check.c). */
+char *helio_canonical_path(const char *path);
+int helio_check(const char *root_path, const HelioOverlay *overlays, size_t overlay_count,
+                HelioCheckResult *result);
+void helio_check_result_free(HelioCheckResult *result);
+HString helio_emit_source(HString path, bool internal);
+void h_compiler_reset_parser(void);
+void h_compiler_reset_checker(void);
+int64_t h_compiler_check_cli(HString path);
+int64_t h_compiler_language_server(void);
 
 #endif

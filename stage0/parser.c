@@ -309,3 +309,5 @@ void parse(Program *p, const Source *source) {
     h_f_parse_source(source->text);
     bridge = NULL;
 }
+
+void h_compiler_reset_parser(void) { bridge = NULL; }

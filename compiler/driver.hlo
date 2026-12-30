@@ -11,6 +11,8 @@ func main() -> int {
         return 0;
     }
     if command == "bootstrap-check" && count == 1 { return compiler_bootstrap(); }
+    if command == "check" && count == 2 { return compiler_check(process.arg_at(1)); }
+    if command == "lsp" && count == 1 { return compiler_lsp(); }
     if command == "build" && (count == 4 || count == 5) && process.arg_at(2) == "-o" {
         val internal = count == 5 && process.arg_at(4) == "--bootstrap-compiler";
         if count == 5 && !internal { return compiler_usage(); }

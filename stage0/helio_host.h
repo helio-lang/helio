@@ -140,5 +140,7 @@ int64_t h_compiler_native(HString source, HString path, HString output, bool run
 int64_t h_compiler_bootstrap(void);
 int64_t h_compiler_usage(void);
 HString h_compiler_version(void);
+int64_t h_compiler_check_cli(HString path);
+int64_t h_compiler_language_server(void);
 
 #endif

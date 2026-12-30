@@ -102,6 +102,8 @@ typedef struct {
     HString operation, kind, message;
 } HStreamStatus;
 
+typedef void (*HFailHook)(const char *message);
+
 #if defined(HELIO_RUNTIME_DEFINE)
 HAllocation *h_allocations;
 HArena *h_arenas;
@@ -109,6 +111,7 @@ int h_argc;
 char **h_argv;
 HFileStream *h_file_streams;
 int64_t h_next_file_stream;
+HFailHook h_fail_hook;
 #elif defined(HELIO_RUNTIME_SHARED)
 extern HAllocation *h_allocations;
 extern HArena *h_arenas;
@@ -116,6 +119,7 @@ extern int h_argc;
 extern char **h_argv;
 extern HFileStream *h_file_streams;
 extern int64_t h_next_file_stream;
+extern HFailHook h_fail_hook;
 #else
 static HAllocation *h_allocations;
 static HArena *h_arenas;
@@ -126,6 +130,9 @@ static int64_t h_next_file_stream;
 #endif
 
 static inline void h_fail(const char *message) {
+#if defined(HELIO_RUNTIME_DEFINE) || defined(HELIO_RUNTIME_SHARED)
+    if (h_fail_hook) h_fail_hook(message);
+#endif
     fprintf(stderr, "%s\n", message);
     exit(1);
 }

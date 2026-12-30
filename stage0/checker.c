@@ -572,6 +572,8 @@ void install_builtins(Program *p) {
         {"compiler_emit", "h_compiler_emit", T_STRING, 2, {T_STRING, T_BOOL}, true},
         {"compiler_native", "h_compiler_native", T_INT, 5,
          {T_STRING, T_STRING, T_STRING, T_BOOL, T_BOOL}, true},
+        {"compiler_check", "h_compiler_check_cli", T_INT, 1, {T_STRING}, true},
+        {"compiler_lsp", "h_compiler_language_server", T_INT, 0, {0}, true},
         {"compiler_bootstrap", "h_compiler_bootstrap", T_INT, 0, {0}, true},
         {"compiler_usage", "h_compiler_usage", T_INT, 0, {0}, true},
         {"compiler_version", "h_compiler_version", T_STRING, 0, {0}, true}
@@ -3448,5 +3450,11 @@ void check(Program *p) {
     prove_owned_results(p);
 #ifdef HELIO_HOSTED
     active_check = outer;
+#endif
+}
+
+void h_compiler_reset_checker(void) {
+#ifdef HELIO_HOSTED
+    active_check = NULL;
 #endif
 }

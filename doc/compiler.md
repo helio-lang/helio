@@ -24,7 +24,7 @@ source modules, which the C seed does not implement.
 | Diagnostics | Message, caret and source-line rendering | Span tracking and source-line extraction |
 | Checker | Expression, statement and block traversal, lexical scoping, bindings and mutability, interpolation, call argument binding, defaults, array-specialization decisions, operator checks, function return paths, arena escapes/relocation, explicit slice borrow and conflict flow, and move flow in `compiler/checker.hlo` | Typed AST, call-slot and symbol storage, concrete array-specialization cloning and interning, move snapshots, hosted borrow frames, entry lookup, type interning, declaration validation, aggregate layout and text lifetime analysis |
 | C99 emission | Type spelling, interpolation formatting and assembly, arena, relocation, and slice call spelling, binary expressions, and translation-unit assembly | Ordered AST lowering, including control flow, arena teardown, temporaries, and aggregate layout |
-| Driver | Command parsing and dispatch | Source and file I/O, native compiler and process invocation, and temporary-file management |
+| Driver | Command parsing and dispatch | Request-local checking, source overlays, file I/O, native compiler and process invocation, temporary-file management, and LSP stdio transport |
 
 The seed's C lexer and parser live in `stage0/seed_parser.c`. Stages 1 and 2
 use the Helio frontend and link the C AST bridge in `stage0/parser.c`. The

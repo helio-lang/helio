@@ -11,7 +11,13 @@
   -> C99 translation unit -> cc/clang/gcc -> native executable
 ```
 
-`stage0/driver.c` owns the source-to-C entry point (`h_compiler_emit`) and native process invocation. It initializes `Program`, asks the frontend to parse imported modules, runs `check`, and calls `generate`. `stage0/helio.h` is the shared internal ABI: it defines `Program`, `Node`, `Type`, `Symbol`, `Function`, spans, and their relationships.
+`stage0/check.c` owns source loading, module resolution, overlays, and the
+shared check/emit frontend setup (`helio_check` and `helio_emit_source`);
+`stage0/driver.c` exposes `h_compiler_emit`, native process invocation, and CLI
+dispatch. `stage0/lsp.c` implements the stdio LSP transport and document
+diagnostics using `helio_check`. `stage0/helio.h` is the shared internal ABI:
+it defines `Program`, `Node`, `Type`, `Symbol`, `Function`, spans, and their
+relationships.
 
 Stage 0 is `helio_stage0`: C support files plus `stage0/seed_parser.c`. Stage 1 (`helio`) is produced by compiling the concatenated `compiler/*.hlo` bundle with Stage 0. Stage 2 recompiles that same bundle with Stage 1. The order of the wildcard bundle is therefore part of the hosted compiler build contract.
 
@@ -24,7 +30,7 @@ Stage 0 is `helio_stage0`: C support files plus `stage0/seed_parser.c`. Stage 1 
 | Diagnostics | `compiler/diagnostics.hlo`, `stage0/common.c` | Every frontend failure retains a source span and caret diagnostic. |
 | Semantic policy | `compiler/checker.hlo` | Applies language rules; C owns record allocation, interning, and some layouts. |
 | C emission | `compiler/codegen_c.hlo`, `stage0/codegen.c` | Hosted helpers spell selected constructs; C walks ordered ASTs and performs aggregate/control-flow lowering. |
-| CLI and host services | `compiler/driver.hlo`, `stage0/driver.c` | Helio dispatches commands; C performs filesystem, process, temporary-file, and `cc` work. |
+| CLI and host services | `compiler/driver.hlo`, `stage0/driver.c`, `stage0/check.c`, `stage0/lsp.c` | Helio dispatches commands; C performs filesystem, process, temporary-file, `cc`, request-local checking/overlays, and stdio LSP work. |
 
 The hosted modules intentionally rely on `compiler_*` bridge functions declared in `stage0/helio_host.h`. They are not a stable user API. Do not change a bridge handle, enum number, or struct layout without updating both C and Helio and proving bootstrap parity.
 

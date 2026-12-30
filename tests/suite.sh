@@ -3878,6 +3878,10 @@ status_is 2 "$compiler" --version extra
     fail "expected usage for extra arguments to --version"
 pass version
 
+sh "$root/tests/check.sh" "$compiler" "$artifacts"
+pass editor-checking
+sh "$root/tests/lsp.sh" "$compiler"
+pass language-server
 sh "$root/tests/nested-match.sh" "$compiler" "$artifacts"
 pass nested-match-patterns
 sh "$root/tests/io.sh" "$compiler" "$artifacts"

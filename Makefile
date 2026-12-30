@@ -1,6 +1,6 @@
 CC ?= cc
 CFLAGS ?= -O2
-SUPPORT := stage0/common.c stage0/checker.c stage0/codegen.c stage0/driver.c
+SUPPORT := stage0/common.c stage0/check.c stage0/lsp.c stage0/checker.c stage0/codegen.c stage0/driver.c
 SEED := $(SUPPORT) stage0/seed_parser.c
 MODULES := $(wildcard compiler/*.hlo)
 LIBRARIES := $(wildcard stdlib/*.hlo)

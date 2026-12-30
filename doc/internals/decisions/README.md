@@ -43,5 +43,6 @@ These retrospective ADRs record durable decisions evidenced by the repository. T
 | [0036](0036-explicit-full-view-slices.md) | Accepted | Add explicit `array.slice(source)` full views and remove implicit owned-to-view call conversions while preserving source-order slice borrow conflicts. |
 | [0037](0037-recoverable-scoped-streams.md) | Accepted | Add opaque move-only `io.Stream`, recoverable typed stream operations, and a `stream` scope with guaranteed cleanup and close-error precedence. |
 | [0038](0038-nested-match-patterns.md) | Accepted | Add recursive exhaustive nested `option`/`result` match patterns with non-overlapping coverage and preserved move/lifetime rules. |
+| [0039](0039-editor-checking-and-language-server.md) | Accepted | Add request-local check/overlay diagnostics, `helio check`, and a diagnostics-only `helio lsp` server with a local VS Code client. |
 
 When a decision materially changes, add a new ADR that supersedes the old one; do not rewrite accepted history.

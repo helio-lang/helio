@@ -5,7 +5,8 @@ trap 'rm -rf -- "$work"' EXIT
 export HELIO_REPORT_CC="${CC:-cc}"
 "$HELIO_REPORT_CC" -std=c99 -Wall -Wextra -Werror -pedantic -Iruntime \
     -DHELIO_TEXT_REPORT -DHELIO_RUNTIME_SHARED "-DHELIO_ROOT=\"$PWD\"" \
-    stage0/common.c stage0/seed_parser.c stage0/checker.c stage0/codegen.c stage0/driver.c \
+    stage0/common.c stage0/check.c stage0/lsp.c stage0/seed_parser.c \
+    stage0/checker.c stage0/codegen.c stage0/driver.c \
     -o "$work/stage0" -lm
 
 # Enable the same test-only report in the two hosted compilers.

@@ -51,7 +51,7 @@ for name in programs-and-main bindings-and-mutability scope expressions-and-oper
     require_page "concepts/$name.md"
 done
 
-for name in version build run emit-c bootstrap-check; do
+for name in version build run emit-c check lsp bootstrap-check; do
     require_page "cli/$name.md"
 done
 
