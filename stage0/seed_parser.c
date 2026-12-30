@@ -191,7 +191,7 @@ static void generic_parameters(Program *p) {
 }
 
 static Type *parse_named_type_suffix(Program *p, Span name) {
-    Type *base = named_type(p, name);
+    Type *base = accept(p, '.') ? module_type(p, name, expect(p, ID)) : named_type(p, name);
     if (!base->generic_params) return base;
     expect(p, '[');
     Type *arguments[8];
@@ -863,6 +863,7 @@ void parse(Program *p, const Source *source) {
             Type *type = named_type(p, name);
             if (type->declared) error(p, name, "duplicate type");
             type->declared = true;
+            type->public = public;
             type->name = name;
             if (accept(p, '[')) {
                 generic_parameters(p);

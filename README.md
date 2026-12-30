@@ -139,9 +139,9 @@ for the rules and limitations.
 | See what is supported or planned | [Feature checklist](doc/features.md) · [Roadmap](ROADMAP.md) |
 
 The [human ergonomics plan](doc/internals/human-ergonomics-plan.md) records
-the implemented H1 recoverable-error simplification and H2 automatic
-read-only array borrows, alongside the remaining file-handling proposal.
-Sample syntax for proposed slices is not implemented.
+the implemented H1 recoverable-error simplification, H2 automatic read-only
+array borrows, and H3a recoverable whole-file I/O, alongside the remaining
+scoped-stream proposal. Sample syntax for proposed slices is not implemented.
 
 ## Bootstrap
 

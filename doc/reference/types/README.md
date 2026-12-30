@@ -9,6 +9,7 @@ operation defines another rule; there are no implicit coercions.
 | Fixed-size sequence | `[T; N]`, plus parameter-only `[T]` specialization | [Arrays](arrays.md) |
 | Named aggregates | Value structs and move-only owner structs | [Structs](structs.md) |
 | Tagged outcomes | `option[T]`, `result[T, E]` | [Options and results](tagged-types.md) |
+| File I/O error | `io.IoError` from bundled `io` | [I/O errors](io-error.md) |
 | Transferable ownership | `arena_owner` | [Arena owners](arena-owner.md) |
 | Arena-backed storage | `owned[T]`, `view[T]`, `owned[buffer]`, `arena` (capability parameter) | [Scoped handles](scoped-handles.md) |
 

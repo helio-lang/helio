@@ -166,6 +166,12 @@ recover from safely.
 
 ### H3a: Recoverable whole-file operations
 
+**Status:** Implemented. The accepted contract is in [`io.IoError`](../reference/types/io-error.md),
+[`io.read_file_result`](../reference/builtins/read-file-result.md),
+[`io.write_file_result`](../reference/builtins/write-file-result.md), and
+[ADR 0035](../internals/decisions/0035-recoverable-whole-file-io.md). The
+original proposal below is retained as design history.
+
 Design qualified, additive APIs for reading and writing whole files with
 `result` return types and a typed I/O error. Choose names and error fields
 with the actual runtime behavior in view. Keep the current trapping APIs for

@@ -434,6 +434,45 @@ static const char *call(Code *code, Node *node) {
         return NULL;
     }
     if (node->function->native &&
+        (strcmp(name, "h_read_file_result") == 0 || strcmp(name, "h_write_file_result") == 0)) {
+        bool write = strcmp(name, "h_write_file_result") == 0;
+        const char *first = freeze(code, node->arguments[0]);
+        const char *second = write ? freeze(code, node->arguments[1]) : NULL;
+        const char *checked = temp(code);
+        const char *result = save(code, node->type, "{0}");
+        if (write) {
+            if (destination)
+                line(code, "HIoResult %s = h_write_file_result_in(%s, %s, %s);",
+                     checked, destination, first, second);
+            else line(code, "HIoResult %s = h_write_file_result(%s, %s);", checked, first, second);
+        } else {
+            if (destination)
+                line(code, "HIoResult %s = h_read_file_result_in(%s, %s);",
+                     checked, destination, first);
+            else line(code, "HIoResult %s = h_read_file_result(%s);", checked, first);
+        }
+        Buffer error_init = {0};
+        for (Field *field = node->type->failure->fields; field; field = field->next) {
+            const char *source = is(field->name, "operation") ? "operation" :
+                                 is(field->name, "kind") ? "kind" :
+                                 is(field->name, "message") ? "message" : NULL;
+            if (!source) h_fail("internal error: unexpected I/O error field");
+            append(&error_init, "%s.%s = %s.%s", error_init.len ? ", " : "",
+                   field_name(field->name), checked, source);
+        }
+        line(code, "%s.tag = %s.ok ? H_TAG_FIRST : H_TAG_SECOND;", result, checked);
+        line(code, "if (%s.ok) {", checked);
+        if (write)
+            line(code, "    %s.payload.first = %s.written;", result, checked);
+        else
+            line(code, "    %s.payload.first = %s.value;", result, checked);
+        line(code, "} else {");
+        line(code, "    %s.payload.second = (%s){ %s };", result,
+             c_type(node->type->failure), error_init.data);
+        line(code, "}");
+        return result;
+    }
+    if (node->function->native &&
         (strcmp(name, "h_text_byte_checked") == 0 || strcmp(name, "h_text_slice_checked") == 0 ||
          strcmp(name, "h_parse_int") == 0 || strcmp(name, "h_parse_float") == 0 ||
          strcmp(name, "h_read_line") == 0 || strcmp(name, "h_file_read_line") == 0)) {

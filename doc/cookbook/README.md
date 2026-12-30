@@ -46,6 +46,7 @@ to find which module to import for each task and how to qualify its calls.
 | `[T]` parameter | [Accept several fixed lengths](03-functions-and-data.md#accept-several-fixed-lengths) | [Arrays](../reference/types/arrays.md) |
 | User-defined structs | [Model a value with a struct](03-functions-and-data.md#model-a-value-with-a-struct) | [Structs](../reference/types/structs.md) |
 | `option[T]`, `result[T, E]` | [Expected absence or failure](04-a-recoverable-errors.md#represent-an-expected-absence-or-failure) | [Options and results](../reference/types/tagged-types.md) |
+| `io.IoError` | [Handle file errors without trapping](04-b-io.md#handle-file-errors-without-trapping) | [I/O errors](../reference/types/io-error.md) |
 | `arena`, `owned[T]`, `view[T]` | [Choose between an array, an owned handle, and a view](05-arenas-and-ownership.md#choose-between-an-array-an-owned-handle-and-a-view) | [Scoped handles](../reference/types/scoped-handles.md) |
 | `owned[buffer]` | [Build text incrementally](05-c-buffers.md#build-text-incrementally) | [Scoped handles](../reference/types/scoped-handles.md) |
 | `arena_owner`, `arena_new`, `arena_destroy` | [Transfer an arena between functions](05-d-advanced-arenas.md#transfer-an-arena-between-functions) | [Arena owners](../reference/types/arena-owner.md) |
@@ -94,6 +95,7 @@ contracts; the book shows how to use them.
 | Built-in text receiver calls | [Call text receivers with explicit arguments](04-b-io.md#call-text-receivers-with-explicit-arguments) |
 | Math | [Packing and schedules](06-math-and-algorithms.md#pack-a-shipment-and-schedule-deliveries), [materials](06-math-and-algorithms.md#estimate-materials-for-a-floor), [coordinates](06-math-and-algorithms.md#locate-a-point-on-a-circle) |
 | Standard streams and file I/O | [I/O and recoverable errors](04-b-io.md) |
+| Recoverable whole-file I/O and `io.IoError` | [Handle file errors without trapping](04-b-io.md#handle-file-errors-without-trapping) |
 | Lexical path manipulation | [Assemble a path](04-b-io.md#assemble-a-path-before-opening-a-file) |
 | Growable typed arrays (`array_push`, `array_pop`, `array_capacity`) | [Grow a typed array](05-arenas-and-ownership.md#grow-a-typed-array) |
 | Growable byte buffers | [Reuse a growable buffer](05-c-buffers.md#reuse-a-growable-buffer) |
@@ -112,7 +114,7 @@ their priorities; this book will teach them when implemented.
 | Missing capability | What you can use today |
 | --- | --- |
 | Generic scoped returns, maps and sets | [Owner transfer](05-d-advanced-arenas.md#move-an-arena-with-its-data) and [generic value structs](03-functions-and-data.md#make-a-reusable-value-struct); implement small lookup algorithms yourself |
-| Expanded filesystem, time, networking and serialization APIs | [Existing file and stream operations](04-b-io.md#read-and-write-an-entire-file) |
+| Expanded filesystem, time, networking and serialization APIs | [Existing file and stream operations](04-b-io.md#read-and-write-an-entire-file) and [recoverable whole-file results](04-b-io.md#handle-file-errors-without-trapping) |
 | Text return shapes and owned-resource or view tuple leaves | [Tuple assignment with string leaves](01-basics-and-ergonomics.md#update-several-variables-at-once) and [structs](03-functions-and-data.md#model-a-value-with-a-struct) for named structured data |
 | User-defined extension declarations, and mutating or collection receiver forms | Qualified library functions and the built-in text receiver forms |
 | Generic scoped returns and scoped generic defaults | Generic scoped parameters and explicit `in` return contracts for concrete scoped results |
@@ -228,6 +230,7 @@ Use Find in your browser or editor to look up a name. Each row links to the less
 | `io.print` | [Choose an output stream](04-b-io.md#standard-output-and-standard-error) | [`io.print`](../reference/builtins/print.md) |
 | `io.println` | [Choose an output stream](04-b-io.md#standard-output-and-standard-error) | [`io.println`](../reference/builtins/println.md) |
 | `io.read_file` | [Work with whole files](04-b-io.md#read-and-write-an-entire-file) | [`io.read_file`](../reference/builtins/read-file.md) |
+| `io.read_file_result` | [Handle file errors without trapping](04-b-io.md#handle-file-errors-without-trapping) | [`io.read_file_result`](../reference/builtins/read-file-result.md) |
 | `io.read_line` | [Read standard input](04-b-io.md#read-input-one-line-at-a-time) | [`io.read_line`](../reference/builtins/read-line.md) |
 | `arena.relocate` | [Promote allocations](05-d-advanced-arenas.md#promote-a-nested-arena-without-copying) | [`arena.relocate`](../reference/builtins/relocate.md) |
 | `math.round` | [Estimate materials](06-math-and-algorithms.md#estimate-materials-for-a-floor) | [`math.round`](../reference/builtins/round.md) |
@@ -237,6 +240,7 @@ Use Find in your browser or editor to look up a name. Each row links to the less
 | `text.text_byte` | [Read and slice bytes](04-b-io.md#inspect-bytes-and-slice-text) | [`text.text_byte`](../reference/builtins/text-byte.md) |
 | `text.text_slice` | [Read and slice bytes](04-b-io.md#inspect-bytes-and-slice-text) | [`text.text_slice`](../reference/builtins/text-slice.md) |
 | `io.write_file` | [Work with whole files](04-b-io.md#read-and-write-an-entire-file) | [`io.write_file`](../reference/builtins/write-file.md) |
+| `io.write_file_result` | [Handle file errors without trapping](04-b-io.md#handle-file-errors-without-trapping) | [`io.write_file_result`](../reference/builtins/write-file-result.md) |
 
 ## Find an answer quickly
 

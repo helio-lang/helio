@@ -111,6 +111,13 @@ static Module *load_module(Program *p, Import *entry) {
     module->path = path; module->alias = alias;
     module->source = (Source){path, source_text(path)};
     module->next = p->modules; p->modules = module;
+    if (p->io_error_type && strcmp(path, HELIO_ROOT "/stdlib/io.hlo") == 0) {
+        Type *error = p->io_error_type;
+        error->module = module;
+        error->declared = false;
+        error->public = false;
+        error->fields = NULL;
+    }
     (void)owner;
     return module;
 }

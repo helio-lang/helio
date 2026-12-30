@@ -39,5 +39,6 @@ These retrospective ADRs record durable decisions evidenced by the repository. T
 | [0032](0032-human-first-language-design.md) | Accepted principle | Prefer safe, readable, low-ceremony common paths with explicit advanced control. |
 | [0033](0033-contextual-tag-constructors.md) | Accepted | Add context-typed `some`/`none`/`ok`/`err` constructors that elaborate to explicit `tag` semantics. |
 | [0034](0034-automatic-full-view-borrows.md) | Accepted | Borrow owned arrays as read-only full views at `view[T]` call arguments while preserving moves, lifetimes, and conflicts. |
+| [0035](0035-recoverable-whole-file-io.md) | Accepted | Add recoverable whole-file I/O with `result` returns and a public `io.IoError` struct. |
 
 When a decision materially changes, add a new ADR that supersedes the old one; do not rewrite accepted history.

@@ -21,6 +21,16 @@ typedef struct {
 typedef struct { bool ok; int64_t value; } HCheckedInt;
 typedef struct { bool ok; HString value; } HCheckedString;
 typedef struct { bool ok; double value; } HCheckedFloat;
+// Private lowering result for recoverable whole-file operations.  The generated
+// program converts it into the concrete tagged result and I/O error struct.
+typedef struct {
+    bool ok;
+    int64_t written;
+    HString value;
+    HString operation;
+    HString kind;
+    HString message;
+} HIoResult;
 
 typedef union HAllocation {
     union HAllocation *next;
@@ -702,6 +712,161 @@ static inline void h_write_file(HString path, HString content) {
     if (!file) h_fail("cannot open output file");
     if (fwrite(content.data, 1, content.len, file) != content.len) h_fail("cannot write output file");
     if (fclose(file) != 0) h_fail("cannot close output file");
+}
+
+// Recoverable whole-file operations report path, open, read, write, flush and
+// close failures in a typed result.  Allocation failure still traps through
+// the shared arenas and h_allocate.  Error strings live in the destination
+// storage, or in process storage when no destination arena is supplied.
+static inline const char *h_io_kind(int code) {
+#ifdef ENOENT
+    if (code == ENOENT) return "not_found";
+#endif
+#ifdef EACCES
+    if (code == EACCES) return "permission_denied";
+#endif
+#ifdef EPERM
+    if (code == EPERM) return "permission_denied";
+#endif
+#ifdef EISDIR
+    if (code == EISDIR) return "is_directory";
+#endif
+#ifdef EROFS
+    if (code == EROFS) return "read_only";
+#endif
+#ifdef ENOSPC
+    if (code == ENOSPC) return "no_space";
+#endif
+#ifdef ENAMETOOLONG
+    if (code == ENAMETOOLONG) return "invalid_path";
+#endif
+    return "io";
+}
+
+static inline HString h_io_copy(HArena *arena, const char *text) {
+    return h_result_copy(arena, h_string(text, strlen(text)));
+}
+
+static inline HIoResult h_io_error(HArena *arena, const char *operation,
+                                   const char *kind, const char *detail) {
+    HIoResult result = {0};
+    result.operation = h_string(operation, strlen(operation));
+    result.kind = h_string(kind, strlen(kind));
+    result.message = h_io_copy(arena, detail);
+    return result;
+}
+
+static inline HIoResult h_io_errno_error(HArena *arena, const char *operation, int code) {
+    char buffer[512];
+    const char *reason = code ? strerror(code) : "I/O error";
+    if (!reason) reason = "I/O error";
+    int length = snprintf(buffer, sizeof(buffer), "%s: %s", operation, reason);
+    if (length < 0) h_fail("cannot format I/O error");
+    if ((size_t)length >= sizeof(buffer)) length = (int)sizeof(buffer) - 1;
+    HIoResult result = {0};
+    result.operation = h_string(operation, strlen(operation));
+    result.kind = h_string(h_io_kind(code), strlen(h_io_kind(code)));
+    result.message = h_result_copy(arena, h_string(buffer, (size_t)length));
+    return result;
+}
+
+static inline HIoResult h_io_partial_write(HArena *arena, size_t written, size_t total, int code) {
+    char buffer[512];
+    const char *reason = code ? strerror(code) : "write failed";
+    if (!reason) reason = "write failed";
+    int length = snprintf(buffer, sizeof(buffer), "write: wrote %zu of %zu bytes: %s",
+                          written, total, reason);
+    if (length < 0) h_fail("cannot format I/O error");
+    if ((size_t)length >= sizeof(buffer)) length = (int)sizeof(buffer) - 1;
+    HIoResult result = {0};
+    result.operation = h_string("write", 5);
+    result.kind = h_string("partial_write", 13);
+    result.message = h_result_copy(arena, h_string(buffer, (size_t)length));
+    return result;
+}
+
+static inline HIoResult h_read_file_result_in(HArena *arena, HString path) {
+    if (memchr(path.data, 0, path.len))
+        return h_io_error(arena, "path", "invalid_path", "path contains a NUL byte");
+    char *terminated = h_text_storage(arena, path.len);
+    if (path.len) memcpy(terminated, path.data, path.len);
+    errno = 0;
+    FILE *file = fopen(terminated, "rb");
+    if (!file) return h_io_errno_error(arena, "open", errno);
+    errno = 0;
+    if (fseek(file, 0, SEEK_END) != 0) {
+        int code = errno;
+        fclose(file);
+        return h_io_errno_error(arena, "seek", code);
+    }
+    errno = 0;
+    long size = ftell(file);
+    if (size < 0) {
+        int code = errno;
+        fclose(file);
+        return h_io_errno_error(arena, "size", code);
+    }
+    if ((uintmax_t)size > SIZE_MAX) {
+        fclose(file);
+        return h_io_error(arena, "size", "io", "size: input file is too large");
+    }
+    errno = 0;
+    if (fseek(file, 0, SEEK_SET) != 0) {
+        int code = errno;
+        fclose(file);
+        return h_io_errno_error(arena, "seek", code);
+    }
+    char *data = h_text_storage(arena, (size_t)size);
+    size_t obtained = fread(data, 1, (size_t)size, file);
+    if (obtained != (size_t)size) {
+        int code = ferror(file) ? errno : 0;
+        fclose(file);
+        if (code) return h_io_errno_error(arena, "read", code);
+        return h_io_error(arena, "read", "io", "read: unexpected end of input");
+    }
+    if (fclose(file) != 0) return h_io_errno_error(arena, "close", errno);
+    HIoResult result = {0};
+    result.ok = true;
+    result.value = h_string(data, (size_t)size);
+    return result;
+}
+static inline HIoResult h_read_file_result(HString path) {
+    return h_read_file_result_in(NULL, path);
+}
+
+static inline HIoResult h_write_file_result_in(HArena *arena, HString path, HString content) {
+    if (memchr(path.data, 0, path.len))
+        return h_io_error(arena, "path", "invalid_path", "path contains a NUL byte");
+    if (content.len > (size_t)INT64_MAX)
+        return h_io_error(arena, "write", "io", "write: content is too large");
+    char *terminated = h_text_storage(arena, path.len);
+    if (path.len) memcpy(terminated, path.data, path.len);
+    errno = 0;
+    FILE *file = fopen(terminated, "wb");
+    if (!file) return h_io_errno_error(arena, "open", errno);
+    errno = 0;
+    size_t written = fwrite(content.data, 1, content.len, file);
+    if (written != content.len) {
+        int code = errno;
+        fclose(file);
+        if (written) return h_io_partial_write(arena, written, content.len, code);
+        return h_io_errno_error(arena, "write", code);
+    }
+    errno = 0;
+    if (fflush(file) != 0) {
+        int code = errno;
+        fclose(file);
+        return h_io_errno_error(arena, "write", code);
+    }
+    errno = 0;
+    if (fclose(file) != 0) return h_io_errno_error(arena, "close", errno);
+    HIoResult result = {0};
+    result.ok = true;
+    result.written = (int64_t)content.len;
+    return result;
+}
+static inline HIoResult h_write_file_result(HString path, HString content) {
+    return h_write_file_result_in(NULL, path, content);
 }
 
 static inline int64_t h_arg_count(void) { return h_argc > 0 ? h_argc - 1 : 0; }

@@ -7,7 +7,9 @@ See the [I/O library](../concepts/io-library.md).
 
 Creates or truncates a binary file and writes all content bytes, including
 NULs. NUL paths and I/O failures trap; a failed write can leave a partial or
-truncated target. Relative paths use the process working directory.
+truncated target. Relative paths use the process working directory. For a
+recoverable `result[int, io.IoError]` return, use
+[`io.write_file_result`](write-file-result.md).
 
 ## Example
 

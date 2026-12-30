@@ -59,6 +59,81 @@ cmp "$work/expected" "$work/copy"
 if [ -n "$artifacts" ]; then
     sed "s|$work/|<fixture>/|g" "$work/io.c" > "$artifacts/io-library.raw"
 fi
+cat > "$work/results.hlo" <<'HLO'
+import process;
+import io;
+func load(path: string) -> result[string, io.IoError] {
+    val bytes = io.read_file_result(path)?;
+    ok(bytes);
+}
+func summary(error: io.IoError) -> string {
+    "${error.operation} ${error.kind} ${error.message.len > 0}";
+}
+func main() {
+    val path = process.arg_at(0);
+    match io.write_file_result(path, "a\0b\nlast") {
+        ok(count) { io.println("wrote $count"); }
+        err(error) { io.println("write ${summary(error)}"); }
+    }
+    match load(path) {
+        ok(bytes) {
+            io.println("read ${bytes.len}");
+            io.println(bytes == "a\0b\nlast");
+            io.println(io.read_file(path) == bytes);
+        }
+        err(error) { io.println("read ${summary(error)}"); }
+    }
+    match load(process.arg_at(1)) {
+        ok(bytes) { io.println("unexpected"); }
+        err(error) { io.println("missing ${summary(error)}"); }
+    }
+    match io.read_file_result("bad\0path") {
+        ok(bytes) { io.println("unexpected"); }
+        err(error) { io.println("read-path ${error.operation} ${error.kind} ${error.message.len > 0}"); }
+    }
+    match io.write_file_result("bad\0path", "x") {
+        ok(count) { io.println("unexpected"); }
+        err(error) { io.println("write-path ${error.operation} ${error.kind} ${error.message.len > 0}"); }
+    }
+    match io.write_file_result(process.arg_at(2), "x") {
+        ok(count) { io.println("unexpected"); }
+        err(error) { io.println("directory-write ${summary(error)}"); }
+    }
+    match io.read_file_result(process.arg_at(2)) {
+        ok(bytes) { io.println("unexpected"); }
+        err(error) { io.println("directory-read rejected ${error.message.len > 0}"); }
+    }
+}
+HLO
+mkdir "$work/directory"
+"$compiler" emit-c "$work/results.hlo" > "$work/results.c"
+"${CC:-cc}" -std=c99 -Wall -Wextra -Werror -pedantic -I"$root/runtime" "$work/results.c" -o "$work/results" -lm
+"$work/results" "$work/result-file" "$work/missing" "$work/directory" > "$work/out" 2> "$work/err"
+printf 'wrote 8\nread 8\ntrue\ntrue\nmissing open not_found true\nread-path path invalid_path true\nwrite-path path invalid_path true\ndirectory-write open is_directory true\ndirectory-read rejected true\n' > "$work/expected"
+cmp "$work/expected" "$work/out"
+[ ! -s "$work/err" ]
+if [ -n "$artifacts" ]; then
+    sed "s|$work/|<fixture>/|g" "$work/results.c" > "$artifacts/io-results.raw"
+fi
+if [ -e /dev/full ]; then
+    cat > "$work/full.hlo" <<'HLO'
+import io;
+func main() {
+    match io.write_file_result("/dev/full", "hello") {
+        ok(count) { io.println("unexpected"); }
+        err(error) {
+            if error.operation == "write" && (error.kind == "no_space" || error.kind == "partial_write" || error.kind == "io") {
+                io.println("full write true");
+            } else { io.println("unexpected ${error.operation} ${error.kind}"); }
+        }
+    }
+}
+HLO
+    "$compiler" run "$work/full.hlo" > "$work/out" 2> "$work/err"
+    printf 'full write true\n' > "$work/expected"
+    cmp "$work/expected" "$work/out"
+    [ ! -s "$work/err" ]
+fi
 cat > "$work/forbidden-cc" <<'SHIM'
 #!/bin/sh
 exit 90
@@ -85,6 +160,11 @@ reject 'import io; func main() { io.arg_count(); }' "unknown export 'arg_count'"
 reject 'import io; func main() { io.missing(); }' "unknown export 'missing'"
 reject 'import io; func main() { io.println(); }' 'wrong argument count'
 reject 'import io; func main() { io.read_file(1); }' 'type mismatch: expected string, got int'
+reject 'import io; func main() { io.read_file_result(1); }' 'type mismatch: expected string, got int'
+reject 'import io; func main() { io.read_file_result(); }' 'wrong argument count'
+reject 'import io; func main() { io.write_file_result("x"); }' 'wrong argument count'
+reject 'import io; func main() { io.write_file_result("x", 1); }' 'type mismatch: expected string, got int'
+reject 'import io; func main() { io.read_file_result("x").missing; }' "unknown field 'missing'"
 reject 'import io; func main() { io.println([1, 2]); }' 'print expects a primitive value'
 reject 'import io; func main() { io.println(value: 1); }' "unknown parameter 'value'"
 reject 'pub native func println(value: any); func main() {}' 'native declarations are restricted to bundled libraries'

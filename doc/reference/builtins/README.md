@@ -18,9 +18,11 @@ For command-line arguments and exit status, use `import process;` with
 ## Input and files
 
 [io.read_line](read-line.md), [io.read_file](read-file.md), [io.write_file](write-file.md),
+[io.read_file_result](read-file-result.md), [io.write_file_result](write-file-result.md),
 [io.file_open_read](file-open-read.md), [io.file_open_write](file-open-write.md),
 [io.file_open_append](file-open-append.md), [io.file_read_line](file-read-line.md),
-[io.file_write](file-write.md), [io.file_close](file-close.md).
+[io.file_write](file-write.md), [io.file_close](file-close.md). The recoverable
+whole-file results carry the public [`io.IoError`](../types/io-error.md) struct.
 
 ## Text
 

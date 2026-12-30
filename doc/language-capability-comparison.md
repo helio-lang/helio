@@ -41,9 +41,9 @@ but is not implemented; **Partial** means a more restricted facility exists.
 | Standard maps and sets | Planned | No | Maps; sets via maps | Yes | Yes (maps) | Yes (maps) |
 | Source modules and public exports | Yes (local files and qualified bundled imports; six libraries declare checked native bindings; no global aliases) | Headers and translation units | Yes | Yes | Yes | Yes |
 | Qualified storage and text libraries | Yes (`arena`, `array`, `buffer`, `text`; intrinsic ownership and lifetime checks) | No (global library names) | Yes (packages) | Yes (modules) | Yes (packages) | Yes (packages) |
-| Standard streams and file I/O | Yes (`import io;` and qualified calls; no global aliases) | Yes | Yes | Yes | Yes | Yes |
+| Standard streams and file I/O | Yes (`import io;` and qualified calls; no global aliases; trapping and `result[..., io.IoError]` whole-file variants) | Yes | Yes | Yes | Yes | Yes |
 | Command-line arguments and exit status | Yes (`import process;` and qualified calls; no global aliases) | Yes | Yes | Yes | Yes | Yes |
-| Filesystem, time, networking, and serialization APIs | Partial ([lexical path module](reference/concepts/path-library.md) and basic file I/O; directory, metadata, time, network, and serialization APIs planned) | Partial (standard library) | Yes | Partial (standard library) | Partial | Partial |
+| Filesystem, time, networking, and serialization APIs | Partial ([lexical path module](reference/concepts/path-library.md), basic file I/O, and [recoverable whole-file results](reference/types/io-error.md); scoped streams, directory, metadata, time, network, and serialization APIs planned) | Partial (standard library) | Yes | Partial (standard library) | Partial | Partial |
 | Public C ABI interoperability | Planned | Native | Yes (cgo) | Yes (FFI) | Yes | Yes |
 | Built-in concurrency / standard thread APIs | No | No (C99) | Yes | Yes | Yes (threads) | Yes (threads) |
 | Official package manager | No | No | Yes | Yes | Yes (build system) | No |

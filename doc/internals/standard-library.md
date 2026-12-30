@@ -1,6 +1,6 @@
 # Standard library and builtin bridge
 
-Helio’s public builtin inventory is maintained in the [builtin reference](../reference/builtins/README.md); `stdlib/math.hlo` is the only current Helio source library module. Its `import math;` handling is special-cased by the compiler and connects to `runtime/helio_math.h`/`libm` for implementation.
+Helio’s public builtin inventory is maintained in the [builtin reference](../reference/builtins/README.md); bundled modules such as `stdlib/math.hlo` and `stdlib/io.hlo` carry checked Helio declarations, and `io.IoError` is a public module struct attached to the C-side builtin placeholder before its native signatures are validated. `import math;` connects to `runtime/helio_math.h`/`libm` for implementation.
 
 Most ordinary builtins are recognized by C-side installation in `stage0/common.c` and lowered by `stage0/codegen.c` to `runtime/helio_rt.h`. This gives the checker exact signatures before code generation while keeping generated programs linked only against their C99 runtime header. Categories include output, arguments and exit status, whole-file and streaming I/O, text inspection/parsing, arena allocation/views and nested relocation, reusable buffers, and numeric math.
 

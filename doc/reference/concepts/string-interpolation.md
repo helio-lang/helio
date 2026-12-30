@@ -23,8 +23,10 @@ Concatenation also copies bytes, so its operands can be shorter lived.
 Assigning a new value does not immediately free the old bytes.
 
 The compiler also applies these rules to independent copies made by
-`buffer_string` and data read by `read_file`, `read_line` and `file_read_line`.
-These values remain independent of any explicit arena at the call site.
+`buffer_string` and data read by `read_file`, `read_file_result`, `read_line`
+and `file_read_line`. This includes the error strings inside an
+`io.read_file_result` or `io.write_file_result` error struct. These values
+remain independent of any explicit arena at the call site.
 
 Tuple declarations and assignments with string leaves use the same destination
 analysis for each leaf. A string leaf printed locally can share function or

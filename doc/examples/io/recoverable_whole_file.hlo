@@ -1,0 +1,48 @@
+// Execute without arguments: ./helio run doc/examples/io/recoverable_whole_file.hlo
+// Behavior: Report usage or copy INPUT to OUTPUT while turning file failures into typed results.
+// Expected output (exit 2):
+// Usage: recoverable-whole-file INPUT OUTPUT
+//
+// Execute a copy:
+//   ./helio build doc/examples/io/recoverable_whole_file.hlo -o /tmp/recoverable-whole-file
+//   /tmp/recoverable-whole-file INPUT OUTPUT
+// Expected output (exit 0):
+// Copied 12 bytes.
+// Expected stderr for a missing INPUT (exit 1):
+// read MISSING failed: open (not_found): open: No such file or directory
+// The system message text is platform-dependent; operation and kind are stable.
+
+import process;
+
+import io;
+
+func report(action: string, path: string, error: io.IoError) {
+    io.eprintln("$action $path failed: ${error.operation} (${error.kind}): ${error.message}");
+}
+
+func main() -> int {
+    if process.arg_count() != 2 {
+        io.println("Usage: recoverable-whole-file INPUT OUTPUT");
+        return 2;
+    }
+    val input = process.arg_at(0);
+    val output = process.arg_at(1);
+    match io.read_file_result(input) {
+        ok(contents) {
+            match io.write_file_result(output, contents) {
+                ok(written) {
+                    io.println("Copied $written bytes.");
+                    return 0;
+                }
+                err(error) {
+                    report("write", output, error);
+                    return 1;
+                }
+            }
+        }
+        err(error) {
+            report("read", input, error);
+            return 1;
+        }
+    }
+}

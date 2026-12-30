@@ -2050,6 +2050,28 @@ for executable in "$suite/native output" "$suite/from-c"; do
 done
 pass copy-whole-file-with-paths
 
+positive recoverable-whole-file "$examples/io/recoverable_whole_file.hlo" 'Usage: recoverable-whole-file INPUT OUTPUT
+' 2
+printf 'hello\000Helio\n' > "$suite/recoverable-input"
+printf 'Copied 12 bytes.\n' > "$suite/expected"
+for executable in "$suite/native output" "$suite/from-c"; do
+    rm -f "$suite/recoverable-output"
+    status_is 0 "$executable" "$suite/recoverable-input" "$suite/recoverable-output"
+    cmp -s "$suite/expected" "$suite/stdout" && [ ! -s "$suite/stderr" ] &&
+        cmp -s "$suite/recoverable-input" "$suite/recoverable-output" ||
+        fail "recoverable whole-file copy example"
+done
+pass recoverable-whole-file-copy
+for executable in "$suite/native output" "$suite/from-c"; do
+    rm -f "$suite/recoverable-output-missing"
+    status_is 1 "$executable" "$suite/recoverable-missing" "$suite/recoverable-output-missing"
+    [ ! -s "$suite/stdout" ] &&
+        grep -F "read $suite/recoverable-missing failed: open (not_found): " "$suite/stderr" >/dev/null &&
+        [ ! -e "$suite/recoverable-output-missing" ] ||
+        fail "recoverable whole-file missing input example"
+done
+pass recoverable-whole-file-missing
+
 positive process-exit-status "$examples/io/process_exit_status.hlo" 'Returning status 3 from main.
 ' 3
 for executable in "$suite/native output" "$suite/from-c"; do

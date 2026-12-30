@@ -189,6 +189,7 @@ typedef struct {
     int line, col;
     Token current, previous;
     Type primitives[5], arena_type, owner_type, *buffer_type, *types;
+    Type *io_error_type;
     Function *functions, *entry;
     Type *generic_params;
     unsigned type_id, symbol_id, temp_id;

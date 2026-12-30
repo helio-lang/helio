@@ -2,7 +2,7 @@
 
 `runtime/helio_rt.h` is a header-only C99 runtime included in generated programs and, with a shared-definition mode, compiler binaries. It provides the minimum dynamic facilities Helio code needs: checked arithmetic/indexing, strings, formatting/interpolation, arenas/views, buffers, streams/files, arguments, and status exits. `runtime/helio_math.h` provides the math bridge and constants; generated math programs link `-lm`.
 
-Key representations are `HString` (bytes plus length), `HView` (data, length, element size), `HArena`/chunks, `HByteBuffer`, tagged checked-result structs used by fallible builtins, and `HFileStream`. Runtime failure uses `h_fail` and terminates; compile-time errors must instead be diagnosed by the compiler.
+Key representations are `HString` (bytes plus length), `HView` (data, length, element size), `HArena`/chunks, `HByteBuffer`, tagged checked-result structs used by fallible builtins, `HIoResult` for recoverable whole-file lowering, and `HFileStream`. Runtime failure uses `h_fail` and terminates; compile-time errors must instead be diagnosed by the compiler. Recoverable whole-file helpers return `HIoResult` with stable operation/kind strings and allocate success or error text in the requested destination arena (or process storage when NULL).
 
 `h_allocate` deliberately retains ordinary text allocations until process exit.
 For local text the emitter selects arena-aware helpers with the selected function, iteration or result arena. File reads place both

@@ -43,7 +43,7 @@ user modules.
 - [x] Reusable `owned[buffer]` byte/text buffers with checked byte pushes,
   arena-local growth, clear-and-reuse, and immutable copied string results.
 - [x] Standard input/output/error, command-line arguments, exit status,
-  whole-file I/O, and line-oriented streaming files.
+  whole-file I/O (trapping and recoverable), and line-oriented streaming files.
 - [x] `import math;` with qualified integer helpers, floating-point math, and
   constants `math.PI` and `math.E`, plus `math.to_int` and `math.to_float`.
 - [x] Bundled `io` module with qualified console, whole-file, and streaming I/O.
@@ -71,6 +71,11 @@ user modules.
 - [x] **Recoverable errors.** Use `option[T]` and `result[T, E]` with explicit
   `tag` or context-typed `some`, `none`, `ok`, and `err` constructors and
   exhaustive `match` for fallible operations.
+- [x] **Recoverable whole-file I/O.** `io.read_file_result` and
+  `io.write_file_result` return `result` values carrying the public
+  `io.IoError` struct (`operation`, `kind`, `message`) for path, open, seek,
+  size, read, write, flush, close, and partial-write failures. Existing
+  trapping APIs and streaming handles keep their contracts.
 - [x] **Automatic read-only array borrows.** Passing an `owned[T]` array to a
   `view[T]` parameter borrows a full-length read-only view and keeps the owner
   usable. Owned parameters still move; fixed arrays, bindings, and buffers do
@@ -155,11 +160,13 @@ ideas about reuse, borrowing, independent lifetimes and generic collections.
 H1, low-ceremony recoverable errors, is implemented with context-typed
 `some`, `none`, `ok`, and `err` constructors. H2, automatic read-only array
 borrows, is implemented for `owned[T]` array arguments passed to `view[T]`
-parameters; buffers remain explicit. The next design and delivery priority is
-recoverable file I/O with scoped streams (H3). That remaining slice is a
-proposal, not implemented syntax or API. The previous T2-first sequence is
-paused pending review of these slices against ordinary programs. Existing
-checked features and explicit forms remain supported.
+parameters; buffers remain explicit. H3a, recoverable whole-file I/O, is
+implemented with additive `io.read_file_result` and `io.write_file_result`
+results carrying `io.IoError`; the existing trapping calls remain. The next
+proposal is H3b, scoped streaming resources with guaranteed cleanup. That
+remaining slice is a proposal, not implemented syntax or API. The previous
+T2-first sequence is paused pending review of these slices against ordinary
+programs. Existing checked features and explicit forms remain supported.
 
 Work iteratively using the suggested order below. Independent chunks can be
 pulled forward when useful. Complexity is an estimate of engineering effort
@@ -174,7 +181,7 @@ Compiler and runtime changes also require bootstrap checks.
 | --- | --- | --- | --- | --- |
 | [x] | H1 | Context-typed result/option constructors and concise explicit failure fallback | 3/5 | — |
 | [x] | H2 | Checked automatic full-view borrow for read-only array parameters | 4/5 | — |
-| [ ] | H3a | Recoverable whole-file I/O with typed errors | 3/5 | — |
+| [x] | H3a | Recoverable whole-file I/O with typed errors | 3/5 | — |
 | [ ] | H3b | Recoverable scoped streams and guaranteed cleanup | 5/5 | H3a design |
 | [x] | S0 | Move public builtins into qualified standard libraries and remove global aliases | 4/5 | — |
 | [x] | T0 | Primitive tuple patterns and multiple returns | 4/5 | — |
@@ -207,7 +214,7 @@ Compiler and runtime changes also require bootstrap checks.
 | [ ] | C1 | Foreign declaration and ABI design | 4/5 | — |
 | [ ] | C2 | Checked C bindings and verification | 5/5 | C1 |
 
-S0, T0, T1, E1, H1, and H2 are complete. H3a and H3b are the proposed next
+S0, T0, T1, E1, H1, H2, and H3a are complete. H3b is the proposed next
 sequence. The earlier sequence is paused: T2, followed by S2,
 S4, S3, E2, E3, E4, E6, E5, E7, T3, T4, T5, M1, M2, M3,
 S5, S6, S7, G1, C1, C2.

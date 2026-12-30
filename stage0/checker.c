@@ -571,6 +571,20 @@ void install_builtins(Program *p) {
     Type *integer = primitive(p, T_INT);
     Type *string = primitive(p, T_STRING);
     Type *arena = &p->arena_type;
+    Type *io_error = allocate(sizeof(*io_error));
+    Field *io_operation = allocate(sizeof(*io_operation));
+    Field *io_kind = allocate(sizeof(*io_kind));
+    Field *io_message = allocate(sizeof(*io_message));
+    *io_operation = (Field){.name = {"operation", 9}, .type = string};
+    *io_kind = (Field){.name = {"kind", 4}, .type = string};
+    *io_message = (Field){.name = {"message", 7}, .type = string};
+    io_operation->next = io_kind;
+    io_kind->next = io_message;
+    *io_error = (Type){.kind = T_STRUCT, .id = ++p->type_id,
+                       .name = {"IoError", 7}, .fields = io_operation,
+                       .declared = true, .public = true, .next = p->types};
+    p->types = io_error;
+    p->io_error_type = io_error;
     install_typed_builtin(p, "arena_new", "h_arena_init", &p->owner_type, 0, NULL);
     install_typed_builtin(p, "arena_destroy", "h_arena_destroy", primitive(p, T_VOID), 1, (Type *[]){&p->owner_type});
     Type *owned_buffer = scoped_type(p, T_OWNED, p->buffer_type);
@@ -588,6 +602,14 @@ void install_builtins(Program *p) {
     install_typed_builtin(p, "read_line", "h_read_line", option_string, 0, NULL);
     Type *file_args[] = {integer};
     install_typed_builtin(p, "file_read_line", "h_file_read_line", option_string, 1, file_args);
+    Type *io_read_result = tagged_type(p, string, io_error,
+        (Span){.data = "io.read_file_result", .len = 19});
+    Type *io_write_result = tagged_type(p, integer, io_error,
+        (Span){.data = "io.write_file_result", .len = 20});
+    Type *io_read_args[] = {string};
+    Type *io_write_args[] = {string, string};
+    install_typed_builtin(p, "read_file_result", "h_read_file_result", io_read_result, 1, io_read_args);
+    install_typed_builtin(p, "write_file_result", "h_write_file_result", io_write_result, 2, io_write_args);
     Type *buffer_new_args[] = {arena};
     Type *buffer_capacity_args[] = {arena, integer};
     Type *buffer_args[] = {owned_buffer};
@@ -2457,7 +2479,8 @@ static unsigned native_text_use(const char *name) {
     if (!strcmp(name, "h_text_slice_checked") || !strcmp(name, "h_text_slice")) return TEXT_RETURNED;
     static const char *const readers[] = {
         "print", "println", "eprint", "eprintln", "h_text_byte_checked", "h_parse_int", "h_parse_float",
-        "h_buffer_append_text", "h_read_file", "h_write_file", "h_file_open_read", "h_file_open_write",
+        "h_buffer_append_text", "h_read_file", "h_write_file", "h_read_file_result",
+        "h_write_file_result", "h_file_open_read", "h_file_open_write",
         "h_file_open_append", "h_file_write"
     };
     for (size_t i = 0; i < sizeof(readers) / sizeof(*readers); i++)
@@ -2778,7 +2801,8 @@ static bool produces_text(Node *call) {
     const char *name = call->function->native;
     return call->function->result_arena ||
         (name && (!strcmp(name, "h_buffer_string") || !strcmp(name, "h_read_file") ||
-                  !strcmp(name, "h_read_line") || !strcmp(name, "h_file_read_line")));
+                  !strcmp(name, "h_read_line") || !strcmp(name, "h_file_read_line") ||
+                  !strcmp(name, "h_read_file_result") || !strcmp(name, "h_write_file_result")));
 }
 
 static bool automatic_owner(Node *owner) {

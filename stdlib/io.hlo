@@ -7,6 +7,15 @@ pub native func eprintln(value: any);
 pub native func read_line() -> option[string];
 pub native func read_file(path: string) -> string;
 pub native func write_file(path: string, text: string);
+// Recoverable whole-file operations report expected I/O failures in a typed
+// result.  The operation, kind and message fields remain valid with the result.
+pub struct IoError {
+    operation: string;
+    kind: string;
+    message: string;
+}
+pub native func read_file_result(path: string) -> result[string, IoError];
+pub native func write_file_result(path: string, text: string) -> result[int, IoError];
 pub native func file_open_read(path: string) -> int;
 pub native func file_open_write(path: string) -> int;
 pub native func file_open_append(path: string) -> int;

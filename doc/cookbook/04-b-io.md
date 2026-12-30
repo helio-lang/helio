@@ -17,8 +17,10 @@ share this namespace; path manipulation stays in `path`. Process functions
 `process` library; add `import process;` when using them.
 
 Unqualified I/O calls are rejected. Import the library and use the `io.` prefix.
-This naming change does not make file errors recoverable: I/O failures still
-trap. See the [I/O library reference](../reference/concepts/io-library.md).
+The original file and stream calls trap on I/O failures; the additive
+`io.read_file_result` and `io.write_file_result` calls return tagged results
+with an `io.IoError` payload. See the
+[I/O library reference](../reference/concepts/io-library.md).
 
 ## Print and receive command-line arguments
 
@@ -279,8 +281,73 @@ Bytes are identical.
 
 `io.write_file` replaces the destination contents, so do not experiment with a
 path containing data you wish to keep. Missing files and other I/O failures
-currently trap; the standard library does not yet offer a general filesystem
-API for listing directories, deleting files, or checking whether paths exist.
+trap in the two calls above. The next section shows how to recover from them.
+The standard library does not yet offer a general filesystem API for listing
+directories, deleting files, or checking whether paths exist.
+
+### Handle file errors without trapping
+
+When a missing or unusable file is an expected possibility, call
+`io.read_file_result(path)` or `io.write_file_result(path, text)` instead. Both
+return a `result` whose error payload is the public `io.IoError` struct:
+`operation` names the failing stage, `kind` is a stable category for program
+logic, and `message` is human-readable text that may vary by platform. Reading
+returns `ok(contents)` with the file bytes; writing returns `ok(count)` with
+the number of bytes written.
+
+Whole-file operations report a NUL or overlong path, open, seek, size, read,
+write, flush, and close failures as errors. A write that reports a positive
+short count uses `kind == "partial_write"` and may leave a prefix in the
+destination; a failed write does not remove that partial file. Allocation
+failure still traps. The original `io.read_file` and `io.write_file` keep
+trapping, and streaming handles still require explicit close and trap on errors.
+
+`io.IoError` is a value struct, so it can be matched, bound, and passed to a
+helper. Because both are text-containing results, their bytes follow the same
+[automatic text storage](../reference/concepts/string-interpolation.md#automatic-text-storage)
+rules as other returned strings, including when you propagate them with `?`
+from a function returning `result[string, io.IoError]`.
+
+The next program needs no scratch file: on POSIX systems `/dev/null` accepts
+writes and reads as empty. It shows both successes, a missing path, and an
+invalid NUL path. The platform-dependent system message is omitted so the
+output stays predictable.
+
+```helio
+import io;
+
+func main() {
+    match io.read_file_result("/dev/null") {
+        ok(contents) { io.println("empty: ${contents.len}"); }
+        err(error) { io.println("read error: ${error.kind}"); }
+    }
+    match io.write_file_result("/dev/null", "discard") {
+        ok(count) { io.println("wrote: $count"); }
+        err(error) { io.println("write error: ${error.kind}"); }
+    }
+    match io.read_file_result("/definitely/missing/helio.txt") {
+        ok(contents) { io.println("unexpected"); }
+        err(error) { io.println("${error.operation}/${error.kind}"); }
+    }
+    match io.write_file_result("bad\0path", "x") {
+        ok(count) { io.println("unexpected"); }
+        err(error) { io.println("${error.operation}/${error.kind}"); }
+    }
+}
+```
+
+```text
+empty: 0
+wrote: 7
+open/not_found
+path/invalid_path
+```
+
+Try calling `io.read_file_result` on a directory and check that it returns an
+error instead of ending the process. The complete
+[recoverable whole-file example](../examples/io/recoverable_whole_file.hlo)
+combines the two result calls into a copy program and reports missing inputs
+with exit status 1.
 
 ## Stream a file incrementally
 
@@ -673,3 +740,6 @@ See [byte access](../reference/builtins/text-byte.md),
   printing the count.
 - Use receiver calls to print each byte value in `"Helio"` and extract its first
   and last bytes with `slice`.
+- Write a helper returning `result[string, io.IoError]` that reads a path with
+  `io.read_file_result`, propagate it with `?`, and print the operation and
+  kind when the path is missing or names a directory.
