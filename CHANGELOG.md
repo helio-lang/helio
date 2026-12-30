@@ -5,7 +5,7 @@ releases. The version reported by the compiler comes from
 [stage0/version.h](stage0/version.h); the Git tag identifies the exact release
 snapshot.
 
-## 0.3.0-dev (unreleased; after v0.2.0)
+## 0.3.1-dev (unreleased; after v0.2.0)
 
 - Editor-facing checking: `helio check <file.hlo>` runs the shared frontend
   without C emission or invoking `cc`, preserving caret diagnostics and exit
@@ -121,8 +121,10 @@ snapshot.
 ## Versioning policy
 
 Development versions use the `-dev` suffix and releases use
-`MAJOR.MINOR.PATCH`. During the pre-1.0 series, bump the minor version for
-language or CLI changes and the patch version for compatible fixes. The
+`MAJOR.MINOR.PATCH`. Each final project commit advances the development patch
+number once, regardless of the kind of change. An intentional minor-version
+advance resets the patch number to zero: after `0.3.x-dev` comes `0.4.0-dev`,
+then `0.4.1-dev` on the next final commit. The
 [stage0 version header](stage0/version.h) keeps the version and codename as
 separate values. Luna begins with `0.3.0-dev` and continues through all later
 `0.x.x` development and stable releases. Terra begins at `1.0.0`. Minor,

@@ -1,7 +1,7 @@
 #ifndef HELIO_VERSION_H
 #define HELIO_VERSION_H
 
-#define HELIO_VERSION "0.3.0-dev"
+#define HELIO_VERSION "0.3.1-dev"
 #define HELIO_CODENAME "Luna"
 
 #endif

@@ -178,7 +178,7 @@ Helio is experimental, pre-1.0 software. **Do not use it in production.**
 Breaking changes and compiler bugs are expected; the project has not been
 security audited.
 
-The current compiler reports `Helio 0.3.0-dev (Luna)`; the latest release is `v0.2.0`.
+The current compiler reports `Helio 0.3.1-dev (Luna)`; the latest release is `v0.2.0`.
 See the [release notes](CHANGELOG.md) for changes since that tag. CI targets
 Ubuntu with GCC. macOS with Clang is tested locally.
 Other POSIX systems are unverified, and native Windows is unsupported.

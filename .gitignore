@@ -23,6 +23,7 @@ emit_*.c
 # Exclude generated C in examples/tests, but keep runtime C headers
 /doc/examples/**/*.c
 tests/**/*.c
+!/tests/lsp_client.c
 !runtime/*.h
 !runtime/*.c
 !stage0/**/*.c
