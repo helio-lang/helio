@@ -29,8 +29,8 @@ without building an executable. The command exits silently with status `0`.
 ```
 
 This fails with status `1` and reports the type error in the cookbook
-[diagnostic example](../../cookbook/projects/diagnostics/type_error.hlo).
+[diagnostic example](../../../tests/fixtures/diagnostics/type_error.hlo).
 
 ```sh
-./helio check doc/cookbook/projects/diagnostics/type_error.hlo
+./helio check tests/fixtures/diagnostics/type_error.hlo
 ```

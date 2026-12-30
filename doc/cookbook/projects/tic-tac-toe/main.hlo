@@ -1,0 +1,145 @@
+// Terminal tic-tac-toe for two players.
+// Board cells hold 0 for empty, 1 for X, and 2 for O.
+import io;
+import text;
+
+func mark(player: int) -> string {
+    if player == 1 { return "X"; }
+    return "O";
+}
+
+func show_cell(value: int, square: int) {
+    if value == 1 {
+        io.print("X");
+    } else if value == 2 {
+        io.print("O");
+    } else {
+        io.print(square);
+    }
+}
+
+func render(board: [int; 9]) {
+    for row in 0..3 {
+        val first = row * 3;
+        io.print(" ");
+        show_cell(board[first], first + 1);
+        io.print(" | ");
+        show_cell(board[first + 1], first + 2);
+        io.print(" | ");
+        show_cell(board[first + 2], first + 3);
+        io.println("");
+        if row < 2 {
+            io.println("---+---+---");
+        }
+    }
+}
+
+func owned_by(board: [int; 9], index: int, player: int) -> bool {
+    board[index] == player;
+}
+
+func has_win(board: [int; 9], player: int) -> bool {
+    if owned_by(board, 0, player) && owned_by(board, 1, player) && owned_by(board, 2, player) {
+        return true;
+    }
+    if owned_by(board, 3, player) && owned_by(board, 4, player) && owned_by(board, 5, player) {
+        return true;
+    }
+    if owned_by(board, 6, player) && owned_by(board, 7, player) && owned_by(board, 8, player) {
+        return true;
+    }
+    if owned_by(board, 0, player) && owned_by(board, 3, player) && owned_by(board, 6, player) {
+        return true;
+    }
+    if owned_by(board, 1, player) && owned_by(board, 4, player) && owned_by(board, 7, player) {
+        return true;
+    }
+    if owned_by(board, 2, player) && owned_by(board, 5, player) && owned_by(board, 8, player) {
+        return true;
+    }
+    if owned_by(board, 0, player) && owned_by(board, 4, player) && owned_by(board, 8, player) {
+        return true;
+    }
+    if owned_by(board, 2, player) && owned_by(board, 4, player) && owned_by(board, 6, player) {
+        return true;
+    }
+    return false;
+}
+
+func main() -> int {
+    var running = true;
+    for running {
+        var board: [int; 9] = [0, 0, 0, 0, 0, 0, 0, 0, 0];
+        var player = 1;
+        var moves = 0;
+        var game_over = false;
+        for !game_over {
+            render(board);
+            io.println("Player ${mark(player)}, choose a square (1-9):");
+            var chosen = 0;
+            for chosen == 0 {
+                match io.read_line() {
+                    none {
+                        io.println("Input closed. Goodbye.");
+                        return 0;
+                    }
+                    some(line) {
+                        match text.parse_int(line) {
+                            none {
+                                io.println("Invalid input. Enter a number from 1 to 9.");
+                            }
+                            some(value) {
+                                if value < 1 || value > 9 {
+                                    io.println("Invalid input. Enter a number from 1 to 9.");
+                                } else if board[value - 1] != 0 {
+                                    io.println("Square $value is already taken.");
+                                } else {
+                                    chosen = value;
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            board[chosen - 1] = player;
+            moves += 1;
+            if has_win(board, player) {
+                render(board);
+                io.println("Player ${mark(player)} wins!");
+                game_over = true;
+            } else if moves == 9 {
+                render(board);
+                io.println("It's a draw!");
+                game_over = true;
+            } else {
+                if player == 1 { player = 2; } else { player = 1; }
+            }
+        }
+        io.println("Play again? (y/n)");
+        var answered = false;
+        var replay = false;
+        for !answered {
+            match io.read_line() {
+                none {
+                    io.println("Input closed. Goodbye.");
+                    return 0;
+                }
+                some(line) {
+                    if line == "y" || line == "Y" {
+                        answered = true;
+                        replay = true;
+                    } else if line == "n" || line == "N" {
+                        answered = true;
+                    } else {
+                        io.println("Please answer y or n.");
+                    }
+                }
+            }
+        }
+        if !replay {
+            io.println("Goodbye.");
+            running = false;
+        }
+    }
+    return 0;
+}

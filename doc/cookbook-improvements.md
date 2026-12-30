@@ -24,8 +24,20 @@ examples, exercises, and verification of capabilities that exist today.
 Priority is suggested work order. Independent items can be completed together
 when they affect the same chapter.
 
+### Next immediate work items
+
+- **B34** Build the proposed pure Helio terminal tic-tac-toe game in
+  `doc/cookbook/projects/tic-tac-toe/`. Include a README with build and run
+  instructions, and verify the gameplay cases in the proposal.
+- **B35** Move the cookbook diagnostic fixtures out of
+  `doc/cookbook/projects/diagnostics/` to a suitable test-fixture directory.
+  Update all lesson, reference, and test paths, including displayed diagnostic
+  paths, and verify the checks still pass.
+
 | ID | Priority | Status | Work | Evidence |
 | --- | --- | --- | --- | --- |
+| B34 | High | Done | Implement [terminal tic-tac-toe](cookbook/projects/tic-tac-toe/PROPOSAL.md) in pure Helio and provide a project README with build and run instructions. | [Game](cookbook/projects/tic-tac-toe/main.hlo), [README](cookbook/projects/tic-tac-toe/README.md), and [cookbook lesson](cookbook/09-expense-tracker.md#try-a-second-project-terminal-tic-tac-toe); scripted row, column, diagonal, draw, invalid, occupied, replay and end-of-input checks in [book projects](../tests/book-projects.sh); `make test` (572 cases) and `make docs-check` passed. |
+| B35 | High | Done | Relocate cookbook diagnostic fixtures to a test-fixture directory and update references and expected diagnostic paths. | Moved fixtures to [tests/fixtures/diagnostics](../tests/fixtures/diagnostics/) and updated cookbook, reference, and [diagnostic checks](../tests/book-diagnostics.sh); `sh tests/book-diagnostics.sh`, `make test` (572 cases), and `make docs-check` passed. |
 | B01 | High | Done | Add a progressive CLI capstone, such as an expense tracker. Combine modules, input validation, results, collections and file I/O. Teach a working subset first, then extend it with exercises and expected outputs. | [Expense project](cookbook/09-expense-tracker.md); `sh tests/book-projects.sh` passed. |
 | B02 | High | Done | Expand chapter 03 with a guided example of generic functions over arrays, options, results and structs. Adapt the [nested generics example](examples/functions/generic_nested_types.hlo). | [Container walkthrough](cookbook/03-functions-and-data.md#follow-a-type-through-containers) and existing [generic struct lesson](cookbook/03-functions-and-data.md#make-a-reusable-value-struct); make test (454 cases), make docs-check passed. |
 | B03 | High | Done | Add a storage decision lesson in chapter 05 showing automatic function/iteration storage, explicit arenas and caller storage. Trace lifetimes, growth and escaping values. Use [fresh collections](examples/memory/fresh-collections.hlo) and [function text](examples/memory/function-text.hlo). | [Storage decision lesson](cookbook/05-arenas-and-ownership.md#choose-where-storage-lives); make test (454 cases), make docs-check passed. |

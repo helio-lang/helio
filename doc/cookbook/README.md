@@ -36,6 +36,7 @@ to find which module to import for each task and how to qualify its calls.
 | Tooling | [07 · C99, diagnostics, and bootstrap](07-c99-and-debugging.md) | Generated C, errors, sanitizers, and self-hosting verification. |
 | Organization | [08 · Local modules](08-local-modules.md) | Relative imports, public APIs, namespaces, and diagnostics. |
 | Project | [09 · Build an expense summary](09-expense-tracker.md) | Combine modules, validation, collections, and streaming input. |
+| Game project | [Terminal tic-tac-toe](projects/tic-tac-toe/README.md) | Fixed arrays, input validation, game loops, and replay. |
 
 ## Where to learn each type
 

@@ -68,3 +68,35 @@ The project retains all valid amounts in memory for the second pass. If you
 only need a count and total, try computing them while reading instead.
 The [project checks](../../tests/book-projects.sh) exercise valid input,
 invalid records and missing arguments with isolated temporary files.
+
+## Try a second project: terminal tic-tac-toe
+
+The [terminal tic-tac-toe project](projects/tic-tac-toe/README.md) is a complete
+interactive game that uses fixed arrays, functions, `option` parsing, and input
+validation. Build it and start a game from the repository root:
+
+```sh
+./helio build doc/cookbook/projects/tic-tac-toe/main.hlo -o tic-tac-toe
+./tic-tac-toe
+```
+
+Squares are numbered `1` through `9` in reading order. Player X starts, and
+players alternate entering a square until someone completes a row, column, or
+diagonal, or the board fills for a draw. Invalid input and occupied squares
+print a message and ask the same player again. After a result, answer `y` or
+`n` at the replay prompt; end of input exits cleanly.
+
+Read `main.hlo` next to the [project README](projects/tic-tac-toe/README.md).
+The board is a `[int; 9]` array holding `0` for empty, `1` for X, and `2` for
+O. `render` prints the numbered board, `has_win` checks the eight winning
+lines, and the main loop changes players only after a valid move. The
+[project checks](../../tests/book-projects.sh) drive scripted games that cover
+wins, a draw, rejected input, replay, and end of input.
+
+Try these extensions after the first game:
+
+1. Add a win counter for X and O that survives a replay.
+2. Display whose turn it is inside the board or prompt and keep it consistent
+   after invalid input.
+3. Extract the win lines into a function that takes one player and returns a
+   boolean, then check both players at the end of a move.

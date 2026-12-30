@@ -61,14 +61,14 @@ diagnostics, and the compiler remains the authority on which source is valid.
 
 ### Debug a type error and a runtime trap
 
-The [type error](projects/diagnostics/type_error.hlo) uses an integer where
-`if` needs a boolean. Run `./helio emit-c doc/cookbook/projects/diagnostics/type_error.hlo`.
-The diagnostic begins with the path and `2:8`, the line and column. The
+The [type error](../../tests/fixtures/diagnostics/type_error.hlo) uses an integer where
+`if` needs a boolean. Run `./helio emit-c tests/fixtures/diagnostics/type_error.hlo`.
+The diagnostic begins with the path and `3:8`, the line and column. The
 caret identifies the `3`. Change the condition to `3 != 0` in a scratch copy.
 
-The [empty array program](projects/diagnostics/empty_array.hlo) builds, then
+The [empty array program](../../tests/fixtures/diagnostics/empty_array.hlo) builds, then
 traps when it tries to pop an element from an empty array. The message is
-`cannot pop an empty array` at line 4, column 9. Check the length before
+`cannot pop an empty array` at line 5, column 15. Check the length before
 popping. Run the checks with `sh tests/book-diagnostics.sh` to verify the
 messages, source lines, carets and exit statuses. Keep the invalid files
 separate from programs expected to run successfully.
@@ -99,16 +99,16 @@ with status `0`.
 ./helio check doc/examples/basics/hello_world.hlo
 ```
 
-Now check the deliberately invalid [type error](projects/diagnostics/type_error.hlo)
+Now check the deliberately invalid [type error](../../tests/fixtures/diagnostics/type_error.hlo)
 from earlier. The diagnostic is the same one `emit-c` prints, and the command
 exits with status `1`.
 
 ```sh
-./helio check doc/cookbook/projects/diagnostics/type_error.hlo
+./helio check tests/fixtures/diagnostics/type_error.hlo
 ```
 
 ```text
-doc/cookbook/projects/diagnostics/type_error.hlo:3:8: error: type mismatch: expected bool, got int
+tests/fixtures/diagnostics/type_error.hlo:3:8: error: type mismatch: expected bool, got int
     if 3 { io.println(1); }
        ^
 ```

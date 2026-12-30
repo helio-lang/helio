@@ -70,4 +70,89 @@ printf 'import io;\nimport "./amounts.hlo";\nfunc main() { io.println(amounts.in
 status=0
 ./helio emit-c "$work/private.hlo" > "$work/out" 2> "$work/err" || status=$?
 [ "$status" -eq 1 ] && [ ! -s "$work/out" ] && grep -F "private member 'in_range'" "$work/err" > /dev/null || exit 1
+
+./helio build doc/cookbook/projects/tic-tac-toe/main.hlo -o "$work/tic-tac-toe"
+run_ttt() {
+    printf '%b' "$1" > "$work/input"
+    status=0
+    "$work/tic-tac-toe" < "$work/input" > "$work/out" 2> "$work/err" || status=$?
+    if [ "$status" -ne 0 ] || [ -s "$work/err" ]; then
+        printf 'tic-tac-toe failed: status %s\n' "$status" >&2
+        cat "$work/err" >&2
+        exit 1
+    fi
+}
+require_ttt() {
+    grep -Fq -- "$1" "$work/out" || {
+        printf 'tic-tac-toe missing output: %s\n' "$1" >&2
+        cat "$work/out" >&2
+        exit 1
+    }
+}
+reject_ttt() {
+    if grep -Fq -- "$1" "$work/out"; then
+        printf 'tic-tac-toe unexpected output: %s\n' "$1" >&2
+        cat "$work/out" >&2
+        exit 1
+    fi
+}
+count_ttt() {
+    expected_count=$1
+    pattern=$2
+    actual_count=$(grep -Fc -- "$pattern" "$work/out" || true)
+    [ "$actual_count" -eq "$expected_count" ] || {
+        printf 'tic-tac-toe expected %s x %s, got %s\n' "$expected_count" "$pattern" "$actual_count" >&2
+        cat "$work/out" >&2
+        exit 1
+    }
+}
+
+# Row win.
+run_ttt '1\n4\n2\n5\n3\nn\n'
+require_ttt ' X | X | X'
+count_ttt 1 'Player X wins!'
+reject_ttt 'Player O wins!'
+reject_ttt "It's a draw!"
+reject_ttt 'Input closed. Goodbye.'
+
+# Column win.
+run_ttt '1\n2\n4\n3\n7\nn\n'
+count_ttt 1 'Player X wins!'
+count_ttt 1 'Goodbye.'
+reject_ttt "It's a draw!"
+reject_ttt 'Input closed. Goodbye.'
+
+# Diagonal win.
+run_ttt '1\n2\n5\n3\n9\nn\n'
+count_ttt 1 'Player X wins!'
+require_ttt 'Goodbye.'
+reject_ttt "It's a draw!"
+
+# Draw.
+run_ttt '1\n2\n3\n5\n6\n4\n8\n9\n7\nn\n'
+count_ttt 1 "It's a draw!"
+reject_ttt 'Player X wins!'
+reject_ttt 'Player O wins!'
+require_ttt 'Goodbye.'
+
+# Reject invalid and occupied input without changing turns, then replay.
+run_ttt 'abc\n0\n10\n1\n1\n4\n2\n4\n5\n3\nmaybe\ny\n3\n4\n5\n6\n7\nn\n'
+count_ttt 3 'Invalid input. Enter a number from 1 to 9.'
+count_ttt 1 'Square 1 is already taken.'
+count_ttt 1 'Square 4 is already taken.'
+count_ttt 1 'Please answer y or n.'
+count_ttt 2 'Player X wins!'
+count_ttt 2 'Play again? (y/n)'
+count_ttt 2 ' 1 | 2 | 3'
+require_ttt 'Goodbye.'
+reject_ttt 'Input closed. Goodbye.'
+
+# End of input before a move and at the replay prompt.
+run_ttt '1\n'
+count_ttt 1 'Input closed. Goodbye.'
+reject_ttt 'Play again? (y/n)'
+run_ttt '1\n2\n4\n3\n7\n'
+count_ttt 1 'Player X wins!'
+count_ttt 1 'Input closed. Goodbye.'
+
 printf 'PASS: cookbook interactive and multi-file projects\n'

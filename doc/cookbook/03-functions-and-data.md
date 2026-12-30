@@ -731,9 +731,9 @@ Predict which calls to `seven` choose `int`. A default is used when a
 type cannot be inferred. Explicit arguments must agree with the values passed.
 
 Try `choose[string](7, 8)` in that example and read the type mismatch.
-The intentionally invalid [generic escape](projects/diagnostics/generic_escape.hlo)
+The intentionally invalid [generic escape](../../tests/fixtures/diagnostics/generic_escape.hlo)
 passes an owned handle to a function that returns its type parameter.
-Run `./helio emit-c doc/cookbook/projects/diagnostics/generic_escape.hlo`.
+Run `./helio emit-c tests/fixtures/diagnostics/generic_escape.hlo`.
 The compiler reports `generic type argument cannot escape its arena` at
 the call. Use a concrete arena-associated return when appropriate.
 Owned arguments move into a generic call, so the caller cannot
