@@ -140,8 +140,8 @@ for the rules and limitations.
 
 The [human ergonomics plan](doc/internals/human-ergonomics-plan.md) records
 the implemented H1 recoverable-error simplification, revised H2 explicit
-full-view slices, and H3a recoverable whole-file I/O, alongside the remaining
-scoped-stream proposal. Sample syntax for proposed slices is not implemented.
+full-view slices, H3a recoverable whole-file I/O, H3b scoped streams, and P1
+nested tagged match patterns.
 
 ## Bootstrap
 

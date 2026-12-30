@@ -309,6 +309,29 @@ func parse_tag_constructor(source: string) -> ParseNode {
     result;
 }
 
+func parse_match_payload(source: string, owner: int) -> int {
+    parse_enter();
+    val inner = parse_expect(source, "identifier");
+    val text = compiler_text_slice(source, inner.start, inner.start + inner.width);
+    var child = 0;
+    if (text == "none" || text == "some" || text == "ok" || text == "err") {
+        if parse_at("(") {
+            val node = parse_node("pattern", inner);
+            parse_accept(source, "(");
+            val nested = parse_match_payload(source, node.id);
+            parse_expect(source, ")");
+            compiler_node_children(node.id, nested, 0, 0);
+            child = node.id;
+        } else {
+            compiler_node_name(owner, inner.start, inner.width);
+        }
+    } else {
+        compiler_node_name(owner, inner.start, inner.width);
+    }
+    parse_leave();
+    child;
+}
+
 func parse_match(source: string, start: LexToken) -> ParseNode {
     val result = parse_node("match_expr", start);
     val subject = parse_expression(source, 1);
@@ -316,12 +339,12 @@ func parse_match(source: string, start: LexToken) -> ParseNode {
     var arms = parse_empty_list();
     for !parse_at("}") {
         val arm = parse_node("arm", parse_expect(source, "identifier"));
+        var payload = 0;
         if parse_accept(source, "(") {
-            val binding = parse_expect(source, "identifier");
-            compiler_node_name(arm.id, binding.start, binding.width);
+            payload = parse_match_payload(source, arm.id);
             parse_expect(source, ")");
         }
-        compiler_node_children(arm.id, parse_block(source), 0, 0);
+        compiler_node_children(arm.id, parse_block(source), payload, 0);
         arms = parse_append(arms, arm.id, false);
     }
     parse_expect(source, "}");

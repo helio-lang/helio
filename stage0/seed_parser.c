@@ -349,6 +349,32 @@ static Node *tag_constructor(Program *p) {
     return result;
 }
 
+static void match_pattern_child(Node *owner, Node *child) {
+    if (owner->kind == N_ARM) owner->b = child;
+    else owner->a = child;
+}
+
+static bool starts_nested_variant(Program *p, Span name) {
+    return (is(name, "none") || is(name, "some") || is(name, "ok") || is(name, "err")) &&
+        at(p, '(');
+}
+
+static void match_payload_pattern(Program *p, Node *owner) {
+    enter(p);
+    Span inner = expect(p, ID);
+    if (starts_nested_variant(p, inner)) {
+        Node *child = node(N_PATTERN, inner);
+        if (accept(p, '(')) {
+            match_payload_pattern(p, child);
+            expect(p, ')');
+        }
+        match_pattern_child(owner, child);
+    } else {
+        owner->name = inner;
+    }
+    p->depth--;
+}
+
 static Node *match_expression(Program *p, Span span) {
     Node *result = node(N_MATCH_EXPR, span);
     result->a = expression(p, 1);
@@ -357,7 +383,7 @@ static Node *match_expression(Program *p, Span span) {
     while (!at(p, '}')) {
         Node *arm = node(N_ARM, expect(p, ID));
         if (accept(p, '(')) {
-            arm->name = expect(p, ID);
+            match_payload_pattern(p, arm);
             expect(p, ')');
         }
         arm->a = block(p);

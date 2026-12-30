@@ -567,6 +567,7 @@ void install_builtins(Program *p) {
         {"compiler_check_mark_moved", "h_compiler_check_mark_moved", T_VOID, 1, {T_INT}, true},
         {"compiler_check_move_snapshot", "h_compiler_check_move_snapshot", T_STRING, 0, {0}, true},
         {"compiler_check_restore_moves", "h_compiler_check_restore_moves", T_VOID, 2, {T_STRING, T_BOOL}, true},
+        {"compiler_check_validate_match", "h_compiler_check_validate_match", T_VOID, 2, {T_INT, T_INT}, true},
         {"compiler_int_text", "h_compiler_int_text", T_STRING, 1, {T_INT}, true},
         {"compiler_emit", "h_compiler_emit", T_STRING, 2, {T_STRING, T_BOOL}, true},
         {"compiler_native", "h_compiler_native", T_INT, 5,
@@ -750,6 +751,156 @@ static void restore_moves(Symbol *scope, HString bits, bool merge) {
     for (Symbol *symbol = scope; symbol; symbol = symbol->next)
         if (type_is_move_only(symbol->type))
             symbol->moved = bits.data[i++] || (merge && symbol->moved);
+}
+
+static Node *pattern_child_node(Node *node) {
+    return node->kind == N_ARM ? node->b : node->a;
+}
+
+static bool pattern_first_variant(Node *node) {
+    return is(node->span, "some") || is(node->span, "ok");
+}
+
+static Type *tag_payload(Program *p, Node *node, Type *type) {
+    if (type->kind == T_OPTION) {
+        if (is(node->span, "some")) return type->element;
+        if (is(node->span, "none")) return NULL;
+    }
+    if (type->kind == T_RESULT) {
+        if (is(node->span, "ok")) return type->element;
+        if (is(node->span, "err")) return type->failure;
+    }
+    error(p, node->span, "invalid variant '%.*s' for %s",
+          (int)node->span.len, node->span.data, type_name(type));
+    return NULL;
+}
+
+static const char *variant_spelling(Type *type, bool first) {
+    if (type->kind == T_OPTION) return first ? "some" : "none";
+    return first ? "ok" : "err";
+}
+
+static Type *variant_payload(Type *type, bool first) {
+    if (type->kind == T_OPTION) return first ? type->element : NULL;
+    return first ? type->element : type->failure;
+}
+
+static void check_pattern_variant(Program *p, Node *node, Type *type) {
+    Type *payload = tag_payload(p, node, type);
+    Node *child = pattern_child_node(node);
+    bool binding = node->name.data != NULL;
+    // A bare `none` payload is a binding named none for non-option payloads,
+    // but the nested `none` variant when the payload itself is an option.
+    if (payload && payload->kind == T_OPTION && binding && !child && is(node->name, "none")) {
+        Node *nested = allocate(sizeof(*nested));
+        *nested = (Node){.kind = N_PATTERN, .span = node->name};
+        if (node->kind == N_ARM) node->b = nested;
+        else node->a = nested;
+        node->name = (Span){0};
+        child = nested;
+        binding = false;
+    }
+    if (!payload) {
+        if (binding || child)
+            error(p, node->span, "pattern does not accept a payload binding");
+        node->type = NULL;
+        return;
+    }
+    if (!binding && !child)
+        error(p, node->span, "pattern requires a payload binding");
+    node->type = payload;
+    if (child) check_pattern_variant(p, child, payload);
+}
+
+static Node *pattern_overlap(Node *a, Node *b, Type *type) {
+    if (pattern_first_variant(a) != pattern_first_variant(b)) return NULL;
+    Node *ca = pattern_child_node(a);
+    Node *cb = pattern_child_node(b);
+    if (!ca || !cb) return b;
+    Type *payload = variant_payload(type, pattern_first_variant(a));
+    return pattern_overlap(ca, cb, payload);
+}
+
+typedef struct PatternRef {
+    Node *node;
+    Node *owner;
+    struct PatternRef *next;
+} PatternRef;
+
+static PatternRef *pattern_ref(Node *node, Node *owner) {
+    PatternRef *ref = allocate(sizeof(*ref));
+    *ref = (PatternRef){node, owner, NULL};
+    return ref;
+}
+
+static char *missing_nested_pattern(Program *p, Type *type, PatternRef *refs, Node **span) {
+    for (int pass = 0; pass < 2; pass++) {
+        bool first = pass == 0;
+        bool present = false, covers = false;
+        PatternRef *children = NULL, **tail = &children;
+        for (PatternRef *ref = refs; ref; ref = ref->next) {
+            if (pattern_first_variant(ref->node) != first) continue;
+            present = true;
+            Node *child = pattern_child_node(ref->node);
+            if (!child) covers = true;
+            else { *tail = pattern_ref(child, ref->owner); tail = &(*tail)->next; }
+        }
+        if (!present) {
+            if (span && !*span && refs) *span = refs->node;
+            return format("%s", variant_spelling(type, first));
+        }
+        Type *payload = variant_payload(type, first);
+        if (!payload || covers) continue;
+        Node *inner_span = NULL;
+        char *inner = missing_nested_pattern(p, payload, children, &inner_span);
+        if (inner) {
+            if (span) *span = inner_span ? inner_span : (refs ? refs->node : NULL);
+            return format("%s(%s)", variant_spelling(type, first), inner);
+        }
+    }
+    return NULL;
+}
+
+static void validate_match_patterns(Program *p, Node *match, Type *type) {
+    for (Node *arm = match->b; arm; arm = arm->next)
+        check_pattern_variant(p, arm, type);
+    for (Node *a = match->b; a; a = a->next)
+        for (Node *b = a->next; b; b = b->next) {
+            Node *conflict = pattern_overlap(a, b, type);
+            if (!conflict) continue;
+            bool duplicate = !pattern_child_node(a) && !pattern_child_node(b);
+            if (duplicate) error(p, b->span, "duplicate match case");
+            error(p, conflict->span, "overlapping match pattern");
+        }
+    bool has_first = false, has_second = false;
+    for (Node *arm = match->b; arm; arm = arm->next) {
+        if (pattern_first_variant(arm)) has_first = true;
+        else has_second = true;
+    }
+    if (!has_first || !has_second)
+        error(p, match->span, "match requires both %s cases",
+              type->kind == T_OPTION ? "some and none" : "ok and err");
+    for (int pass = 0; pass < 2; pass++) {
+        bool first = pass == 0;
+        Type *payload = variant_payload(type, first);
+        if (!payload) continue;
+        PatternRef *children = NULL, **tail = &children;
+        bool present = false, covers = false;
+        for (Node *arm = match->b; arm; arm = arm->next) {
+            if (pattern_first_variant(arm) != first) continue;
+            present = true;
+            Node *child = pattern_child_node(arm);
+            if (!child) covers = true;
+            else { *tail = pattern_ref(child, arm); tail = &(*tail)->next; }
+        }
+        if (!present || covers) continue;
+        Node *span = NULL;
+        char *missing = missing_nested_pattern(p, payload, children, &span);
+        if (missing)
+            error(p, span ? span->span : match->span,
+                  "match pattern is not exhaustive: missing %s(%s)",
+                  variant_spelling(type, first), missing);
+    }
 }
 
 #ifndef HELIO_HOSTED
@@ -1298,6 +1449,12 @@ void h_compiler_check_restore_moves(HString bits, bool merge) {
     restore_moves(current_check()->scope, bits, merge);
 }
 
+void h_compiler_check_validate_match(int64_t handle, int64_t type) {
+    validate_match_patterns(current_check()->program,
+                            check_record(handle, HANDLE_NODE),
+                            check_record(type, HANDLE_TYPE));
+}
+
 int64_t h_compiler_check_binding(int64_t handle) {
     Node *node = check_record(handle, HANDLE_NODE);
     node->symbol = node->name.data ? NULL : lookup(current_check()->scope, NULL, node->span);
@@ -1498,8 +1655,9 @@ void h_compiler_check_restore_scope(int64_t scope) {
 
 int64_t h_compiler_check_bind_span(int64_t handle) {
     Node *node = check_record(handle, HANDLE_NODE);
-    if (node->kind == N_ARM && !node->name.data) return 0;
-    Span *binding = node->kind == N_RANGE || node->kind == N_ARM ? &node->name : &node->span;
+    if ((node->kind == N_ARM || node->kind == N_PATTERN) && !node->name.data) return 0;
+    Span *binding = node->kind == N_RANGE || node->kind == N_ARM || node->kind == N_PATTERN ?
+        &node->name : &node->span;
     return host_handle(check_handles(), binding, HANDLE_SPAN);
 }
 
@@ -1727,38 +1885,12 @@ static Function *seed_specialize(Check *ctx, Node *call, Function *base) {
     return copy;
 }
 
-static Type *tag_payload(Program *p, Node *node, Type *type) {
-    if (type->kind == T_OPTION) {
-        if (is(node->span, "some")) return type->element;
-        if (is(node->span, "none")) return NULL;
-    }
-    if (type->kind == T_RESULT) {
-        if (is(node->span, "ok")) return type->element;
-        if (is(node->span, "err")) return type->failure;
-    }
-    error(p, node->span, "invalid variant '%.*s' for %s",
-          (int)node->span.len, node->span.data, type_name(type));
-    return NULL;
-}
-
 static void check_match_subject(Check *ctx, Node *node, Type *type) {
     Program *p = ctx->program;
     if (type->kind != T_OPTION && type->kind != T_RESULT)
         error(p, node->a->span, "match requires an option or result");
     move_value(ctx, node->a, type);
-    Node *first = NULL, *second = NULL;
-    for (Node *arm = node->b; arm; arm = arm->next) {
-        Type *payload = tag_payload(p, arm, type);
-        if ((payload != NULL) != (arm->name.data != NULL))
-            error(p, arm->span, "%s", payload ? "pattern requires a payload binding" :
-                                                 "pattern does not accept a payload binding");
-        Node **slot = is(arm->span, "some") || is(arm->span, "ok") ? &first : &second;
-        if (*slot) error(p, arm->span, "duplicate match case");
-        *slot = arm;
-        arm->type = payload;
-    }
-    if (!first || !second)
-        error(p, node->span, "match requires both %s cases", type->kind == T_OPTION ? "some and none" : "ok and err");
+    validate_match_patterns(p, node, type);
 }
 
 static Type *tag_value(Check *ctx, Node *node) {
@@ -1810,15 +1942,21 @@ static Type *contextual_tag(Check *ctx, Node *node, Type *expected) {
     return tag_value(ctx, node);
 }
 
+static void bind_match_pattern(Check *ctx, Node *pattern, int64_t origin) {
+    if (pattern->name.data) {
+        pattern->symbol = bind(ctx, pattern->name, pattern->type, false);
+        if (type_is_scoped(pattern->type)) pattern->symbol->origin_depth = origin;
+    }
+    Node *child = pattern_child_node(pattern);
+    if (child) bind_match_pattern(ctx, child, origin);
+}
+
 static Type *match_arm_type(Check *ctx, Node *arm, bool wants_value, int64_t origin,
                             Type *expected) {
     Check inner = *ctx;
     inner.boundary = inner.scope;
     inner.scope_depth++;
-    if (arm->type) {
-        arm->symbol = bind(&inner, arm->name, arm->type, false);
-        if (type_is_scoped(arm->type)) arm->symbol->origin_depth = origin;
-    }
+    bind_match_pattern(&inner, arm, origin);
     return block_type_expected(&inner, arm->a, true, wants_value, expected);
 }
 
@@ -1830,11 +1968,44 @@ static Type *conditional_type_expected(Check *ctx, Node *node, bool wants_value,
     else require_type(ctx, node->a->span, subject, primitive(p, T_BOOL));
 
     HString before = move_snapshot(ctx->scope);
-    Node *yes_body = match ? node->b->a : node->b;
-    Type *yes = match ? match_arm_type(ctx, node->b, wants_value, node->a->origin_depth, expected) :
-                        block_type_expected(ctx, yes_body, false, wants_value, expected);
-    Node *no_arm = match ? node->b->next : NULL;
-    Node *no_body = match ? no_arm->a : node->c;
+    if (match) {
+        HString combined = {0};
+        bool have_combined = false;
+        bool have_type = false, all_stop = true;
+        Type *branch_type = NULL, *last_type = primitive(p, T_VOID);
+        int64_t max_depth = 0;
+        for (Node *arm = node->b; arm; arm = arm->next) {
+            restore_moves(ctx->scope, before, false);
+            Type *arm_type = match_arm_type(ctx, arm, wants_value, node->a->origin_depth, expected);
+            Node *body = arm->a;
+            last_type = arm_type;
+            bool stops = body->stops;
+            if (!stops) {
+                all_stop = false;
+                if (wants_value) {
+                    if (have_type) require_type(ctx, body->span, arm_type, branch_type);
+                    else { branch_type = arm_type; have_type = true; }
+                }
+                if (body->origin_depth > max_depth) max_depth = body->origin_depth;
+            }
+            HString after = move_snapshot(ctx->scope);
+            if (!stops) {
+                if (!have_combined) { combined = after; have_combined = true; }
+                else {
+                    restore_moves(ctx->scope, combined, true);
+                    combined = move_snapshot(ctx->scope);
+                }
+            }
+        }
+        if (have_combined) restore_moves(ctx->scope, combined, false);
+        node->stops = all_stop;
+        if (!wants_value) return node->type = primitive(p, T_VOID);
+        node->origin_depth = max_depth;
+        return node->type = have_type ? branch_type : last_type;
+    }
+    Node *yes_body = node->b;
+    Type *yes = block_type_expected(ctx, yes_body, false, wants_value, expected);
+    Node *no_body = node->c;
     if (!no_body) {
         if (wants_value) error(p, node->span, "if expression requires an else branch");
         if (yes_body->stops) restore_moves(ctx->scope, before, false);
@@ -1843,8 +2014,7 @@ static Type *conditional_type_expected(Check *ctx, Node *node, bool wants_value,
     HString after_yes = move_snapshot(ctx->scope);
     restore_moves(ctx->scope, before, false);
     Type *no;
-    if (match) no = match_arm_type(ctx, no_arm, wants_value, node->a->origin_depth, expected);
-    else if (no_body->kind == N_BLOCK) no = block_type_expected(ctx, no_body, false, wants_value, expected);
+    if (no_body->kind == N_BLOCK) no = block_type_expected(ctx, no_body, false, wants_value, expected);
     else no = conditional_type_expected(ctx, no_body, wants_value, expected);
     if (!yes_body->stops) restore_moves(ctx->scope, after_yes, !no_body->stops);
     node->stops = yes_body->stops && no_body->stops;
@@ -2685,8 +2855,10 @@ static void collection_flow(Node *node, Pending **work, unsigned depth) {
     if (node->kind == N_ASSIGN && a->kind == N_NAME && type_is_scoped(a->type))
         flows(&b->origin, &a->symbol->origin);
     if (node->kind == N_MATCH_EXPR || node->kind == N_MATCH_STMT)
-        for (Node *arm = b; arm; arm = arm->next)
-            bind_origin(a, arm->symbol, depth);
+        for (Node *arm = b; arm; arm = arm->next) {
+            for (Node *pattern = arm; pattern; pattern = pattern_child_node(pattern))
+                if (pattern->symbol) bind_origin(a, pattern->symbol, depth);
+        }
     if (!node->type || !type_is_scoped(node->type)) return;
     Origin *out = &node->origin;
     switch (node->kind) {
@@ -3050,9 +3222,11 @@ static void demand_text(StoragePlan *plan, Node *node, TextDemand use, StorageLo
     case N_MATCH_STMT: case N_MATCH_EXPR: {
         TextDemand subject = local;
         for (Node *arm = b; arm; arm = arm->next) {
-            if (plan->first && arm->symbol) arm->symbol->text_use = local;
+            for (Node *pattern = arm; pattern; pattern = pattern_child_node(pattern))
+                if (plan->first && pattern->symbol) pattern->symbol->text_use = local;
             demand_text(plan, arm->a, use, loop);
-            if (arm->symbol) subject = join_text(subject, arm->symbol->text_use);
+            for (Node *pattern = arm; pattern; pattern = pattern_child_node(pattern))
+                if (pattern->symbol) subject = join_text(subject, pattern->symbol->text_use);
         }
         demand_text(plan, a, subject, loop);
         break;
@@ -3131,7 +3305,7 @@ static void demand_text(StoragePlan *plan, Node *node, TextDemand use, StorageLo
         demand_text(plan, b, local, loop);
         break;
     case N_BREAK: case N_CONTINUE: case N_INT: case N_REAL: case N_STRING: case N_BOOL:
-    case N_TEXT: case N_ARM:
+    case N_TEXT: case N_ARM: case N_PATTERN:
         break;
     }
 }

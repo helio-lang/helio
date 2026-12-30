@@ -1,0 +1,56 @@
+// Execute: ./helio run doc/examples/recoverable-errors/nested_match_patterns.hlo
+// Behavior: Match nested option and result variants in one exhaustive arm list, including deeper nesting and match expressions.
+// Expected output (exit 0):
+// reading: 7
+// no reading
+// sensor unavailable
+// inner-ok: 4
+// inner-err: failed
+// outer-none
+// deep: 9
+// deep-none
+// deep-err: inner
+// top-err: outer
+
+import io;
+
+func show(reading: result[option[int], string]) {
+    match reading {
+        err(message) { io.println(message); }
+        ok(none) { io.println("no reading"); }
+        ok(some(value)) { io.println("reading: $value"); }
+    }
+}
+
+func decode(outer: option[result[int, string]]) -> string {
+    match outer {
+        some(ok(value)) { "inner-ok: $value"; }
+        some(err(reason)) { "inner-err: $reason"; }
+        none { "outer-none"; }
+    };
+}
+
+func deep(value: result[option[result[int, string]], string]) -> string {
+    match value {
+        ok(some(ok(number))) { "deep: $number"; }
+        ok(some(err(reason))) { "deep-err: $reason"; }
+        ok(none) { "deep-none"; }
+        err(message) { "top-err: $message"; }
+    };
+}
+
+func main() {
+    show(tag result[option[int], string].ok(tag option[int].some(7)));
+    show(tag result[option[int], string].ok(tag option[int].none()));
+    show(tag result[option[int], string].err("sensor unavailable"));
+    io.println(decode(tag option[result[int, string]].some(tag result[int, string].ok(4))));
+    io.println(decode(tag option[result[int, string]].some(tag result[int, string].err("failed"))));
+    io.println(decode(tag option[result[int, string]].none()));
+    io.println(deep(tag result[option[result[int, string]], string].ok(
+        tag option[result[int, string]].some(tag result[int, string].ok(9)))));
+    io.println(deep(tag result[option[result[int, string]], string].ok(
+        tag option[result[int, string]].none())));
+    io.println(deep(tag result[option[result[int, string]], string].ok(
+        tag option[result[int, string]].some(tag result[int, string].err("inner")))));
+    io.println(deep(tag result[option[result[int, string]], string].err("outer")));
+}

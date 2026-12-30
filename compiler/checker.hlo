@@ -582,63 +582,97 @@ func check_match_subject(node: int, subject: int, type: int, context: CheckConte
     val kind = compiler_check_type_kind(type);
     if !tagged_type(kind) { compiler_check_error(subject, "match requires an option or result"); }
     check_move(subject, type, context);
-    var first = false;
-    var second = false;
-    var arm = compiler_check_child(node, 1);
-    for arm != 0 {
-        val payload = check_tag_payload(arm, type);
-        val binding = compiler_check_bind_span(arm);
-        if (payload != 0) != (binding != 0) {
-            compiler_check_error(arm, if payload != 0 { "pattern requires a payload binding"; }
-                else { "pattern does not accept a payload binding"; });
-        }
-        val variant = compiler_check_text(arm);
-        if variant == "some" || variant == "ok" {
-            if first { compiler_check_error(arm, "duplicate match case"); }
-            first = true;
-        } else {
-            if second { compiler_check_error(arm, "duplicate match case"); }
-            second = true;
-        }
-        if payload != 0 { compiler_check_set_type(arm, payload); }
-        arm = compiler_check_child(arm, 3);
+    compiler_check_validate_match(node, type);
+}
+
+func check_pattern_bindings(pattern: int, origin: int, context: CheckContext, scope: int) {
+    val binding = compiler_check_bind_span(pattern);
+    if binding != 0 {
+        val payload = compiler_check_type(pattern, false);
+        check_declare(binding, payload, false, pattern, scope);
+        compiler_check_lifetime(context.scope_depth, if compiler_check_is_scoped(payload) { origin; } else { 0; });
     }
-    if !first || !second {
-        compiler_check_error(node, "match requires both " + (if kind == 10 { "some and none"; } else { "ok and err"; }) + " cases");
-    }
+    val child = if compiler_check_kind(pattern) == "arm" { compiler_check_child(pattern, 1); }
+        else { compiler_check_child(pattern, 0); };
+    if child != 0 { check_pattern_bindings(child, origin, context, scope); }
 }
 
 func check_match_arm(arm: int, wants_value: bool, origin: int, context: CheckContext,
                      expected: int = 0) -> int {
     val scope = compiler_check_scope();
     val inner = check_inner(context);
-    val payload = compiler_check_type(arm, false);
-    if payload != 0 {
-        check_declare(compiler_check_bind_span(arm), payload, false, arm, scope);
-        compiler_check_lifetime(inner.scope_depth, if compiler_check_is_scoped(payload) { origin; } else { 0; });
-    }
+    check_pattern_bindings(arm, origin, inner, scope);
     val type = check_block_contents(compiler_check_child(arm, 0), wants_value, inner, scope, expected);
     compiler_check_restore_scope(scope);
     type;
 }
 
+func check_match_conditional(node: int, wants_value: bool, context: CheckContext,
+                             expected: int = 0) -> int {
+    val before = compiler_check_move_snapshot();
+    val subject = compiler_check_child(node, 0);
+    val origin = compiler_check_origin(subject);
+    var arm = compiler_check_child(node, 1);
+    var have_combined = false;
+    var combined = "";
+    var have_type = false;
+    var branch_type = 0;
+    var last_type = compiler_check_primitive(0);
+    var all_stop = true;
+    var max_depth = 0;
+    for arm != 0 {
+        compiler_check_restore_moves(before, false);
+        val arm_type = check_match_arm(arm, wants_value, origin, context, expected);
+        val body = compiler_check_child(arm, 0);
+        val stops = compiler_check_stops(body);
+        last_type = arm_type;
+        if !stops {
+            all_stop = false;
+            if wants_value {
+                if have_type { check_require_type(body, arm_type, branch_type); }
+                else { branch_type = arm_type; have_type = true; }
+            }
+            val depth = compiler_check_origin(body);
+            if depth > max_depth { max_depth = depth; }
+        }
+        val after = compiler_check_move_snapshot();
+        if !stops {
+            if !have_combined { combined = after; have_combined = true; }
+            else {
+                compiler_check_restore_moves(combined, true);
+                combined = compiler_check_move_snapshot();
+            }
+        }
+        arm = compiler_check_child(arm, 3);
+    }
+    if have_combined { compiler_check_restore_moves(combined, false); }
+    compiler_check_set_stops(node, all_stop);
+    var result = compiler_check_primitive(0);
+    if wants_value {
+        result = if have_type { branch_type; } else { last_type; };
+        compiler_check_set_origin(node, max_depth);
+    }
+    compiler_check_set_type(node, result);
+    result;
+}
+
 func check_conditional(node: int, wants_value: bool, context: CheckContext, expected: int = 0) -> int {
     val kind = compiler_check_kind(node);
-    val match_form = kind == "match_expr" || kind == "match_stmt";
+    if kind == "match_expr" || kind == "match_stmt" {
+        val subject = compiler_check_child(node, 0);
+        val subject_type = check_value(subject, context);
+        check_match_subject(node, subject, subject_type, context);
+        return check_match_conditional(node, wants_value, context, expected);
+    }
     val subject = compiler_check_child(node, 0);
     val subject_type = check_value(subject, context);
-    if match_form { check_match_subject(node, subject, subject_type, context); }
-    else { check_require_type(subject, subject_type, compiler_check_primitive(3)); }
+    check_require_type(subject, subject_type, compiler_check_primitive(3));
 
     val before = compiler_check_move_snapshot();
-    val first = compiler_check_child(node, 1);
-    val yes = if match_form { compiler_check_child(first, 0); } else { first; };
-    val origin = compiler_check_origin(subject);
-    val yes_type = if match_form { check_match_arm(first, wants_value, origin, context, expected); }
-        else { check_block(yes, wants_value, context, expected); };
+    val yes = compiler_check_child(node, 1);
+    val yes_type = check_block(yes, wants_value, context, expected);
     val yes_stops = compiler_check_stops(yes);
-    val second = if match_form { compiler_check_child(first, 3); } else { 0; };
-    val no = if match_form { compiler_check_child(second, 0); } else { compiler_check_child(node, 2); };
+    val no = compiler_check_child(node, 2);
     var result = compiler_check_primitive(0);
     if no == 0 {
         if wants_value { compiler_check_error(node, "if expression requires an else branch"); }
@@ -646,8 +680,7 @@ func check_conditional(node: int, wants_value: bool, context: CheckContext, expe
     } else {
         val after_yes = compiler_check_move_snapshot();
         compiler_check_restore_moves(before, false);
-        val no_type = if match_form { check_match_arm(second, wants_value, origin, context, expected); }
-            else if compiler_check_kind(no) == "block" { check_block(no, wants_value, context, expected); }
+        val no_type = if compiler_check_kind(no) == "block" { check_block(no, wants_value, context, expected); }
             else { check_conditional(no, wants_value, context, expected); };
         val no_stops = compiler_check_stops(no);
         if !yes_stops { compiler_check_restore_moves(after_yes, !no_stops); }

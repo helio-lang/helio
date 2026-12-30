@@ -166,11 +166,26 @@
     "match-arm": {
       "patterns": [
         {
-          "match": "(?:^|(?<=[{}]))[ \\t]*(some|ok|err)[ \\t]*\\([ \\t]*([A-Za-z_][A-Za-z_0-9]*)[ \\t]*\\)(?=[ \\t]*\\{)",
-          "captures": {
-            "1": { "name": "constant.language.variant.helio" },
-            "2": { "name": "variable.other.binding.helio" }
-          }
+          "begin": "(?:^|(?<=[{}]))[ \\t]*(some|ok|err)[ \\t]*(?=\\()",
+          "beginCaptures": {
+            "1": { "name": "constant.language.variant.helio" }
+          },
+          "end": "(?=\\{)",
+          "patterns": [
+            { "include": "#comments" },
+            {
+              "match": "\\b(?:some|ok|err)\\b(?=[ \\t]*\\()",
+              "name": "constant.language.variant.helio"
+            },
+            {
+              "match": "\\bnone\\b",
+              "name": "constant.language.variant.helio"
+            },
+            {
+              "match": "\\b[A-Za-z_][A-Za-z_0-9]*\\b",
+              "name": "variable.other.binding.helio"
+            }
+          ]
         },
         {
           "match": "(?:^|(?<=[{}]))[ \\t]*(none)\\b(?=[ \\t]*\\{)",

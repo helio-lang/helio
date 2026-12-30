@@ -23,7 +23,7 @@ but is not implemented; **Partial** means a more restricted facility exists.
 | String interpolation / formatting | Yes | Formatting functions | Formatting functions | Formatting macros | Formatting library | Formatting library |
 | Tagged optional and result types | Yes | Manual | Error-return convention | Yes | Yes (optionals and error unions) | Yes (optionals and tagged unions) |
 | Context-typed option/result constructors | Yes (`some`, `none`, `ok`, `err` where an expected type is known; explicit `tag` remains) | No | No | Partial (contextual construction without explicit type) | Partial (coercion to inferred error/optional type) | No |
-| Exhaustive tagged-value matching | Yes | No | No | Yes | Yes | Yes |
+| Exhaustive tagged-value matching | Yes (recursive nested `option`/`result` patterns with exhaustive, non-overlapping coverage) | No | No | Yes | Yes | Yes |
 | Structured failure propagation | Yes (`?`) | Manual | Manual | Yes (`?`) | Yes (`try`) | Manual or `or_return` |
 | Garbage collector-free | Yes | Yes | No | Yes | Yes | Yes |
 | Compile-time ownership and move checks | Partial (scoped handles, owners, owner structs, move-only typed stream handles, and explicit read-only full-view slices) | No | No | Yes | No | No |

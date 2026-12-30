@@ -264,25 +264,84 @@ static const char *tag_constructor(Code *code, Node *node) {
     return format("(%s){.tag = %s, .payload = {.%s = %s}}", type, tag, variant_member(node), value);
 }
 
-static void match_arm(Code *code, Node *arm, const char *subject, const char *result) {
-    code->indent++;
-    if (arm->symbol) {
-        const char *name = symbol_name(arm->symbol);
-        line(code, "const %s %s = %s.payload.%s;", c_type(arm->symbol->type), name, subject, variant_member(arm));
+typedef struct MatchItem {
+    Node *pattern;
+    Node *arm;
+    struct MatchItem *next;
+} MatchItem;
+
+static Node *match_pattern_child(Node *pattern) {
+    return pattern->kind == N_ARM ? pattern->b : pattern->a;
+}
+
+static void match_terminal(Code *code, MatchItem *item, const char *value, const char *result) {
+    Node *pattern = item->pattern;
+    if (pattern->symbol) {
+        const char *name = symbol_name(pattern->symbol);
+        line(code, "const %s %s = %s.payload.%s;", c_type(pattern->symbol->type), name,
+             value, variant_member(pattern));
         line(code, "(void)%s;", name);
     }
-    block(code, arm->a, result, false);
+    block(code, item->arm->a, result, false);
+}
+
+static void match_level(Code *code, MatchItem *items, const char *value, const char *result);
+
+static void match_group(Code *code, MatchItem *items, const char *value, const char *result) {
+    if (!items) return;
+    if (!match_pattern_child(items->pattern)) {
+        match_terminal(code, items, value, result);
+        return;
+    }
+    MatchItem *children = NULL, **tail = &children;
+    for (MatchItem *item = items; item; item = item->next) {
+        Node *nested = match_pattern_child(item->pattern);
+        if (!nested) h_fail("internal error: mixed match pattern depth");
+        MatchItem *entry = allocate(sizeof(*entry));
+        *entry = (MatchItem){nested, item->arm, NULL};
+        *tail = entry;
+        tail = &entry->next;
+    }
+    const char *payload = format("%s.payload.%s", value, variant_member(items->pattern));
+    match_level(code, children, payload, result);
+}
+
+static void match_level(Code *code, MatchItem *items, const char *value, const char *result) {
+    MatchItem *first = NULL, **first_tail = &first;
+    MatchItem *second = NULL, **second_tail = &second;
+    Node *first_pattern = NULL, *second_pattern = NULL;
+    for (MatchItem *item = items; item; item = item->next) {
+        MatchItem *copy = allocate(sizeof(*copy));
+        *copy = (MatchItem){item->pattern, item->arm, NULL};
+        if (first_variant(item->pattern)) {
+            *first_tail = copy; first_tail = &copy->next;
+            if (!first_pattern) first_pattern = item->pattern;
+        } else {
+            *second_tail = copy; second_tail = &copy->next;
+            if (!second_pattern) second_pattern = item->pattern;
+        }
+    }
+    line(code, "if (%s.tag == %s) {", value, variant_tag(first_pattern ? first_pattern : second_pattern));
+    code->indent++;
+    match_group(code, first, value, result);
     code->indent--;
+    line(code, "} else {");
+    code->indent++;
+    match_group(code, second, value, result);
+    code->indent--;
+    line(code, "}");
 }
 
 static void match(Code *code, Node *node, const char *result) {
     const char *subject = freeze(code, node->a);
-    Node *first = node->b;
-    line(code, "if (%s.tag == %s) {", subject, variant_tag(first));
-    match_arm(code, first, subject, result);
-    line(code, "} else {");
-    match_arm(code, first->next, subject, result);
-    line(code, "}");
+    MatchItem *items = NULL, **tail = &items;
+    for (Node *arm = node->b; arm; arm = arm->next) {
+        MatchItem *item = allocate(sizeof(*item));
+        *item = (MatchItem){arm, arm, NULL};
+        *tail = item;
+        tail = &item->next;
+    }
+    match_level(code, items, subject, result);
 }
 
 #ifdef HELIO_HOSTED

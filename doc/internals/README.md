@@ -10,7 +10,8 @@ This section is for compiler contributors. The [language reference](../reference
 - [Memory model](memory-model.md), [C99 code generation](c99-code-generation.md), and [runtime](runtime.md): generated-program implementation.
 - [Automatic text implementation](automatic-memory-plan.md) and [Phase 5 collection plan](automatic-collections-plan.md) cover the implementation sequence and test gates.
 - [Syntax-only tuple and multiple-return plan](tuple-destructuring-plan.md) records the implemented primitive and text-destructuring milestones and remaining leaf types.
-- [Human ergonomics plan](human-ergonomics-plan.md) records the implemented H1 recoverable-error, revised H2 explicit full-view slices, and H3a whole-file I/O and H3b scoped-stream slices.
+- [Human ergonomics plan](human-ergonomics-plan.md) records the implemented H1 recoverable-error, revised H2 explicit full-view slices, H3a whole-file I/O, H3b scoped-stream, and P1 nested-match-pattern slices.
+- [Nested match patterns](nested-match-patterns-proposal.md) records the implemented recursive one-match form for nested `result` and `option` values.
 - [Standard library](standard-library.md), [bootstrap](bootstrap.md), and [testing](testing.md): public bridges and verification.
 
 When modifying a feature, start at its reference page, then trace its parser, checker, codegen/runtime, tests, and bootstrap effect. Keep this implementation documentation descriptive: a behavior change must first have a deliberate language contract and tests.

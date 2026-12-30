@@ -74,7 +74,7 @@ typedef enum {
     N_INT, N_REAL, N_STRING, N_BOOL, N_NAME, N_CALL, N_IF_EXPR,
     N_UNARY, N_BINARY, N_ASSIGN, N_INDEX, N_FIELD, N_ARRAY, N_STRUCT, N_INIT,
     N_TEXT, N_INTERPOLATION, N_NAMED_ARG, N_ARENA, N_TAG, N_MATCH_EXPR, N_MATCH_STMT, N_ARM, N_TRY,
-    N_TUPLE, N_DESTRUCT, N_STREAM
+    N_TUPLE, N_DESTRUCT, N_STREAM, N_PATTERN
 } NodeKind;
 typedef struct Symbol Symbol;
 typedef struct Function Function;

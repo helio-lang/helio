@@ -71,6 +71,13 @@ user modules.
 - [x] **Recoverable errors.** Use `option[T]` and `result[T, E]` with explicit
   `tag` or context-typed `some`, `none`, `ok`, and `err` constructors and
   exhaustive `match` for fallible operations.
+- [x] **Nested tagged match patterns.** `match` arms may inspect consecutive
+  `option` and `result` variants in one recursive pattern, such as
+  `ok(some(text))`, `ok(none)`, and `err(error)`. Coverage is exhaustive and
+  non-overlapping over the tagged tree, bindings keep payload type, scope,
+  move, and lifetime rules, and diagnostics point at the relevant pattern
+  before C generation. See [match](reference/keywords/match.md) and
+  [ADR 0038](internals/decisions/0038-nested-match-patterns.md).
 - [x] **Recoverable whole-file I/O.** `io.read_file_result` and
   `io.write_file_result` return `result` values carrying the public
   `io.IoError` struct (`operation`, `kind`, `message`) for path, open, seek,
@@ -179,6 +186,9 @@ scope with close-error precedence. See
 [ADR 0037](internals/decisions/0037-recoverable-scoped-streams.md). The previous
 T2-first sequence is paused pending review of these slices against ordinary
 programs. Existing checked features and explicit forms remain supported.
+P1, exhaustive nested `option`/`result` match patterns, is implemented per
+[the design record](internals/nested-match-patterns-proposal.md). Scoped
+stream cleanup already exists and required no new `defer` feature.
 
 Work iteratively using the suggested order below. Independent chunks can be
 pulled forward when useful. Complexity is an estimate of engineering effort
@@ -195,6 +205,7 @@ Compiler and runtime changes also require bootstrap checks.
 | [x] | H2 | Explicit `array.slice(source)` full views and checked rejection of implicit owned-to-view call arguments | 4/5 | — |
 | [x] | H3a | Recoverable whole-file I/O with typed errors | 3/5 | — |
 | [x] | H3b | Recoverable scoped streams and guaranteed cleanup | 5/5 | H3a design |
+| [x] | P1 | Exhaustive nested `option`/`result` match patterns with non-overlapping coverage and move/lifetime safety | 3/5 | — |
 | [x] | S0 | Move public builtins into qualified standard libraries and remove global aliases | 4/5 | — |
 | [x] | T0 | Primitive tuple patterns and multiple returns | 4/5 | — |
 | [x] | T1 | Text leaves in tuple literals and destructuring | 3/5 | — |
@@ -226,7 +237,7 @@ Compiler and runtime changes also require bootstrap checks.
 | [ ] | C1 | Foreign declaration and ABI design | 4/5 | — |
 | [ ] | C2 | Checked C bindings and verification | 5/5 | C1 |
 
-S0, T0, T1, E1, H1, H2, H3a, and H3b are complete. The earlier sequence is paused: T2, followed by S2,
+S0, T0, T1, E1, H1, H2, H3a, H3b, and P1 are complete. The earlier sequence is paused: T2, followed by S2,
 S4, S3, E2, E3, E4, E6, E5, E7, T3, T4, T5, M1, M2, M3,
 S5, S6, S7, G1, C1, C2.
 That earlier sequence favored small independent work and useful foundations
@@ -267,6 +278,19 @@ A1 and F1 are design candidates without a delivery order yet.
   plus storage placement and book project/diagnostic checks), `make docs-check`,
   and `make bootstrap-check` (519 cases per stage; compiler C,
   fixture C, diagnostics, and native behavior agree across Stages 0–2).
+
+- [x] **P1. Nested tagged match patterns.** Match arms inspect consecutive
+  `option` and `result` payloads recursively (`ok(some(x))`, `ok(none)`,
+  `some(ok(x))`, and deeper) with exhaustive, non-overlapping coverage,
+  payload type checks, arm-scoped bindings, move/escape preservation, and
+  single subject evaluation. Stage 0 and hosted parsers build recursive
+  pattern nodes; shared validation reports nested missing paths and overlaps
+  before C lowering into nested tag branches. No `defer` statement was added;
+  scoped streams retain their cleanup contract. Verified with `make test` (553
+  cases plus storage placement and book project/diagnostic checks),
+  `make docs-check` (129 reference pages), and `make bootstrap-check` (528
+  cases per stage; compiler C, fixture C, diagnostics, and native behavior
+  agree across Stages 0–2).
 
 - [x] **S0. Qualified standard libraries.** Added `arena`, `array`, `buffer`,
   and `text` stdlibs and removed global compatibility aliases, including

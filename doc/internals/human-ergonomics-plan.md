@@ -229,6 +229,21 @@ examples, and feature-matrix updates as H3b. Review at deep resource and
 lifetime depth. Test every scope exit, failed open, failed read/write, failed
 close, double close, and attempted use after close.
 
+## P1: Nested tagged match patterns
+
+**Status:** Implemented. The [design record](nested-match-patterns-proposal.md)
+and [`match` reference](../reference/keywords/match.md) define recursive
+variant patterns with exhaustive, non-overlapping coverage.
+
+H1 reduced construction ceremony, and H3b supplied scoped cleanup. A caller
+that needs separate handling of `ok(some(text))`, `ok(none)`, and `err(error)`
+can now inspect consecutive `result` and `option` variants in one arm list.
+P1 adds no general `defer`: use the existing `stream read|write|append` scope
+for automatic close and handle its `result` for open or close failures. When
+`err` should propagate unchanged, the existing `?` followed by a `some`/`none`
+match remains concise. See
+[ADR 0038](decisions/0038-nested-match-patterns.md).
+
 ## Verification and handoff for every slice
 
 Before implementation, settle that slice's design gate with concrete valid and

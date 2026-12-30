@@ -132,6 +132,7 @@ bool h_compiler_check_moved(int64_t handle);
 void h_compiler_check_mark_moved(int64_t handle);
 HString h_compiler_check_move_snapshot(void);
 void h_compiler_check_restore_moves(HString bits, bool merge);
+void h_compiler_check_validate_match(int64_t match, int64_t type);
 void h_compiler_check_set_stops(int64_t handle, bool stops);
 HString h_compiler_int_text(int64_t value);
 HString h_compiler_emit(HString path, bool internal);

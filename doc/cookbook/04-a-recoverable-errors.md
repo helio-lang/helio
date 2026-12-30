@@ -127,6 +127,81 @@ The outer match checks success versus failure. Only the success arm has an
 option payload, so that is where the inner match belongs. The [nested tag example](../examples/recoverable-errors/nested_tags_and_scoped_payloads.hlo)
 also shows arena-backed payloads, which you will learn about in Chapter 05.
 
+### Match nested outcomes in one arm list
+
+When a nested value has a separate action for each leaf outcome, one `match`
+can inspect both levels directly. A nested pattern is an ordinary variant
+pattern used where a payload binding would otherwise appear. This program
+writes the three outcomes of `result[option[int], string]` as three arms:
+
+```helio
+import io;
+
+func classify(reading: result[option[int], string]) -> string {
+    match reading {
+        ok(some(value)) { "reading: $value"; }
+        ok(none) { "no reading"; }
+        err(message) { "error: $message"; }
+    };
+}
+
+func main() {
+    io.println(classify(tag result[option[int], string].ok(tag option[int].some(7))));
+    io.println(classify(tag result[option[int], string].ok(tag option[int].none())));
+    io.println(classify(tag result[option[int], string].err("sensor unavailable")));
+}
+```
+
+```text
+reading: 7
+no reading
+error: sensor unavailable
+```
+
+`ok(some(value))` checks the outer `ok`, then inspects its option payload for
+`some`, and binds `value` to the inner integer. `ok(none)` matches the same
+outer `ok` with no reading. The match is exhaustive only when it covers the
+whole tagged-value tree: leaving out `ok(none)` (or `ok(some(...))`) is an
+exhaustiveness error, and arm order does not change coverage.
+
+A name binds the entire payload at that depth. For example, `ok(inner)` covers
+both `ok` outcomes, so combining it with `ok(none)` or `ok(some(value))` is an
+overlap error. Nesting works in either direction. Here an `option` contains a
+`result`:
+
+```helio
+import io;
+
+func report(value: option[result[int, string]]) {
+    match value {
+        some(ok(number)) { io.println("number: $number"); }
+        some(err(reason)) { io.println("failed: $reason"); }
+        none { io.println("nothing"); }
+    }
+}
+
+func main() {
+    report(tag option[result[int, string]].some(tag result[int, string].ok(3)));
+    report(tag option[result[int, string]].some(tag result[int, string].err("bad")));
+    report(tag option[result[int, string]].none());
+}
+```
+
+```text
+number: 3
+failed: bad
+nothing
+```
+
+Deeper chains follow the same rules. Each constructor is checked against the
+payload type at that position, so `ok(some(x))` is rejected if the `ok`
+payload is not an `option`, and `none` never accepts parentheses. Only the
+active variant is inspected, and the subject expression is evaluated once.
+Each binding exists only inside its arm block and has the payload's type and
+lifetime. Matching a value containing an owned handle still consumes it; the
+[Nested match patterns example](../examples/recoverable-errors/nested_match_patterns.hlo)
+shows deeper nesting including `result[option[result[...]]]`.
+
 The [optional lookup](../examples/recoverable-errors/option_value_or_absence.hlo)
 and [result example](../examples/recoverable-errors/result_success_and_error.hlo)
 are useful starting points.
@@ -334,6 +409,10 @@ division by zero, I/O failure, or allocation failure is a runtime trap. Use
 - Write a function returning `result[int, string]` for a parsed, nonnegative
   count. Distinguish invalid text from a negative number, use `err` with a
   concise reason, and handle both outcomes with exhaustive matching.
+- Write a function taking `result[option[string], string]` and use one nested
+  `match` to print its text when present, `"empty"` for `ok(none)`, and the
+  error message for `err`. Then remove one nested arm and predict the
+  compiler diagnostic before trying it.
 
 ## Parse text through its library
 

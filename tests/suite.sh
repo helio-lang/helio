@@ -2054,6 +2054,17 @@ no reading
 sensor unavailable
 42
 '
+positive nested-match-patterns "$examples/recoverable-errors/nested_match_patterns.hlo" 'reading: 7
+no reading
+sensor unavailable
+inner-ok: 4
+inner-err: failed
+outer-none
+deep: 9
+deep-none
+deep-err: inner
+top-err: outer
+'
 positive fallible-early-return "$examples/recoverable-errors/fallible_early_return.hlo" 'day: Tuesday
 no day
 12
@@ -3867,6 +3878,8 @@ status_is 2 "$compiler" --version extra
     fail "expected usage for extra arguments to --version"
 pass version
 
+sh "$root/tests/nested-match.sh" "$compiler" "$artifacts"
+pass nested-match-patterns
 sh "$root/tests/io.sh" "$compiler" "$artifacts"
 pass io-library
 sh "$root/tests/streams.sh" "$compiler" "$artifacts"

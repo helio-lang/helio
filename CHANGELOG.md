@@ -27,6 +27,10 @@ snapshot.
   pass, buffers remain explicit, and source-order moves or mutations after an
   explicit slice borrow in the same call are rejected.
 
+- Nested tagged match patterns inspect consecutive `option` and `result`
+  variants in one exhaustive, non-overlapping arm list, including deeper
+  nesting, single subject evaluation, payload scope/move/lifetime checking,
+  and diagnostics before C generation.
 - Tuple literals and destructuring declarations or assignments accept string
   leaves. String expressions use automatic text storage placement and arena
   escape checks; retained destructured text survives its producing scope via

@@ -99,6 +99,7 @@ guided path, see the [cookbook](../cookbook/README.md).
 | [option_value_or_absence.hlo](recoverable-errors/option_value_or_absence.hlo) | Safe lookup with `option[T]`, `some`, `none`, and a `match` statement. |
 | [result_success_and_error.hlo](recoverable-errors/result_success_and_error.hlo) | Returning `result[T, E]`, constructing `ok` and `err` with the explicit `tag` form, and using `match` as an expression. |
 | [nested_tags_and_scoped_payloads.hlo](recoverable-errors/nested_tags_and_scoped_payloads.hlo) | Nested tags and matching an option that owns an arena-backed buffer. |
+| [nested_match_patterns.hlo](recoverable-errors/nested_match_patterns.hlo) | Recursive nested `option`/`result` match patterns, arm-order independence, deeper nesting, and match expressions. |
 | [fallible_early_return.hlo](recoverable-errors/fallible_early_return.hlo) | Postfix `?` propagation and `? else return` fallbacks with contextual constructors. |
 | [contextual_constructors.hlo](recoverable-errors/contextual_constructors.hlo) | Context-typed `some`, `none`, `ok`, and `err` in returns, bindings, arguments, fields, arrays, assignments, and nested tags. |
 

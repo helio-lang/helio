@@ -78,7 +78,7 @@ contracts; the book shows how to use them.
 | String interpolation and formatting | [Format different kinds of values](01-basics-and-ergonomics.md#format-different-kinds-of-values) |
 | Tagged optional and result types | [Choose option or result](04-a-recoverable-errors.md#choose-option-or-result) |
 | Context-typed option and result constructors | [Use context-typed constructors](04-a-recoverable-errors.md#use-context-typed-constructors) |
-| Exhaustive tagged-value matching | [Choose option or result](04-a-recoverable-errors.md#choose-option-or-result) |
+| Exhaustive tagged-value matching | [Choose option or result](04-a-recoverable-errors.md#choose-option-or-result) and [match nested outcomes](04-a-recoverable-errors.md#match-nested-outcomes-in-one-arm-list) |
 | Structured failure propagation | [Return failures early](04-a-recoverable-errors.md#return-failures-early-with-) and [propagate a result](04-a-recoverable-errors.md#propagate-a-result-from-one-function-to-another) |
 | Garbage collector-free memory management and lexical arenas | [Understand an arena](05-arenas-and-ownership.md#understand-an-arena-before-using-it), [choose where storage lives](05-arenas-and-ownership.md#choose-where-storage-lives) |
 | Scoped ownership and move checking | [Moving a handle](05-b-ownership.md#moving-a-handle-does-not-move-the-storage), [lifetime mistakes](05-b-ownership.md#lifetime-mistakes-and-scope-exits) |

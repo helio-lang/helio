@@ -538,6 +538,46 @@ func main() {
 lines: 0
 ```
 
+When a read error should be handled inside the loop, one nested `match` covers
+all three outcomes of `result[option[string], io.IoError]` without nesting a
+second match inside the `ok` arm:
+
+```helio
+import io;
+
+func count_lines(path: string) -> result[int, io.IoError] {
+    var count = 0;
+    stream read path as input {
+        for true {
+            match io.stream_read_line(input) {
+                ok(some(line)) { count += 1; }
+                ok(none) { break; }
+                err(error) { return err(error); }
+            }
+        }
+    }?;
+    ok(count);
+}
+
+func main() {
+    match count_lines("/dev/null") {
+        ok(count) { io.println("lines: $count"); }
+        err(error) { io.println("${error.operation}/${error.kind}"); }
+    }
+}
+```
+
+```text
+lines: 0
+```
+
+Returning a read error still closes the stream scope before the function
+returns, with the existing close-error precedence. No new `defer` statement is
+involved. When every read error should just propagate unchanged, the previous
+recipe's `match io.stream_read_line(input)?` with `some` and `none` arms is
+shorter. See [nested match patterns](../reference/keywords/match.md#evaluation-and-coverage)
+for the complete pattern coverage rules.
+
 This recipe returns early from inside the scope and also shows a missing input:
 the early `return` still closes the handle, while the failed open returns the
 scope's error and skips the body.
