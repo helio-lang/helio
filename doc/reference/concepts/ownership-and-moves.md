@@ -22,6 +22,13 @@ A separate [arena_owner](../types/arena-owner.md) transfers responsibility
 for releasing the entire arena. Borrow it to allocate, then end the borrow
 before passing it on or calling [arena_destroy](../builtins/arena-destroy.md).
 
+An explicit [`io.Stream`](../types/io-stream.md) is also move-only:
+`io.stream_close` consumes it, so use after close and double close are
+compile-time moved-value errors. Stream handles cannot be stored in arrays,
+structs, or tagged payloads. Inside a [`stream`](../keywords/stream.md) scope
+the bound handle cannot be copied, moved, returned, or closed manually; the
+compiler emits its one cleanup attempt on every permitted exit.
+
 ## Example
 
 Assignment transfers the handle to `current`. This prints `5`. Trying to read `original[0]` after the transfer is a compile-time error.

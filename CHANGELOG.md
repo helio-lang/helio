@@ -54,6 +54,12 @@ snapshot.
   existing lifetime rules. Loop-local messages and input lines are reclaimed
   at the end of each iteration, including early exits.
 - Standard streams and line-oriented streaming file I/O.
+- Recoverable scoped streams: opaque move-only `io.Stream` handles, typed
+  `io.open_*`/`io.stream_*` operations, and `stream read|write|append` scopes
+  with guaranteed one close on normal and early exits, represented open/read/
+  write/close errors, close-error precedence, and compile-time rejection of
+  scoped copies, moves, manual close, discarded scope results, use after close,
+  and double close.
 - File-relative source modules with explicit public declarations.
 - Arena-backed reusable mutable byte/text buffers.
 - Linux portability fix for `realpath` declarations.

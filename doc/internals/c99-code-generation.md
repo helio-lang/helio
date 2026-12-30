@@ -22,6 +22,12 @@ Examples of deliberate lowering choices:
   `h_arena_take` clears the source on transfer. The cleanup stack also
   covers owner arguments while later arguments are evaluated. Borrowed
   capabilities participate in text allocation and skip destruction.
+- `stream` scopes emit an `HStreamStatus` open result and an `HStream *`
+  binding. Normal completion emits one `h_stream_close_result_in` call; early
+  `return` and `?` cleanup walks active stream entries in LIFO order with arena
+  teardown, combines close statuses, and replaces result-error returns only when
+  close fails. Typed read/write/close calls lower `HStreamStatus` to concrete
+  tagged results and `io.IoError`; explicit opens use `HStream *` values.
 
 The entry wrapper invokes `h_start(argc, argv)`, calls `h_f_main`, and maps an integer result with `h_status`. C output is an implementation artifact, but it is tested under strict C99 warnings. Changes here must preserve deterministic output because bootstrap compares compiler-generated C byte-for-byte across stages. Run `./helio emit-c` for inspection, but test through `make test` and `make bootstrap-check`.
 

@@ -3869,6 +3869,8 @@ pass version
 
 sh "$root/tests/io.sh" "$compiler" "$artifacts"
 pass io-library
+sh "$root/tests/streams.sh" "$compiler" "$artifacts"
+pass scoped-streams
 sh "$root/tests/process.sh" "$compiler" "$artifacts"
 pass process-library
 sh "$root/tests/libraries.sh" "$compiler" "$artifacts"

@@ -196,6 +196,15 @@ the old API continues to work.
 
 ### H3b: Scoped streaming resources
 
+**Status:** Implemented. The accepted contract is in [`stream`](../reference/keywords/stream.md),
+[`io.Stream`](../reference/types/io-stream.md), the typed stream builtins, and
+[ADR 0037](../internals/decisions/0037-recoverable-scoped-streams.md). The
+proposal below is retained as design history. The implementation uses an
+opaque move-only `io.Stream`, a scoped `stream read|write|append Expr as name`
+expression returning `result[bool, io.IoError]`, close-error precedence with
+body-error details preserved in `message`, compile-time rejection of scoped
+moves/manual close/cross-scope jumps, and no stream handles in tagged payloads.
+
 Design a typed stream handle and a scoped use form that guarantees exactly one
 cleanup attempt on normal completion, early return, `?` propagation, and
 loop exits. The form should make a one-file loop easy to read. Keep explicit

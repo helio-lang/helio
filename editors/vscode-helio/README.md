@@ -45,3 +45,6 @@ The editor highlights and toggles Helio's `//` line comments and
 `arena` blocks, `owned[T]` and `view[T]` annotations, and `import math;`.
 For recoverable errors it highlights `option[T]` and `result[T, E]` types,
 `tag` constructors, and variant names and payload bindings in `match` arms.
+It also highlights `stream` scopes, `io.Stream`, and the typed and scoped I/O
+operations `open_read`, `open_write`, `open_append`, `stream_read_line`,
+`stream_write`, and `stream_close`.

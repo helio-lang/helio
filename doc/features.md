@@ -96,8 +96,13 @@ user modules.
 - [x] **Standard streams.** `io.read_line()` reads stdin line by line as
   `option[string]`; `io.print`/`io.println` write stdout and `io.eprint`/`io.eprintln`
   write stderr.
-- [x] **Streaming files.** Open binary files for line-by-line reads or
-  incremental writes, then close them explicitly.
+- [x] **Streaming files and scoped streams.** Legacy integer `io.file_*`
+  streaming calls remain available for explicit trapping control. New code uses
+  the move-only `io.Stream` type and `stream read|write|append ... as name`
+  scopes with recoverable open/read/write/close errors, guaranteed one close on
+  normal and early exits, close-error precedence, and rejection of discarded
+  scope results. See
+  [scoped streams](reference/keywords/stream.md) and [ADR 0037](internals/decisions/0037-recoverable-scoped-streams.md).
 - [x] **Nested arena relocation.** `arena.relocate(inner, outer)` promotes an active
   inner lexical arena into its direct enclosing owner without copying;
   existing handles, views, and growable buffers remain valid. The source arena
@@ -167,9 +172,11 @@ is implemented with `array.slice(source)` for owned arrays and views; implicit
 `owned[T]` to `view[T]` call conversion is removed and buffers remain explicit.
 H3a, recoverable whole-file I/O, is
 implemented with additive `io.read_file_result` and `io.write_file_result`
-results carrying `io.IoError`; the existing trapping calls remain. The next
-proposal is H3b, scoped streaming resources with guaranteed cleanup. That
-remaining slice is a proposal, not implemented syntax or API. The previous
+results carrying `io.IoError`; the existing trapping calls remain. H3b,
+recoverable scoped streams and guaranteed cleanup, is implemented with the
+opaque move-only `io.Stream` type, typed stream operations, and the `stream`
+scope with close-error precedence. See
+[ADR 0037](internals/decisions/0037-recoverable-scoped-streams.md). The previous
 T2-first sequence is paused pending review of these slices against ordinary
 programs. Existing checked features and explicit forms remain supported.
 
@@ -187,7 +194,7 @@ Compiler and runtime changes also require bootstrap checks.
 | [x] | H1 | Context-typed result/option constructors and concise explicit failure fallback | 3/5 | — |
 | [x] | H2 | Explicit `array.slice(source)` full views and checked rejection of implicit owned-to-view call arguments | 4/5 | — |
 | [x] | H3a | Recoverable whole-file I/O with typed errors | 3/5 | — |
-| [ ] | H3b | Recoverable scoped streams and guaranteed cleanup | 5/5 | H3a design |
+| [x] | H3b | Recoverable scoped streams and guaranteed cleanup | 5/5 | H3a design |
 | [x] | S0 | Move public builtins into qualified standard libraries and remove global aliases | 4/5 | — |
 | [x] | T0 | Primitive tuple patterns and multiple returns | 4/5 | — |
 | [x] | T1 | Text leaves in tuple literals and destructuring | 3/5 | — |
@@ -219,8 +226,7 @@ Compiler and runtime changes also require bootstrap checks.
 | [ ] | C1 | Foreign declaration and ABI design | 4/5 | — |
 | [ ] | C2 | Checked C bindings and verification | 5/5 | C1 |
 
-S0, T0, T1, E1, H1, H2, and H3a are complete. H3b is the proposed next
-sequence. The earlier sequence is paused: T2, followed by S2,
+S0, T0, T1, E1, H1, H2, H3a, and H3b are complete. The earlier sequence is paused: T2, followed by S2,
 S4, S3, E2, E3, E4, E6, E5, E7, T3, T4, T5, M1, M2, M3,
 S5, S6, S7, G1, C1, C2.
 That earlier sequence favored small independent work and useful foundations

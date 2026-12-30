@@ -81,8 +81,21 @@ typedef struct HFileStream {
     struct HFileStream *next;
     FILE *file;
     int64_t id;
-    bool readable, writable;
+    bool readable, writable, closed;
 } HFileStream;
+
+// Public `io.Stream` handles lower to HStream pointers.  The runtime keeps
+// closed records until process exit so misuse diagnostics cannot read freed
+// memory and repeated cleanup is detected instead of silently ignored.
+typedef HFileStream HStream;
+
+typedef struct {
+    bool ok;
+    HFileStream *stream;
+    HCheckedString line;
+    int64_t written;
+    HString operation, kind, message;
+} HStreamStatus;
 
 #if defined(HELIO_RUNTIME_DEFINE)
 HAllocation *h_allocations;
@@ -265,7 +278,7 @@ static inline void h_cleanup(void) {
     while (h_file_streams) {
         HFileStream *stream = h_file_streams;
         h_file_streams = stream->next;
-        fclose(stream->file);
+        if (!stream->closed && stream->file) fclose(stream->file);
         free(stream);
     }
     while (h_allocations) {
@@ -640,15 +653,13 @@ static inline const char *h_path(HString path) { return h_path_in(NULL, path); }
 
 static inline HFileStream *h_file_stream(int64_t id) {
     for (HFileStream *stream = h_file_streams; stream; stream = stream->next) {
-        if (stream->id == id) return stream;
+        if (stream->id == id && !stream->closed) return stream;
     }
     h_fail("invalid or closed file stream");
     return NULL;
 }
 
-static inline int64_t h_file_open(HString path, const char *mode, bool readable, bool writable) {
-    FILE *file = fopen(h_path(path), mode);
-    if (!file) h_fail("cannot open file stream");
+static inline HFileStream *h_stream_attach(FILE *file, bool readable, bool writable) {
     if (h_next_file_stream == INT64_MAX) h_fail("too many file streams");
     HFileStream *stream = malloc(sizeof(*stream));
     if (!stream) {
@@ -660,8 +671,15 @@ static inline int64_t h_file_open(HString path, const char *mode, bool readable,
     stream->id = ++h_next_file_stream;
     stream->readable = readable;
     stream->writable = writable;
+    stream->closed = false;
     h_file_streams = stream;
-    return stream->id;
+    return stream;
+}
+
+static inline int64_t h_file_open(HString path, const char *mode, bool readable, bool writable) {
+    FILE *file = fopen(h_path(path), mode);
+    if (!file) h_fail("cannot open file stream");
+    return h_stream_attach(file, readable, writable)->id;
 }
 
 static inline int64_t h_file_open_read(HString path) { return h_file_open(path, "rb", true, false); }
@@ -683,13 +701,14 @@ static inline void h_file_write(int64_t id, HString content) {
 }
 
 static inline void h_file_close(int64_t id) {
-    HFileStream **link = &h_file_streams;
-    while (*link && (*link)->id != id) link = &(*link)->next;
-    if (!*link) h_fail("invalid or closed file stream");
-    HFileStream *stream = *link;
-    *link = stream->next;
+    HFileStream *stream = NULL;
+    for (HFileStream *entry = h_file_streams; entry; entry = entry->next) {
+        if (entry->id == id && !entry->closed) { stream = entry; break; }
+    }
+    if (!stream) h_fail("invalid or closed file stream");
     int result = fclose(stream->file);
-    free(stream);
+    stream->file = NULL;
+    stream->closed = true;
     if (result != 0) h_fail("cannot close file stream");
 }
 
@@ -867,6 +886,187 @@ static inline HIoResult h_write_file_result_in(HArena *arena, HString path, HStr
 }
 static inline HIoResult h_write_file_result(HString path, HString content) {
     return h_write_file_result_in(NULL, path, content);
+}
+
+static inline HStreamStatus h_stream_error(HArena *arena, const char *operation,
+                                           const char *kind, const char *detail) {
+    HStreamStatus result = {0};
+    result.operation = h_string(operation, strlen(operation));
+    result.kind = h_string(kind, strlen(kind));
+    result.message = h_result_copy(arena, h_string(detail, strlen(detail)));
+    return result;
+}
+
+static inline HStreamStatus h_stream_from_io(HArena *arena, HIoResult error) {
+    HStreamStatus result = {0};
+    result.operation = h_result_copy(arena, error.operation);
+    result.kind = h_result_copy(arena, error.kind);
+    result.message = h_result_copy(arena, error.message);
+    return result;
+}
+
+static inline HStreamStatus h_stream_errno(HArena *arena, const char *operation, int code) {
+    return h_stream_from_io(arena, h_io_errno_error(arena, operation, code));
+}
+
+static inline HStreamStatus h_stream_partial_write(HArena *arena, size_t written, size_t total, int code) {
+    return h_stream_from_io(arena, h_io_partial_write(arena, written, total, code));
+}
+
+static inline HStreamStatus h_stream_status_ok(void) {
+    HStreamStatus result = {0};
+    result.ok = true;
+    return result;
+}
+
+static inline HStreamStatus h_stream_open_in(HArena *arena, HString path, const char *mode,
+                                             bool readable, bool writable) {
+    if (memchr(path.data, 0, path.len))
+        return h_stream_error(arena, "path", "invalid_path", "path contains a NUL byte");
+    char *terminated = h_text_storage(arena, path.len);
+    if (path.len) memcpy(terminated, path.data, path.len);
+    errno = 0;
+    FILE *file = fopen(terminated, mode);
+    if (!file) return h_stream_errno(arena, "open", errno);
+    HStreamStatus result = h_stream_status_ok();
+    result.stream = h_stream_attach(file, readable, writable);
+    return result;
+}
+
+static inline HStreamStatus h_stream_open_read_result_in(HArena *arena, HString path) {
+    return h_stream_open_in(arena, path, "rb", true, false);
+}
+static inline HStreamStatus h_stream_open_write_result_in(HArena *arena, HString path) {
+    return h_stream_open_in(arena, path, "wb", false, true);
+}
+static inline HStreamStatus h_stream_open_append_result_in(HArena *arena, HString path) {
+    return h_stream_open_in(arena, path, "ab", false, true);
+}
+
+static inline void h_stream_fail(HStreamStatus status) {
+    if (status.message.data && status.message.len)
+        h_fail(status.message.data);
+    h_fail("file stream operation failed");
+}
+
+static inline HFileStream *h_stream_open_read(HString path) {
+    HStreamStatus status = h_stream_open_read_result_in(NULL, path);
+    if (!status.ok) h_stream_fail(status);
+    return status.stream;
+}
+static inline HFileStream *h_stream_open_write(HString path) {
+    HStreamStatus status = h_stream_open_write_result_in(NULL, path);
+    if (!status.ok) h_stream_fail(status);
+    return status.stream;
+}
+static inline HFileStream *h_stream_open_append(HString path) {
+    HStreamStatus status = h_stream_open_append_result_in(NULL, path);
+    if (!status.ok) h_stream_fail(status);
+    return status.stream;
+}
+
+static inline HFileStream *h_stream_check(HFileStream *stream) {
+    if (!stream || stream->closed || !stream->file) h_fail("invalid or closed file stream");
+    return stream;
+}
+
+static inline HStreamStatus h_stream_read_line_result_in(HArena *arena, HFileStream *stream) {
+    h_stream_check(stream);
+    if (!stream->readable) h_fail("file stream is not open for reading");
+    HBuffer line = {0};
+    int byte;
+    errno = 0;
+    while ((byte = fgetc(stream->file)) != EOF) {
+        if (byte == '\n') {
+            HStreamStatus result = h_stream_status_ok();
+            result.line = (HCheckedString){true, h_string(line.data ? line.data : "", line.len)};
+            return result;
+        }
+        h_buffer_reserve_in(arena, &line, 1);
+        line.data[line.len++] = (char)(unsigned char)byte;
+    }
+    if (ferror(stream->file)) {
+        int code = errno;
+        if (code) return h_stream_errno(arena, "read", code);
+        return h_stream_error(arena, "read", "io", "read: cannot read file stream");
+    }
+    HStreamStatus result = h_stream_status_ok();
+    result.line = line.len ? (HCheckedString){true, h_string(line.data, line.len)} :
+                             (HCheckedString){false, h_string("", 0)};
+    return result;
+}
+
+static inline HCheckedString h_stream_read_line_in(HArena *arena, HFileStream *stream) {
+    HStreamStatus status = h_stream_read_line_result_in(arena, stream);
+    if (!status.ok) h_stream_fail(status);
+    return status.line;
+}
+static inline HCheckedString h_stream_read_line(HFileStream *stream) {
+    return h_stream_read_line_in(NULL, stream);
+}
+
+static inline HStreamStatus h_stream_write_result_in(HArena *arena, HFileStream *stream, HString content) {
+    h_stream_check(stream);
+    if (!stream->writable) h_fail("file stream is not open for writing");
+    if (content.len > (size_t)INT64_MAX)
+        return h_stream_error(arena, "write", "io", "write: content is too large");
+    errno = 0;
+    size_t written = fwrite(content.data, 1, content.len, stream->file);
+    if (written != content.len) {
+        int code = errno;
+        if (written) return h_stream_partial_write(arena, written, content.len, code);
+        if (code) return h_stream_errno(arena, "write", code);
+        return h_stream_error(arena, "write", "io", "write: cannot write file stream");
+    }
+    HStreamStatus result = h_stream_status_ok();
+    result.written = (int64_t)content.len;
+    return result;
+}
+
+static inline HStreamStatus h_stream_close_result_in(HArena *arena, HFileStream *stream) {
+    h_stream_check(stream);
+    errno = 0;
+    int close_result = fclose(stream->file);
+    int code = errno;
+    stream->file = NULL;
+    stream->closed = true;
+    if (close_result != 0) {
+        if (code) return h_stream_errno(arena, "close", code);
+        return h_stream_error(arena, "close", "io", "close: cannot close file stream");
+    }
+    return h_stream_status_ok();
+}
+
+static inline HString h_stream_join3(HArena *arena, HString first, HString second, HString third) {
+    if (first.len > SIZE_MAX - second.len || first.len + second.len > SIZE_MAX - third.len)
+        h_fail("stream error text too large");
+    size_t len = first.len + second.len + third.len;
+    char *data = h_text_storage(arena, len);
+    if (first.len) memcpy(data, first.data, first.len);
+    if (second.len) memcpy(data + first.len, second.data, second.len);
+    if (third.len) memcpy(data + first.len + second.len, third.data, third.len);
+    return h_string(data, len);
+}
+
+static inline HStreamStatus h_stream_combine(HArena *arena, HStreamStatus accumulated,
+                                             HStreamStatus next) {
+    if (accumulated.ok) return next;
+    if (next.ok) return accumulated;
+    HString label = h_stream_join3(arena, next.operation, h_string("/", 1), next.kind);
+    HString prefix = h_string("; additionally: ", 16);
+    HString head = h_stream_join3(arena, prefix, label, h_string(": ", 2));
+    accumulated.message = h_stream_join3(arena, accumulated.message, head, next.message);
+    return accumulated;
+}
+
+static inline HStreamStatus h_stream_merge_body(HArena *arena, HStreamStatus close,
+                                                bool has_body, HString operation,
+                                                HString kind, HString message) {
+    if (close.ok || !has_body) return close;
+    HString label = h_stream_join3(arena, operation, h_string("/", 1), kind);
+    HString head = h_stream_join3(arena, h_string("; body: ", 8), label, h_string(": ", 2));
+    close.message = h_stream_join3(arena, close.message, head, message);
+    return close;
 }
 
 static inline int64_t h_arg_count(void) { return h_argc > 0 ? h_argc - 1 : 0; }

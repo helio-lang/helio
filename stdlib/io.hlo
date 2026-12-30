@@ -22,3 +22,11 @@ pub native func file_open_append(path: string) -> int;
 pub native func file_read_line(reader: int) -> option[string];
 pub native func file_write(writer: int, text: string);
 pub native func file_close(handle: int);
+// Typed move-only stream handles and recoverable stream operations.  Scoped
+// stream blocks open, bind and close these handles automatically.
+pub native func open_read(path: string) -> Stream;
+pub native func open_write(path: string) -> Stream;
+pub native func open_append(path: string) -> Stream;
+pub native func stream_read_line(handle: Stream) -> result[option[string], IoError];
+pub native func stream_write(handle: Stream, text: string) -> result[int, IoError];
+pub native func stream_close(handle: Stream) -> result[bool, IoError];

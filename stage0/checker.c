@@ -127,6 +127,7 @@ typedef struct {
     Function *function;
     Symbol *boundary;
     unsigned loops;
+    unsigned stream_depth, loop_stream_depth;
     int64_t scope_depth, loop_depth;
 #endif
     unsigned expression_depth;
@@ -237,6 +238,8 @@ static void resolve_owner_fields(Program *p) {
         for (Field *f = t->fields; f; f = f->next) {
             if (f->type->owner_field) error(p, f->name, "owner structs cannot be nested");
             if (!f->lifetime_name.data) {
+                if (f->type->kind == T_STREAM)
+                    error(p, f->name, "field cannot be a stream handle");
                 if (type_is_scoped(f->type)) error(p, f->name, "field cannot be a scoped value");
                 continue;
             }
@@ -525,6 +528,12 @@ void install_builtins(Program *p) {
         {"compiler_check_result", "h_compiler_check_result", T_INT, 1, {T_INT}, true},
         {"compiler_check_result_lifetime", "h_compiler_check_result_lifetime", T_INT, 1, {T_INT}, true},
         {"compiler_check_native", "h_compiler_check_native", T_BOOL, 1, {T_INT}, true},
+        {"compiler_check_stream_type", "h_compiler_check_stream_type", T_INT, 0, {0}, true},
+        {"compiler_check_stream_result", "h_compiler_check_stream_result", T_INT, 1, {T_INT}, true},
+        {"compiler_check_mark_stream", "h_compiler_check_mark_stream", T_VOID, 1, {T_INT}, true},
+        {"compiler_check_is_scoped_stream", "h_compiler_check_is_scoped_stream", T_BOOL, 1, {T_INT}, true},
+        {"compiler_check_function_stream_error", "h_compiler_check_function_stream_error", T_BOOL, 1, {T_INT}, true},
+
         {"compiler_check_receiver", "h_compiler_check_receiver", T_BOOL, 1, {T_INT}, true},
         {"compiler_check_fields", "h_compiler_check_fields", T_INT, 1, {T_INT}, true},
         {"compiler_check_field_next", "h_compiler_check_field_next", T_INT, 1, {T_INT}, true},
@@ -588,6 +597,12 @@ void install_builtins(Program *p) {
                        .declared = true, .public = true, .next = p->types};
     p->types = io_error;
     p->io_error_type = io_error;
+    Type *stream = allocate(sizeof(*stream));
+    *stream = (Type){.kind = T_STREAM, .id = ++p->type_id,
+                     .name = {"Stream", 6}, .declared = true, .public = true,
+                     .next = p->types};
+    p->types = stream;
+    p->stream_type = stream;
     install_typed_builtin(p, "arena_new", "h_arena_init", &p->owner_type, 0, NULL);
     install_typed_builtin(p, "arena_destroy", "h_arena_destroy", primitive(p, T_VOID), 1, (Type *[]){&p->owner_type});
     Type *owned_buffer = scoped_type(p, T_OWNED, p->buffer_type);
@@ -613,6 +628,21 @@ void install_builtins(Program *p) {
     Type *io_write_args[] = {string, string};
     install_typed_builtin(p, "read_file_result", "h_read_file_result", io_read_result, 1, io_read_args);
     install_typed_builtin(p, "write_file_result", "h_write_file_result", io_write_result, 2, io_write_args);
+    Type *stream_open_args[] = {string};
+    Type *stream_line_args[] = {stream};
+    Type *stream_write_args[] = {stream, string};
+    Type *stream_read_result = tagged_type(p, option_string, io_error,
+        (Span){.data = "io.stream_read_line", .len = 19});
+    Type *stream_write_result = tagged_type(p, integer, io_error,
+        (Span){.data = "io.stream_write", .len = 16});
+    Type *stream_close_result = tagged_type(p, primitive(p, T_BOOL), io_error,
+        (Span){.data = "io.stream_close", .len = 16});
+    install_typed_builtin(p, "open_read", "h_stream_open_read", stream, 1, stream_open_args);
+    install_typed_builtin(p, "open_write", "h_stream_open_write", stream, 1, stream_open_args);
+    install_typed_builtin(p, "open_append", "h_stream_open_append", stream, 1, stream_open_args);
+    install_typed_builtin(p, "stream_read_line", "h_stream_read_line_result", stream_read_result, 1, stream_line_args);
+    install_typed_builtin(p, "stream_write", "h_stream_write_result", stream_write_result, 2, stream_write_args);
+    install_typed_builtin(p, "stream_close", "h_stream_close_result", stream_close_result, 1, stream_line_args);
     Type *buffer_new_args[] = {arena};
     Type *buffer_capacity_args[] = {arena, integer};
     Type *buffer_args[] = {owned_buffer};
@@ -803,6 +833,9 @@ static const char *contextual_hint(Span name) {
 
 static void move_value(Check *ctx, Node *node, Type *type) {
     if (!type_is_move_only(type) || node->kind != N_NAME) return;
+    if (node->symbol->stream_scoped)
+        error(ctx->program, node->span,
+              "scoped stream handle cannot be copied, moved, or closed manually");
     if (node->symbol->scope_depth < ctx->loop_depth)
         error(ctx->program, node->span, "cannot move an outer owned handle in a repeating loop");
     check_unborrowed_move(ctx->program, node->symbol, node->span);
@@ -822,6 +855,13 @@ static void temporary_text(Check *ctx, Node *node) {
             return;
         }
     }
+}
+
+static void discard_value(Check *ctx, Node *node) {
+    value(ctx, node);
+    if (node->kind == N_STREAM)
+        error(ctx->program, node->span,
+              "scoped stream result cannot be discarded; match it, bind it, or propagate with ?");
 }
 
 static Type *block_type_expected(Check *ctx, Node *block, bool function_body,
@@ -849,7 +889,7 @@ static Type *block_type_expected(Check *ctx, Node *block, bool function_body,
             block->b->kind = block->b->kind == N_MATCH_EXPR ? N_MATCH_STMT : N_IF_STMT;
             statement(&inner, block->b);
         } else {
-            value(&inner, block->b);
+            discard_value(&inner, block->b);
         }
         if (block->b->stops) block->stops = true;
     }
@@ -858,6 +898,27 @@ static Type *block_type_expected(Check *ctx, Node *block, bool function_body,
 
 static Type *block_type(Check *ctx, Node *block, bool function_body, bool wants_value) {
     return block_type_expected(ctx, block, function_body, wants_value, NULL);
+}
+
+static bool function_accepts_stream_error(Program *p, Function *function) {
+    return function->result->kind == T_RESULT && function->result->failure == p->io_error_type;
+}
+
+static Type *check_stream(Check *ctx, Node *node) {
+    Program *p = ctx->program;
+    Type *path_type = value_expected(ctx, node->a, primitive(p, T_STRING));
+    require_type(ctx, node->a->span, path_type, primitive(p, T_STRING));
+    Check inner = *ctx;
+    inner.scope_depth++;
+    inner.boundary = inner.scope;
+    inner.stream_depth++;
+    Symbol *binding = bind(&inner, node->span, p->stream_type, false);
+    binding->stream_scoped = true;
+    node->symbol = binding;
+    block_type(&inner, node->b, true, false);
+    Type *result = tagged_type(p, primitive(p, T_BOOL), p->io_error_type, node->span);
+    temporary_text(ctx, node);
+    return result;
 }
 
 #else
@@ -1511,6 +1572,33 @@ void h_compiler_check_set_stops(int64_t handle, bool stops) {
     node->stops = stops;
 }
 
+int64_t h_compiler_check_stream_type(void) {
+    return type_id(current_check()->program->stream_type);
+}
+
+int64_t h_compiler_check_stream_result(int64_t handle) {
+    Node *node = check_record(handle, HANDLE_NODE);
+    Program *p = current_check()->program;
+    return type_id(tagged_type(p, primitive(p, T_BOOL), p->io_error_type, node->span));
+}
+
+void h_compiler_check_mark_stream(int64_t handle) {
+    Node *node = check_record(handle, HANDLE_NODE);
+    if (!node->symbol) h_fail("internal error: missing stream binding");
+    node->symbol->stream_scoped = true;
+}
+
+bool h_compiler_check_is_scoped_stream(int64_t handle) {
+    Node *node = check_record(handle, HANDLE_NODE);
+    return node->kind == N_NAME && node->symbol && node->symbol->stream_scoped;
+}
+
+bool h_compiler_check_function_stream_error(int64_t handle) {
+    Function *function = check_record(handle, HANDLE_FUNCTION);
+    Program *p = current_check()->program;
+    return function->result->kind == T_RESULT && function->result->failure == p->io_error_type;
+}
+
 #endif
 
 #ifndef HELIO_HOSTED
@@ -1961,12 +2049,16 @@ static Type *call(Check *ctx, Node *node, Type *expected) {
                       type_name(expected_type), type_name(actual));
             if (!seed_generic_accepts(ctx, node, actual, parameter->type))
                 require_type(ctx, expression->span, actual, parameter->type);
-            if (!(target->native &&
+            bool buffer_borrow = target->native &&
                 (is(node->span, "buffer_len") || is(node->span, "buffer_capacity") ||
                  is(node->span, "buffer_clear") || is(node->span, "buffer_pop") ||
                  is(node->span, "buffer_push") ||
                  is(node->span, "buffer_append") || is(node->span, "buffer_string")) &&
-                parameter->type == scoped_type(p, T_OWNED, p->buffer_type)))
+                parameter->type == scoped_type(p, T_OWNED, p->buffer_type);
+            bool stream_borrow = target->native &&
+                (is(node->span, "stream_read_line") || is(node->span, "stream_write")) &&
+                parameter->type->kind == T_STREAM;
+            if (!buffer_borrow && !stream_borrow)
                 move_value(ctx, expression, actual);
         }
         bind_argument(node, parameter, arg);
@@ -2086,7 +2178,8 @@ static Type *value_expected(Check *ctx, Node *node, Type *expected) {
             error(p, node->span, "use of moved %s '%.*s'",
                   (node->symbol->type->kind == T_ARENA || node->symbol->type->kind == T_OWNER) ? "arena owner" :
                   node->symbol->type->owner_field ? "owner struct" :
-                  node->symbol->type->kind == T_OWNED ? "owned handle" : "tagged value",
+                  node->symbol->type->kind == T_OWNED ? "owned handle" :
+                  node->symbol->type->kind == T_STREAM ? "stream handle" : "tagged value",
                   (int)node->span.len, node->span.data);
         node->origin_depth = node->symbol->origin_depth;
         node->arena = node->symbol->arena;
@@ -2098,7 +2191,12 @@ static Type *value_expected(Check *ctx, Node *node, Type *expected) {
     case N_TAG:
         type = tag_value(ctx, node);
         break;
+    case N_STREAM:
+        type = check_stream(ctx, node);
+        break;
     case N_TRY: {
+        if (ctx->stream_depth > 0 && !function_accepts_stream_error(p, ctx->function))
+            error(p, node->span, "early exit from a stream scope requires a result[..., io.IoError] return type");
         Type *wrapped = value(ctx, node->a);
         if (wrapped->kind != T_OPTION && wrapped->kind != T_RESULT)
             error(p, node->span, "? requires an option or result");
@@ -2280,6 +2378,9 @@ static void statement(Check *ctx, Node *node) {
         Type *actual = value_expected(ctx, node->a, node->annotation);
         if (actual->kind == T_ARENA) error(p, node->a->span, "arena name can only be used by alloc");
         if (node->annotation) require_type(ctx, node->a->span, actual, node->annotation);
+        if (is(node->span, "_") && node->a->kind == N_STREAM)
+            error(p, node->a->span,
+                  "scoped stream result cannot be discarded; match it, bind it, or propagate with ?");
         move_value(ctx, node->a, actual);
         node->symbol = bind(ctx, node->span, actual, node->mutable);
         node->symbol->arena = node->a->arena;
@@ -2308,7 +2409,7 @@ static void statement(Check *ctx, Node *node) {
             node->a->kind = node->a->kind == N_MATCH_EXPR ? N_MATCH_STMT : N_IF_STMT;
             conditional_type(ctx, node->a, false);
         } else {
-            value(ctx, node->a);
+            discard_value(ctx, node->a);
         }
         node->stops = node->a->stops;
         break;
@@ -2321,9 +2422,11 @@ static void statement(Check *ctx, Node *node) {
         inner.scope_depth++;
         inner.loop_depth = inner.scope_depth;
         inner.boundary = inner.scope;
+        inner.loop_stream_depth = ctx->stream_depth;
         if (node->kind == N_LOOP) {
             Check condition = *ctx;
             condition.loop_depth = inner.loop_depth;
+            condition.loop_stream_depth = ctx->stream_depth;
             require_type(&condition, node->a->span, value(&condition, node->a), primitive(p, T_BOOL));
         } else {
             Type *integer_type = primitive(p, T_INT);
@@ -2336,6 +2439,9 @@ static void statement(Check *ctx, Node *node) {
     }
     case N_BREAK: case N_CONTINUE:
         if (!ctx->loops) error(p, node->span, "%s outside a loop", node->kind == N_BREAK ? "break" : "continue");
+        if (ctx->stream_depth > ctx->loop_stream_depth)
+            error(p, node->span, "%s cannot exit a scoped stream block",
+                  node->kind == N_BREAK ? "break" : "continue");
         node->stops = true;
         break;
     case N_RETURN: {
@@ -2353,6 +2459,8 @@ static void statement(Check *ctx, Node *node) {
         }
         if (node->a && node->a->kind == N_TUPLE)
             error(p, node->a->span, "tuple return requires a multiple return signature");
+        if (ctx->stream_depth > 0 && !function_accepts_stream_error(p, ctx->function))
+            error(p, node->span, "early exit from a stream scope requires a result[..., io.IoError] return type");
         Type *actual = node->a ? value_expected(ctx, node->a, ctx->function->result) : primitive(p, T_VOID);
         if (node->a) {
             if (ctx->function->result_lifetime) {
@@ -2364,6 +2472,7 @@ static void statement(Check *ctx, Node *node) {
             } else if (!ctx->function->fresh_result) check_escape(ctx, node->a, 0);
         }
         require_type(ctx, node->span, actual, ctx->function->result);
+        if (node->a && actual->kind == T_STREAM) move_value(ctx, node->a, actual);
         node->stops = true;
         break;
     }
@@ -2481,7 +2590,9 @@ static unsigned native_text_use(const char *name) {
         "print", "println", "eprint", "eprintln", "h_text_byte_checked", "h_parse_int", "h_parse_float",
         "h_buffer_append_text", "h_read_file", "h_write_file", "h_read_file_result",
         "h_write_file_result", "h_file_open_read", "h_file_open_write",
-        "h_file_open_append", "h_file_write"
+        "h_file_open_append", "h_file_write", "h_stream_open_read",
+        "h_stream_open_write", "h_stream_open_append", "h_stream_read_line_result",
+        "h_stream_write_result", "h_stream_close_result"
     };
     for (size_t i = 0; i < sizeof(readers) / sizeof(*readers); i++)
         if (!strcmp(name, readers[i])) return TEXT_LOCAL;
@@ -2802,7 +2913,10 @@ static bool produces_text(Node *call) {
     return call->function->result_arena ||
         (name && (!strcmp(name, "h_buffer_string") || !strcmp(name, "h_read_file") ||
                   !strcmp(name, "h_read_line") || !strcmp(name, "h_file_read_line") ||
-                  !strcmp(name, "h_read_file_result") || !strcmp(name, "h_write_file_result")));
+                  !strcmp(name, "h_read_file_result") || !strcmp(name, "h_write_file_result") ||
+                  !strcmp(name, "h_stream_read_line_result") ||
+                  !strcmp(name, "h_stream_write_result") ||
+                  !strcmp(name, "h_stream_close_result")));
 }
 
 static bool automatic_owner(Node *owner) {
@@ -3010,6 +3124,11 @@ static void demand_text(StoragePlan *plan, Node *node, TextDemand use, StorageLo
     }
     case N_INIT: case N_TAG: case N_NAMED_ARG: case N_EXPR: case N_UNARY: case N_ARENA:
         demand_text(plan, a, use, loop);
+        break;
+    case N_STREAM:
+        place_text(plan, node, use, loop, node->arena != NULL);
+        demand_text(plan, a, local, loop);
+        demand_text(plan, b, local, loop);
         break;
     case N_BREAK: case N_CONTINUE: case N_INT: case N_REAL: case N_STRING: case N_BOOL:
     case N_TEXT: case N_ARM:

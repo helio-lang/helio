@@ -91,6 +91,16 @@ access to that symbol while the capability remains in scope. Result contracts
 propagate both the caller’s arena identity and its origin depth. Only an
 owned lexical arena may be consumed by `relocate`. See [ADR 0012](decisions/0012-transferable-arena-owners.md).
 
+## Scoped streams
+
+`io.Stream` is an opaque move-only pointer, not an arena handle. Lexical
+`stream` scopes push a stream cleanup entry beside arena entries. Normal
+completion closes on the normal path; returns and propagation walk the stack
+LIFO, closing every active stream once while arenas are destroyed normally.
+Close errors are represented before return; arenas never close files. Scoped
+handles cannot move, so cleanup always targets the original binding. Explicit
+handles are consumed by `io.stream_close` and are not destroyed by arenas.
+
 ## Owner structs
 
 The seed and hosted parsers record `in` on fields. Both checkers move field

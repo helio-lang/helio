@@ -407,6 +407,26 @@ func parse_prefix(source: string) -> ParseNode {
     }
     if kind == lex_kind("if") { return parse_conditional(source, token); }
     if kind == lex_kind("match") { return parse_match(source, token); }
+    if kind == lex_kind("stream") {
+        val mode_token = parse_expect(source, "identifier");
+        val mode_text = compiler_text_slice(source, mode_token.start, mode_token.start + mode_token.width);
+        val op = if mode_text == "read" { 1; }
+            else if mode_text == "write" { 2; }
+            else if mode_text == "append" { 3; } else { 0; };
+        if op == 0 { parse_error(mode_token, "expected stream mode read, write, or append"); }
+        val path = parse_expression(source, 1);
+        if !parse_at("identifier") { parse_error(parse_current(), "expected 'as' in stream scope"); }
+        val as = parse_expect(source, "identifier");
+        if compiler_text_slice(source, as.start, as.start + as.width) != "as" {
+            parse_error(as, "expected 'as' in stream scope");
+        }
+        val binding = parse_expect(source, "identifier");
+        val body = parse_block(source);
+        val result = parse_node("stream", binding);
+        compiler_node_children(result.id, path.id, body, 0);
+        compiler_node_detail(result.id, op, 0, false);
+        return result;
+    }
     if kind == lex_kind("-") && parse_at("integer") &&
         parse_integer(source, parse_current(), true) == -9223372036854775808 {
         val result = parse_node("int", parse_advance(source));

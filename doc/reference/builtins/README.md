@@ -24,6 +24,14 @@ For command-line arguments and exit status, use `import process;` with
 [io.file_write](file-write.md), [io.file_close](file-close.md). The recoverable
 whole-file results carry the public [`io.IoError`](../types/io-error.md) struct.
 
+Typed scoped streams use the opaque [`io.Stream`](../types/io-stream.md):
+[io.open_read](open-read.md), [io.open_write](open-write.md),
+[io.open_append](open-append.md), [io.stream_read_line](stream-read-line.md),
+[io.stream_write](stream-write.md), and [io.stream_close](stream-close.md). The
+[`stream`](../keywords/stream.md) scope opens and closes the handle
+automatically. The legacy `io.file_*` functions still use trapping integer
+identifiers for compatibility.
+
 ## Text
 
 [text.text_byte](text-byte.md), [text.text_slice](text-slice.md), [text.parse_int](parse-int.md),

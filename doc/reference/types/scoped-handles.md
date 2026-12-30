@@ -6,8 +6,10 @@
 | `view[T]` | [`slice`](../builtins/slice.md) (`array.slice(source)` or a subrange) | Checked read-only indexing and `.len`; copyable alias. |
 | `owned[buffer]` | [`buffer_new`](../builtins/buffer-new.md), [`buffer_with_capacity`](../builtins/buffer-with-capacity.md) | Move-only growable byte buffer accessed through buffer builtins. |
 | `arena` | Active lexical arena or forwarded capability parameter | Allocation access, without taking ownership of the arena. |
+| `io.Stream` | [`stream`](../keywords/stream.md) scope or [`io.open_read`](../builtins/open-read.md) family | Move-only typed file handle; not arena-backed. Scoped handles cannot be copied, moved, or manually closed. |
 
-The element type `T` must be a non-scoped value type other than `void`.
+The element type `T` must be a non-scoped value type other than `void` and
+cannot be `io.Stream`.
 The storage length is determined at runtime, unlike a fixed-size array.
 The checker prevents a value from escaping its arena and rejects reads after
 a move. Copying a view does not copy the backing elements. Create a view

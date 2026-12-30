@@ -41,5 +41,6 @@ These retrospective ADRs record durable decisions evidenced by the repository. T
 | [0034](0034-automatic-full-view-borrows.md) | Superseded by [0036](0036-explicit-full-view-slices.md) | Borrow owned arrays as read-only full views at `view[T]` call arguments while preserving moves, lifetimes, and conflicts. |
 | [0035](0035-recoverable-whole-file-io.md) | Accepted | Add recoverable whole-file I/O with `result` returns and a public `io.IoError` struct. |
 | [0036](0036-explicit-full-view-slices.md) | Accepted | Add explicit `array.slice(source)` full views and remove implicit owned-to-view call conversions while preserving source-order slice borrow conflicts. |
+| [0037](0037-recoverable-scoped-streams.md) | Accepted | Add opaque move-only `io.Stream`, recoverable typed stream operations, and a `stream` scope with guaranteed cleanup and close-error precedence. |
 
 When a decision materially changes, add a new ADR that supersedes the old one; do not rewrite accepted history.

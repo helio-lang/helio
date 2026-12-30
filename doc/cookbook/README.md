@@ -47,6 +47,7 @@ to find which module to import for each task and how to qualify its calls.
 | User-defined structs | [Model a value with a struct](03-functions-and-data.md#model-a-value-with-a-struct) | [Structs](../reference/types/structs.md) |
 | `option[T]`, `result[T, E]` | [Expected absence or failure](04-a-recoverable-errors.md#represent-an-expected-absence-or-failure) | [Options and results](../reference/types/tagged-types.md) |
 | `io.IoError` | [Handle file errors without trapping](04-b-io.md#handle-file-errors-without-trapping) | [I/O errors](../reference/types/io-error.md) |
+| `io.Stream` | [Use scoped streams with guaranteed cleanup](04-b-io.md#use-scoped-streams-with-guaranteed-cleanup) | [Stream handle](../reference/types/io-stream.md) |
 | `arena`, `owned[T]`, `view[T]` | [Choose between an array, an owned handle, and a view](05-arenas-and-ownership.md#choose-between-an-array-an-owned-handle-and-a-view) | [Scoped handles](../reference/types/scoped-handles.md) |
 | `owned[buffer]` | [Build text incrementally](05-c-buffers.md#build-text-incrementally) | [Scoped handles](../reference/types/scoped-handles.md) |
 | `arena_owner`, `arena_new`, `arena_destroy` | [Transfer an arena between functions](05-d-advanced-arenas.md#transfer-an-arena-between-functions) | [Arena owners](../reference/types/arena-owner.md) |
@@ -96,6 +97,7 @@ contracts; the book shows how to use them.
 | Math | [Packing and schedules](06-math-and-algorithms.md#pack-a-shipment-and-schedule-deliveries), [materials](06-math-and-algorithms.md#estimate-materials-for-a-floor), [coordinates](06-math-and-algorithms.md#locate-a-point-on-a-circle) |
 | Standard streams and file I/O | [I/O and recoverable errors](04-b-io.md) |
 | Recoverable whole-file I/O and `io.IoError` | [Handle file errors without trapping](04-b-io.md#handle-file-errors-without-trapping) |
+| Recoverable scoped streams and typed handles | [Use scoped streams with guaranteed cleanup](04-b-io.md#use-scoped-streams-with-guaranteed-cleanup) |
 | Lexical path manipulation | [Assemble a path](04-b-io.md#assemble-a-path-before-opening-a-file) |
 | Growable typed arrays (`array_push`, `array_pop`, `array_capacity`) | [Grow a typed array](05-arenas-and-ownership.md#grow-a-typed-array) |
 | Growable byte buffers | [Reuse a growable buffer](05-c-buffers.md#reuse-a-growable-buffer) |
@@ -114,7 +116,7 @@ their priorities; this book will teach them when implemented.
 | Missing capability | What you can use today |
 | --- | --- |
 | Generic scoped returns, maps and sets | [Owner transfer](05-d-advanced-arenas.md#move-an-arena-with-its-data) and [generic value structs](03-functions-and-data.md#make-a-reusable-value-struct); implement small lookup algorithms yourself |
-| Expanded filesystem, time, networking and serialization APIs | [Existing file and stream operations](04-b-io.md#read-and-write-an-entire-file) and [recoverable whole-file results](04-b-io.md#handle-file-errors-without-trapping) |
+| Expanded filesystem, time, networking and serialization APIs | [Existing file operations](04-b-io.md#read-and-write-an-entire-file), [recoverable whole-file results](04-b-io.md#handle-file-errors-without-trapping), and [scoped streams](04-b-io.md#use-scoped-streams-with-guaranteed-cleanup) |
 | Text return shapes and owned-resource or view tuple leaves | [Tuple assignment with string leaves](01-basics-and-ergonomics.md#update-several-variables-at-once) and [structs](03-functions-and-data.md#model-a-value-with-a-struct) for named structured data |
 | User-defined extension declarations, and mutating or collection receiver forms | Qualified library functions and the built-in text receiver forms |
 | Generic scoped returns and scoped generic defaults | Generic scoped parameters and explicit `in` return contracts for concrete scoped results |
@@ -173,6 +175,7 @@ Use Find in your browser or editor to look up a name. Each row links to the less
 | `pub` | [Share functions between files](08-local-modules.md#a-small-module) | [`pub`](../reference/keywords/pub.md) |
 | `result` | [Explain failures](04-a-recoverable-errors.md#choose-option-or-result) | [`result`](../reference/keywords/result.md) |
 | `return` | [Define functions](03-functions-and-data.md#define-and-return-from-functions) | [`return`](../reference/keywords/return.md) |
+| `stream` | [Use scoped streams with guaranteed cleanup](04-b-io.md#use-scoped-streams-with-guaranteed-cleanup) | [`stream`](../reference/keywords/stream.md) |
 | `struct` | [Group fields](03-functions-and-data.md#model-a-value-with-a-struct) | [`struct`](../reference/keywords/struct.md) |
 | `tag` | [Handle missing values](04-a-recoverable-errors.md#represent-an-expected-absence-or-failure) | [`tag`](../reference/keywords/tag.md) |
 | `true` | [Use boolean values](01-basics-and-ergonomics.md#meet-the-primitive-types) | [`true`](../reference/keywords/true.md) |
@@ -227,11 +230,17 @@ Use Find in your browser or editor to look up a name. Each row links to the less
 | `text.parse_float` | [Parse measurements](04-b-io.md#parse-measurements) | [`text.parse_float`](../reference/builtins/parse-float.md) |
 | `text.parse_int` | [Parse whole numbers](04-b-io.md#parse-whole-numbers) | [`text.parse_int`](../reference/builtins/parse-int.md) |
 | `math.pow` | [Estimate materials](06-math-and-algorithms.md#estimate-materials-for-a-floor) | [`math.pow`](../reference/builtins/pow.md) |
+| `io.open_append` | [Use scoped streams with guaranteed cleanup](04-b-io.md#use-scoped-streams-with-guaranteed-cleanup) | [`io.open_append`](../reference/builtins/open-append.md) |
+| `io.open_read` | [Use scoped streams with guaranteed cleanup](04-b-io.md#use-scoped-streams-with-guaranteed-cleanup) | [`io.open_read`](../reference/builtins/open-read.md) |
+| `io.open_write` | [Use scoped streams with guaranteed cleanup](04-b-io.md#use-scoped-streams-with-guaranteed-cleanup) | [`io.open_write`](../reference/builtins/open-write.md) |
 | `io.print` | [Choose an output stream](04-b-io.md#standard-output-and-standard-error) | [`io.print`](../reference/builtins/print.md) |
 | `io.println` | [Choose an output stream](04-b-io.md#standard-output-and-standard-error) | [`io.println`](../reference/builtins/println.md) |
 | `io.read_file` | [Work with whole files](04-b-io.md#read-and-write-an-entire-file) | [`io.read_file`](../reference/builtins/read-file.md) |
 | `io.read_file_result` | [Handle file errors without trapping](04-b-io.md#handle-file-errors-without-trapping) | [`io.read_file_result`](../reference/builtins/read-file-result.md) |
 | `io.read_line` | [Read standard input](04-b-io.md#read-input-one-line-at-a-time) | [`io.read_line`](../reference/builtins/read-line.md) |
+| `io.stream_close` | [Use scoped streams with guaranteed cleanup](04-b-io.md#use-scoped-streams-with-guaranteed-cleanup) | [`io.stream_close`](../reference/builtins/stream-close.md) |
+| `io.stream_read_line` | [Use scoped streams with guaranteed cleanup](04-b-io.md#use-scoped-streams-with-guaranteed-cleanup) | [`io.stream_read_line`](../reference/builtins/stream-read-line.md) |
+| `io.stream_write` | [Use scoped streams with guaranteed cleanup](04-b-io.md#use-scoped-streams-with-guaranteed-cleanup) | [`io.stream_write`](../reference/builtins/stream-write.md) |
 | `arena.relocate` | [Promote allocations](05-d-advanced-arenas.md#promote-a-nested-arena-without-copying) | [`arena.relocate`](../reference/builtins/relocate.md) |
 | `math.round` | [Estimate materials](06-math-and-algorithms.md#estimate-materials-for-a-floor) | [`math.round`](../reference/builtins/round.md) |
 | `math.sin` | [Calculate coordinates](06-math-and-algorithms.md#locate-a-point-on-a-circle) | [`math.sin`](../reference/builtins/sin.md) |

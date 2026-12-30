@@ -479,6 +479,135 @@ The first run prints `valid records: 2` to stdout. The second prints
 The shell prints `status: 1` afterward. Try adding an empty line to the
 input and predict its diagnostic before running again.
 
+### Use scoped streams with guaranteed cleanup
+
+The older `io.file_*` calls use integer identifiers and trap on failures. New
+programs can use a `stream` scope instead. It opens a file in `read`, `write`,
+or `append` mode, binds an immutable typed `io.Stream` handle for the block,
+and performs exactly one close attempt when the block finishes or exits early.
+The handle cannot be copied, moved, returned, stored in collections or tagged
+results, or closed by hand.
+
+The scope itself is a `result[bool, io.IoError]` expression. An open failure
+skips the body, path and open failures are reported as errors, and a normal
+finish closes the file once and returns `ok(true)`. Inside the block,
+`io.stream_read_line(input)` returns `result[option[string], io.IoError]` and
+`io.stream_write(output, text)` returns `result[int, io.IoError]`. Using `?`
+on those results returns an error from the enclosing function, so that
+function must return a compatible `result[..., io.IoError]`; the compiler still
+closes every active scope exactly once before returning.
+
+Close failures never disappear. If closing fails after a successful body, the
+scope returns the close error. If the body is already returning an error, the
+close error wins but keeps the body failure summary in `message`. The result
+must be bound, matched, or propagated with `?`; writing the scope as a bare
+statement is rejected at compile time, even if the body always returns early,
+because a failed open skips the body and still returns an error. Loops inside
+the block may use `break` and `continue` normally, but jumping out of the
+stream block itself is rejected at compile time. Arenas release memory only
+and never close files.
+
+The next recipe counts lines in `/dev/null` to keep the output deterministic.
+It shows the typical loop, `?` propagation, and the scope's trailing `?`.
+
+```helio
+import io;
+
+func count_lines(path: string) -> result[int, io.IoError] {
+    var count = 0;
+    stream read path as input {
+        for true {
+            match io.stream_read_line(input)? {
+                some(line) { count += 1; }
+                none { break; }
+            }
+        }
+    }?;
+    ok(count);
+}
+
+func main() {
+    match count_lines("/dev/null") {
+        ok(count) { io.println("lines: $count"); }
+        err(error) { io.println("${error.operation}/${error.kind}"); }
+    }
+}
+```
+
+```text
+lines: 0
+```
+
+This recipe returns early from inside the scope and also shows a missing input:
+the early `return` still closes the handle, while the failed open returns the
+scope's error and skips the body.
+
+```helio
+import io;
+
+func first_line(path: string) -> result[string, io.IoError] {
+    stream read path as input {
+        match io.stream_read_line(input)? {
+            some(line) { return ok(line); }
+            none { return ok(""); }
+        }
+    }?;
+    ok("");
+}
+
+func main() {
+    match first_line("/dev/null") {
+        ok(line) { io.println("empty ${line.len}"); }
+        err(error) { io.println("${error.operation}/${error.kind}"); }
+    }
+    match first_line("/definitely/missing/helio-input.txt") {
+        ok(line) { io.println("unexpected"); }
+        err(error) { io.println("missing ${error.operation}/${error.kind}"); }
+    }
+}
+```
+
+```text
+empty 0
+missing open/not_found
+```
+
+For advanced control you can open and close an explicit `io.Stream` yourself.
+The open helpers trap on failure, the read and write helpers return results
+that borrow the handle, and `io.stream_close` consumes it. Closing the handle
+moves it, so using it again or closing it twice is a compile-time error.
+
+```helio
+import io;
+
+func main() {
+    val output = io.open_write("/dev/null");
+    match io.stream_write(output, "discard") {
+        ok(count) { io.println("wrote $count"); }
+        err(error) { io.println("${error.operation}/${error.kind}"); }
+    }
+    match io.stream_close(output) {
+        ok(closed) { io.println("closed $closed"); }
+        err(error) { io.println("${error.operation}/${error.kind}"); }
+    }
+}
+```
+
+```text
+wrote 7
+closed true
+```
+
+The complete streaming copy is in
+[scoped_streams.hlo](../examples/io/scoped_streams.hlo). It combines the scoped
+read and write blocks, reports errors with `io.IoError`, and closes both files
+on every exit. The legacy integer stream functions remain available in the
+[file builtins](../reference/builtins/README.md), but the typed API avoids raw
+identifiers and guarantees cleanup. For exact rules see the
+[`stream` keyword](../reference/keywords/stream.md),
+[`io.Stream`](../reference/types/io-stream.md), and the
+[I/O library](../reference/concepts/io-library.md).
+
 ## Inspect and parse text
 
 ### Parse whole numbers
@@ -738,6 +867,9 @@ See [byte access](../reference/builtins/text-byte.md),
 - Build the arguments program and try zero, one, and several arguments.
 - Adapt the streaming program to count lines, then close the file before
   printing the count.
+- Rewrite the record reader with a `stream` scope and typed stream calls so a
+  missing file returns `err(io.IoError)` instead of trapping. Try returning
+  early inside the scope and confirm that the file still closes.
 - Use receiver calls to print each byte value in `"Helio"` and extract its first
   and last bytes with `slice`.
 - Write a helper returning `result[string, io.IoError]` that reads a path with

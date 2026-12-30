@@ -6,7 +6,16 @@
 
 The checker resolves names in lexical scope, creates/checks bindings, tracks mutability and moves, validates operators and expression types, checks statements and result paths, resolves calls (including named arguments and defaults), validates interpolation, and applies arena escape/provenance rules. It selects array specializations before emission. Call arguments use exact parameter types without implicit owned-to-view conversion; a direct owned array argument to a view parameter is rejected with a diagnostic suggesting `array.slice(...)`. `array.slice(source)` checks the full-view form with single source evaluation, and explicit slice arguments track active same-call borrows on owned symbols to reject later moves or array mutations. C still interns types, creates concrete specializations, snapshots move state, carries the hosted borrow-frame bridge state, validates declarations/layout, discovers the entry point, and stores typed AST/call-slot/symbol records.
 
-`CheckContext` carries the current result type, function, loop state, scope depth, and loop depth. Scope snapshots are supplied as an innermost-first name list for hosted lookup; do not treat this bridge representation as a public name-resolution algorithm.
+`CheckContext` carries the current result type, function, loop state, scope depth,
+loop depth, active stream-scope depth, and nearest loop's stream depth. The
+seed checker mirrors these fields. Stream scopes declare an immutable
+move-only `io.Stream` binding marked as scope-owned, reject copying/moving or
+manual close, reject early exits unless the enclosing function returns
+`result[..., io.IoError]`, reject `break`/`continue` that would leave the
+scope, and reject discarded scope results (bare expressions, block tails,
+branch results, and wildcard bindings) before code generation. The C checker
+helpers expose the same stream type/result and symbol queries to the hosted
+checker. Scope snapshots are supplied as an innermost-first name list for hosted lookup; do not treat this bridge representation as a public name-resolution algorithm.
 
 After type layout, the shared checker selects eligible result signatures
 and traces text uses back to producers. The hosted `native_text_use`
@@ -18,7 +27,13 @@ See the [memory model](memory-model.md) for placement and fallback rules.
 - A use resolves to the nearest binding and `val` is never assigned.
 - Types are exact except for deliberately supported open-array acceptance.
 - Call binding detects positional/named ordering errors, duplicate or unknown names, missing parameters, and default type errors before C emission.
-- `break` and `continue` require loop context; function returns must agree with the declared result.
+- `break` and `continue` require loop context and cannot cross an active stream
+  scope; function returns must agree with the declared result.
+- Typed stream handles are move-only and excluded from tagged payloads,
+  arrays, and struct fields; explicit `io.stream_close` consumes the handle so
+  use after close and double close are compile-time errors. Scoped stream
+  results must be bound, matched, returned, or propagated with `?`, never
+  discarded.
 - A moved `owned[T]` cannot be read again. Views are read-only aliases.
   Owned arrays are not converted implicitly to views at call arguments; pass an
   explicit `array.slice(...)` view. Explicit slice arguments borrow the owned

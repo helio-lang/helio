@@ -27,8 +27,10 @@ This prints `Count: 3` and `Done` on separate lines.
 | Console input | [io.read_line](../builtins/read-line.md) |
 | Whole files | [io.read_file](../builtins/read-file.md), [io.write_file](../builtins/write-file.md) |
 | Recoverable whole files | [io.read_file_result](../builtins/read-file-result.md), [io.write_file_result](../builtins/write-file-result.md), and [`io.IoError`](../types/io-error.md) |
-| Open a stream | [io.file_open_read](../builtins/file-open-read.md), [io.file_open_write](../builtins/file-open-write.md), [io.file_open_append](../builtins/file-open-append.md) |
-| Use a stream | [io.file_read_line](../builtins/file-read-line.md), [io.file_write](../builtins/file-write.md), [io.file_close](../builtins/file-close.md) |
+| Scoped streams | [`stream`](../keywords/stream.md) (read, write, append) opening a checked [`io.Stream`](../types/io-stream.md) with guaranteed cleanup |
+| Open a typed stream | [io.open_read](../builtins/open-read.md), [io.open_write](../builtins/open-write.md), [io.open_append](../builtins/open-append.md) |
+| Use a typed stream | [io.stream_read_line](../builtins/stream-read-line.md), [io.stream_write](../builtins/stream-write.md), [io.stream_close](../builtins/stream-close.md) |
+| Legacy integer streams | [io.file_open_read](../builtins/file-open-read.md), [io.file_open_write](../builtins/file-open-write.md), [io.file_open_append](../builtins/file-open-append.md), [io.file_read_line](../builtins/file-read-line.md), [io.file_write](../builtins/file-write.md), [io.file_close](../builtins/file-close.md) |
 
 Calls accept positional arguments with the existing intrinsic type rules.
 Printing accepts exactly one `int`, `float`, `bool`, or `string`. Invalid
@@ -36,14 +38,38 @@ argument counts and types fail before native compilation. There is no implicit
 formatting of composite values. Qualified reads retain the same automatic text
 storage and lifetime checks.
 
-The original whole-file, console, and streaming operations keep their trapping
-contracts. The additive `read_file_result` and `write_file_result` operations
-report path, open, seek, size, read, write, flush, and close failures as
-`result` values carrying [`io.IoError`](../types/io-error.md); allocation
-failure still traps. See [recoverable whole-file I/O](../types/io-error.md) and
-the [recoverable file example](../../examples/io/recoverable_whole_file.hlo).
-Streaming handles still trap and require explicit close until a scoped stream
-API is designed.
+The original whole-file, console, and legacy integer stream operations keep
+their trapping contracts. The additive `read_file_result` and
+`write_file_result` operations report path, open, seek, size, read, write,
+flush, and close failures as `result` values carrying
+[`io.IoError`](../types/io-error.md); allocation failure still traps. See
+[recoverable whole-file I/O](../types/io-error.md) and the
+[recoverable file example](../../examples/io/recoverable_whole_file.hlo).
+
+For incremental streams, use the typed move-only [`io.Stream`](../types/io-stream.md)
+handle. A [`stream`](../keywords/stream.md) scope opens one of the read, write,
+or append modes, binds the handle immutably for the block, and closes it exactly
+once on normal completion, early `return`, `?` propagation, and loop exits
+inside the block. Its value is `result[bool, io.IoError]`: open failures do not
+run the body, and a close failure is represented even when the body succeeds or
+fails. Close errors take precedence and preserve a body error summary in
+`message`. Discarding the scope result is rejected at compile time: bind it,
+match it, return it, or propagate it with `?`, including when the body returns
+early and a failed open could skip it. Scoped handles cannot be copied, moved,
+returned inside tagged values, stored in aggregates, or closed manually.
+`break` and `continue` cannot leave an active stream scope; loops inside the
+block work normally.
+
+The explicit typed functions `io.open_read`, `io.open_write`, and
+`io.open_append` trap on open failure for advanced control.
+`io.stream_read_line` and `io.stream_write` borrow a handle and return
+`result` values with `io.IoError`; `io.stream_close` consumes the handle and
+returns a close result. The checker rejects use after explicit close and double
+close as moved-handle errors, and handles cannot be duplicated. Arenas release
+memory only: destroying an arena never closes a stream. The older `io.file_*`
+functions remain as trapping compatibility APIs using integer identifiers;
+new code should use the typed scoped API. See the
+[scoped stream example](../../examples/io/scoped_streams.hlo).
 
 ## Compatibility
 

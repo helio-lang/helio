@@ -4,6 +4,8 @@ struct CheckContext {
     in_loop: bool;
     scope_depth: int;
     loop_depth: int;
+    stream_depth: int;
+    loop_stream_depth: int;
 }
 
 // TypeKind ABI shared with stage0/helio.h.
@@ -107,11 +109,17 @@ func native_text_use(native: string) -> int {
        native == "h_buffer_append_text" || native == "h_read_file" || native == "h_write_file" ||
        native == "h_read_file_result" || native == "h_write_file_result" ||
        native == "h_file_open_read" || native == "h_file_open_write" || native == "h_file_open_append" ||
-       native == "h_file_write" { return 0; }
+       native == "h_file_write" || native == "h_stream_open_read" ||
+       native == "h_stream_open_write" || native == "h_stream_open_append" ||
+       native == "h_stream_read_line_result" || native == "h_stream_write_result" ||
+       native == "h_stream_close_result" { return 0; }
     2;
 }
 
 func check_move(node: int, type: int, context: CheckContext) {
+    if compiler_check_is_scoped_stream(node) {
+        compiler_check_error(node, "scoped stream handle cannot be copied, moved, or closed manually");
+    }
     if compiler_check_is_move_only(type) && compiler_check_kind(node) == "name" {
         if compiler_check_binding_depth(node, false) < context.loop_depth {
             compiler_check_error(node, "cannot move an outer owned handle in a repeating loop");
@@ -254,6 +262,10 @@ func buffer_borrow(name: string) -> bool {
     name == "buffer_push" || name == "buffer_append" || name == "buffer_string";
 }
 
+func stream_borrow(name: string) -> bool {
+    name == "stream_read_line" || name == "stream_write";
+}
+
 func check_buffer_byte_literal(node: int) {
     if compiler_check_kind(node) != "int" { return; }
     val text = compiler_check_text(node);
@@ -375,7 +387,7 @@ func check_call(node: int, context: CheckContext, expected: int = 0) -> int {
             if !compiler_check_generic_accepts(node, actual, parameter_type) {
                 check_require_type(expression, actual, parameter_type);
             }
-            if !compiler_check_native(target) || !buffer_borrow(name) {
+            if !compiler_check_native(target) || (!buffer_borrow(name) && !stream_borrow(name)) {
                 check_move(expression, actual, context);
             }
         }
@@ -666,6 +678,7 @@ func check_value_type(node: int, context: CheckContext, expected: int) -> int {
         if compiler_check_moved(node) {
             val moved_kind = if compiler_check_type_kind(type) == 7 || compiler_check_type_kind(type) == 12 { "arena owner"; }
                 else if compiler_check_type_kind(type) == 8 { "owned handle"; }
+                else if compiler_check_type_kind(type) == 15 { "stream handle"; }
                 else if compiler_check_type_kind(type) == 6 { "owner struct"; } else { "tagged value"; };
             compiler_check_error(node, "use of moved " + moved_kind + " '" + compiler_check_text(node) + "'");
         }
@@ -674,7 +687,11 @@ func check_value_type(node: int, context: CheckContext, expected: int) -> int {
     }
     if kind == "call" { return check_call(node, context, expected); }
     if kind == "tag" { return check_tag_constructor(node, context); }
+    if kind == "stream" { return check_stream(node, context); }
     if kind == "try" {
+        if context.stream_depth > 0 && !compiler_check_function_stream_error(context.function) {
+            compiler_check_error(node, "early exit from a stream scope requires a result[..., io.IoError] return type");
+        }
         val wrapped = check_value(compiler_check_child(node, 0), context);
         val wrapped_kind = compiler_check_type_kind(wrapped);
         if !tagged_type(wrapped_kind) { compiler_check_error(node, "? requires an option or result"); }
@@ -749,12 +766,16 @@ func check_discard(node: int, context: CheckContext) {
         check_conditional(node, false, context);
     } else {
         check_value(node, context);
+        if kind == "stream" {
+            compiler_check_error(node, "scoped stream result cannot be discarded; match it, bind it, or propagate with ?");
+        }
     }
 }
 
 func check_inner(context: CheckContext) -> CheckContext {
     CheckContext { result: context.result, function: context.function, in_loop: context.in_loop,
-        scope_depth: context.scope_depth + 1, loop_depth: context.loop_depth };
+        scope_depth: context.scope_depth + 1, loop_depth: context.loop_depth,
+        stream_depth: context.stream_depth, loop_stream_depth: context.loop_stream_depth };
 }
 
 func check_block_contents(node: int, wants_value: bool, context: CheckContext, boundary: int,
@@ -795,16 +816,37 @@ func check_block(node: int, wants_value: bool, context: CheckContext, expected: 
     type;
 }
 
+func check_stream(node: int, context: CheckContext) -> int {
+    val path = compiler_check_child(node, 0);
+    check_require_type(path, check_value(path, context), compiler_check_primitive(4));
+    val scope = compiler_check_scope();
+    val inner = CheckContext { result: context.result, function: context.function,
+        in_loop: context.in_loop, scope_depth: context.scope_depth + 1,
+        loop_depth: context.loop_depth, stream_depth: context.stream_depth + 1,
+        loop_stream_depth: context.loop_stream_depth };
+    check_declare(compiler_check_bind_span(node), compiler_check_stream_type(), false, node, scope);
+    compiler_check_lifetime(inner.scope_depth, 0);
+    compiler_check_mark_stream(node);
+    val body = compiler_check_child(node, 1);
+    check_block_contents(body, false, inner, scope);
+    compiler_check_restore_scope(scope);
+    val result = compiler_check_stream_result(node);
+    check_temporary_text(node);
+    result;
+}
+
 func check_loop(node: int, kind: string, context: CheckContext) {
     val scope = compiler_check_scope();
     val first = compiler_check_child(node, 0);
     val depth = context.scope_depth + 1;
     val loop_context = CheckContext { result: context.result, function: context.function, in_loop: true,
-        scope_depth: depth, loop_depth: depth };
+        scope_depth: depth, loop_depth: depth, stream_depth: context.stream_depth,
+        loop_stream_depth: context.stream_depth };
     // Conditions and range bounds see the enclosing loop context.
     if kind == "loop" {
         val condition_context = CheckContext { result: context.result, function: context.function, in_loop: context.in_loop,
-            scope_depth: context.scope_depth, loop_depth: depth };
+            scope_depth: context.scope_depth, loop_depth: depth, stream_depth: context.stream_depth,
+            loop_stream_depth: context.loop_stream_depth };
         check_require_type(first, check_value(first, condition_context), compiler_check_primitive(3));
     } else {
         val integer = compiler_check_primitive(1);
@@ -957,6 +999,9 @@ func check_statement(node: int, context: CheckContext, boundary: int) {
         val actual_kind = compiler_check_type_kind(actual);
         if actual_kind == 7 { compiler_check_error(initializer, "arena name can only be used by alloc"); }
         if annotation != 0 { check_require_type(initializer, actual, annotation); }
+        if compiler_check_text(node) == "_" && compiler_check_kind(initializer) == "stream" {
+            compiler_check_error(initializer, "scoped stream result cannot be discarded; match it, bind it, or propagate with ?");
+        }
         check_move(initializer, actual, context);
         val mutable = compiler_check_is_var(node);
         check_declare(compiler_check_bind_span(node), actual, mutable, node, boundary);
@@ -973,8 +1018,14 @@ func check_statement(node: int, context: CheckContext, boundary: int) {
         check_loop(node, kind, context);
     } else if kind == "break" || kind == "continue" {
         if !context.in_loop { compiler_check_error(node, kind + " outside a loop"); }
+        if context.stream_depth > context.loop_stream_depth {
+            compiler_check_error(node, kind + " cannot exit a scoped stream block");
+        }
         compiler_check_set_stops(node, true);
     } else if kind == "return" {
+        if context.stream_depth > 0 && !compiler_check_function_stream_error(context.function) {
+            compiler_check_error(node, "early exit from a stream scope requires a result[..., io.IoError] return type");
+        }
         val expression = compiler_check_child(node, 0);
         if compiler_check_type_kind(context.result) == 14 {
             if expression == 0 { compiler_check_error(node, "missing return value"); }
@@ -999,6 +1050,9 @@ func check_statement(node: int, context: CheckContext, boundary: int) {
             } else if !fresh_result(context) { check_escape(expression, 0); }
         }
         check_require_type(node, actual, context.result);
+        if expression != 0 && compiler_check_type_kind(actual) == 15 {
+            check_move(expression, actual, context);
+        }
         compiler_check_set_stops(node, true);
     } else {
         compiler_check_error(node, "internal error: expected statement");
@@ -1051,7 +1105,7 @@ func check_defaults(function: int) {
     if compiler_check_is_scoped(result) && compiler_check_type_kind(result) != 8 && compiler_check_result_lifetime(function) == 0 {
         compiler_check_span_error(compiler_check_function_span(function), "cannot return a scoped value");
     }
-    val context = CheckContext { result: result, function: function, in_loop: false, scope_depth: 1, loop_depth: 0 };
+    val context = CheckContext { result: result, function: function, in_loop: false, scope_depth: 1, loop_depth: 0, stream_depth: 0, loop_stream_depth: 0 };
     var parameter = compiler_check_params(function);
     for parameter != 0 {
         val expression = compiler_check_default(parameter);
@@ -1076,7 +1130,7 @@ func check_function(function: int) {
 
     val body = compiler_check_body(function);
     val result = compiler_check_result(function);
-    val context = CheckContext { result: result, function: function, in_loop: false, scope_depth: 1, loop_depth: 0 };
+    val context = CheckContext { result: result, function: function, in_loop: false, scope_depth: 1, loop_depth: 0, stream_depth: 0, loop_stream_depth: 0 };
     val wants_value = compiler_check_type_kind(result) != 0 && compiler_check_type_kind(result) != 14;
     val actual = check_block_contents(body, wants_value, context, boundary, result);
     if compiler_check_type_kind(result) == 14 && !compiler_check_stops(body) {

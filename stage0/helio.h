@@ -19,13 +19,13 @@ enum {
     END = 256, ID, INTEGER, REAL, STRING,
     VAL, VAR, FUNC, STRUCT, IF, ELSE, FOR, IN, BREAK, CONTINUE, RETURN,
     TRUE, FALSE, ARROW, RANGE, EQ, NE, LE, GE, AND, OR, ADD_EQ, SUB_EQ, STRING_PART, ARENA, MATCH,
-    SHL, SHR
+    SHL, SHR, STREAM
 };
 
 typedef struct { int kind; Span span; } Token;
 
 typedef enum {
-    T_VOID, T_INT, T_FLOAT, T_BOOL, T_STRING, T_ARRAY, T_STRUCT, T_ARENA, T_OWNED, T_VIEW, T_OPTION, T_RESULT, T_OWNER, T_GENERIC, T_TUPLE
+    T_VOID, T_INT, T_FLOAT, T_BOOL, T_STRING, T_ARRAY, T_STRUCT, T_ARENA, T_OWNED, T_VIEW, T_OPTION, T_RESULT, T_OWNER, T_GENERIC, T_TUPLE, T_STREAM
 } TypeKind;
 typedef struct Type Type;
 typedef struct Field Field;
@@ -74,7 +74,7 @@ typedef enum {
     N_INT, N_REAL, N_STRING, N_BOOL, N_NAME, N_CALL, N_IF_EXPR,
     N_UNARY, N_BINARY, N_ASSIGN, N_INDEX, N_FIELD, N_ARRAY, N_STRUCT, N_INIT,
     N_TEXT, N_INTERPOLATION, N_NAMED_ARG, N_ARENA, N_TAG, N_MATCH_EXPR, N_MATCH_STMT, N_ARM, N_TRY,
-    N_TUPLE, N_DESTRUCT
+    N_TUPLE, N_DESTRUCT, N_STREAM
 } NodeKind;
 typedef struct Symbol Symbol;
 typedef struct Function Function;
@@ -130,6 +130,7 @@ struct Symbol {
     int64_t scope_depth, origin_depth;
     Symbol *arena;
     bool moved;
+    bool stream_scoped;
     unsigned borrow_count;
     Symbol *borrow_source;
 #ifdef HELIO_HOSTED
@@ -189,7 +190,7 @@ typedef struct {
     int line, col;
     Token current, previous;
     Type primitives[5], arena_type, owner_type, *buffer_type, *types;
-    Type *io_error_type;
+    Type *io_error_type, *stream_type;
     Function *functions, *entry;
     Type *generic_params;
     unsigned type_id, symbol_id, temp_id;

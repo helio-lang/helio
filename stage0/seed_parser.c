@@ -68,7 +68,8 @@ static Token lex(Program *p) {
             {"val", VAL}, {"var", VAR}, {"func", FUNC}, {"struct", STRUCT},
             {"if", IF}, {"else", ELSE}, {"for", FOR}, {"in", IN},
             {"break", BREAK}, {"continue", CONTINUE}, {"return", RETURN},
-            {"true", TRUE}, {"false", FALSE}, {"arena", ARENA}, {"match", MATCH}
+            {"true", TRUE}, {"false", FALSE}, {"arena", ARENA}, {"match", MATCH},
+            {"stream", STREAM}
         };
         while (letter(*p->cursor) || digit(*p->cursor)) take(p);
         span.len = (size_t)(p->cursor - span.data);
@@ -418,6 +419,22 @@ static Node *prefix(Program *p) {
         return conditional(p, token.span);
     case MATCH:
         return match_expression(p, token.span);
+    case STREAM: {
+        Span mode = expect(p, ID);
+        int op = is(mode, "read") ? 1 : is(mode, "write") ? 2 :
+                 is(mode, "append") ? 3 : 0;
+        if (!op) error(p, mode, "expected stream mode read, write, or append");
+        Node *path = expression(p, 1);
+        if (!at(p, ID)) error(p, p->current.span, "expected 'as' in stream scope");
+        Span as = expect(p, ID);
+        if (!is(as, "as")) error(p, as, "expected 'as' in stream scope");
+        Span binding = expect(p, ID);
+        result = node(N_STREAM, binding);
+        result->op = op;
+        result->a = path;
+        result->b = block(p);
+        return result;
+    }
     case '-':
         if (at(p, INTEGER) &&
             integer(p, p->current.span, (uint64_t)INT64_MAX + 1) == (uint64_t)INT64_MAX + 1) {

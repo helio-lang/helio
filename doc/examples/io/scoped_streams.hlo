@@ -1,0 +1,55 @@
+// Execute without arguments: ./helio run doc/examples/io/scoped_streams.hlo
+// Behavior: Report usage or copy lines from INPUT to OUTPUT with scoped streams and guaranteed cleanup.
+// Expected output (exit 2):
+// Usage: scoped-streams INPUT OUTPUT
+//
+// Execute a copy:
+//   ./helio build doc/examples/io/scoped_streams.hlo -o /tmp/scoped-streams
+//   /tmp/scoped-streams INPUT OUTPUT
+// Expected output (exit 0):
+// Copied 2 lines.
+// Expected stderr for a missing INPUT (exit 1):
+// copy failed: open (not_found)
+// File contents are copied line by line; every input line ends with one newline.
+
+import process;
+
+import io;
+
+func copy(input_path: string, output_path: string) -> result[int, io.IoError] {
+    var lines = 0;
+    stream read input_path as input {
+        stream write output_path as output {
+            for true {
+                match io.stream_read_line(input)? {
+                    some(line) {
+                        val wrote_line = io.stream_write(output, line)?;
+                        val wrote_newline = io.stream_write(output, "\n")?;
+                        lines += 1;
+                    }
+                    none { break; }
+                }
+            }
+        }?;
+    }?;
+    ok(lines);
+}
+
+func main() -> int {
+    if process.arg_count() != 2 {
+        io.eprintln("Usage: scoped-streams INPUT OUTPUT");
+        return 2;
+    }
+    val input = process.arg_at(0);
+    val output = process.arg_at(1);
+    match copy(input, output) {
+        ok(lines) {
+            io.println("Copied $lines lines.");
+            return 0;
+        }
+        err(error) {
+            io.eprintln("copy failed: ${error.operation} (${error.kind})");
+            return 1;
+        }
+    }
+}

@@ -7,7 +7,7 @@ typedef struct ArenaScope {
     const char *name;
     Symbol *symbol;
     struct ArenaScope *outer;
-    enum { CLEAN_LEXICAL, CLEAN_OWNER, CLEAN_FUNCTION, CLEAN_ITERATION } cleanup;
+    enum { CLEAN_LEXICAL, CLEAN_OWNER, CLEAN_FUNCTION, CLEAN_ITERATION, CLEAN_STREAM } cleanup;
     Node *iteration;
 } ArenaScope;
 
@@ -81,6 +81,7 @@ static const char *c_type(Type *type) {
     if (type->kind == T_STRUCT)
         return format("h_t_%.*s_%u", (int)type->name.len, type->name.data, type->id);
     if (type->kind == T_ARENA || type->kind == T_OWNER) return "HArena *";
+    if (type->kind == T_STREAM) return "HStream *";
     if (type->kind == T_OWNED || type->kind == T_VIEW) return "HView";
     if (type->kind == T_OPTION || type->kind == T_RESULT) return format("h_tagged_%u", type->id);
     return format("h_array_%u", type->id);
@@ -308,6 +309,114 @@ static const char *storage_destination(Code *code, Node *node) {
     return node->placement == STORAGE_FUNCTION ? function_text : NULL;
 }
 
+static Field *error_field(Type *result_type, const char *name) {
+    for (Field *field = result_type->failure->fields; field; field = field->next)
+        if (strlen(name) == field->name.len && memcmp(name, field->name.data, field->name.len) == 0)
+            return field;
+    h_fail("internal error: unexpected I/O error field layout");
+    return NULL;
+}
+
+static const char *tagged_error_from_status(Type *result_type, const char *status) {
+    Buffer init = {0};
+    Field *operation = error_field(result_type, "operation");
+    Field *kind = error_field(result_type, "kind");
+    Field *message = error_field(result_type, "message");
+    append(&init, ".%s = %s.operation, .%s = %s.kind, .%s = %s.message",
+           field_name(operation->name), status, field_name(kind->name), status,
+           field_name(message->name), status);
+    return format("(%s){.tag = H_TAG_SECOND, .payload = {.second = (%s){ %s }}}",
+                  c_type(result_type), c_type(result_type->failure), init.data);
+}
+
+static bool has_stream_scope(Code *code) {
+    for (ArenaScope *scope = code->arena; scope; scope = scope->outer)
+        if (scope->cleanup == CLEAN_STREAM) return true;
+    return false;
+}
+
+static void return_teardown(Code *code, const char *value, Type *value_type) {
+    if (!has_stream_scope(code)) {
+        teardown(code, NULL);
+        return;
+    }
+    if (!value || !value_type || value_type->kind != T_RESULT ||
+        value_type->failure->kind != T_STRUCT)
+        h_fail("internal error: stream early exit requires a result error");
+    const char *destination = code->function->result_arena ? result_text : NULL;
+    const char *closed = temp(code);
+    line(code, "HStreamStatus %s = h_stream_status_ok();", closed);
+    for (ArenaScope *scope = code->arena; scope; scope = scope->outer) {
+        if (scope->cleanup == CLEAN_STREAM) {
+            const char *next = temp(code);
+            line(code, "HStreamStatus %s = h_stream_close_result_in(%s, %s);",
+                 next, destination ? destination : "NULL", scope->name);
+            line(code, "%s = h_stream_combine(%s, %s, %s);", closed,
+                 destination ? destination : "NULL", closed, next);
+        } else if (scope->cleanup != CLEAN_LEXICAL ||
+                   (!scope->symbol->borrow_source && !scope->symbol->moved)) {
+            line(code, "h_arena_destroy(%s);", scope->name);
+        }
+    }
+    line(code, "if (!%s.ok) {", closed);
+    code->indent++;
+    line(code, "if (%s.tag == H_TAG_SECOND) {", value);
+    code->indent++;
+    Field *op = error_field(value_type, "operation");
+    Field *kind = error_field(value_type, "kind");
+    Field *msg = error_field(value_type, "message");
+    line(code, "%s = h_stream_merge_body(%s, %s, true, %s.payload.second.%s, %s.payload.second.%s, %s.payload.second.%s);",
+         closed, destination ? destination : "NULL", closed, value, field_name(op->name),
+         value, field_name(kind->name), value, field_name(msg->name));
+    code->indent--;
+    line(code, "}");
+    line(code, "%s = %s;", value, tagged_error_from_status(value_type, closed));
+    code->indent--;
+    line(code, "}");
+}
+
+static const char *stream_scope(Code *code, Node *node) {
+    const char *destination = storage_destination(code, node);
+    const char *path = freeze(code, node->a);
+    const char *result = save(code, node->type, "{0}");
+    const char *open = temp(code);
+    const char *opener = node->op == 1 ? "h_stream_open_read_result_in" :
+                         node->op == 2 ? "h_stream_open_write_result_in" :
+                                         "h_stream_open_append_result_in";
+    line(code, "HStreamStatus %s = %s(%s, %s);", open, opener,
+         destination ? destination : "NULL", path);
+    line(code, "if (!%s.ok) {", open);
+    code->indent++;
+    line(code, "%s = %s;", result, tagged_error_from_status(node->type, open));
+    code->indent--;
+    line(code, "} else {");
+    code->indent++;
+    const char *name = symbol_name(node->symbol);
+    line(code, "%s %s = %s.stream;", c_type(node->symbol->type), name, open);
+    line(code, "(void)%s;", name);
+    ArenaScope stream = {.name = name, .symbol = node->symbol, .outer = code->arena,
+                         .cleanup = CLEAN_STREAM};
+    code->arena = &stream;
+    block(code, node->b, NULL, false);
+    code->arena = stream.outer;
+    const char *close = temp(code);
+    line(code, "HStreamStatus %s = h_stream_close_result_in(%s, %s);", close,
+         destination ? destination : "NULL", name);
+    line(code, "if (%s.ok) {", close);
+    code->indent++;
+    line(code, "%s = (%s){.tag = H_TAG_FIRST, .payload = {.first = true}};",
+         result, c_type(node->type));
+    code->indent--;
+    line(code, "} else {");
+    code->indent++;
+    line(code, "%s = %s;", result, tagged_error_from_status(node->type, close));
+    code->indent--;
+    line(code, "}");
+    code->indent--;
+    line(code, "}");
+    return result;
+}
+
 static const char *binary(Code *code, Node *node, int op, Type *type,
                           const char *left, const char *right) {
     Span span = node->span;
@@ -440,6 +549,50 @@ static const char *call(Code *code, Node *node) {
         const char *destination = freeze(code, node->a->next);
         line(code, "h_arena_relocate(%s, %s);", source, destination);
         return NULL;
+    }
+    if (node->function->native &&
+        (strcmp(name, "h_stream_read_line_result") == 0 ||
+         strcmp(name, "h_stream_write_result") == 0 ||
+         strcmp(name, "h_stream_close_result") == 0)) {
+        const char *stream = freeze(code, node->arguments[0]);
+        const char *text = strcmp(name, "h_stream_write_result") == 0 ?
+                           freeze(code, node->arguments[1]) : NULL;
+        const char *destination = storage_destination(code, node);
+        const char *status = temp(code);
+        if (strcmp(name, "h_stream_write_result") == 0)
+            line(code, "HStreamStatus %s = h_stream_write_result_in(%s, %s, %s);",
+                 status, destination ? destination : "NULL", stream, text);
+        else if (strcmp(name, "h_stream_close_result") == 0)
+            line(code, "HStreamStatus %s = h_stream_close_result_in(%s, %s);",
+                 status, destination ? destination : "NULL", stream);
+        else
+            line(code, "HStreamStatus %s = h_stream_read_line_result_in(%s, %s);",
+                 status, destination ? destination : "NULL", stream);
+        const char *result = save(code, node->type, "{0}");
+        line(code, "%s.tag = %s.ok ? H_TAG_FIRST : H_TAG_SECOND;", result, status);
+        line(code, "if (%s.ok) {", status);
+        code->indent++;
+        if (strcmp(name, "h_stream_read_line_result") == 0) {
+            Type *option = node->type->element;
+            line(code, "%s.payload.first = (%s){.tag = %s.line.ok ? H_TAG_FIRST : H_TAG_SECOND, .payload = {.first = %s.line.value}};",
+                 result, c_type(option), status, status);
+        } else if (strcmp(name, "h_stream_write_result") == 0) {
+            line(code, "%s.payload.first = %s.written;", result, status);
+        } else {
+            line(code, "%s.payload.first = true;", result);
+        }
+        code->indent--;
+        line(code, "} else {");
+        code->indent++;
+        line(code, "%s.payload.second = (%s){ %s };", result,
+             c_type(node->type->failure),
+             format(".%s = %s.operation, .%s = %s.kind, .%s = %s.message",
+                    field_name(error_field(node->type, "operation")->name), status,
+                    field_name(error_field(node->type, "kind")->name), status,
+                    field_name(error_field(node->type, "message")->name), status));
+        code->indent--;
+        line(code, "}");
+        return result;
     }
     if (node->function->native &&
         (strcmp(name, "h_read_file_result") == 0 || strcmp(name, "h_write_file_result") == 0)) {
@@ -672,7 +825,8 @@ static const char *raw_expression(Code *code, Node *node) {
             failure = save(code, code->function->result, failure);
             copy_text(code, error, format("%s.payload.second", failure), result_text);
         } else if (code->arena) failure = save(code, code->function->result, failure);
-        teardown(code, NULL);
+        if (has_stream_scope(code)) return_teardown(code, failure, code->function->result);
+        else teardown(code, NULL);
         line(code, "return %s;", failure);
         code->indent--;
         line(code, "}");
@@ -768,6 +922,8 @@ static const char *raw_expression(Code *code, Node *node) {
     case N_MATCH_STMT:
         match(code, node, NULL);
         return NULL;
+    case N_STREAM:
+        return stream_scope(code, node);
     case N_MATCH_EXPR: case N_IF_EXPR: {
         const char *result = NULL;
         if (node->type->kind != T_VOID) result = save(code, node->type, "{0}");
@@ -788,9 +944,12 @@ static Loop loop_labels(Code *code) {
 }
 
 static void teardown(Code *code, ArenaScope *boundary) {
-    for (ArenaScope *arena = code->arena; arena != boundary; arena = arena->outer)
+    for (ArenaScope *arena = code->arena; arena != boundary; arena = arena->outer) {
+        if (arena->cleanup == CLEAN_STREAM)
+            h_fail("internal error: stream scope crossed by normal cleanup");
         if (arena->cleanup != CLEAN_LEXICAL || (!arena->symbol->borrow_source && !arena->symbol->moved))
             line(code, "h_arena_destroy(%s);", arena->name);
+    }
 }
 
 static void loop_body(Code *code, Node *node) {
@@ -892,8 +1051,9 @@ static void statement(Code *code, Node *node) {
         const char *initial = expression(code, node->a);
         const char *name = symbol_name(node->symbol);
         bool owner = owns_arena(node->symbol->type);
+        bool stream = node->symbol->type->kind == T_STREAM;
         if (owner) track_owner(code, owner_slot(node->symbol->type, name), node->symbol);
-        line(code, "%s%s %s = %s;", node->mutable || owner ? "" : "const ", c_type(node->symbol->type), name, initial);
+        line(code, "%s%s %s = %s;", node->mutable || owner || stream ? "" : "const ", c_type(node->symbol->type), name, initial);
         line(code, "(void)%s;", name);
         break;
     }
@@ -960,7 +1120,8 @@ static void statement(Code *code, Node *node) {
         } else if (node->a) value = expression(code, node->a);
         if (node->a && node->a->stops) break;
         if (value && code->arena) value = save(code, node->a->type, value);
-        teardown(code, NULL);
+        if (has_stream_scope(code)) return_teardown(code, value, code->function->result);
+        else teardown(code, NULL);
         if (value) line(code, "return %s;", value);
         else line(code, "return;");
         break;

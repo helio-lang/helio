@@ -117,6 +117,10 @@ static Module *load_module(Program *p, Import *entry) {
         error->declared = false;
         error->public = false;
         error->fields = NULL;
+        Type *stream = p->stream_type;
+        stream->module = module;
+        stream->declared = true;
+        stream->public = true;
     }
     (void)owner;
     return module;

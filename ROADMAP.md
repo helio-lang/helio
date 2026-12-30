@@ -52,8 +52,7 @@ These are research directions without an approved design or delivery order.
 The [prioritized backlog](doc/features.md#remaining-work-in-priority-order)
 is the authority for dependencies and iteration order. The human ergonomics
 pass has implemented recoverable-error constructors, explicit full-view
-slices, and recoverable whole-file I/O; the next planned slice is
-scoped streaming resources. The
+slices, recoverable whole-file I/O, and recoverable scoped streams. The
 [human ergonomics plan](doc/internals/human-ergonomics-plan.md)
 defines accepted contracts, remaining proposals, and safety gates. The earlier
 feature sequence, starting with text return shapes (T2), is paused while those

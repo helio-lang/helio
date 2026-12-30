@@ -44,7 +44,7 @@ const char *node_kind_name(NodeKind kind) {
         [N_INDEX] = "index", [N_FIELD] = "field", [N_ARRAY] = "array",
         [N_STRUCT] = "struct", [N_INIT] = "init", [N_ARENA] = "arena",
         [N_TAG] = "tag", [N_MATCH_EXPR] = "match_expr", [N_MATCH_STMT] = "match_stmt", [N_ARM] = "arm",
-        [N_TRY] = "try", [N_TUPLE] = "tuple", [N_DESTRUCT] = "destruct"
+        [N_TRY] = "try", [N_TUPLE] = "tuple", [N_DESTRUCT] = "destruct", [N_STREAM] = "stream"
     };
     return names[kind];
 }
@@ -133,7 +133,7 @@ Type *named_type(Program *p, Span name) {
     if (same(p->buffer_type->name, name)) return p->buffer_type;
     Module *module = module_for_source(p, name.source);
     for (Type *type = p->types; type; type = type->next)
-        if (type->kind == T_STRUCT && !type->template &&
+        if ((type->kind == T_STRUCT || type->kind == T_STREAM) && !type->template &&
             type->module == module && same(type->name, name)) return type;
     Type *type = allocate(sizeof(*type));
     *type = (Type){.kind = T_STRUCT, .id = ++p->type_id, .name = name, .module = module, .next = p->types};
@@ -213,7 +213,7 @@ Type *specialize_type(Program *p, Type *type, Type **arguments) {
 }
 
 bool generic_value_type(Type *type, unsigned depth) {
-    if (depth > 64 || type->kind == T_VOID || type_is_scoped(type))
+    if (depth > 64 || type->kind == T_VOID || type->kind == T_STREAM || type_is_scoped(type))
         return false;
     if (type->kind == T_OWNER) return true;
     if (type->kind == T_ARRAY || type->kind == T_OPTION || type->kind == T_RESULT) {
@@ -364,7 +364,7 @@ bool local_module_import(Program *p, Span name) {
 Type *module_type(Program *p, Span module_name, Span name) {
     Module *module = find_module(p, module_name);
     for (Type *type = p->types; type; type = type->next)
-        if (type->kind == T_STRUCT && !type->template &&
+        if ((type->kind == T_STRUCT || type->kind == T_STREAM) && !type->template &&
             type->module == module && same(type->name, name)) {
             if (type->declared && !type->public)
                 error(p, name, "private member '%.*s'", (int)name.len, name.data);
@@ -446,11 +446,13 @@ bool type_is_scoped(const Type *type) {
 }
 
 bool type_is_move_only(const Type *type) {
-    return type->owner_field || type->kind == T_OWNER || type->kind == T_OWNED || type->owned_payload;
+    return type->owner_field || type->kind == T_OWNER || type->kind == T_OWNED ||
+           type->kind == T_STREAM || type->owned_payload;
 }
 
 bool type_forbids_copy(const Type *type) {
-    return type_is_scoped(type) || type->kind == T_OWNER || type->owner_field;
+    return type_is_scoped(type) || type->kind == T_OWNER || type->kind == T_STREAM ||
+           type->owner_field;
 }
 
 Type *tagged_type(Program *program, Type *element, Type *failure, Span span) {
@@ -458,6 +460,8 @@ Type *tagged_type(Program *program, Type *element, Type *failure, Span span) {
         error(program, span, "arena capability cannot be a tagged payload");
     if (element->kind == T_OWNER || (failure && failure->kind == T_OWNER))
         error(program, span, "arena owner cannot be a tagged payload");
+    if (element->kind == T_STREAM || (failure && failure->kind == T_STREAM))
+        error(program, span, "stream handle cannot be a tagged payload");
     TypeKind kind = failure ? T_RESULT : T_OPTION;
     for (Type *type = program->types; type; type = type->next)
         if (type->kind == kind && type->element == element && type->failure == failure) return type;
@@ -565,6 +569,7 @@ const char *spelling(int kind) {
     case SUB_EQ: return "-=";
     case SHL: return "<<";
     case SHR: return ">>";
+    case STREAM: return "stream";
     case IN: return "in";
     default: return kind < 128 ? format("%c", kind) : "token";
     }
