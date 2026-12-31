@@ -38,7 +38,14 @@ See the [memory model](memory-model.md) for placement and fallback rules.
   Owned arrays are not converted implicitly to views at call arguments; pass an
   explicit `array.slice(...)` view. Explicit slice arguments borrow the owned
   source during the rest of the enclosing call, so later same-call moves or
-  mutations of that owner are rejected.
+  mutations of that owner are rejected. Direct `for value in collection`
+  iteration evaluates the collection once, declares an immutable element
+  binding, and borrows a named fixed or owned collection for the whole loop.
+  A direct `array.slice(...)` collection expression traces through its source
+  and borrows a named owned or fixed owner for the loop body, while a named
+  view alias stays an independent read-only window. Mutation or moves during
+  the loop are rejected while read-only overlaps are allowed. Noncopyable
+  element collections are rejected rather than copied or moved.
 - Scoped data cannot escape to a shallower target; a scoped function result must name an appropriate `in` arena parameter.
 - `arena.relocate(inner, outer)` consumes an active inner arena capability, re-homes
   scoped provenance to its direct enclosing owner, and rejects subsequent

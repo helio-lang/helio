@@ -811,12 +811,14 @@ static Node *statement(Program *p) {
         advance(p);
         Program look = *p;
         if (at(p, ID) && lex(&look).kind == IN) {
-            result = node(N_RANGE, start.span);
+            result = node(N_FOREACH, start.span);
             result->name = expect(p, ID);
             expect(p, IN);
             result->a = expression(p, 1);
-            expect(p, RANGE);
-            result->b = expression(p, 1);
+            if (accept(p, RANGE)) {
+                result->kind = N_RANGE;
+                result->b = expression(p, 1);
+            }
             result->c = block(p);
         } else {
             result = node(N_LOOP, start.span);

@@ -381,7 +381,7 @@ func samples(count: int) {
             readings[i] = i * 10;
         }
         io.println("length: ${readings.len}");
-        for i in 0..readings.len { io.println(readings[i]); }
+        for reading in readings { io.println(reading); }
     }
 }
 

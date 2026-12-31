@@ -761,14 +761,19 @@ func parse_statement(source: string) -> int {
     }
     if parse_accept(source, "for") {
         if parse_at("identifier") && parse_peek(source, parse_current()).kind == lex_kind("in") {
-            val result = parse_node("range", start);
             val name = parse_expect(source, "identifier");
-            compiler_node_name(result.id, name.start, name.width);
             parse_expect(source, "in");
             val first = parse_expression(source, 1);
-            parse_expect(source, "..");
-            val end = parse_expression(source, 1);
-            compiler_node_children(result.id, first.id, end.id, parse_block(source));
+            if parse_accept(source, "..") {
+                val result = parse_node("range", start);
+                compiler_node_name(result.id, name.start, name.width);
+                val end = parse_expression(source, 1);
+                compiler_node_children(result.id, first.id, end.id, parse_block(source));
+                return result.id;
+            }
+            val result = parse_node("foreach", start);
+            compiler_node_name(result.id, name.start, name.width);
+            compiler_node_children(result.id, first.id, 0, parse_block(source));
             return result.id;
         }
         val result = parse_node("loop", start);

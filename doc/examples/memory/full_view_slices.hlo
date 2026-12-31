@@ -14,8 +14,8 @@ import io;
 
 func total(values: view[int]) -> int {
     var sum = 0;
-    for i in 0..values.len {
-        sum += values[i];
+    for value in values {
+        sum += value;
     }
     sum;
 }

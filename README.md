@@ -78,7 +78,8 @@ is captured at build time; rebuild if you move the checkout.
   functions, with named arguments and defaults.
 - Value structs, fixed-size arrays, checked indexing, integer arithmetic, and
   compile-time specialization of length-independent array parameters.
-- Expression-oriented conditionals, range and condition loops, and recursion.
+- Expression-oriented conditionals, condition, range, and direct array
+  iteration loops, and recursion.
 - Nested tuple assignment and multiple returns for `int`, `float`, `bool`, and `string`, including text forwarding and caller-supplied result storage.
 - Strings, interpolation, recoverable errors using `option`, `result`,
   context-typed `some`/`none`/`ok`/`err`, `match`, and postfix `?`, and
@@ -88,7 +89,9 @@ is captured at build time; rebuild if you move the checkout.
 - Automatic storage for local, per-iteration and returned text.
 - Lexical arenas, move-only `owned[T]` handles, read-only `view[T]` aliases,
   explicit full-view slices with `array.slice(source)`, caller-provided arena
-  capabilities, and zero-copy nested arena relocation.
+  capabilities, and zero-copy nested arena relocation. Direct `for value in
+  collection` iteration reads fixed arrays, owned arrays, and views without
+  moving the collection or allowing conflicting mutation during the loop.
 - Mutable byte/text buffers, standard streams, file I/O, local source modules,
   and a small math library.
 
@@ -178,7 +181,7 @@ Helio is experimental, pre-1.0 software. **Do not use it in production.**
 Breaking changes and compiler bugs are expected; the project has not been
 security audited.
 
-The current compiler reports `Helio 0.3.1-dev (Luna)`; the latest release is `v0.2.0`.
+The current compiler reports `Helio 0.3.2-dev (Luna)`; the latest release is `v0.2.0`.
 See the [release notes](CHANGELOG.md) for changes since that tag. CI targets
 Ubuntu with GCC. macOS with Clang is tested locally.
 Other POSIX systems are unverified, and native Windows is unsupported.

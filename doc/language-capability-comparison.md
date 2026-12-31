@@ -17,6 +17,7 @@ but is not implemented; **Partial** means a more restricted facility exists.
 | Expression-oriented conditionals | Yes | Ternary operator | No | Yes | Yes | Yes |
 | Value structs and fixed arrays | Yes | Yes | Yes | Yes | Yes | Yes |
 | Bounds-checked array indexing | Yes | No | Yes | Yes | Yes (safe modes) | Yes (default) |
+| Direct array iteration | Yes (`for value in collection` over fixed arrays, `owned[T]`, and `view[T]`; immutable element binding, single evaluation, read-only borrow conflicts, copyable elements) | No (index loop) | Yes (`for ... range`) | Yes (`for x in slice`) | Yes (`for x in slice`) | Yes (`for x in slice`) |
 | Length-independent fixed-array parameters | Yes (specialization) | No (pointer decay) | No (slices instead) | Yes (const generics) | Yes (comptime) | Yes (parametric types) |
 | Explicit numeric conversions | Yes (`math.to_int`, `math.to_float`) | Yes | Yes | Yes | Yes | Yes |
 | Integer bitwise operations and shifts | Yes (checked shifts) | Yes | Yes | Yes | Yes | Yes |

@@ -13,8 +13,8 @@ import io;
 
 func sum(values: view[int]) -> int {
     var total = 0;
-    for i in 0..values.len {
-        total += values[i];
+    for value in values {
+        total += value;
     }
     total;
 }
@@ -58,8 +58,8 @@ import io;
 
 func total(values: view[int]) -> int {
     var sum = 0;
-    for i in 0..values.len {
-        sum += values[i];
+    for value in values {
+        sum += value;
     }
     sum;
 }
@@ -102,6 +102,59 @@ allowed. The borrow ends with the call, so a helper still cannot return the
 input view without an explicit `in` arena contract. See the
 [view contract](../reference/concepts/views.md#full-view-slices)
 and [full-view slices](../examples/memory/full_view_slices.hlo).
+
+### Iterate owned arrays and views directly
+
+You can visit each element of an owned array or a view with `for value in
+collection`, without an index or a slice. The collection expression runs once
+and the loop binding is immutable. Iterating a named owned array borrows it
+read-only: the owner is not moved, remains usable after the loop, and cannot
+be mutated or moved while the loop is running.
+
+```helio
+import array;
+import io;
+
+func total(values: view[int]) -> int {
+    var sum = 0;
+    for value in values { sum += value; }
+    sum;
+}
+
+func main() {
+    var numbers = array.alloc(3, 5);
+    numbers[1] = 8;
+    val full = array.slice(numbers);
+    io.println(total(full));
+    var sum = 0;
+    for value in numbers { sum += value; }
+    io.println(sum);
+    numbers[2] = 9;
+    io.println(total(full));
+}
+```
+
+```text
+18
+18
+22
+```
+
+Both loops borrow their collection for reading. The write to `numbers[2]`
+happens after the direct loop ends, so it is allowed; the saved `full` view
+observes the new value. Inside `for value in numbers`, a write such as
+`numbers[0] = 1`, `array.push(numbers, 4)`, or moving `numbers` into another
+binding is rejected as a conflicting mutation or move while the array is
+borrowed. A direct slice in the loop header, such as
+`for value in array.slice(numbers)`, borrows `numbers` in the same way. Saving
+the view to a named binding first, as with `full`, creates a read-only window
+whose storage stays valid across owner updates and growth, so writes through
+`numbers` during a loop over `full` remain allowed under the view rules.
+Trying to assign to `value` is also rejected. Arrays currently hold copyable
+value elements; a collection with a noncopyable element type is rejected
+rather than moving an element out. Call `break` or `continue` to stop or skip
+an iteration just as in the other loops. See
+[`for`](../reference/keywords/for.md) for the complete contract.
 
 ### A view is a window, not a copy
 

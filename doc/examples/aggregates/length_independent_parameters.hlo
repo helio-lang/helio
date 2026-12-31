@@ -8,8 +8,8 @@ import io;
 
 func sum(values: [int]) -> int {
     var total = 0;
-    for i in 0..values.len {
-        total += values[i];
+    for value in values {
+        total += value;
     }
     total;
 }

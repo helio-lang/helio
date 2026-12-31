@@ -418,8 +418,9 @@ func main() {
 ```
 
 See [half-open range loops](../examples/control-flow/half_open_range_loops.hlo)
-for captured bounds and empty ranges. Helio currently has no collection
-iteration form; iterate an array by range and index it.
+for captured bounds and empty ranges. When you meet arrays in Chapter 03, you
+will use `for value in collection { ... }` to visit elements directly; reach
+for the range form above when the index itself matters.
 
 ## Skip or stop an iteration
 

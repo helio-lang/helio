@@ -1,0 +1,29 @@
+// Execute: ./helio run doc/examples/control-flow/direct_array_iteration.hlo
+// Behavior: Iterate fixed, owned, and view collections with break and continue.
+// Expected output (exit 0):
+// 10
+// 20
+// 30
+// 14
+// 0
+// 1
+
+import array;
+import io;
+
+func main() {
+    val fixed = [10, 20, 30];
+    for value in fixed { io.println(value); }
+
+    var values = array.alloc(3, 7);
+    values[1] = 9;
+    val seen = array.slice(values);
+    var total = 0;
+    for value in seen {
+        if value == 9 { continue; }
+        total += value;
+    }
+    io.println(total);
+    for i in 0..2 { io.println(i); }
+    for value in values { if value == 7 { break; } io.println("unreachable"); }
+}

@@ -17,9 +17,14 @@ func main() {
         if i == 1 { break; }
         io.println(i);
     }
+    for value in [10, 20, 30] {
+        if value == 20 { break; }
+        io.println(value);
+    }
 }
 ```
 
-Only `0` prints. The loop ends when `i` reaches 1.
+Only `0` and `10` print. Each loop ends when its condition or iteration is
+reached.
 
 [Complete example](../../examples/control-flow/condition_loops_and_loop_control.hlo)

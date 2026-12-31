@@ -20,6 +20,24 @@ negative indices and indices greater than or equal to the length trap.
 Replacing an element requires a `var` root. No operation resizes a fixed array,
 and arrays have no equality operators.
 
+Direct iteration visits each element without an index:
+
+```helio
+import io;
+
+func main() {
+    val scores = [80, 95, 70];
+    var total = 0;
+    for score in scores { total += score; }
+    io.println(total);
+}
+```
+
+The collection expression is evaluated once, the loop binding is immutable, and
+the named fixed array cannot be reassigned or mutated while the loop runs. Use
+an indexed range loop when the index is needed. The same form accepts
+`owned[T]` arrays and `view[T]`; see [`for`](../keywords/for.md).
+
 ## Parameters, returns, and value semantics
 
 Assignments, function calls, and returns copy arrays (including nested
@@ -43,7 +61,7 @@ element type and the concrete array length from a call.
 ```helio
 func sum(values: [int]) -> int {
     var total = 0;
-    for i in 0..values.len { total += values[i]; }
+    for value in values { total += value; }
     total;
 }
 ```
@@ -75,7 +93,7 @@ The original still contains `4`; the returned array contains `9`.
 ## Runtime-sized collections
 
 Use [scoped handles](scoped-handles.md) to allocate runtime-sized storage
-and read it through a view. Fixed arrays cannot implicitly become views;
+and read it through a view or iterate it directly. Fixed arrays cannot implicitly become views;
 [`slice`](../builtins/slice.md) accepts an owned handle or another view.
 Create a full read-only view of an owned array with `array.slice(source)`, or
 select a subrange with three arguments. Passing an `owned[T]` array directly

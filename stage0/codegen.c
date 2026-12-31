@@ -1037,7 +1037,7 @@ static void teardown(Code *code, ArenaScope *boundary) {
     }
 }
 
-static void loop_body(Code *code, Node *node) {
+static void loop_body(Code *code, Node *node, const char *collection, const char *index) {
     Loop labels = loop_labels(code);
     ArenaScope iteration = {.outer = code->arena, .cleanup = CLEAN_ITERATION, .iteration = node};
     if (node->needs_storage_arena) {
@@ -1055,6 +1055,20 @@ static void loop_body(Code *code, Node *node) {
         line(code, "break;");
         code->indent--;
         line(code, "}");
+    }
+    if (node->kind == N_FOREACH) {
+        Type *element = node->symbol->type;
+        const char *name = symbol_name(node->symbol);
+        if (node->a->type->kind == T_ARRAY) {
+            line(code, "%s %s = %s.items[%s];", c_type(element), name, collection, index);
+        } else {
+            line(code, "%s %s;", c_type(element), name);
+            line(code, "h_view_read(%s, %s, &%s, %s);", collection, index, name,
+                 trap(code, node->span, "view index out of bounds"));
+            if (node->copy_element && element->contains_text)
+                copy_text(code, element, name, storage_destination(code, node));
+        }
+        line(code, "(void)%s;", name);
     }
     Loop *outer = code->loop;
     code->loop = &labels;
@@ -1171,7 +1185,7 @@ static void statement(Code *code, Node *node) {
     case N_LOOP: {
         line(code, "for (;;) {");
         code->indent++;
-        loop_body(code, node);
+        loop_body(code, node, NULL, NULL);
         break;
     }
     case N_RANGE: {
@@ -1180,7 +1194,20 @@ static void statement(Code *code, Node *node) {
         const char *index = symbol_name(node->symbol);
         line(code, "for (int64_t %s = %s; %s < %s; ++%s) {", index, first, index, last, index);
         code->indent++;
-        loop_body(code, node);
+        loop_body(code, node, NULL, NULL);
+        break;
+    }
+    case N_FOREACH: {
+        const char *collection = freeze(code, node->a);
+        const char *index = temp(code);
+        if (node->a->type->kind == T_ARRAY)
+            line(code, "for (int64_t %s = 0; %s < %" PRId64 "; ++%s) {",
+                 index, index, node->a->type->length, index);
+        else
+            line(code, "for (int64_t %s = 0; %s < (int64_t)(%s).len; ++%s) {",
+                 index, index, collection, index);
+        code->indent++;
+        loop_body(code, node, collection, index);
         break;
     }
     case N_BREAK:

@@ -32,12 +32,12 @@ func main() -> int {
     io.file_close(input);
     if !valid { return 1; }
     var total = 0;
-    for i in 0..entries.len {
-        if total > 9223372036854775807 - entries[i] {
+    for amount in entries {
+        if total > 9223372036854775807 - amount {
             io.eprintln("total overflow");
             return 1;
         }
-        total += entries[i];
+        total += amount;
     }
     io.println("entries: ${entries.len}");
     io.println("total cents: $total");

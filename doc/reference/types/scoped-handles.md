@@ -2,14 +2,18 @@
 
 | Type | Construct using | Access and transfer |
 | --- | --- | --- |
-| `owned[T]` | [`array.alloc`](../builtins/alloc.md) | Grow with [array.push](../builtins/array-push.md) and shrink with [array.pop](../builtins/array-pop.md). Checked indexing and `.len`; writes through a `var` root; move-only. |
-| `view[T]` | [`array.slice`](../builtins/slice.md) (`array.slice(source)` or a subrange) | Checked read-only indexing and `.len`; copyable alias. |
+| `owned[T]` | [`array.alloc`](../builtins/alloc.md) | Grow with [array.push](../builtins/array-push.md) and shrink with [array.pop](../builtins/array-pop.md). Checked indexing, `.len`, and direct `for value in owner` iteration; writes through a `var` root; move-only. |
+| `view[T]` | [`array.slice`](../builtins/slice.md) (`array.slice(source)` or a subrange) | Checked read-only indexing, `.len`, and direct `for value in view` iteration; copyable alias. |
 | `owned[buffer]` | [`buffer.new`](../builtins/buffer-new.md), [`buffer.with_capacity`](../builtins/buffer-with-capacity.md) | Move-only growable byte buffer accessed through `buffer` builtins. |
 | `arena` | Active lexical arena or forwarded capability parameter | Allocation access, without taking ownership of the arena. |
 | `io.Stream` | [`stream`](../keywords/stream.md) scope or [`io.open_read`](../builtins/open-read.md) family | Move-only typed file handle; not arena-backed. Scoped handles cannot be copied, moved, or manually closed. |
 
 The element type `T` must be a non-scoped value type other than `void` and
-cannot be `io.Stream`.
+cannot be `io.Stream`. Direct iteration accepts `owned[T]` and `view[T]`
+collections, borrows a named collection read-only for the loop (including the
+named owned source of a direct `array.slice(...)` collection expression),
+binds each element immutably, and rejects conflicting mutation or moves during
+the loop; see [`for`](../keywords/for.md).
 The storage length is determined at runtime, unlike a fixed-size array.
 The checker prevents a value from escaping its arena and rejects reads after
 a move. Copying a view does not copy the backing elements. Create a view

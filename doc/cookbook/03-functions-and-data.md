@@ -377,8 +377,8 @@ import io;
 func main() {
     var scores: [int; 3] = [3, 4, 5];
     scores[1] = 9;
-    for i in 0..scores.len {
-        io.println(scores[i]);
+    for score in scores {
+        io.println(score);
     }
     io.println(scores.len);
 }
@@ -432,6 +432,47 @@ outside array
 If you remove the check, calling `show_at(scores, 3)` traps. In [Chapter 04](04-a-recoverable-errors.md)
 you will learn to return `option[int]` instead of printing an error.
 
+## Visit each element directly
+
+When you need the values rather than their positions, use `for value in
+collection`. This works on fixed arrays, owned arrays, and views. The
+collection expression is evaluated once, each element is bound immutably for
+one iteration, and `break` and `continue` work as in the other loops. The
+binding is a copy of the element, so changing it is rejected and it does not
+change the array.
+
+```helio
+import io;
+
+func main() {
+    val readings = [4, 9, 6, 11];
+    var total = 0;
+    for reading in readings {
+        if reading == 6 { continue; }
+        total += reading;
+    }
+    io.println(total);
+    for reading in readings {
+        if reading > 10 {
+            io.println("too high: $reading");
+            break;
+        }
+    }
+}
+```
+
+```text
+24
+too high: 11
+```
+
+The first loop skips `6` and adds the remaining readings. The second stops at
+`11`. Try assigning `reading = 0;` inside the loop to see the compiler reject
+a write to the immutable loop binding. For the exact expression-once,
+borrowing, and mutation-conflict rules, see [`for`](../reference/keywords/for.md).
+Keep an indexed loop such as `for i in 0..readings.len` when you need both the
+index and the value.
+
 ## Pass and return arrays in functions
 
 Use exactly the same array type syntax in a parameter or return type as in
@@ -442,8 +483,8 @@ import io;
 
 func sum(values: [int; 3]) -> int {
     var total = 0;
-    for i in 0..values.len {
-        total += values[i];
+    for value in values {
+        total += value;
     }
     total;
 }
@@ -493,7 +534,7 @@ import io;
 
 func show_total(values: [int]) -> int {
     var total = 0;
-    for i in 0..values.len { total += values[i]; }
+    for value in values { total += value; }
     total;
 }
 
@@ -745,7 +786,7 @@ limited to 128 specializations, so avoid generating unbounded combinations.
 
 - Write a function that returns the largest element of an `[int; 3]`.
 - Change its parameter to `[int; 4]` and update the caller.
-- Create a struct for a student and store two students in an array.
+- Create a struct for a student and store two students in an array, then print each with `for student in students`.
 
 Next, learn how to represent values that may be absent or operations that
 may fail in [Chapter 04](04-a-recoverable-errors.md).

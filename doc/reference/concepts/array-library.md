@@ -2,8 +2,8 @@
 
 `import array;` exposes `array.alloc`, `array.slice`, `array.push`,
 `array.pop`, and `array.capacity`. There are no global aliases.
-Fixed array literals, indexing, `.len`, and `owned[T]`/`view[T]` remain language
-syntax and need no import.
+Fixed array literals, indexing, `.len`, direct `for value in collection`
+iteration, and `owned[T]`/`view[T]` remain language syntax and need no import.
 
 ```helio
 import array;

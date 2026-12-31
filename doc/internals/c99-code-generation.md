@@ -14,7 +14,7 @@ Examples of deliberate lowering choices:
   its existing bridge signatures. See [result storage](memory-model.md#result-storage).
 - Private function and iteration arenas share the cleanup stack with
   explicit arenas. Only marked scopes initialize private storage.
-- Arrays and structs are concrete C values; array-parameter templates are emitted after specialization.
+- Arrays and structs are concrete C values; array-parameter templates are emitted after specialization. Direct collection iteration lowers to a single frozen collection temporary and an indexed C loop; fixed arrays read `.items[index]`, owned/view collections copy through `h_view_read`, and per-iteration storage cleanup covers break, continue, return, and fallthrough.
 - Arena blocks call initialization and deterministic destruction; relocation
   suppresses the consumed source teardown and emits `h_arena_relocate`.
   Views/owned handles lower to runtime view values.

@@ -11,6 +11,15 @@ Slices retain their original storage and length across [array growth](../builtin
 A slice of an [automatic local array](../types/scoped-handles.md#automatic-local-storage)
 can outlive an inner arena block within the function. It cannot be returned.
 
+A view can be iterated directly with `for value in view { ... }`. The view
+expression evaluates once, elements are bound immutably in index order, and
+the view itself remains read-only. When the collection expression is itself an
+`array.slice(...)` call, its named owned source stays borrowed for the loop
+body, so moving or mutating that owner during the loop is rejected. Iterating a
+saved named view alias does not extend the slice call's borrow: owner updates
+remain allowed under the view rules, and the saved view keeps its length and
+backing storage across growth. See [`for`](../keywords/for.md).
+
 Saving a slice or subslice in an outer loop keeps the backing array in
 that outer iteration. Moving the owner or growing the array does not
 invalidate the saved slice. See [nested loops](../../examples/memory/iteration-collections.hlo).
@@ -34,7 +43,7 @@ import io;
 
 func total(values: view[int]) -> int {
     var sum = 0;
-    for i in 0..values.len { sum += values[i]; }
+    for value in values { sum += value; }
     sum;
 }
 

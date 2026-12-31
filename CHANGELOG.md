@@ -5,7 +5,13 @@ releases. The version reported by the compiler comes from
 [stage0/version.h](stage0/version.h); the Git tag identifies the exact release
 snapshot.
 
-## 0.3.1-dev (unreleased; after v0.2.0)
+## 0.3.2-dev (unreleased; after v0.2.0)
+
+- Direct array iteration: `for value in collection` iterates fixed arrays,
+  `owned[T]` arrays, and `view[T]` views with an immutable element binding,
+  single collection evaluation, and `break`/`continue`. Iterating a named fixed
+  or owned collection borrows it read-only for the loop and rejects conflicting
+  mutation or moves; range and condition loops are unchanged.
 
 - Editor-facing checking: `helio check <file.hlo>` runs the shared frontend
   without C emission or invoking `cc`, preserving caret diagnostics and exit

@@ -213,8 +213,8 @@ func summarize() -> Report {
                 for hour in 0..readings.len {
                     readings[hour] = day * 6 + hour + 3;
                 }
-                for hour in 0..readings.len {
-                    daily_totals[day] += readings[hour];
+                for reading in readings {
+                    daily_totals[day] += reading;
                 }
             } // Free today's readings. The integer total lives in storage.
         }

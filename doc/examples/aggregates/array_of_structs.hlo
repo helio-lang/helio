@@ -14,8 +14,8 @@ func main() {
     var points: [Point; 2] = [Point { x: 1, y: 2 }, Point { x: 3, y: 4 }];
     points[1].x += 5;
     var sum = 0;
-    for i in 0..points.len {
-        sum += points[i].x + points[i].y;
+    for point in points {
+        sum += point.x + point.y;
     }
     io.println(sum);
 }

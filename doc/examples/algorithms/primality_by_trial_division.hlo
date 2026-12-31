@@ -33,8 +33,7 @@ func is_prime(n: int) -> bool {
 
 func main() {
     val cases = [-7, 0, 1, 2, 3, 4, 17, 25, 49, 97, 221];
-    for i in 0..cases.len {
-        val n = cases[i];
+    for n in cases {
         io.println("$n: ${is_prime(n)}");
     }
 }

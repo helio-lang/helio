@@ -197,8 +197,14 @@ static void begin_borrows(Check *ctx) {
 }
 
 static void borrow_expression(Check *ctx, Node *node) {
-    if (!ctx->borrow_frames || !node || node->kind != N_NAME || !node->symbol ||
-        node->symbol->type->kind != T_OWNED) return;
+    if (!ctx->borrow_frames || !node) return;
+    if (node->kind == N_CALL && node->function && node->function->native &&
+        is(node->function->name, "array.slice") && node->a) {
+        borrow_expression(ctx, node->a);
+        return;
+    }
+    if (node->kind != N_NAME || !node->symbol ||
+        (node->symbol->type->kind != T_OWNED && node->symbol->type->kind != T_ARRAY)) return;
     Borrow *borrow = allocate(sizeof(*borrow));
     *borrow = (Borrow){node->symbol, ctx->borrows};
     ctx->borrows = borrow;
@@ -218,7 +224,9 @@ static void end_borrows(Check *ctx) {
 
 static void check_unborrowed_mutation(Program *p, Symbol *symbol, Span span) {
     if (symbol && symbol->borrow_count)
-        error(p, span, "cannot mutate an owned array while it is borrowed");
+        error(p, span, symbol->type->kind == T_OWNED ?
+              "cannot mutate an owned array while it is borrowed" :
+              "cannot mutate an array while it is borrowed");
 }
 
 static void check_unborrowed_move(Program *p, Symbol *symbol, Span span) {
@@ -1108,9 +1116,9 @@ static void move_value(Check *ctx, Node *node, Type *type) {
     if (node->symbol->stream_scoped)
         error(ctx->program, node->span,
               "scoped stream handle cannot be copied, moved, or closed manually");
+    check_unborrowed_move(ctx->program, node->symbol, node->span);
     if (node->symbol->scope_depth < ctx->loop_depth)
         error(ctx->program, node->span, "cannot move an outer owned handle in a repeating loop");
-    check_unborrowed_move(ctx->program, node->symbol, node->span);
     node->symbol->moved = true;
 }
 
@@ -1811,7 +1819,8 @@ void h_compiler_check_restore_scope(int64_t scope) {
 int64_t h_compiler_check_bind_span(int64_t handle) {
     Node *node = check_record(handle, HANDLE_NODE);
     if ((node->kind == N_ARM || node->kind == N_PATTERN) && !node->name.data) return 0;
-    Span *binding = node->kind == N_RANGE || node->kind == N_ARM || node->kind == N_PATTERN ?
+    Span *binding = node->kind == N_RANGE || node->kind == N_FOREACH ||
+                    node->kind == N_ARM || node->kind == N_PATTERN ?
         &node->name : &node->span;
     return host_handle(check_handles(), binding, HANDLE_SPAN);
 }
@@ -2786,7 +2795,7 @@ static void statement(Check *ctx, Node *node) {
     case N_IF_STMT: case N_MATCH_STMT:
         conditional_type(ctx, node, false);
         break;
-    case N_LOOP: case N_RANGE: {
+    case N_LOOP: case N_RANGE: case N_FOREACH: {
         Check inner = *ctx;
         inner.loops++;
         inner.scope_depth++;
@@ -2798,13 +2807,26 @@ static void statement(Check *ctx, Node *node) {
             condition.loop_depth = inner.loop_depth;
             condition.loop_stream_depth = ctx->stream_depth;
             require_type(&condition, node->a->span, value(&condition, node->a), primitive(p, T_BOOL));
-        } else {
+        } else if (node->kind == N_RANGE) {
             Type *integer_type = primitive(p, T_INT);
             require_type(ctx, node->a->span, value(ctx, node->a), integer_type);
             require_type(ctx, node->b->span, value(ctx, node->b), integer_type);
             node->symbol = bind(&inner, node->name, integer_type, false);
+        } else {
+            Type *collection = value(ctx, node->a);
+            if ((collection->kind != T_ARRAY && collection->kind != T_OWNED &&
+                 collection->kind != T_VIEW) ||
+                (collection->kind != T_ARRAY && collection->element == p->buffer_type))
+                error(p, node->a->span, "for iteration requires a fixed array, owned array, or view");
+            Type *element = collection->element;
+            if (!element || element->kind == T_VOID || type_forbids_copy(element))
+                error(p, node->a->span, "for iteration requires copyable array elements");
+            begin_borrows(&inner);
+            borrow_expression(&inner, node->a);
+            node->symbol = bind(&inner, node->name, element, false);
         }
         block_type(&inner, node->c, true, false);
+        if (node->kind == N_FOREACH) end_borrows(&inner);
         break;
     }
     case N_BREAK: case N_CONTINUE:
@@ -3192,7 +3214,7 @@ static bool fresh_path(Node *node, bool *returned) {
     case N_TRY:
         if (node->b && fresh_path(node->b, returned)) *returned = true;
         return true;
-    case N_LOOP: case N_RANGE:
+    case N_LOOP: case N_RANGE: case N_FOREACH:
         if (!fresh_path(node->b, returned)) return false;
         fresh_path(node->c, returned);
         return true; // The body may execute zero times.
@@ -3536,13 +3558,25 @@ static void demand_text(StoragePlan *plan, Node *node, TextDemand use, StorageLo
             demand_text(plan, arg, argument_use(plan, callee, arg, use, local), loop);
         break;
     }
-    case N_LOOP: case N_RANGE: {
+    case N_LOOP: case N_RANGE: case N_FOREACH: {
         StorageLoop inner = {node, local.depth + 1, loop};
         TextDemand iteration = {TEXT_LOCAL, inner.depth};
         node->needs_storage_arena = false;
         if (node->kind == N_RANGE) {
             demand_text(plan, a, local, loop);
             demand_text(plan, b, local, loop);
+        } else if (node->kind == N_FOREACH) {
+            if (plan->first && node->symbol) node->symbol->text_use = iteration;
+            bool element_text = node->symbol && node->symbol->type->contains_text;
+            if (element_text && a->type->kind != T_ARRAY) {
+                node->copy_element = true;
+                place_text(plan, node, node->symbol->text_use, &inner, false);
+                demand_text(plan, a, local, loop);
+            } else if (element_text) {
+                TextDemand use = node->symbol->text_use;
+                if (use.depth > local.depth) use.depth = local.depth;
+                demand_text(plan, a, use, loop);
+            } else demand_text(plan, a, local, loop);
         } else demand_text(plan, a, iteration, &inner);
         demand_text(plan, node->c, iteration, &inner);
         break;

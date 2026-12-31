@@ -25,7 +25,7 @@ to find which module to import for each task and how to qualify its calls.
 | Start here | [00 · Getting started](00-getting-started.md) | Build, run, build executables, and understand `main`. |
 | Core language | [01 · Types, variables, and expressions](01-basics-and-ergonomics.md) | `int`, `float`, `bool`, `string`, `void`, bindings, scopes, operators, and comments. |
 | Core language | [02 · Control flow](02-control-flow.md) | Statements, expression-oriented conditionals, conditional and range loops, `break`, and `continue`. |
-| Core language | [03 · Functions and value data](03-functions-and-data.md) | Calls, recursion, named/default arguments, bounds-checked arrays, length specialization, value copies, and structs. |
+| Core language | [03 · Functions and value data](03-functions-and-data.md) | Calls, recursion, named/default arguments, bounds-checked arrays, direct array iteration, length specialization, value copies, and structs. |
 | Programs | [04A · Recoverable errors](04-a-recoverable-errors.md) | Tagged outcomes, exhaustive matching, and `?` propagation. |
 | Programs | [04B · I/O and text parsing](04-b-io.md) | Standard streams, arguments, files, exit status, text parsing, and zero-argument receiver calls. |
 | Memory | [05A · Collections and automatic storage](05-arenas-and-ownership.md) | Choose storage, grow arrays and manage temporary text. |
@@ -72,6 +72,7 @@ contracts; the book shows how to use them.
 | Expression-oriented conditionals | [Conditionals as expressions](02-control-flow.md#conditionals-as-expressions) |
 | Value structs and fixed arrays | [Pass and return arrays](03-functions-and-data.md#pass-and-return-arrays-in-functions), [independent struct copies](03-functions-and-data.md#copies-are-independent-values) |
 | Bounds-checked indexing | [Bounds checking](03-functions-and-data.md#bounds-checking-protects-memory) |
+| Direct array iteration | [Visit each element directly](03-functions-and-data.md#visit-each-element-directly), [iterate owned arrays and views](05-b-ownership.md#iterate-owned-arrays-and-views-directly) |
 | Length-independent fixed-array parameters | [Accept several fixed lengths](03-functions-and-data.md#accept-several-fixed-lengths) |
 | Generic functions, explicit arguments and defaults | [Reuse one function for several types](03-functions-and-data.md#reuse-one-function-for-several-types), [follow a type through containers](03-functions-and-data.md#follow-a-type-through-containers) |
 | Generic value structs and type defaults | [Make a reusable value struct](03-functions-and-data.md#make-a-reusable-value-struct) |
@@ -167,7 +168,7 @@ Use Find in your browser or editor to look up a name. Each row links to the less
 | `continue` | [Control a loop](02-control-flow.md#skip-or-stop-an-iteration) | [`continue`](../reference/keywords/continue.md) |
 | `else` | [Choose a branch](02-control-flow.md#choose-with-if) | [`else`](../reference/keywords/else.md) |
 | `false` | [Use boolean values](01-basics-and-ergonomics.md#meet-the-primitive-types) | [`false`](../reference/keywords/false.md) |
-| `for` | [Repeat a block](02-control-flow.md#repeat-while-a-condition-holds) | [`for`](../reference/keywords/for.md) |
+| `for` | [Repeat a block](02-control-flow.md#repeat-while-a-condition-holds), [visit each element directly](03-functions-and-data.md#visit-each-element-directly) | [`for`](../reference/keywords/for.md) |
 | `func` | [Define functions](03-functions-and-data.md#define-and-return-from-functions) | [`func`](../reference/keywords/func.md) |
 | `if` | [Choose a branch](02-control-flow.md#choose-with-if) | [`if`](../reference/keywords/if.md) |
 | `import` | [Share functions between files](08-local-modules.md#a-small-module) | [`import`](../reference/keywords/import.md) |

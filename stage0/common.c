@@ -55,7 +55,7 @@ const char *node_kind_name(NodeKind kind) {
         [N_STRUCT] = "struct", [N_INIT] = "init", [N_ARENA] = "arena",
         [N_TAG] = "tag", [N_MATCH_EXPR] = "match_expr", [N_MATCH_STMT] = "match_stmt", [N_ARM] = "arm",
         [N_TRY] = "try", [N_TUPLE] = "tuple", [N_DESTRUCT] = "destruct", [N_STREAM] = "stream",
-        [N_PATTERN] = "pattern"
+        [N_PATTERN] = "pattern", [N_FOREACH] = "foreach"
     };
     return names[kind];
 }

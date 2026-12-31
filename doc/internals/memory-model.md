@@ -43,6 +43,22 @@ emitter passes that destination only to selected producers. Normal cleanup
 destroys it last. See [ADR 0015](decisions/0015-local-text.md) and the
 [implementation plan](automatic-memory-plan.md).
 
+## Direct array iteration
+
+`for value in collection` shares loop scopes and cleanup with range and
+condition loops. The collection expression is emitted once into a typed
+temporary before the loop: a fixed array copies its value, while an owned array
+or view copies its `HView` descriptor. A named fixed or owned collection, or
+the named owned source of a direct `array.slice(...)` collection expression,
+carries an active borrow count for the checked body so mutation and move checks
+reject conflicts; a named view alias remains an independent read-only window.
+Each iteration reads a fixed element by index or copies an owned/view element
+through `h_view_read`. Owned/view text elements mark the iteration node
+for element copying into the selected iteration, function, or process storage;
+fixed array text demand is clamped to the collection's enclosing scope. The
+element binding is declared inside the loop body, so it is immutable in the
+checker and scoped to one iteration in C.
+
 ## Loop storage
 
 `TextDemand` pairs escape flags with the shallowest required loop depth.

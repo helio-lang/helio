@@ -121,10 +121,10 @@ func check_move(node: int, type: int, context: CheckContext) {
         compiler_check_error(node, "scoped stream handle cannot be copied, moved, or closed manually");
     }
     if compiler_check_is_move_only(type) && compiler_check_kind(node) == "name" {
+        compiler_check_mark_moved(node);
         if compiler_check_binding_depth(node, false) < context.loop_depth {
             compiler_check_error(node, "cannot move an outer owned handle in a repeating loop");
         }
-        compiler_check_mark_moved(node);
     }
 }
 
@@ -902,20 +902,40 @@ func check_loop(node: int, kind: string, context: CheckContext) {
     val loop_context = CheckContext { result: context.result, function: context.function, in_loop: true,
         scope_depth: depth, loop_depth: depth, stream_depth: context.stream_depth,
         loop_stream_depth: context.stream_depth };
-    // Conditions and range bounds see the enclosing loop context.
+    // Conditions, range bounds and collections see the enclosing loop context.
     if kind == "loop" {
         val condition_context = CheckContext { result: context.result, function: context.function, in_loop: context.in_loop,
             scope_depth: context.scope_depth, loop_depth: depth, stream_depth: context.stream_depth,
             loop_stream_depth: context.loop_stream_depth };
         check_require_type(first, check_value(first, condition_context), compiler_check_primitive(3));
-    } else {
+    } else if kind == "range" {
         val integer = compiler_check_primitive(1);
         val end = compiler_check_child(node, 1);
         check_require_type(first, check_value(first, context), integer);
         check_require_type(end, check_value(end, context), integer);
         check_declare(compiler_check_bind_span(node), integer, false, node, scope);
+    } else {
+        val collection = check_value(first, context);
+        val kind = compiler_check_type_kind(collection);
+        val name = compiler_check_type_name(collection);
+        if (kind != 5 && kind != 8 && kind != 9 ||
+            (kind != 5 && (name == "owned[buffer]" || name == "view[buffer]"))) {
+            compiler_check_error(first, "for iteration requires a fixed array, owned array, or view");
+        }
+        val element = compiler_check_element(collection);
+        val element_kind = compiler_check_type_kind(element);
+        if element_kind == 0 || compiler_check_is_move_only(element) || compiler_check_is_scoped(element) {
+            compiler_check_error(first, "for iteration requires copyable array elements");
+        }
+        compiler_check_borrow_begin();
+        compiler_check_borrow_add(first);
+        check_declare(compiler_check_bind_span(node), element, false, node, scope);
+        check_block_contents(compiler_check_child(node, 2), false, loop_context, scope);
+        compiler_check_borrow_end();
     }
-    check_block_contents(compiler_check_child(node, 2), false, loop_context, scope);
+    if kind != "foreach" {
+        check_block_contents(compiler_check_child(node, 2), false, loop_context, scope);
+    }
     compiler_check_restore_scope(scope);
 }
 
@@ -1079,7 +1099,7 @@ func check_statement(node: int, context: CheckContext, boundary: int) {
         compiler_check_set_stops(node, compiler_check_stops(expression));
     } else if kind == "if_stmt" || kind == "match_stmt" {
         check_conditional(node, false, context);
-    } else if kind == "loop" || kind == "range" {
+    } else if kind == "loop" || kind == "range" || kind == "foreach" {
         check_loop(node, kind, context);
     } else if kind == "break" || kind == "continue" {
         if !context.in_loop { compiler_check_error(node, kind + " outside a loop"); }

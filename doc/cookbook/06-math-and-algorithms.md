@@ -33,7 +33,7 @@ func main() {
         }
         values[j] = current;
     }
-    for i in 0..values.len { io.println(values[i]); }
+    for value in values { io.println(value); }
     match find(values, 4) {
         some(index) { io.println(index); }
         none { io.println("missing"); }
@@ -79,7 +79,7 @@ import io;
 func main() {
     val values = [2, 4, 6, 8];
     var total = 0;
-    for i in 0..values.len { total += values[i]; }
+    for value in values { total += value; }
     io.println(total);
     io.println(math.to_float(total) / math.to_float(values.len));
 }

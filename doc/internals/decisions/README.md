@@ -47,5 +47,6 @@ These retrospective ADRs record durable decisions evidenced by the repository. T
 | [0040](0040-text-tuple-results.md) | Accepted | Allow `string` leaves in multiple-return shapes with caller-selected result storage, forwarding, and escape checks. |
 | [0041](0041-builtin-zero-argument-receiver-calls.md) | Accepted | Add parenthesis-free zero-argument receiver calls for built-in text, array, buffer, and numeric operations with field precedence and type-based dispatch. |
 | [0042](0042-unprefixed-qualified-builtin-names.md) | Accepted | Remove repeated module names from 16 qualified builtins; supersede the name-preservation clause of 0029. |
+| [0043](0043-direct-array-iteration.md) | Accepted | Add `for value in collection` over fixed arrays, owned arrays, and views with single evaluation, immutable element bindings, and read-only collection borrows. |
 
 When a decision materially changes, add a new ADR that supersedes the old one; do not rewrite accepted history.

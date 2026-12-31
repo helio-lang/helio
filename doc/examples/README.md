@@ -40,6 +40,7 @@ guided path, see the [cookbook](../cookbook/README.md).
 | [conditional_expression_evaluation.hlo](control-flow/conditional_expression_evaluation.hlo) | Value-producing chains, nested expressions, multi-statement branches, evaluation order, skipped branches, and early function returns. |
 | [condition_loops_and_loop_control.hlo](control-flow/condition_loops_and_loop_control.hlo) | Condition-based `for`, `break`, and `continue`. |
 | [half_open_range_loops.hlo](control-flow/half_open_range_loops.hlo) | `for … in`, exclusive upper bounds, empty ranges, and capturing the bound once. |
+| [direct_array_iteration.hlo](control-flow/direct_array_iteration.hlo) | Direct `for value in collection` iteration over fixed arrays, owned arrays, and views with `break` and `continue`. |
 
 ## Functions
 

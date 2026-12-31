@@ -18,8 +18,8 @@ Checked items are implemented on the development branch. See the
 - [x] Lexical scopes, immutable `val`, mutable `var`, and shadowing.
 - [x] Arithmetic, comparisons, and short-circuit boolean operators. Integer
   arithmetic traps on overflow and division by zero.
-- [x] `if` as a statement or expression, condition and range `for` loops,
-  `break`, and `continue`.
+- [x] `if` as a statement or expression, condition, range, and direct array
+  `for` loops, `break`, and `continue`.
 - [x] Functions with recursion, explicit and final-expression returns, named
   arguments, and constant defaults. Programs start at `main`.
 - [x] Value structs and fixed-size arrays with checked indexing and `.len` on
@@ -214,6 +214,9 @@ stream cleanup already exists and required no new `defer` feature.
 Work iteratively using the suggested order below. Independent chunks can be
 pulled forward when useful. Complexity is an estimate of engineering effort
 and risk on a scale of 1 (small) to 5 (cross-cutting ownership or compiler work).
+For all remaining work, implement in Helio as much as possible. Keep host
+compiler changes limited to the syntax and runtime support required for
+bootstrapping.
 Dependencies are chunk IDs; a dash means no dependency on another pending chunk.
 Check off a chunk after its tests and affected documentation are verified.
 Compiler and runtime changes also require bootstrap checks.
@@ -238,6 +241,7 @@ Compiler and runtime changes also require bootstrap checks.
 | [x] | E0 | Built-in string parsing receiver forms | 2/5 | — |
 | [x] | E1 | Concrete receiver calls with explicit arguments | 3/5 | — |
 | [x] | E2 | Parenthesis-free zero argument calls | 2/5 | E1 |
+| [x] | I1 | Direct iteration over fixed arrays, owned arrays and views | 4/5 | — |
 | [ ] | E3 | User-defined declarations and overload resolution | 4/5 | E1 |
 | [ ] | E4 | Imports, visibility and name conflicts | 4/5 | E3 |
 | [ ] | E5 | Generic receiver extensions | 5/5 | E3 |
@@ -259,7 +263,7 @@ Compiler and runtime changes also require bootstrap checks.
 | [ ] | C1 | Foreign declaration and ABI design | 4/5 | — |
 | [ ] | C2 | Checked C bindings and verification | 5/5 | C1 |
 
-S0, T0, T1, T2, E0, E1, E2, H1, H2, H3a, H3b, and P1 are complete. The earlier
+S0, T0, T1, T2, E0, E1, E2, H1, H2, H3a, H3b, P1, and I1 are complete. The
 sequence resumes with S2, followed by S4, S3, E3, E4, E6, E5, E7, T3, T4,
 T5, M1, M2, M3, S5, S6, S7, G1, C1, C2.
 That earlier sequence favored small independent work and useful foundations
@@ -272,6 +276,24 @@ A1 and F1 are design candidates without a delivery order yet.
 
 ### Feature milestones
 
+- [x] **I1. Direct array iteration.** Support `for value in collection` for
+  fixed arrays, owned arrays and views. Bind elements immutably, evaluate the
+  collection once, and support `break` and `continue`. Preserve range and
+  condition loops. Define borrowing and ownership rules for noncopyable
+  elements and reject conflicting mutation or moves during iteration.
+  Keep indexed loops available when an index is needed. Both parsers and
+  checkers share the loop shape; named fixed and owned collections (including
+  the named owner of a direct `array.slice(...)` collection expression) are
+  borrowed read-only for the loop while named view aliases remain independent,
+  conflicting mutation or moves are rejected, and
+  noncopyable element collections are rejected rather than moved from. C
+  lowering freezes the collection once, reads elements in index order, copies
+  active text leaves through iteration/function storage, and reuses loop
+  cleanup for break, continue, return, and fallthrough. Verified with
+  `make test` (588 cases plus storage placement and book project/diagnostic
+  checks), `make docs-check` (131 canonical reference pages), and
+  `make bootstrap-check` (563 cases per stage; compiler C, fixture C,
+  diagnostics, and native behavior agree across Stages 0–2).
 - [x] **Editor checking and diagnostics-first language server.** Added the
   request-local `helio_check` boundary with structured byte-offset diagnostics,
   source overlays for roots and imports, distinct host failures, and

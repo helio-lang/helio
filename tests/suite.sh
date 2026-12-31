@@ -2110,6 +2110,162 @@ negative full-view-slice-wrong-count 'import array;
 func main() { array.slice(); }' 2:21 'expected array.slice(source) or array.slice(source, start, end)' 'func main() { array.slice(); }' '                    ^^^^^'
 negative full-view-slice-two-args 'import array;
 func main() { val xs = array.alloc(2, 1); array.slice(xs, 0); }' 2:49 'expected array.slice(source) or array.slice(source, start, end)' 'func main() { val xs = array.alloc(2, 1); array.slice(xs, 0); }' '                                                ^^^^^'
+cat > "$suite/direct-array-iteration.hlo" <<'PROGRAM'
+import array;
+import io;
+struct Point { x: int, y: int }
+func make() -> owned[int] {
+    io.println("make");
+    array.alloc(3, 4);
+}
+func sum_fixed(values: [int]) -> int {
+    var total = 0;
+    for value in values { total += value; }
+    total;
+}
+func total(values: view[int]) -> int {
+    var total = 0;
+    for value in values { total += value; }
+    total;
+}
+func first[T](values: [T]) -> T {
+    for value in values { return value; }
+    values[0];
+}
+func first_view[T](values: view[T]) -> T {
+    for value in values { return value; }
+    values[0];
+}
+func main() {
+    for value in make() { io.println("$value"); }
+    val points = [Point { x: 1, y: 2 }, Point { x: 3, y: 4 }];
+    for point in points { io.println("${point.x}:${point.y}"); }
+    io.println(sum_fixed([1, 2, 3]));
+    io.println(first([5, 6]));
+    var values = array.alloc(4, 2);
+    values[2] = 7;
+    val full = array.slice(values);
+    io.println(total(full));
+    io.println(first_view(full));
+    var sum = 0;
+    for value in values {
+        if value == 2 { continue; }
+        sum += value;
+    }
+    io.println(sum);
+    for value in values { io.println("stop $value"); break; }
+    for i in 0..2 { io.print(i); }
+    var n = 0;
+    for n < 2 { io.print(n); n += 1; }
+    io.println("");
+    for value in values { io.print(value); }
+    io.println("");
+    for value in full { io.print(value); }
+    io.println("");
+    array.push(values, 9);
+    io.println(values.len);
+}
+PROGRAM
+positive direct-array-iteration "$suite/direct-array-iteration.hlo" 'make
+4
+4
+4
+1:2
+3:4
+6
+5
+13
+2
+7
+stop 2
+0101
+2272
+2272
+5
+'
+grep -q 'h_view_read' "$suite/emitted.c" || fail "owned/view iteration did not lower through h_view_read"
+
+cat > "$suite/direct-array-iteration-text.hlo" <<'PROGRAM'
+import array;
+import io;
+func saved_fixed() -> string {
+    var keep = "";
+    for label in ["first" + " row", "second" + " row"] { keep = label; }
+    keep;
+}
+func saved_owned() -> string {
+    val rows = array.alloc(2, "a");
+    var keep = "";
+    for label in rows { keep = label; }
+    keep;
+}
+func saved_iteration() -> string {
+    var keep = "";
+    for i in 0..2 {
+        val rows = array.alloc(1, "row $i");
+        for label in rows { keep = label; }
+    }
+    keep;
+}
+func main() {
+    io.println(saved_fixed());
+    io.println(saved_owned());
+    io.println(saved_iteration());
+}
+PROGRAM
+positive direct-array-iteration-text "$suite/direct-array-iteration-text.hlo" 'second row
+a
+row 1
+'
+
+negative array-iteration-immutable 'func main() { for value in [1, 2] { value = 3; } }' 1:43 'cannot assign through a val binding' 'func main() { for value in [1, 2] { value = 3; } }' '                                          ^'
+negative array-iteration-invalid 'func main() { for value in 3 { } }' 1:28 'for iteration requires a fixed array, owned array, or view' 'func main() { for value in 3 { } }' '                           ^'
+negative array-iteration-buffer 'import buffer;
+func main() { val b = buffer.new(); for value in b { } }' 2:50 'for iteration requires a fixed array, owned array, or view' 'func main() { val b = buffer.new(); for value in b { } }' '                                                 ^'
+negative array-iteration-owned-mutate 'import array;
+func main() { var xs = array.alloc(2, 1); for value in xs { xs[0] = 2; } }' 2:61 'cannot mutate an owned array while it is borrowed' 'func main() { var xs = array.alloc(2, 1); for value in xs { xs[0] = 2; } }' '                                                            ^^'
+negative array-iteration-owned-push 'import array;
+func main() { var xs = array.alloc(2, 1); for value in xs { array.push(xs, 2); } }' 2:72 'cannot mutate an owned array while it is borrowed' 'func main() { var xs = array.alloc(2, 1); for value in xs { array.push(xs, 2); } }' '                                                                       ^^'
+negative array-iteration-owned-move 'import array;
+func main() { val xs = array.alloc(2, 1); for value in xs { val copy = xs; } }' 2:72 'cannot move an owned handle while it is borrowed' 'func main() { val xs = array.alloc(2, 1); for value in xs { val copy = xs; } }' '                                                                       ^^'
+negative array-iteration-fixed-mutate 'func main() { var xs = [1, 2]; for value in xs { xs[0] = 3; } }' 1:50 'cannot mutate an array while it is borrowed' 'func main() { var xs = [1, 2]; for value in xs { xs[0] = 3; } }' '                                                 ^^'
+negative array-iteration-fixed-reassign 'func main() { var xs = [1, 2]; for value in xs { xs = [3, 4]; } }' 1:50 'cannot mutate an array while it is borrowed' 'func main() { var xs = [1, 2]; for value in xs { xs = [3, 4]; } }' '                                                 ^^'
+negative array-iteration-direct-slice-mutate 'import array;
+func main() { var xs = array.alloc(2, 1); for v in array.slice(xs) { xs[0] = 2; } }' 2:70 'cannot mutate an owned array while it is borrowed' 'func main() { var xs = array.alloc(2, 1); for v in array.slice(xs) { xs[0] = 2; } }' '                                                                     ^^'
+negative array-iteration-direct-slice-push 'import array;
+func main() { var xs = array.alloc(2, 1); for v in array.slice(xs) { array.push(xs, 3); } }' 2:81 'cannot mutate an owned array while it is borrowed' 'func main() { var xs = array.alloc(2, 1); for v in array.slice(xs) { array.push(xs, 3); } }' '                                                                                ^^'
+negative array-iteration-direct-slice-move 'import array;
+func main() { val xs = array.alloc(2, 1); for v in array.slice(xs) { val copy = xs; } }' 2:81 'cannot move an owned handle while it is borrowed' 'func main() { val xs = array.alloc(2, 1); for v in array.slice(xs) { val copy = xs; } }' '                                                                                ^^'
+
+cat > "$suite/direct-array-iteration-slice.hlo" <<'PROGRAM'
+import array;
+import io;
+func main() {
+    var xs = array.alloc(2, 1);
+    xs[1] = 4;
+    var sum = 0;
+    for value in array.slice(xs) { sum += value; }
+    for value in array.slice(xs, 0, 1) { sum += value; }
+    io.println(sum);
+    val alias = array.slice(xs);
+    for value in alias {
+        array.push(xs, value);
+        io.println(value);
+    }
+    io.println(alias.len);
+    io.println(xs.len);
+    for value in array.slice(alias) { array.push(xs, value * 2); }
+    io.println(xs.len);
+}
+PROGRAM
+positive direct-array-iteration-slice "$suite/direct-array-iteration-slice.hlo" '6
+1
+4
+2
+4
+6
+'
+
 positive arena-lifetimes-and-scope-exits "$examples/memory/arena_lifetimes_and_scope_exits.hlo" '7
 2
 '
