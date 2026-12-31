@@ -160,9 +160,9 @@ user modules.
   `emit-c`. `helio lsp` serves LSP over stdio with request-local source
   overlays for roots and local imports, structured byte-offset diagnostics,
   full-document synchronization, UTF-16/UTF-8 position conversion, debounced
-  current-version publishing, and stale diagnostic clearing for open and
-  imported files. The local VS Code extension launches the server and renders
-  diagnostics. See the [compiler foundation](internals/language-server-compiler-foundation-proposal.md),
+  current-version publishing, module-mode checking for standalone files
+  without `main`, and stale diagnostic clearing for open and imported files.
+  The local VS Code extension launches the server and renders diagnostics. See the [compiler foundation](internals/language-server-compiler-foundation-proposal.md),
   [language server integration](internals/language-server-vscode-proposal.md),
   and [ADR 0039](internals/decisions/0039-editor-checking-and-language-server.md).
   Completion, hover, navigation, formatting, and code actions remain deferred;

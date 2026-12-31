@@ -7,7 +7,13 @@ snapshot. `v1.0.0` is the planned first stable release, gated on full
 self-hosting, core capabilities, and stability as defined in the
 [v1.0.0 target](ROADMAP.md#v100-target).
 
-## 0.3.3-dev (unreleased; after v0.2.0)
+## 0.3.4-dev (unreleased; after v0.2.0)
+
+- Language-server module checking: open documents are checked in module mode,
+  so compiler and user modules without `main` no longer report `missing main
+  function` in VS Code while module bodies still receive full diagnostics.
+  `main` is validated when present, and `build`, `run`, `emit-c`, and `check`
+  continue to require it for the root file.
 
 - Compiler model work (SH1 complete): `compiler/model.hlo` now owns the
   hosted compiler record graph, authoritative variable-width layout table,

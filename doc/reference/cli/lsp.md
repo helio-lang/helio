@@ -22,6 +22,10 @@ and never emits C or invokes a C compiler.
   affected local imports, tagged with the current open-document version when
   available. Diagnostics for fixed, closed, or no-longer-imported files are
   cleared.
+- Entry points: each open document is checked as a module, so a file with no
+  `main` function is valid in the editor. When `main` is present, its
+  signature is still validated. Build, run, emit, and `helio check` continue to
+  require `main` for their root file.
 - Positions: UTF-16 by default, negotiated with the client when it offers
   position encodings; UTF-8 is also supported.
 - Imports: local relative imports resolve against the importing file and use

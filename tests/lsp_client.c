@@ -60,6 +60,32 @@ static char *read_file(const char *path) {
     return data;
 }
 
+static char *escape_json_text(const char *text) {
+    size_t capacity = strlen(text) * 6 + 1;
+    char *escaped = malloc(capacity);
+    if (!escaped) fail("out of memory");
+    size_t length = 0;
+    for (const unsigned char *p = (const unsigned char *)text; *p; p++) {
+        switch (*p) {
+        case '"': escaped[length++] = '\\'; escaped[length++] = '"'; break;
+        case '\\': escaped[length++] = '\\'; escaped[length++] = '\\'; break;
+        case '\n': escaped[length++] = '\\'; escaped[length++] = 'n'; break;
+        case '\r': escaped[length++] = '\\'; escaped[length++] = 'r'; break;
+        case '\t': escaped[length++] = '\\'; escaped[length++] = 't'; break;
+        default:
+            if (*p < 0x20) {
+                int written = snprintf(escaped + length, capacity - length, "\\u%04x", *p);
+                if (written < 0) fail("cannot escape fixture");
+                length += (size_t)written;
+            } else {
+                escaped[length++] = (char)*p;
+            }
+        }
+    }
+    escaped[length] = '\0';
+    return escaped;
+}
+
 static void write_all(int fd, const char *data, size_t length) {
     while (length) {
         ssize_t written = write(fd, data, length);
@@ -419,6 +445,47 @@ int main(int argc, char **argv) {
     messages = wait_messages(&client, 20);
     require_no_contains(&messages, "severity", "clean didSave");
     message_free_all(&messages);
+
+    /* A standalone module is checked without requiring a main entry point. */
+    char module_path[512], module_uri[512];
+    make_path(module_path, sizeof(module_path), work, "module.hlo",
+              module_uri, sizeof(module_uri));
+    send_did_open(&client, module_uri, 1, "pub func value() -> int { false; }\\n");
+    messages = wait_messages(&client, 220);
+    require_contains(&messages, module_uri, "standalone module diagnostic URI");
+    require_contains(&messages, "type mismatch: expected int, got bool",
+                     "standalone module body checked");
+    require_no_contains(&messages, "missing main function",
+                        "standalone module is not treated as entry");
+    message_free_all(&messages);
+
+    send_did_change(&client, module_uri, 2, "pub func value() -> int { 7; }\\n");
+    messages = wait_messages(&client, 220);
+    require_contains(&messages, module_uri, "fixed standalone module URI");
+    require_contains(&messages, "\"diagnostics\":[]", "fixed standalone module cleared");
+    require_no_contains(&messages, "missing main function",
+                         "fixed standalone module stays a module");
+    message_free_all(&messages);
+    send_did_close(&client, module_uri);
+    messages = wait_messages(&client, 120);
+    message_free_all(&messages);
+
+    /* Repository compiler modules are modules even when opened alone. */
+    char checker_path[512], checker_uri[512];
+    make_path(checker_path, sizeof(checker_path), work, "compiler/checker.hlo",
+              checker_uri, sizeof(checker_uri));
+    char *checker_text = read_file(checker_path);
+    char *escaped_checker = escape_json_text(checker_text);
+    send_did_open(&client, checker_uri, 1, escaped_checker);
+    messages = wait_messages(&client, 400);
+    require_no_contains(&messages, "missing main function",
+                        "compiler module is not treated as entry");
+    message_free_all(&messages);
+    send_did_close(&client, checker_uri);
+    messages = wait_messages(&client, 120);
+    message_free_all(&messages);
+    free(checker_text);
+    free(escaped_checker);
 
     /* Imported open documents report errors under the imported URI and clear. */
     char import_main_path[512], import_main_uri[512];

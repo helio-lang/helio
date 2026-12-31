@@ -122,8 +122,10 @@ local no-Marketplace install path and avoids an external extension-host
 dependency; Node.js and npm are only needed to rebuild the client from source.
 
 The server rechecks all open documents conservatively after a 60 ms debounce,
-deduplicates diagnostics, ignores entry-point diagnostics for open modules
-imported by another open root, and caches the last non-empty payload per URI
+deduplicates diagnostics, checks each open document in module mode so a
+standalone file without `main` is valid, still validates `main` when present,
+skips imported open modules already covered by an open root, and caches the
+last non-empty payload per URI
 so unchanged files are not republished. It publishes empty arrays when a file
 is fixed, closed, or drops an import, includes the open-document version when
 available, and negotiates UTF-16 by default with UTF-8 when a client offers

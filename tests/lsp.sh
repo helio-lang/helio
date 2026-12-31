@@ -6,7 +6,8 @@ root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 work=$(mktemp -d "${TMPDIR:-/tmp}/helio-lsp.XXXXXX")
 trap 'rm -rf -- "$work"' EXIT
 
-mkdir -p "$work/import" "$work/disk" "$work/cycle" "$work/ws1" "$work/ws2"
+mkdir -p "$work/import" "$work/disk" "$work/cycle" "$work/ws1" "$work/ws2" "$work/compiler"
+cp "$root/compiler/checker.hlo" "$work/compiler/checker.hlo"
 cat > "$work/single.hlo" <<'HLO'
 func main() { }
 HLO

@@ -71,6 +71,14 @@ grep -F "$work/lib/mod.hlo:" "$work/err" > /dev/null || {
 }
 record import-error
 
+printf 'pub func value() -> int { 7; }\n' > "$work/no-main.hlo"
+run_check "$work/no-main.hlo"
+[ "$status" -eq 1 ] && grep -F 'missing main function' "$work/err" > /dev/null || {
+    echo 'check must still require an entry point' >&2
+    exit 1
+}
+record no-main
+
 printf 'import "./missing.hlo";\nfunc main() {}\n' > "$work/missing-root.hlo"
 run_check "$work/missing-root.hlo"
 [ "$status" -eq 1 ] || { echo 'missing import status' >&2; exit 1; }

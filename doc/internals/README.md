@@ -14,7 +14,7 @@ This section is for compiler contributors. The [language reference](../reference
 - [Nested match patterns](nested-match-patterns-proposal.md) records the implemented recursive one-match form for nested `result` and `option` values.
 - [Editor-facing compiler foundation](language-server-compiler-foundation-proposal.md) records the implemented reusable checking boundary, source overlays, and structured diagnostics.
 - [Language server and VS Code integration](language-server-vscode-proposal.md) records the implemented diagnostics-first LSP server, stdio transport, and local VS Code client.
-- [ADR 0039](decisions/0039-editor-checking-and-language-server.md) records the request-local check trap, single-binary server transport, and diagnostics-only scope.
+- [ADR 0039](decisions/0039-editor-checking-and-language-server.md) records the request-local check trap, single-binary server transport, and diagnostics-only scope; [ADR 0049](decisions/0049-lsp-module-mode.md) adds module-mode checking for open documents.
 - [Standard library](standard-library.md), [bootstrap](bootstrap.md), and [testing](testing.md): public bridges and verification.
 
 When modifying a feature, start at its reference page, then trace its parser, checker, codegen/runtime, tests, and bootstrap effect. Keep this implementation documentation descriptive: a behavior change must first have a deliberate language contract and tests.

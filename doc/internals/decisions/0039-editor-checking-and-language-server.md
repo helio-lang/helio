@@ -39,7 +39,8 @@ overlays, full-document sync, a 60 ms debounce, versioned
 `publishDiagnostics`, UTF-16 position conversion with negotiated UTF-8, and
 stale diagnostic clearing. It rechecks open documents conservatively,
 suppresses entry-point diagnostics for open modules imported by another open
-root, and caches last non-empty payloads per URI. The local VS Code extension
+root (now generalized by [ADR 0049](0049-lsp-module-mode.md)), and caches last
+non-empty payloads per URI. The local VS Code extension
 is authored in TypeScript at `editors/vscode-helio/src/extension.ts` and
 compiled reproducibly to generated `editors/vscode-helio/extension.js` with a
 pinned TypeScript dev dependency; the client has no runtime extension

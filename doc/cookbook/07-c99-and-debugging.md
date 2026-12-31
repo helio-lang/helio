@@ -129,7 +129,9 @@ open a `.hlo` file and introduce the same `if 3` condition. The error appears
 in the Problems panel and as a squiggle on `3`. Fix it to `3 != 0` and save or
 edit the buffer; the diagnostic disappears. Unsaved changes in an open imported
 file are checked too, and closing or fixing a file clears its stale
-diagnostics.
+diagnostics. The editor checks each open file as a module: a reusable file
+without `main` is valid there, while `helio build`, `run`, `emit-c`, and
+`check` still require `main` for the program they are given.
 
 This first integration is diagnostics-only. It does not implement completion,
 hover, go-to-definition, rename, formatting, or code actions; see

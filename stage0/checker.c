@@ -3666,16 +3666,18 @@ static void plan_function_storage(Program *program, Function *function, unsigned
     record_set_storage_planned(function, true);
 }
 
-void check(Program *p) {
+static void check_with_entry(Program *p, bool require_entry) {
     record_set_entry(p, find_function(p,(Span){.data="main",.len=4}));
-    if (!record_get_entry(p)) error(p, whole(p), "missing main function");
+    if (!record_get_entry(p) && require_entry) error(p, whole(p), "missing main function");
 #ifdef HELIO_HOSTED
     Check ctx = {.program = p};
     Check *outer = active_check;
     active_check = &ctx;
-    h_f_check_entry(host_handle(record_get_entry(p), HANDLE_FUNCTION));
+    if (record_get_entry(p))
+        h_f_check_entry(host_handle(record_get_entry(p), HANDLE_FUNCTION));
 #else
-    if (p->entry->params || (p->entry->result->kind != T_INT && p->entry->result->kind != T_VOID))
+    if (record_get_entry(p) &&
+        (p->entry->params || (p->entry->result->kind != T_INT && p->entry->result->kind != T_VOID)))
         error(p, p->entry->name, "main must take no parameters and return int or void");
 #endif
 
@@ -3776,6 +3778,14 @@ void check(Program *p) {
 #ifdef HELIO_HOSTED
     active_check = outer;
 #endif
+}
+
+void check(Program *p) {
+    check_with_entry(p, true);
+}
+
+void check_module(Program *p) {
+    check_with_entry(p, false);
 }
 
 void h_compiler_reset_checker(void) {

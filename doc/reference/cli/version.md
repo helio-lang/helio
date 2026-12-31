@@ -10,4 +10,4 @@ Check the installed release before comparing compiler behaviour.
 ./helio --version
 ```
 
-At `0.3.3-dev`, this prints `Helio 0.3.3-dev (Luna)`.
+At `0.3.4-dev`, this prints `Helio 0.3.4-dev (Luna)`.

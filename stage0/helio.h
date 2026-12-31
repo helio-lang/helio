@@ -703,12 +703,15 @@ Type *find_generic_struct(Program *program, Span name);
 void finalize_generic_struct_instances(Program *program, Type *base);
 bool valid_float(Span span);
 void check(Program *program);
+void check_module(Program *program);
 void generate(Program *program, Buffer *output);
 
 /* Request-local checking and host services (stage0/check.c). */
 char *helio_canonical_path(const char *path);
 int helio_check(const char *root_path, const HelioOverlay *overlays, size_t overlay_count,
                 HelioCheckResult *result);
+int helio_check_module(const char *root_path, const HelioOverlay *overlays, size_t overlay_count,
+                       HelioCheckResult *result);
 void helio_check_result_free(HelioCheckResult *result);
 HString helio_emit_source(HString path, bool internal);
 void h_compiler_reset_parser(void);

@@ -129,6 +129,10 @@ extension across profiles.
 - Local imports use the importing file's directory and open buffer contents.
   Missing, duplicate, ambiguous and cyclic imports produce diagnostics.
   Bundled standard library imports are also supported.
+- Open files are checked as modules, so library and compiler modules without
+  `main` do not report `missing main function`. If `main` is present, its
+  signature is still checked; `helio build`, `run`, `emit-c`, and `check`
+  continue to require an entry point for their root file.
 - Diagnostics update for affected imported files and clear when errors or
   imports are removed. The server supports UTF-16 and UTF-8 positions.
 

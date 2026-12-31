@@ -970,8 +970,8 @@ static void run_checks(Server *server) {
     }
     for (size_t i = 0; i < doc_count; i++) {
         outcomes[i].root_path = copy_cstr(server->documents[i].path);
-        int status = helio_check(server->documents[i].path, overlays, doc_count,
-                                 &outcomes[i].result);
+        int status = helio_check_module(server->documents[i].path, overlays, doc_count,
+                                        &outcomes[i].result);
         if (status == 2) {
             fprintf(stderr, "helio lsp: check failed for %s: %s\n",
                     server->documents[i].path,

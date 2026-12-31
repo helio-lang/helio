@@ -53,5 +53,6 @@ These retrospective ADRs record durable decisions evidenced by the repository. T
 | [0046](0046-helio-owned-graph-arena.md) | Accepted; superseded by [0047](0047-helio-owned-handle-registry.md) and [0048](0048-authoritative-helio-compiler-records.md) | Allocate a persistent Helio-owned graph arena and Program root across compiler callbacks. |
 | [0047](0047-helio-owned-handle-registry.md) | Accepted; record-authority clauses superseded by [0048](0048-authoritative-helio-compiler-records.md) | Move typed handle-table storage, deduplication, growth, and validation into Helio model code. |
 | [0048](0048-authoritative-helio-compiler-records.md) | Accepted | Make Helio-owned graph, layout, fields, spans, strings, Program collections, and accessors authoritative for hosted compiler records; completes SH1. |
+| [0049](0049-lsp-module-mode.md) | Accepted; supersedes the imported-module clause of [0039](0039-editor-checking-and-language-server.md) | Check LSP open documents in module mode without requiring `main`; keep entry-point checks for build/check roots. |
 
 When a decision materially changes, add a new ADR that supersedes the old one; do not rewrite accepted history.

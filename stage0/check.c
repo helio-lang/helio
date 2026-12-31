@@ -483,8 +483,8 @@ void helio_check_result_free(HelioCheckResult *result) {
     memset(result, 0, sizeof(*result));
 }
 
-int helio_check(const char *root_path, const HelioOverlay *overlays, size_t overlay_count,
-                HelioCheckResult *result) {
+static int helio_check_source(const char *root_path, const HelioOverlay *overlays, size_t overlay_count,
+                              bool require_entry, HelioCheckResult *result) {
     memset(result, 0, sizeof(*result));
     if (!root_path || !*root_path) {
         set_host_error(result, "helio check: missing source path");
@@ -556,7 +556,8 @@ int helio_check(const char *root_path, const HelioOverlay *overlays, size_t over
         parse(program, input);
         parse_modules(program);
         parse_math(program);
-        check(program);
+        if (require_entry) check(program);
+        else check_module(program);
         result->status = 0;
     } else if (result->status == 0) {
         result->status = 2;
@@ -577,6 +578,16 @@ int helio_check(const char *root_path, const HelioOverlay *overlays, size_t over
     release_request_runtime(saved_allocations, saved_arenas);
     free_normalized_overlays(normalized, overlay_count);
     return result->status;
+}
+
+int helio_check(const char *root_path, const HelioOverlay *overlays, size_t overlay_count,
+                HelioCheckResult *result) {
+    return helio_check_source(root_path, overlays, overlay_count, true, result);
+}
+
+int helio_check_module(const char *root_path, const HelioOverlay *overlays, size_t overlay_count,
+                       HelioCheckResult *result) {
+    return helio_check_source(root_path, overlays, overlay_count, false, result);
 }
 
 int64_t h_compiler_check_cli(HString path) {
