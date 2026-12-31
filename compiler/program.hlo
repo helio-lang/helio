@@ -1,0 +1,401 @@
+// Program construction and the native intrinsic catalog (SH4).
+// All signatures, module exports, and type shapes live in Helio.  Native names
+// resolve either to the public C99 runtime header or to the narrow internal
+// host bindings in runtime/helio_host.h.
+
+func prog_set_arena_type(p: int, v: int) { mset(p, rec_program(), mf_arena_type(), v); }
+func prog_set_owner_type(p: int, v: int) { mset(p, rec_program(), mf_owner_type(), v); }
+func prog_set_buffer_type(p: int, v: int) { mset(p, rec_program(), mf_buffer_type(), v); }
+func prog_set_io_error_type(p: int, v: int) { mset(p, rec_program(), mf_io_error_type(), v); }
+func prog_set_stream_type(p: int, v: int) { mset(p, rec_program(), mf_stream_type(), v); }
+func prog_set_internal(p: int, v: bool) { mset(p, rec_program(), mf_internal(), if v { 1; } else { 0; }); }
+
+func program_name_type(p: int, kind: int, name: string, bump_id: bool) -> int {
+    val t = compiler_model_new(rec_type());
+    mset(t, rec_type(), mf_kind(), kind);
+    span_set_components(t, rec_type(), mf_name(), 0, 0, compiler_text_size(name), 0, 0, name);
+    if bump_id {
+        val id = prog_type_id(p) + 1;
+        prog_set_type_id(p, id);
+        mset(t, rec_type(), mf_id(), id);
+    }
+    t;
+}
+
+func program_bump_type_id(p: int) -> int {
+    val id = prog_type_id(p) + 1;
+    prog_set_type_id(p, id);
+    id;
+}
+
+func pb_install(p: int, name: string, native: string, result: int,
+                args: [int; 4], argc: int, math_private: bool) -> int {
+    val f = compiler_model_new(rec_function());
+    span_set_components(f, rec_function(), mf_name(), 0, 0, compiler_text_size(name), 0, 0, name);
+    mset(f, rec_function(), mf_result(), result);
+    mstrset(f, rec_function(), mf_native(), native);
+    if math_private { mset(f, rec_function(), mf_math_private(), 1); }
+    var last = 0;
+    for i in 0..argc {
+        val param = compiler_model_new(rec_field());
+        mset(param, rec_field(), mf_type(), args[i]);
+        if last == 0 { mset(f, rec_function(), mf_params(), param); }
+        else { mset(last, rec_field(), mf_next(), param); }
+        last = param;
+    }
+    mset(f, rec_function(), mf_next(), prog_functions(p));
+    prog_set_functions(p, f);
+    f;
+}
+
+func pb_install5(p: int, name: string, native: string, result: int,
+                 args: [int; 5], argc: int) -> int {
+    val f = compiler_model_new(rec_function());
+    span_set_components(f, rec_function(), mf_name(), 0, 0, compiler_text_size(name), 0, 0, name);
+    mset(f, rec_function(), mf_result(), result);
+    mstrset(f, rec_function(), mf_native(), native);
+    var last = 0;
+    for i in 0..argc {
+        val param = compiler_model_new(rec_field());
+        mset(param, rec_field(), mf_type(), args[i]);
+        if last == 0 { mset(f, rec_function(), mf_params(), param); }
+        else { mset(last, rec_field(), mf_next(), param); }
+        last = param;
+    }
+    mset(f, rec_function(), mf_next(), prog_functions(p));
+    prog_set_functions(p, f);
+    f;
+}
+
+func pb_install6(p: int, name: string, native: string, result: int,
+                 args: [int; 6], argc: int) -> int {
+    val f = compiler_model_new(rec_function());
+    span_set_components(f, rec_function(), mf_name(), 0, 0, compiler_text_size(name), 0, 0, name);
+    mset(f, rec_function(), mf_result(), result);
+    mstrset(f, rec_function(), mf_native(), native);
+    var last = 0;
+    for i in 0..argc {
+        val param = compiler_model_new(rec_field());
+        mset(param, rec_field(), mf_type(), args[i]);
+        if last == 0 { mset(f, rec_function(), mf_params(), param); }
+        else { mset(last, rec_field(), mf_next(), param); }
+        last = param;
+    }
+    mset(f, rec_function(), mf_next(), prog_functions(p));
+    prog_set_functions(p, f);
+    f;
+}
+
+func pb_install9(p: int, name: string, native: string, result: int,
+                 args: [int; 9], argc: int) -> int {
+    val f = compiler_model_new(rec_function());
+    span_set_components(f, rec_function(), mf_name(), 0, 0, compiler_text_size(name), 0, 0, name);
+    mset(f, rec_function(), mf_result(), result);
+    mstrset(f, rec_function(), mf_native(), native);
+    var last = 0;
+    for i in 0..argc {
+        val param = compiler_model_new(rec_field());
+        mset(param, rec_field(), mf_type(), args[i]);
+        if last == 0 { mset(f, rec_function(), mf_params(), param); }
+        else { mset(last, rec_field(), mf_next(), param); }
+        last = param;
+    }
+    mset(f, rec_function(), mf_next(), prog_functions(p));
+    prog_set_functions(p, f);
+    f;
+}
+
+func pb_install_exported(p: int, module: string, name: string, public_name: string,
+                         native: string, result: int, args: [int; 4], argc: int) -> int {
+    val f = pb_install(p, name, native, result, args, argc, false);
+    if public_name != "" { mstrset(f, rec_function(), mf_public_name(), public_name); }
+    mstrset(f, rec_function(), mf_builtin_module(), module);
+    f;
+}
+
+func pb_install_typed(p: int, name: string, native: string, result: int,
+                      args: [int; 4], argc: int) -> int {
+    pb_install(p, name, native, result, args, argc, false);
+}
+
+func pb_mark_exported(p: int, name: string, public_name: string, module: string) {
+    var f = prog_functions(p);
+    for f != 0 {
+        if fn_native(f) != "" && fn_name(f) == name {
+            mstrset(f, rec_function(), mf_public_name(), public_name);
+            mstrset(f, rec_function(), mf_builtin_module(), module);
+            return;
+        }
+        f = fn_next(f);
+    }
+    compiler_fail("internal error: missing builtin '" + name + "'");
+}
+
+func program_find_function(p: int, name: string, source: int) -> int {
+    var f = prog_functions(p);
+    for f != 0 {
+        if fn_name(f) == name {
+            if fn_math_private(f) == 0 { return f; }
+            val math = prog_math(p);
+            if math != 0 && source == math { return f; }
+        }
+        f = fn_next(f);
+    }
+    0;
+}
+
+func program_require_new_function(p: int, name: string, source: int, start: int, width: int,
+                                  line: int, column: int) {
+    val existing = program_find_function(p, name, source);
+    if existing != 0 {
+        val math = prog_math(p);
+        val existing_source = compiler_model_span_get(existing, rec_function(), mf_name(), 1);
+        if math != 0 && source == math && existing_source == prog_input(p) {
+            error_at(p, existing, rec_function(), mf_name(),
+                     "duplicate or reserved function name");
+        }
+        error_span(p, source, start, width, line, column, "duplicate or reserved function name");
+    }
+}
+
+func program_install_math_builtins(p: int) {
+    val floating = prog_primitive(p, 2);
+    val void_type = prog_primitive(p, 0);
+    val math = prog_math(p);
+    val names = ["sqrt", "floor", "ceil", "round", "sin", "cos"];
+    for i in 0..names.len {
+        program_require_new_function(p, names[i], math, 0, 0, 0, 0);
+        val f = pb_install(p, names[i], names[i], floating, [floating, 0, 0, 0], 1, false);
+        set_span(f, rec_function(), mf_name(), Span { source: math, start: 0, width: compiler_text_size(names[i]), line: 0, column: 0 }, names[i]);
+    }
+    program_require_new_function(p, "pow", math, 0, 0, 0, 0);
+    val pow_f = pb_install(p, "pow", "pow", floating, [floating, floating, 0, 0], 2, false);
+    set_span(pow_f, rec_function(), mf_name(), Span { source: math, start: 0, width: 3, line: 0, column: 0 }, "pow");
+    program_require_new_function(p, "fabs", math, 0, 0, 0, 0);
+    val fabs_f = pb_install(p, "fabs", "fabs", floating, [floating, 0, 0, 0], 1, false);
+    set_span(fabs_f, rec_function(), mf_name(), Span { source: math, start: 0, width: 4, line: 0, column: 0 }, "fabs");
+    pb_install(p, "negative_isqrt", "h_fail", void_type, [0, 0, 0, 0], 0, true);
+}
+
+func program_install_internal_builtins(p: int) {
+    val void_type = prog_primitive(p, 0);
+    val int_type = prog_primitive(p, 1);
+    val bool_type = prog_primitive(p, 3);
+    val string_type = prog_primitive(p, 4);
+    pb_install(p, "compiler_text_size", "h_text_size", int_type, [string_type, 0, 0, 0], 1, false);
+    pb_install(p, "compiler_text_byte", "h_text_byte", int_type, [string_type, int_type, 0, 0], 2, false);
+    pb_install(p, "compiler_text_slice", "h_text_slice", string_type, [string_type, int_type, int_type, 0], 3, false);
+    pb_install(p, "compiler_float_literal_flags", "h_float_literal_flags", int_type, [string_type, 0, 0, 0], 1, false);
+    pb_install(p, "compiler_float_literal_hex", "h_compiler_float_literal_hex", string_type, [string_type, 0, 0, 0], 1, false);
+    pb_install(p, "compiler_codegen_reset", "h_compiler_codegen_reset", void_type, [0, 0, 0, 0], 0, false);
+    pb_install(p, "compiler_codegen_emit", "h_compiler_codegen_emit", void_type, [string_type, 0, 0, 0], 1, false);
+    pb_install(p, "compiler_codegen_line", "h_compiler_codegen_line", void_type, [int_type, string_type, 0, 0], 2, false);
+    pb_install(p, "compiler_codegen_take", "h_compiler_codegen_take", string_type, [0, 0, 0, 0], 0, false);
+    pb_install(p, "compiler_model_new", "h_compiler_model_new", int_type, [int_type, 0, 0, 0], 1, false);
+    pb_install(p, "compiler_model_copy", "h_compiler_model_copy", void_type, [int_type, int_type, int_type, int_type], 4, false);
+    pb_install(p, "compiler_model_get", "h_compiler_model_get", int_type, [int_type, int_type, int_type, 0], 3, false);
+    pb_install(p, "compiler_model_set", "h_compiler_model_set", void_type, [int_type, int_type, int_type, int_type], 4, false);
+    pb_install(p, "compiler_model_string_get", "h_compiler_model_string_get", string_type, [int_type, int_type, int_type, 0], 3, false);
+    pb_install(p, "compiler_model_string_set", "h_compiler_model_string_set", void_type, [int_type, int_type, int_type, string_type], 4, false);
+    pb_install(p, "compiler_model_string_set_copy", "h_compiler_model_string_set_copy", void_type, [int_type, int_type, int_type, string_type], 4, false);
+    pb_install(p, "compiler_model_span_get", "h_compiler_model_span_get", int_type, [int_type, int_type, int_type, int_type], 4, false);
+    pb_install(p, "compiler_model_span_text", "h_compiler_model_span_text", string_type, [int_type, int_type, int_type, 0], 3, false);
+    pb_install9(p, "compiler_model_span_set", "h_compiler_model_span_set", void_type, [int_type, int_type, int_type, int_type, int_type, int_type, int_type, int_type, string_type], 9);
+    pb_install5(p, "compiler_model_array_get", "h_compiler_model_array_get", int_type, [int_type, int_type, int_type, int_type, int_type], 5);
+    pb_install6(p, "compiler_model_array_set", "h_compiler_model_array_set", void_type, [int_type, int_type, int_type, int_type, int_type, int_type], 6);
+    pb_install(p, "compiler_fail", "h_compiler_fail", void_type, [string_type, 0, 0, 0], 1, false);
+    pb_install(p, "compiler_text_report", "h_compiler_text_report", void_type, [string_type, 0, 0, 0], 1, false);
+    pb_install(p, "compiler_report_enabled", "h_compiler_report_enabled", int_type, [0, 0, 0, 0], 0, false);
+    pb_install(p, "compiler_context_open", "h_compiler_context_open", void_type, [0, 0, 0, 0], 0, false);
+    pb_install(p, "compiler_context_close", "h_compiler_context_close", void_type, [0, 0, 0, 0], 0, false);
+    pb_install(p, "compiler_context_program", "h_compiler_context_program", int_type, [0, 0, 0, 0], 0, false);
+    pb_install(p, "compiler_context_set_program", "h_compiler_context_set_program", void_type, [int_type, 0, 0, 0], 1, false);
+    pb_install(p, "host_root", "h_host_root", string_type, [0, 0, 0, 0], 0, false);
+    pb_install(p, "host_version_value", "h_host_version_value", string_type, [0, 0, 0, 0], 0, false);
+    pb_install(p, "host_codename_value", "h_host_codename_value", string_type, [0, 0, 0, 0], 0, false);
+    pb_install(p, "host_version_text", "h_host_version_text", string_type, [0, 0, 0, 0], 0, false);
+    pb_install(p, "host_getenv", "h_host_getenv", string_type, [string_type, 0, 0, 0], 1, false);
+    pb_install(p, "host_realpath", "h_host_realpath", string_type, [string_type, 0, 0, 0], 1, false);
+    pb_install(p, "host_cwd", "h_host_cwd", string_type, [0, 0, 0, 0], 0, false);
+    pb_install(p, "host_same_file", "h_host_same_file", bool_type, [string_type, string_type, 0, 0], 2, false);
+    pb_install(p, "host_make_temp_dir", "h_host_make_temp_dir", string_type, [string_type, 0, 0, 0], 1, false);
+    pb_install(p, "host_remove_file", "h_host_remove_file", bool_type, [string_type, 0, 0, 0], 1, false);
+    pb_install(p, "host_remove_dir", "h_host_remove_dir", bool_type, [string_type, 0, 0, 0], 1, false);
+    pb_install(p, "host_rename", "h_host_rename", string_type, [string_type, string_type, 0, 0], 2, false);
+    pb_install(p, "host_process_run", "h_host_process_run", int_type, [string_type, string_type, 0, 0], 2, false);
+    pb_install(p, "host_stdin_ready", "h_host_stdin_ready", int_type, [int_type, 0, 0, 0], 1, false);
+    pb_install(p, "host_stdin_read", "h_host_stdin_read", string_type, [int_type, 0, 0, 0], 1, false);
+    pb_install(p, "host_stdout_send", "h_host_stdout_send", bool_type, [string_type, 0, 0, 0], 1, false);
+    pb_install(p, "host_now_ms", "h_host_now_ms", int_type, [0, 0, 0, 0], 0, false);
+    pb_install(p, "host_guard_check", "h_host_guard_check", int_type, [int_type, bool_type, 0, 0], 2, false);
+    pb_install(p, "host_request_begin", "h_host_request_begin", void_type, [0, 0, 0, 0], 0, false);
+    pb_install(p, "host_request_end", "h_host_request_end", void_type, [0, 0, 0, 0], 0, false);
+    pb_install5(p, "host_error_raise", "h_host_error_raise", void_type, [string_type, string_type, string_type, int_type, int_type], 5);
+    pb_install(p, "host_trap_clear", "h_host_trap_clear", void_type, [0, 0, 0, 0], 0, false);
+    pb_install(p, "host_trap_text", "h_host_trap_text", string_type, [int_type, 0, 0, 0], 1, false);
+    pb_install(p, "host_trap_start", "h_host_trap_start", int_type, [0, 0, 0, 0], 0, false);
+    pb_install(p, "host_trap_end", "h_host_trap_end", int_type, [0, 0, 0, 0], 0, false);
+}
+
+func program_install_builtins(p: int) {
+    val void_type = prog_primitive(p, 0);
+    val int_type = prog_primitive(p, 1);
+    val float_type = prog_primitive(p, 2);
+    val bool_type = prog_primitive(p, 3);
+    val string_type = prog_primitive(p, 4);
+    val arena_type = prog_arena_type(p);
+    val owner_type = prog_owner_type(p);
+    val buffer_type = prog_buffer_type(p);
+
+    pb_install(p, "to_int", "h_int_from_float", int_type, [float_type, 0, 0, 0], 1, false);
+    pb_install(p, "to_float", "h_float_from_int", float_type, [int_type, 0, 0, 0], 1, false);
+    pb_install(p, "compiler_member_abs_int", "h_abs_int", int_type, [int_type, 0, 0, 0], 1, false);
+    pb_install(p, "compiler_member_fabs", "fabs", float_type, [float_type, 0, 0, 0], 1, false);
+    pb_install(p, "compiler_member_isqrt", "h_isqrt", int_type, [int_type, 0, 0, 0], 1, false);
+    pb_install(p, "compiler_member_sqrt", "sqrt", float_type, [float_type, 0, 0, 0], 1, false);
+    pb_install(p, "compiler_member_floor", "floor", float_type, [float_type, 0, 0, 0], 1, false);
+    pb_install(p, "compiler_member_ceil", "ceil", float_type, [float_type, 0, 0, 0], 1, false);
+    pb_install(p, "compiler_member_round", "round", float_type, [float_type, 0, 0, 0], 1, false);
+    pb_install(p, "compiler_member_sin", "sin", float_type, [float_type, 0, 0, 0], 1, false);
+    pb_install(p, "compiler_member_cos", "cos", float_type, [float_type, 0, 0, 0], 1, false);
+    pb_install(p, "print", "print", void_type, [void_type, 0, 0, 0], 1, false);
+    pb_install(p, "println", "println", void_type, [void_type, 0, 0, 0], 1, false);
+    pb_install(p, "eprint", "eprint", void_type, [void_type, 0, 0, 0], 1, false);
+    pb_install(p, "eprintln", "eprintln", void_type, [void_type, 0, 0, 0], 1, false);
+    pb_install(p, "read_file", "h_read_file", string_type, [string_type, 0, 0, 0], 1, false);
+    pb_install(p, "write_file", "h_write_file", void_type, [string_type, string_type, 0, 0], 2, false);
+    pb_install(p, "file_open_read", "h_file_open_read", int_type, [string_type, 0, 0, 0], 1, false);
+    pb_install(p, "file_open_write", "h_file_open_write", int_type, [string_type, 0, 0, 0], 1, false);
+    pb_install(p, "file_open_append", "h_file_open_append", int_type, [string_type, 0, 0, 0], 1, false);
+    pb_install(p, "file_write", "h_file_write", void_type, [int_type, string_type, 0, 0], 2, false);
+    pb_install(p, "file_close", "h_file_close", void_type, [int_type, 0, 0, 0], 1, false);
+    pb_install(p, "arg_count", "h_arg_count", int_type, [0, 0, 0, 0], 0, false);
+    pb_install(p, "arg_at", "h_arg_at", string_type, [int_type, 0, 0, 0], 1, false);
+    pb_install(p, "exit_code", "h_exit_code", void_type, [int_type, 0, 0, 0], 1, false);
+    pb_install(p, "array.push", "h_array_push", void_type, [0, 0, 0, 0], 0, false);
+    pb_install(p, "array.pop", "h_array_pop", void_type, [0, 0, 0, 0], 0, false);
+    pb_install(p, "array.capacity", "h_array_capacity", void_type, [0, 0, 0, 0], 0, false);
+    pb_install(p, "array.alloc", "h_arena_fill", void_type, [0, 0, 0, 0], 0, false);
+    pb_install(p, "array.slice", "h_view_slice", void_type, [0, 0, 0, 0], 0, false);
+    pb_install(p, "arena.relocate", "h_arena_relocate", void_type, [0, 0, 0, 0], 0, false);
+
+    if prog_internal(p) != 0 { program_install_internal_builtins(p); }
+
+    pb_mark_exported(p, "array.push", "push", "array");
+    pb_mark_exported(p, "array.pop", "pop", "array");
+    pb_mark_exported(p, "array.capacity", "capacity", "array");
+    pb_mark_exported(p, "array.alloc", "alloc", "array");
+    pb_mark_exported(p, "array.slice", "slice", "array");
+    pb_mark_exported(p, "arena.relocate", "relocate", "arena");
+
+    val io_operation = compiler_model_new(rec_field());
+    val io_kind = compiler_model_new(rec_field());
+    val io_message = compiler_model_new(rec_field());
+    span_set_components(io_operation, rec_field(), mf_name(), 0, 0, 9, 0, 0, "operation");
+    mset(io_operation, rec_field(), mf_type(), string_type);
+    span_set_components(io_kind, rec_field(), mf_name(), 0, 0, 4, 0, 0, "kind");
+    mset(io_kind, rec_field(), mf_type(), string_type);
+    span_set_components(io_message, rec_field(), mf_name(), 0, 0, 7, 0, 0, "message");
+    mset(io_message, rec_field(), mf_type(), string_type);
+    mset(io_operation, rec_field(), mf_next(), io_kind);
+    mset(io_kind, rec_field(), mf_next(), io_message);
+    val io_error = compiler_model_new(rec_type());
+    mset(io_error, rec_type(), mf_kind(), tk_struct());
+    mset(io_error, rec_type(), mf_id(), program_bump_type_id(p));
+    span_set_components(io_error, rec_type(), mf_name(), 0, 0, 7, 0, 0, "IoError");
+    mset(io_error, rec_type(), mf_fields(), io_operation);
+    mset(io_error, rec_type(), mf_declared(), 1);
+    mset(io_error, rec_type(), mf_public(), 1);
+    mset(io_error, rec_type(), mf_next(), prog_types(p));
+    prog_set_types(p, io_error);
+    prog_set_io_error_type(p, io_error);
+
+    val stream_type = compiler_model_new(rec_type());
+    mset(stream_type, rec_type(), mf_kind(), tk_stream());
+    mset(stream_type, rec_type(), mf_id(), program_bump_type_id(p));
+    span_set_components(stream_type, rec_type(), mf_name(), 0, 0, 6, 0, 0, "Stream");
+    mset(stream_type, rec_type(), mf_declared(), 1);
+    mset(stream_type, rec_type(), mf_public(), 1);
+    mset(stream_type, rec_type(), mf_next(), prog_types(p));
+    prog_set_types(p, stream_type);
+    prog_set_stream_type(p, stream_type);
+
+    pb_install_exported(p, "arena", "arena.new", "new", "h_arena_init", owner_type, [0, 0, 0, 0], 0);
+    pb_install_exported(p, "arena", "arena.destroy", "destroy", "h_arena_destroy", void_type, [owner_type, 0, 0, 0], 1);
+    val owned_buffer = sem_type_scoped(p, tk_owned(), buffer_type);
+    val option_int = sem_type_tagged(p, int_type, 0, 0, 0, 0, 0, 0, "text.byte");
+    val option_string = sem_type_tagged(p, string_type, 0, 0, 0, 0, 0, 0, "text.slice");
+    val option_float = sem_type_tagged(p, float_type, 0, 0, 0, 0, 0, 0, "parse_float");
+    pb_install_exported(p, "text", "text.byte", "byte", "h_text_byte_checked", option_int, [string_type, int_type, 0, 0], 2);
+    pb_install_exported(p, "text", "text.slice", "slice", "h_text_slice_checked", option_string, [string_type, int_type, int_type, 0], 3);
+    pb_install_exported(p, "text", "parse_int", "", "h_parse_int", option_int, [string_type, 0, 0, 0], 1);
+    pb_install_exported(p, "text", "parse_float", "", "h_parse_float", option_float, [string_type, 0, 0, 0], 1);
+
+    pb_install_typed(p, "read_line", "h_read_line", option_string, [0, 0, 0, 0], 0);
+    pb_install_typed(p, "file_read_line", "h_file_read_line", option_string, [int_type, 0, 0, 0], 1);
+    val io_read_result = sem_type_tagged(p, string_type, io_error, 0, 0, 0, 0, 0, "io.read_file_result");
+    val io_write_result = sem_type_tagged(p, int_type, io_error, 0, 0, 0, 0, 0, "io.write_file_result");
+    pb_install_typed(p, "read_file_result", "h_read_file_result", io_read_result, [string_type, 0, 0, 0], 1);
+    pb_install_typed(p, "write_file_result", "h_write_file_result", io_write_result, [string_type, string_type, 0, 0], 2);
+    val stream_read_result = sem_type_tagged(p, option_string, io_error, 0, 0, 0, 0, 0, "io.stream_read_line");
+    val stream_write_result = sem_type_tagged(p, int_type, io_error, 0, 0, 0, 0, 0, "io.stream_write");
+    val stream_close_result = sem_type_tagged(p, bool_type, io_error, 0, 0, 0, 0, 0, "io.stream_close");
+    pb_install_typed(p, "open_read", "h_stream_open_read", stream_type, [string_type, 0, 0, 0], 1);
+    pb_install_typed(p, "open_write", "h_stream_open_write", stream_type, [string_type, 0, 0, 0], 1);
+    pb_install_typed(p, "open_append", "h_stream_open_append", stream_type, [string_type, 0, 0, 0], 1);
+    pb_install_typed(p, "stream_read_line", "h_stream_read_line_result", stream_read_result, [stream_type, 0, 0, 0], 1);
+    pb_install_typed(p, "stream_write", "h_stream_write_result", stream_write_result, [stream_type, string_type, 0, 0], 2);
+    pb_install_typed(p, "stream_close", "h_stream_close_result", stream_close_result, [stream_type, 0, 0, 0], 1);
+
+    val buffer_new_f = pb_install_exported(p, "buffer", "buffer.new", "new", "h_buffer_new", owned_buffer, [arena_type, 0, 0, 0], 1);
+    mset(buffer_new_f, rec_function(), mf_result_lifetime(), fn_params(buffer_new_f));
+    val buffer_capacity_f = pb_install_exported(p, "buffer", "buffer.with_capacity", "with_capacity", "h_buffer_with_capacity", owned_buffer, [arena_type, int_type, 0, 0], 2);
+    mset(buffer_capacity_f, rec_function(), mf_result_lifetime(), fn_params(buffer_capacity_f));
+    pb_install_exported(p, "buffer", "buffer.len", "len", "h_buffer_len", int_type, [owned_buffer, 0, 0, 0], 1);
+    pb_install_exported(p, "buffer", "buffer.capacity", "capacity", "h_buffer_capacity", int_type, [owned_buffer, 0, 0, 0], 1);
+    pb_install_exported(p, "buffer", "buffer.clear", "clear", "h_buffer_clear", void_type, [owned_buffer, 0, 0, 0], 1);
+    pb_install_exported(p, "buffer", "buffer.pop", "pop", "h_buffer_pop", int_type, [owned_buffer, 0, 0, 0], 1);
+    pb_install_exported(p, "buffer", "buffer.push", "push", "h_buffer_push_byte", void_type, [owned_buffer, int_type, 0, 0], 2);
+    pb_install_exported(p, "buffer", "buffer.append", "append", "h_buffer_append_text", void_type, [owned_buffer, string_type, 0, 0], 2);
+    pb_install_exported(p, "buffer", "buffer.string", "string", "h_buffer_string", string_type, [owned_buffer, 0, 0, 0], 1);
+}
+
+func program_init(p: int) {
+    val names = ["void", "int", "float", "bool", "string"];
+    for i in 0..5 {
+        val t = compiler_model_new(rec_type());
+        mset(t, rec_type(), mf_kind(), i);
+        span_set_components(t, rec_type(), mf_name(), 0, 0, compiler_text_size(names[i]), 0, 0, names[i]);
+        mset(t, rec_type(), mf_declared(), 1);
+        marrayset(p, rec_program(), mf_primitives(), i, 5, t);
+    }
+    val arena_type = compiler_model_new(rec_type());
+    mset(arena_type, rec_type(), mf_kind(), tk_arena());
+    span_set_components(arena_type, rec_type(), mf_name(), 0, 0, 5, 0, 0, "arena");
+    mset(arena_type, rec_type(), mf_declared(), 1);
+    prog_set_arena_type(p, arena_type);
+    val owner = compiler_model_new(rec_type());
+    mset(owner, rec_type(), mf_kind(), tk_owner());
+    span_set_components(owner, rec_type(), mf_name(), 0, 0, 11, 0, 0, "arena_owner");
+    mset(owner, rec_type(), mf_declared(), 1);
+    prog_set_owner_type(p, owner);
+    val hidden = compiler_model_new(rec_field());
+    span_set_components(hidden, rec_field(), mf_name(), 0, 0, 7, 0, 0, "_opaque");
+    mset(hidden, rec_field(), mf_type(), prog_primitive(p, tk_int()));
+    val buffer = compiler_model_new(rec_type());
+    mset(buffer, rec_type(), mf_kind(), tk_struct());
+    span_set_components(buffer, rec_type(), mf_name(), 0, 0, 6, 0, 0, "buffer");
+    mset(buffer, rec_type(), mf_fields(), hidden);
+    mset(buffer, rec_type(), mf_declared(), 1);
+    mset(buffer, rec_type(), mf_id(), program_bump_type_id(p));
+    mset(buffer, rec_type(), mf_next(), prog_types(p));
+    prog_set_types(p, buffer);
+    prog_set_buffer_type(p, buffer);
+    val root = compiler_model_new(rec_module());
+    val input = prog_input(p);
+    mset(root, rec_module(), mf_source(), input);
+    mstrset(root, rec_module(), mf_path(), source_path(input));
+    mstrset(root, rec_module(), mf_alias(), "root");
+    prog_set_modules(p, root);
+    program_install_builtins(p);
+}

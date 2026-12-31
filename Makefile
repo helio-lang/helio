@@ -5,7 +5,7 @@ SEED := $(SUPPORT) stage0/seed_parser.c
 MODULES := $(wildcard compiler/*.hlo)
 LIBRARIES := $(wildcard stdlib/*.hlo)
 BUNDLE := build/compiler.hlo
-HEADERS := stage0/helio.h stage0/helio_host.h stage0/version.h runtime/helio_rt.h runtime/helio_math.h
+HEADERS := stage0/helio.h stage0/helio_host.h stage0/version.h runtime/helio_rt.h runtime/helio_host.h runtime/helio_math.h
 ROOT_DEFINE = '-DHELIO_ROOT="$(CURDIR)"'
 
 .PHONY: all test docs-check bootstrap-check clean

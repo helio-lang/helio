@@ -1,0 +1,1018 @@
+// Hosted frontend/checker bridge policy (SH4).  These functions replace the
+// former C adapter callbacks with Helio logic over the model graph.  Only the
+// model marshalling primitives remain native runtime bindings.
+
+func bridge_state_field_int(which: int) -> int {
+    val program = compiler_context_program();
+    if program == 0 { compiler_fail("internal error: no active compiler program"); }
+    var state = prog_state(program);
+    if state == 0 {
+        state = compiler_model_new(rec_state());
+        prog_set_state(program, state);
+    }
+    if which == 1 { return state; }
+    if which == 2 { return mget(state, rec_state(), mf_source()); }
+    if which == 3 { return mget(state, rec_state(), mf_a()); }
+    if which == 4 { return mget(state, rec_state(), mf_b()); }
+    if which == 5 { return mget(state, rec_state(), mf_c()); }
+    if which == 6 { return mget(state, rec_state(), mf_next()); }
+    if which == 7 { return mget(state, rec_state(), mf_parent()); }
+    if which == 8 { return mget(state, rec_state(), mf_type()); }
+    if which == 9 { return mget(state, rec_state(), mf_annotation()); }
+    if which == 10 { return mget(state, rec_state(), mf_symbol()); }
+    if which == 11 { return mget(state, rec_state(), mf_function()); }
+    if which == 12 { return mget(state, rec_state(), mf_arena()); }
+    0;
+}
+
+func bridge_state_set(which: int, value: int) {
+    val state = bridge_state_field_int(1);
+    if which == 2 { mset(state, rec_state(), mf_source(), value); }
+    else if which == 3 { mset(state, rec_state(), mf_a(), value); }
+    else if which == 4 { mset(state, rec_state(), mf_b(), value); }
+    else if which == 5 { mset(state, rec_state(), mf_c(), value); }
+    else if which == 6 { mset(state, rec_state(), mf_next(), value); }
+    else if which == 7 { mset(state, rec_state(), mf_parent(), value); }
+    else if which == 8 { mset(state, rec_state(), mf_type(), value); }
+    else if which == 9 { mset(state, rec_state(), mf_annotation(), value); }
+    else if which == 10 { mset(state, rec_state(), mf_symbol(), value); }
+    else if which == 11 { mset(state, rec_state(), mf_function(), value); }
+    else if which == 12 { mset(state, rec_state(), mf_arena(), value); }
+}
+
+func bridge_state_text(which: int) -> string {
+    val state = bridge_state_field_int(1);
+    if which == 1 { return mstr(state, rec_state(), mf_text()); }
+    if which == 2 { return mstr(state, rec_state(), mf_path()); }
+    if which == 3 { return mstr(state, rec_state(), mf_name()); }
+    "";
+}
+
+func bridge_state_set_text(which: int, value: string) {
+    val state = bridge_state_field_int(1);
+    if which == 1 { mstrset(state, rec_state(), mf_text(), value); }
+    else if which == 2 { mstrset(state, rec_state(), mf_path(), value); }
+    else if which == 3 { mstrset(state, rec_state(), mf_name(), value); }
+}
+
+func bridge_read_u64(text: string, at: int) -> int {
+    var value = 0;
+    var multiplier = 1;
+    for i in 0..8 {
+        value += compiler_text_byte(text, at + i) * multiplier;
+        if i < 7 { multiplier = multiplier * 256; }
+    }
+    value;
+}
+
+func bridge_parse_line_col(state: int, offset: int) -> (int, int) {
+    val index = mstr(state, rec_state(), mf_text());
+    val count = compiler_text_size(index) / 8;
+    var low = 0;
+    var high = count;
+    for low < high {
+        val mid = (low + high) / 2;
+        if bridge_read_u64(index, mid * 8) <= offset { low = mid + 1; }
+        else { high = mid; }
+    }
+    val line_index = if low == 0 { 0; } else { low - 1; };
+    val start = if count == 0 { 0; } else { bridge_read_u64(index, line_index * 8); };
+    return (line_index + 1, offset - start + 1);
+}
+
+func bridge_store_parse_span(record: int, kind: int, field: int, start: int, width: int) {
+    val program = compiler_context_program();
+    val state = bridge_state_field_int(1);
+    val source = bridge_state_field_int(2);
+    val text = source_text(source);
+    val length = compiler_text_size(text);
+    if start < 0 || width < 0 || start > length || width > length - start + 1 {
+        compiler_fail("internal error: invalid source span");
+    }
+    val (line, column) = bridge_parse_line_col(state, start);
+    set_span(record, kind, field,
+             Span { source: source, start: start, width: width, line: line, column: column },
+             compiler_text_slice(text, start, start + width));
+}
+
+func bridge_parse_error_at(start: int, width: int, message: string) {
+    val program = compiler_context_program();
+    val state = bridge_state_field_int(1);
+    val source = bridge_state_field_int(2);
+    val (line, column) = bridge_parse_line_col(state, start);
+    compiler_model_error(program, source, start, width, line, column, message);
+}
+
+func compiler_parse_get(slot: int) -> int {
+    if slot == 0 { return bridge_state_field_int(5); }
+    if slot == 1 { return bridge_state_field_int(6); }
+    if slot == 2 { return bridge_state_field_int(7); }
+    if slot == 3 { return bridge_state_field_int(8); }
+    compiler_fail("internal error: invalid parser slot");
+    0;
+}
+
+func compiler_parse_set(slot: int, value: int) {
+    if slot == 0 { bridge_state_set(5, value); }
+    else if slot == 1 { bridge_state_set(6, value); }
+    else if slot == 2 { bridge_state_set(7, value); }
+    else if slot == 3 { bridge_state_set(8, value); }
+    else { compiler_fail("internal error: invalid parser slot"); }
+}
+
+func compiler_parse_error(start: int, width: int, message: string) {
+    bridge_parse_error_at(start, width, message);
+}
+
+func bridge_node_kind_from_name(tag: string) -> int {
+    if tag == "block" { return nk_block(); }
+    if tag == "bind" { return nk_bind(); }
+    if tag == "expr" { return nk_expr(); }
+    if tag == "if_stmt" { return nk_if_stmt(); }
+    if tag == "loop" { return nk_loop(); }
+    if tag == "range" { return nk_range(); }
+    if tag == "break" { return nk_break(); }
+    if tag == "continue" { return nk_continue(); }
+    if tag == "return" { return nk_return(); }
+    if tag == "int" { return nk_int(); }
+    if tag == "real" { return nk_real(); }
+    if tag == "string" { return nk_string(); }
+    if tag == "bool" { return nk_bool(); }
+    if tag == "name" { return nk_name(); }
+    if tag == "call" { return nk_call(); }
+    if tag == "if_expr" { return nk_if_expr(); }
+    if tag == "unary" { return nk_unary(); }
+    if tag == "binary" { return nk_binary(); }
+    if tag == "assign" { return nk_assign(); }
+    if tag == "index" { return nk_index(); }
+    if tag == "field" { return nk_field(); }
+    if tag == "array" { return nk_array(); }
+    if tag == "struct" { return nk_struct(); }
+    if tag == "init" { return nk_init(); }
+    if tag == "text" { return nk_text(); }
+    if tag == "interpolation" { return nk_interpolation(); }
+    if tag == "named_arg" { return nk_named_arg(); }
+    if tag == "arena" { return nk_arena(); }
+    if tag == "tag" { return nk_tag(); }
+    if tag == "match_expr" { return nk_match_expr(); }
+    if tag == "match_stmt" { return nk_match_stmt(); }
+    if tag == "arm" { return nk_arm(); }
+    if tag == "try" { return nk_try(); }
+    if tag == "tuple" { return nk_tuple(); }
+    if tag == "destruct" { return nk_destruct(); }
+    if tag == "stream" { return nk_stream(); }
+    if tag == "pattern" { return nk_pattern(); }
+    if tag == "foreach" { return nk_foreach(); }
+    return -1;
+}
+
+func bridge_node_kind_name(kind: int) -> string {
+    if kind == nk_block() { return "block"; }
+    if kind == nk_bind() { return "bind"; }
+    if kind == nk_expr() { return "expr"; }
+    if kind == nk_if_stmt() { return "if_stmt"; }
+    if kind == nk_loop() { return "loop"; }
+    if kind == nk_range() { return "range"; }
+    if kind == nk_break() { return "break"; }
+    if kind == nk_continue() { return "continue"; }
+    if kind == nk_return() { return "return"; }
+    if kind == nk_int() { return "int"; }
+    if kind == nk_real() { return "real"; }
+    if kind == nk_string() { return "string"; }
+    if kind == nk_bool() { return "bool"; }
+    if kind == nk_name() { return "name"; }
+    if kind == nk_call() { return "call"; }
+    if kind == nk_if_expr() { return "if_expr"; }
+    if kind == nk_unary() { return "unary"; }
+    if kind == nk_binary() { return "binary"; }
+    if kind == nk_assign() { return "assign"; }
+    if kind == nk_index() { return "index"; }
+    if kind == nk_field() { return "field"; }
+    if kind == nk_array() { return "array"; }
+    if kind == nk_struct() { return "struct"; }
+    if kind == nk_init() { return "init"; }
+    if kind == nk_text() { return "text"; }
+    if kind == nk_interpolation() { return "interpolation"; }
+    if kind == nk_named_arg() { return "named_arg"; }
+    if kind == nk_arena() { return "arena"; }
+    if kind == nk_tag() { return "tag"; }
+    if kind == nk_match_expr() { return "match_expr"; }
+    if kind == nk_match_stmt() { return "match_stmt"; }
+    if kind == nk_arm() { return "arm"; }
+    if kind == nk_try() { return "try"; }
+    if kind == nk_tuple() { return "tuple"; }
+    if kind == nk_destruct() { return "destruct"; }
+    if kind == nk_stream() { return "stream"; }
+    if kind == nk_pattern() { return "pattern"; }
+    if kind == nk_foreach() { return "foreach"; }
+    "unknown";
+}
+
+func bridge_token_spelling(op: int) -> string {
+    if op == 256 { return "end of file"; }
+    if op == 257 { return "identifier"; }
+    if op == 258 { return "integer"; }
+    if op == 259 { return "float"; }
+    if op == 260 { return "string"; }
+    if op == 261 { return "val"; }
+    if op == 262 { return "var"; }
+    if op == 263 { return "func"; }
+    if op == 264 { return "struct"; }
+    if op == 265 { return "if"; }
+    if op == 266 { return "else"; }
+    if op == 267 { return "for"; }
+    if op == 268 { return "in"; }
+    if op == 269 { return "break"; }
+    if op == 270 { return "continue"; }
+    if op == 271 { return "return"; }
+    if op == 272 { return "true"; }
+    if op == 273 { return "false"; }
+    if op == 274 { return "->"; }
+    if op == 275 { return ".."; }
+    if op == 276 { return "=="; }
+    if op == 277 { return "!="; }
+    if op == 278 { return "<="; }
+    if op == 279 { return ">="; }
+    if op == 280 { return "&&"; }
+    if op == 281 { return "||"; }
+    if op == 282 { return "+="; }
+    if op == 283 { return "-="; }
+    if op == 284 { return "string part"; }
+    if op == 285 { return "arena"; }
+    if op == 286 { return "match"; }
+    if op == 287 { return "<<"; }
+    if op == 288 { return ">>"; }
+    if op == 289 { return "stream"; }
+    if op == 290 { return "enum"; }
+    if op < 128 {
+        val b = buffer.new();
+        buffer.push(b, op);
+        return buffer.string(b);
+    }
+    "token";
+}
+
+func compiler_node(tag: string, start: int, width: int) -> int {
+    val kind = bridge_node_kind_from_name(tag);
+    if kind < 0 { compiler_fail("internal error: invalid AST node kind"); }
+    val node = compiler_model_new(rec_node());
+    mset(node, rec_node(), mf_kind(), kind);
+    bridge_store_parse_span(node, rec_node(), mf_span(), start, width);
+    node;
+}
+
+func compiler_node_children(id: int, a: int, b: int, c: int) {
+    mset(id, rec_node(), mf_a(), a);
+    mset(id, rec_node(), mf_b(), b);
+    mset(id, rec_node(), mf_c(), c);
+}
+
+func compiler_node_link(id: int, next: int) {
+    mset(id, rec_node(), mf_next(), next);
+}
+
+func compiler_node_detail(id: int, op: int, type: int, mutable: bool) {
+    mset(id, rec_node(), mf_op(), op);
+    mset(id, rec_node(), mf_annotation(), type);
+    mset(id, rec_node(), mf_mutable(), if mutable { 1; } else { 0; });
+}
+
+func compiler_node_name(id: int, start: int, width: int) {
+    bridge_store_parse_span(id, rec_node(), mf_name(), start, width);
+}
+
+func compiler_node_receiver(id: int) {
+    mset(id, rec_node(), mf_parsing_receiver(), 1);
+}
+
+func compiler_branch_statement(id: int) {
+    if node_kind(id) == nk_match_expr() {
+        mset(id, rec_node(), mf_kind(), nk_match_stmt());
+    } else {
+        mset(id, rec_node(), mf_kind(), nk_if_stmt());
+    }
+}
+
+func compiler_named_type(start: int, width: int) -> int {
+    val program = compiler_context_program();
+    val state = bridge_state_field_int(1);
+    val source = bridge_state_field_int(2);
+    val (line, column) = bridge_parse_line_col(state, start);
+    sem_type_named(program, source, start, width, line, column);
+}
+
+func compiler_module_type(module_start: int, module_width: int, name_start: int,
+                          name_width: int) -> int {
+    val program = compiler_context_program();
+    val state = bridge_state_field_int(1);
+    val source = bridge_state_field_int(2);
+    val (ml, mc) = bridge_parse_line_col(state, module_start);
+    val (nl, nc) = bridge_parse_line_col(state, name_start);
+    sem_type_module(program, source, module_start, module_width, ml, mc,
+                    name_start, name_width, nl, nc);
+}
+
+func compiler_generic_type(start: int, width: int) {
+    val program = compiler_context_program();
+    val state = bridge_state_field_int(1);
+    val source = bridge_state_field_int(2);
+    val (line, column) = bridge_parse_line_col(state, start);
+    sem_type_declare_generic(program, source, start, width, line, column);
+}
+
+func compiler_generic_default(type_id: int) {
+    val program = compiler_context_program();
+    var param = prog_generic_params(program);
+    for param != 0 && type_next(param) != 0 { param = type_next(param); }
+    if param == 0 { compiler_fail("internal error: missing generic parameter"); }
+    mset(param, rec_type(), mf_default_type(), type_id);
+    if sem_type_has_generic(type_id) {
+        error_at(program, param, rec_type(), mf_name(),
+                 "type parameter default must be concrete");
+    }
+    if !sem_type_generic_value(type_id, 0) {
+        error_at(program, param, rec_type(), mf_name(),
+                 "type parameter default must be an unscoped value type");
+    }
+}
+
+func compiler_call_type_arg(call: int, type_id: int) {
+    val program = compiler_context_program();
+    val count = node_op(call);
+    if count == 8 {
+        error_at(program, call, rec_node(), mf_span(),
+                 "generic function supports at most 8 type arguments");
+    }
+    marrayset(call, rec_node(), mf_generic_arguments(), count, 8, type_id);
+    mset(call, rec_node(), mf_op(), count + 1);
+}
+
+func compiler_parse_generic_struct(start: int, width: int) -> bool {
+    val program = compiler_context_program();
+    val state = bridge_state_field_int(1);
+    val source = bridge_state_field_int(2);
+    val (line, column) = bridge_parse_line_col(state, start);
+    sem_type_find_generic_struct(program, source, start, width, line, column) != 0;
+}
+
+func compiler_parse_local_module(start: int, width: int) -> bool {
+    val program = compiler_context_program();
+    val state = bridge_state_field_int(1);
+    val source = bridge_state_field_int(2);
+    sem_local_module_import(program, source, source_slice(source, start, width));
+}
+
+func compiler_type_generic_arity(type_id: int) -> int {
+    sem_type_generic_arity(type_id);
+}
+
+func compiler_type_generic_params(type_id: int) {
+    val program = compiler_context_program();
+    mset(type_id, rec_type(), mf_generic_params(), prog_generic_params(program));
+}
+
+func compiler_generic_begin(base: int, start: int, width: int) -> int {
+    val pending = compiler_model_new(rec_type());
+    mset(pending, rec_type(), mf_template(), base);
+    bridge_store_parse_span(pending, rec_type(), mf_name(), start, width);
+    pending;
+}
+
+func compiler_generic_arg(pending: int, argument: int) {
+    val program = compiler_context_program();
+    val count = mget(pending, rec_type(), mf_type_arg_count());
+    if count == 8 {
+        error_at(program, pending, rec_type(), mf_name(),
+                 "generic type supports at most 8 arguments");
+    }
+    marrayset(pending, rec_type(), mf_type_args(), count, 8, argument);
+    mset(pending, rec_type(), mf_type_arg_count(), count + 1);
+}
+
+func compiler_generic_end(pending: int) -> int {
+    val program = compiler_context_program();
+    val base = type_template(pending);
+    var args = [0, 0, 0, 0, 0, 0, 0, 0];
+    for i in 0..8 { args[i] = marray(pending, rec_type(), mf_type_args(), i, 8); }
+    val span = get_span(pending, rec_type(), mf_name());
+    sem_instantiate_generic_struct(program, base, args, type_arg_count(pending),
+                                  span.source, span.start, span.width, span.line, span.column);
+}
+
+func compiler_array_type(element: int, length: int, start: int, width: int) -> int {
+    val program = compiler_context_program();
+    val t = sem_type_array(program, element, length);
+    if !span_is_set(t, rec_type(), mf_name()) {
+        bridge_store_parse_span(t, rec_type(), mf_name(), start, width);
+    }
+    t;
+}
+
+func compiler_parse_is_scoped(type_id: int) -> bool { sem_type_forbids_copy(type_id); }
+func compiler_parse_is_generic(type_id: int) -> bool { type_kind(type_id) == tk_generic(); }
+func compiler_parse_has_generic(type_id: int) -> bool { sem_type_has_generic(type_id); }
+func compiler_parse_is_open_array(type_id: int) -> bool {
+    type_kind(type_id) == tk_array() && type_length(type_id) == 0;
+}
+
+func compiler_parse_tagged_type(element: int, failure: int, start: int, width: int) -> int {
+    val program = compiler_context_program();
+    val state = bridge_state_field_int(1);
+    val source = bridge_state_field_int(2);
+    val (line, column) = bridge_parse_line_col(state, start);
+    sem_type_tagged(program, element, failure, source, start, width, line, column,
+                    source_slice(source, start, width));
+}
+
+func compiler_parse_buffer_type(owned: bool, element: int) -> int {
+    val program = compiler_context_program();
+    sem_type_scoped(program, if owned { tk_owned(); } else { tk_view(); }, element);
+}
+
+func compiler_type_is_void(type_id: int) -> bool { type_kind(type_id) == tk_void(); }
+func compiler_type_declared(type_id: int) -> bool { type_declared(type_id) != 0; }
+
+func compiler_declare_type(type_id: int, start: int, width: int) {
+    mset(type_id, rec_type(), mf_declared(), 1);
+    bridge_store_parse_span(type_id, rec_type(), mf_name(), start, width);
+}
+
+func compiler_type_public(type_id: int, exported: bool) {
+    mset(type_id, rec_type(), mf_public(), if exported { 1; } else { 0; });
+}
+
+func compiler_mark_enum(type_id: int) {
+    mset(type_id, rec_type(), mf_kind(), tk_enum());
+}
+
+func compiler_type_fields(type_id: int, first: int) {
+    val program = compiler_context_program();
+    mset(type_id, rec_type(), mf_fields(), first);
+    sem_finalize_generic_struct_instances(program, type_id);
+    prog_set_generic_params(program, 0);
+}
+
+func compiler_has_field(first: int, start: int, width: int) -> bool {
+    val state = bridge_state_field_int(1);
+    val source = bridge_state_field_int(2);
+    val name = source_slice(source, start, width);
+    var field = first;
+    for field != 0 {
+        if field_name_span(field) == name { return true; }
+        field = field_next(field);
+    }
+    false;
+}
+
+func compiler_field(start: int, width: int, type_id: int) -> int {
+    val field = compiler_model_new(rec_field());
+    bridge_store_parse_span(field, rec_field(), mf_name(), start, width);
+    mset(field, rec_field(), mf_type(), type_id);
+    field;
+}
+
+func compiler_field_link(id: int, next: int) { mset(id, rec_field(), mf_next(), next); }
+func compiler_field_default(id: int, value: int) { mset(id, rec_field(), mf_default_value(), value); }
+
+func compiler_field_lifetime(id: int, start: int, width: int) {
+    bridge_store_parse_span(id, rec_field(), mf_lifetime_name(), start, width);
+}
+
+func compiler_require_new_function(start: int, width: int) {
+    val program = compiler_context_program();
+    val state = bridge_state_field_int(1);
+    val source = bridge_state_field_int(2);
+    val (line, column) = bridge_parse_line_col(state, start);
+    program_require_new_function(program, source_slice(source, start, width), source,
+                                 start, width, line, column);
+}
+
+func compiler_native_begin(start: int, width: int) {
+    val program = compiler_context_program();
+    val state = bridge_state_field_int(1);
+    val source = bridge_state_field_int(2);
+    val (line, column) = bridge_parse_line_col(state, start);
+    val module = sem_module_for_source(program, source);
+    var allowed = false;
+    if module != 0 {
+        val path = module_path(module);
+        val root = host_root() + "/stdlib/";
+        val names = ["io", "process", "arena", "array", "buffer", "text"];
+        for i in 0..names.len {
+            if path == root + names[i] + ".hlo" { allowed = true; }
+        }
+    }
+    if !allowed {
+        error_span(program, source, start, width, line, column,
+                   "native declarations are restricted to bundled libraries");
+    }
+    mset(program, rec_program(), mf_native_decl(), 1);
+}
+
+func compiler_native_function(start: int, width: int, params: int, result: int) {
+    val program = compiler_context_program();
+    val state = bridge_state_field_int(1);
+    val source = bridge_state_field_int(2);
+    val (line, column) = bridge_parse_line_col(state, start);
+    val res = if result == 0 { prog_primitive(program, tk_void()); } else { result; };
+    sem_native_declaration(program, source, start, width, line, column, params, res);
+}
+
+func compiler_import(start: int, width: int) {
+    val program = compiler_context_program();
+    val state = bridge_state_field_int(1);
+    val source = bridge_state_field_int(2);
+    val (line, column) = bridge_parse_line_col(state, start);
+    compile_import_module(program, state, source, start, width, line, column);
+}
+
+func compiler_import_path(start: int, width: int) {
+    val program = compiler_context_program();
+    val state = bridge_state_field_int(1);
+    val source = bridge_state_field_int(2);
+    val (line, column) = bridge_parse_line_col(state, start);
+    compile_import_path(program, state, source, start, width, line, column);
+}
+
+func compiler_function(start: int, width: int, params: int, result: int,
+                       lifetime: int, body: int, exported: bool) {
+    val program = compiler_context_program();
+    val state = bridge_state_field_int(1);
+    val source = bridge_state_field_int(2);
+    val function = compiler_model_new(rec_function());
+    bridge_store_parse_span(function, rec_function(), mf_name(), start, width);
+    mset(function, rec_function(), mf_params(), params);
+    mset(function, rec_function(), mf_result(),
+         if result == 0 { prog_primitive(program, tk_void()); } else { result; });
+    mset(function, rec_function(), mf_generic_params(), prog_generic_params(program));
+    if lifetime != 0 {
+        val lstart = lifetime / 4294967296;
+        val lwidth = lifetime % 4294967296;
+        bridge_store_parse_span(function, rec_function(), mf_result_lifetime_name(), lstart, lwidth);
+    }
+    mset(function, rec_function(), mf_body(), body);
+    mset(function, rec_function(), mf_public(), if exported { 1; } else { 0; });
+    mset(function, rec_function(), mf_module(), sem_module_for_source(program, source));
+    if prog_functions(program) == 0 {
+        prog_set_functions(program, function);
+    } else {
+        var last = prog_functions(program);
+        for fn_next(last) != 0 { last = fn_next(last); }
+        mset(last, rec_function(), mf_next(), function);
+    }
+    prog_set_generic_params(program, 0);
+}
+
+func compiler_return_shape(start: int, width: int) -> int {
+    val shape = compiler_model_new(rec_type());
+    mset(shape, rec_type(), mf_kind(), tk_tuple());
+    bridge_store_parse_span(shape, rec_type(), mf_name(), start, width);
+    shape;
+}
+
+func compiler_return_part(shape: int, part: int, start: int, width: int) {
+    val program = compiler_context_program();
+    val state = bridge_state_field_int(1);
+    val source = bridge_state_field_int(2);
+    val kind = type_kind(part);
+    if kind != tk_tuple() && kind != tk_int() && kind != tk_float() &&
+       kind != tk_bool() && kind != tk_string() {
+        val (line, column) = bridge_parse_line_col(state, start);
+        error_span(program, source, start, width, line, column,
+                   "multiple return leaves must be int, float, bool, or string");
+    }
+    var last = 0;
+    var item = type_fields(shape);
+    for item != 0 {
+        last = item;
+        item = field_next(item);
+    }
+    val field = compiler_model_new(rec_field());
+    mset(field, rec_field(), mf_type(), part);
+    if last == 0 { mset(shape, rec_type(), mf_fields(), field); }
+    else { mset(last, rec_field(), mf_next(), field); }
+}
+
+// Checker bridge.
+func check_program() -> int {
+    val program = compiler_context_program();
+    if program == 0 { compiler_fail("internal error: no active compiler program"); }
+    program;
+}
+
+func check_state() -> int { bridge_state_field_int(1); }
+func check_scope_value() -> int { bridge_state_field_int(3); }
+
+func compiler_check_kind(handle: int) -> string {
+    bridge_node_kind_name(node_kind(handle));
+}
+
+func compiler_check_child(handle: int, index: int) -> int {
+    if index == 0 { return node_a(handle); }
+    if index == 1 { return node_b(handle); }
+    if index == 2 { return node_c(handle); }
+    if index == 3 { return node_next(handle); }
+    compiler_fail("internal error: invalid checker child index");
+    0;
+}
+
+func compiler_check_text(handle: int) -> string {
+    span_text(handle, rec_node(), mf_span());
+}
+
+func compiler_check_op(handle: int) -> string {
+    bridge_token_spelling(node_op(handle));
+}
+
+func compiler_check_error(handle: int, message: string) {
+    val program = check_program();
+    val span = node_span(handle);
+    compiler_model_error(program, span.source, span.start, span.width,
+                         span.line, span.column, message);
+}
+
+func compiler_check_depth(enter: bool) -> int {
+    val current = bridge_state_field_int(4);
+    if enter {
+        val next = current + 1;
+        bridge_state_set(4, next);
+        return next;
+    }
+    val next = current - 1;
+    bridge_state_set(4, next);
+    next;
+}
+
+func compiler_check_primitive(kind: int) -> int {
+    val program = check_program();
+    if kind < 0 || kind >= 5 { compiler_fail("internal error: invalid primitive kind"); }
+    prog_primitive(program, kind);
+}
+
+func compiler_check_type(handle: int, annotation: bool) -> int {
+    if annotation { return node_annotation(handle); }
+    return node_type(handle);
+}
+
+func compiler_check_set_type(handle: int, type_id: int) {
+    sem_finish_value(check_program(), handle, type_id);
+}
+
+func compiler_check_context_tag(handle: int, type_id: int) {
+    mset(handle, rec_node(), mf_kind(), nk_tag());
+    mset(handle, rec_node(), mf_annotation(), type_id);
+    mset(handle, rec_node(), mf_function(), 0);
+    span_set_components(handle, rec_node(), mf_name(), 0, 0, 0, 0, 0, "");
+    mset(handle, rec_node(), mf_arguments(), 0);
+    mset(handle, rec_node(), mf_parameter(), 0);
+}
+
+func compiler_check_type_kind(handle: int) -> int { type_kind(handle); }
+func compiler_check_type_name(handle: int) -> string { sem_type_name(handle); }
+func compiler_check_element(handle: int) -> int { type_element(handle); }
+func compiler_check_failure(handle: int) -> int { type_failure(handle); }
+func compiler_check_is_scoped(handle: int) -> bool { sem_type_is_scoped(handle); }
+func compiler_check_is_move_only(handle: int) -> bool { sem_type_is_move_only(handle); }
+
+func compiler_check_array(handle: int, element: int, length: int) -> int {
+    val program = check_program();
+    val t = sem_type_array(program, element, length);
+    if !span_is_set(t, rec_type(), mf_name()) {
+        val span = node_span(handle);
+        set_span(t, rec_type(), mf_name(), span, span_text(handle, rec_node(), mf_span()));
+    }
+    t;
+}
+
+func compiler_check_scoped_type(kind: int, element: int) -> int {
+    sem_type_scoped(check_program(), kind, element);
+}
+
+func compiler_check_defer_escape(handle: int, depth: int) -> bool {
+    sem_defer_escape(handle, depth);
+}
+
+func compiler_check_origin(handle: int) -> int { node_origin_depth(handle); }
+func compiler_check_set_origin(handle: int, depth: int) {
+    node_set_origin_depth(handle, depth);
+}
+
+func compiler_check_binding_depth(handle: int, origin: bool) -> int {
+    val symbol = node_symbol(handle);
+    if symbol == 0 { return 0; }
+    if origin { return sym_origin_depth(symbol); }
+    sym_scope_depth(symbol);
+}
+
+func compiler_check_lifetime(depth: int, origin: int) {
+    sem_set_lifetime(check_scope_value(), depth, origin);
+}
+
+func compiler_check_moved(handle: int) -> bool {
+    val symbol = node_symbol(handle);
+    symbol != 0 && sym_moved(symbol) != 0;
+}
+
+func compiler_check_mark_moved(handle: int) { sem_mark_moved(check_program(), handle); }
+
+func compiler_check_move_snapshot() -> string {
+    sem_move_snapshot(check_program(), check_scope_value());
+}
+
+func compiler_check_restore_moves(bits: string, merge: bool) {
+    sem_restore_moves(check_program(), check_scope_value(), bits, merge);
+}
+
+func compiler_check_validate_match(handle: int, type_id: int) {
+    sem_validate_match_patterns(check_program(), handle, type_id);
+}
+
+func compiler_check_enum_case(handle: int) -> int { sem_enum_case(check_program(), handle); }
+func compiler_check_binding(handle: int) -> int {
+    sem_binding(check_program(), check_scope_value(), handle);
+}
+
+func compiler_check_set_provenance(node_handle: int, source_handle: int) {
+    node_set_arena(node_handle, node_arena(source_handle));
+}
+
+func compiler_check_bind_provenance(owner_handle: int, source_handle: int) {
+    val symbol = node_symbol(owner_handle);
+    if symbol != 0 { mset(symbol, rec_symbol(), mf_arena(), node_arena(source_handle)); }
+}
+
+func compiler_check_automatic_collection(handle: int) { sem_automatic_collection(handle); }
+
+func compiler_check_memory_provenance(node_handle: int, arena_handle: int) {
+    node_set_arena(node_handle, node_arena(arena_handle));
+}
+
+func compiler_check_temporary_text(node_handle: int) -> int {
+    sem_temporary_text(check_program(), check_scope_value(), node_handle);
+}
+
+func compiler_check_relocate(source_handle: int, destination_handle: int) {
+    sem_relocate(check_program(), check_scope_value(), source_handle, destination_handle);
+}
+
+func compiler_check_require_parameter_arena(node_handle: int, parameter_handle: int,
+                                            arena_argument_handle: int) {
+    sem_require_parameter_arena(check_program(), node_handle, parameter_handle,
+                                arena_argument_handle);
+}
+
+func compiler_check_call_provenance(call_handle: int) {
+    sem_call_provenance(check_program(), call_handle);
+}
+
+func compiler_check_return_arena(expression_handle: int, function_handle: int) {
+    sem_return_arena(check_program(), expression_handle, function_handle);
+}
+
+func compiler_check_parameter_provenance(parameter_handle: int, arena_handle: int) {
+    sem_parameter_provenance(check_program(), check_scope_value(), parameter_handle, arena_handle);
+}
+
+func compiler_check_mutable(handle: int) -> bool {
+    val symbol = node_symbol(handle);
+    symbol != 0 && mget(symbol, rec_symbol(), mf_mutable()) != 0;
+}
+
+func compiler_check_target(handle: int) -> int {
+    sem_target(check_program(), check_scope_value(), handle);
+}
+
+func compiler_check_open_array_accepts(actual: int, expected: int) -> bool {
+    sem_open_array_accepts(actual, expected);
+}
+
+func compiler_check_generic_accepts(call: int, actual: int, expected: int) -> bool {
+    sem_generic_accepts(check_program(), call, actual, expected);
+}
+
+func compiler_check_parameter_type(call: int, parameter: int) -> int {
+    sem_call_parameter_type(check_program(), call, field_type(parameter));
+}
+
+func compiler_check_borrow_begin() { sem_borrow_begin(check_program()); }
+func compiler_check_borrow_active() -> bool { sem_borrow_active(check_program()); }
+func compiler_check_borrow_add(node: int) { sem_borrow_add(check_program(), node); }
+func compiler_check_borrow_end() { sem_borrow_end(check_program()); }
+func compiler_check_mutating(node: int) {
+    sem_check_unborrowed_mutation(check_program(), node);
+}
+
+func compiler_check_specialize_call(call: int) -> int {
+    sem_specialize_call(check_program(), call);
+}
+
+func compiler_check_params(handle: int) -> int { fn_params(handle); }
+func compiler_check_result(handle: int) -> int { fn_result(handle); }
+func compiler_check_result_lifetime(handle: int) -> int { fn_result_lifetime(handle); }
+func compiler_check_native(handle: int) -> bool { fn_native(handle) != ""; }
+func compiler_check_receiver(handle: int) -> bool { node_parsing_receiver(handle) != 0; }
+
+func compiler_check_resolve_syntax(handle: int) {
+    sem_resolve_syntax(check_program(), check_scope_value(), handle);
+}
+
+func compiler_check_receiver_target(handle: int, type_id: int) -> int {
+    sem_receiver_target(check_program(), handle, type_id);
+}
+
+func compiler_check_function_name(handle: int) -> string {
+    span_text(handle, rec_function(), mf_name());
+}
+
+func compiler_check_rewrite_member(handle: int, type_id: int) -> bool {
+    sem_rewrite_member(check_program(), handle, type_id);
+}
+
+func compiler_check_fields(handle: int) -> int { type_fields(handle); }
+func compiler_check_field_next(handle: int) -> int { field_next(handle); }
+func compiler_check_field_type(handle: int) -> int { field_type(handle); }
+func compiler_check_field_name(handle: int) -> string { field_name_span(handle); }
+func compiler_check_field_lifetime(handle: int) -> int { field_lifetime(handle); }
+func compiler_check_default(handle: int) -> int { field_default(handle); }
+
+func compiler_check_argument(call: int, parameter: int) -> int {
+    sem_argument_get(call, field_param_index(parameter));
+}
+
+func bridge_arguments_set(call: int, index: int, value: int) {
+    var item = node_arguments(call);
+    for item != 0 {
+        if mget(item, rec_argument(), mf_arg_index()) == index {
+            mset(item, rec_argument(), mf_arg_value(), value);
+            return;
+        }
+        item = mget(item, rec_argument(), mf_next());
+    }
+    val argument = compiler_model_new(rec_argument());
+    mset(argument, rec_argument(), mf_arg_index(), index);
+    mset(argument, rec_argument(), mf_arg_value(), value);
+    mset(argument, rec_argument(), mf_next(), node_arguments(call));
+    node_set_arguments(call, argument);
+}
+
+func compiler_check_bind_argument(call: int, parameter: int, argument: int) {
+    if argument != 0 {
+        mset(argument, rec_node(), mf_parameter(), parameter);
+        val value = if node_kind(argument) == nk_named_arg() { node_a(argument); }
+                    else { argument; };
+        bridge_arguments_set(call, field_param_index(parameter), value);
+    } else {
+        bridge_arguments_set(call, field_param_index(parameter), field_default(parameter));
+    }
+}
+
+func compiler_check_scope() -> int { check_scope_value(); }
+func compiler_check_restore_scope(scope: int) { bridge_state_set(3, scope); }
+
+func bridge_span_record(span: Span, text: string) -> int {
+    val record = compiler_model_new(rec_span());
+    set_span(record, rec_span(), mf_span(), span, text);
+    record;
+}
+
+func bridge_record_span(record: int, kind: int, field: int) -> int {
+    val span = get_span(record, kind, field);
+    val text = span_text(record, kind, field);
+    bridge_span_record(span, text);
+}
+
+func compiler_check_bind_span(handle: int) -> int {
+    val kind = node_kind(handle);
+    if (kind == nk_arm() || kind == nk_pattern()) && !span_is_set(handle, rec_node(), mf_name()) {
+        return 0;
+    }
+    if kind == nk_range() || kind == nk_foreach() || kind == nk_arm() || kind == nk_pattern() {
+        return bridge_record_span(handle, rec_node(), mf_name());
+    }
+    bridge_record_span(handle, rec_node(), mf_span());
+}
+
+func compiler_check_param_span(handle: int) -> int {
+    bridge_record_span(handle, rec_field(), mf_name());
+}
+
+func compiler_check_function_span(handle: int) -> int {
+    bridge_record_span(handle, rec_function(), mf_name());
+}
+
+func compiler_check_span_error(handle: int, message: string) {
+    val span = get_span(handle, rec_span(), mf_span());
+    compiler_model_error(check_program(), span.source, span.start, span.width,
+                         span.line, span.column, message);
+}
+
+func compiler_check_duplicate(handle: int, boundary: int) -> bool {
+    val text = span_text(handle, rec_span(), mf_span());
+    sem_scope_lookup(check_scope_value(), boundary, text) != 0;
+}
+
+func compiler_check_declare(handle: int, type_id: int, mutable: bool, owner: int) {
+    val symbol = sem_new_symbol(check_program(), handle, type_id, mutable, owner,
+                                check_scope_value());
+    bridge_state_set(3, symbol);
+}
+
+func compiler_check_is_var(handle: int) -> bool {
+    mget(handle, rec_node(), mf_mutable()) != 0;
+}
+
+func compiler_check_discard_branch(handle: int) {
+    if node_kind(handle) == nk_match_expr() {
+        mset(handle, rec_node(), mf_kind(), nk_match_stmt());
+    } else {
+        mset(handle, rec_node(), mf_kind(), nk_if_stmt());
+    }
+}
+
+func compiler_check_body(handle: int) -> int { fn_body(handle); }
+func compiler_check_save_params(handle: int) {
+    fn_set_symbols(handle, check_scope_value());
+}
+
+func compiler_check_stops(handle: int) -> bool { node_stops(handle) != 0; }
+func compiler_check_set_stops(handle: int, stops: bool) { node_set_stops(handle, stops); }
+func compiler_check_stream_type() -> int { prog_stream_type(check_program()); }
+
+func compiler_check_stream_result(handle: int) -> int {
+    val program = check_program();
+    val span = node_span(handle);
+    sem_type_tagged(program, prog_primitive(program, tk_bool()),
+                    prog_io_error_type(program), span.source, span.start, span.width,
+                    span.line, span.column, span_text(handle, rec_node(), mf_span()));
+}
+
+func compiler_check_mark_stream(handle: int) {
+    val symbol = node_symbol(handle);
+    if symbol == 0 { compiler_fail("internal error: missing stream binding"); }
+    mset(symbol, rec_symbol(), mf_stream_scoped(), 1);
+}
+
+func compiler_check_is_scoped_stream(handle: int) -> bool {
+    val symbol = node_symbol(handle);
+    node_kind(handle) == nk_name() && symbol != 0 &&
+        mget(symbol, rec_symbol(), mf_stream_scoped()) != 0;
+}
+
+func compiler_check_function_stream_error(handle: int) -> bool {
+    val program = check_program();
+    val result = fn_result(handle);
+    type_kind(result) == tk_result() &&
+        type_failure(result) == prog_io_error_type(program);
+}
+
+func compiler_check_math_constant(handle: int) -> bool {
+    sem_math_constant_check(check_program(), handle);
+}
+
+func compiler_int_text(value: int) -> string {
+    "$value";
+}
+
+func compiler_model_error(program: int, source: int, start: int, width: int,
+                          line: int, column: int, message: string) {
+    var prog = program;
+    var src = source;
+    if prog == 0 { prog = compiler_context_program(); }
+    if src == 0 && prog != 0 { src = prog_input(prog); }
+    val text = source_text(src);
+    val length = compiler_text_size(text);
+    var at = 0;
+    if line >= 1 {
+        var current = 1;
+        for current < line && at < length {
+            if compiler_text_byte(text, at) == 10 { current += 1; }
+            at += 1;
+        }
+    }
+    var end = at;
+    for end < length {
+        val byte = compiler_text_byte(text, end);
+        if byte == 10 || byte == 13 { break; }
+        end += 1;
+    }
+    val available = end - at;
+    var prefix = if column >= 1 { column - 1; } else { 0; };
+    if prefix > available { prefix = available; }
+    var local_width = if available > prefix { available - prefix; } else { 0; };
+    if local_width > width { local_width = width; }
+    if local_width == 0 { local_width = 1; }
+    val line_text = compiler_text_slice(text, at, end);
+    val pad = buffer.new();
+    for i in 0..prefix {
+        if compiler_text_byte(text, at + i) == 9 { buffer.push(pad, 9); }
+        else { buffer.push(pad, 32); }
+    }
+    val path = source_path(src);
+    val rendered = render_diagnostic(path, line, column, message, line_text,
+                                     buffer.string(pad), local_width);
+    var byte_start = at + prefix;
+    if byte_start > length { byte_start = length; }
+    var byte_end = byte_start + width;
+    if byte_end < byte_start || byte_end > length { byte_end = length; }
+    host_error_raise(path, message, rendered, byte_start, byte_end);
+}

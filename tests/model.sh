@@ -66,7 +66,7 @@ func main() {
 }
 PROGRAM
 } > "$work/model.hlo"
-printf '7\ntrue\n4\n2\n2\n2\ntrue\n4\n9\n2\ntrue\n1\nunit\n3\nfalse\n0\n3\n0\ntrue\n128\ntrue\n15\ntrue\n' > "$work/expected"
+printf '7\ntrue\n4\n2\n2\n2\ntrue\n4\n9\n2\ntrue\n1\nunit\n3\nfalse\n0\n3\n0\ntrue\n128\ntrue\n16\ntrue\n' > "$work/expected"
 "$compiler" run "$work/model.hlo" > "$work/stdout"
 cmp "$work/expected" "$work/stdout"
 

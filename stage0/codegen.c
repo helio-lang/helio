@@ -1415,8 +1415,8 @@ void generate(Program *program, Buffer *output) {
         entry_int, record_get_internal(program), record_get_math_import(program).data != NULL);
     append(output, "%s", unit.data);
 #else
-    append(output, "#include \"helio_rt.h\"\n");
     if (program->internal) append(output, "#include \"helio_host.h\"\n");
+    else append(output, "#include \"helio_rt.h\"\n");
     if (program->math_import.data) append(output, "#include \"helio_math.h\"\n");
     append(output, "\n%s%s\n%s", types.data ? types.data : "", declarations.data, functions.data);
     append(output, "int main(int argc, char **argv) {\n    h_start(argc, argv);\n");

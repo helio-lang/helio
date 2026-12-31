@@ -18,6 +18,7 @@ func rec_flow() -> int { 11; }
 func rec_argument() -> int { 12; }
 func rec_program() -> int { 13; }
 func rec_storage_plan() -> int { 14; }
+func rec_state() -> int { 15; }
 
 // Model field keys (Shared with stage0/helio.h ModelField).
 func mf_kind() -> int { 1; }
@@ -134,6 +135,7 @@ func mf_math_import() -> int { 111; }
 func mf_depth() -> int { 112; }
 func mf_borrow_head() -> int { 123; }
 func mf_borrow_frames() -> int { 124; }
+func mf_parse_state() -> int { 125; }
 
 // Node kinds.
 func nk_block() -> int { 0; }
@@ -506,6 +508,8 @@ func prog_borrow_head(p: int) -> int { mget(p, rec_program(), mf_borrow_head());
 func prog_borrow_frames(p: int) -> int { mget(p, rec_program(), mf_borrow_frames()); }
 func prog_set_borrow_head(p: int, v: int) { mset(p, rec_program(), mf_borrow_head(), v); }
 func prog_set_borrow_frames(p: int, v: int) { mset(p, rec_program(), mf_borrow_frames(), v); }
+func prog_state(p: int) -> int { mget(p, rec_program(), mf_parse_state()); }
+func prog_set_state(p: int, v: int) { mset(p, rec_program(), mf_parse_state(), v); }
 
 func module_next(m: int) -> int { mget(m, rec_module(), mf_next()); }
 func module_source(m: int) -> int { mget(m, rec_module(), mf_source()); }
@@ -3468,9 +3472,11 @@ func sem_unqualified_call(program: int, node: int) -> int {
     if math != 0 && node_source == math { return target; }
     val native = fn_native(target);
     if native != "" && receiver != "" { return target; }
-    if native != "" && !string_starts_with(native, "h_compiler_") {
-        if !(prog_internal(program) != 0 && compiler_text_size(member) >= 9 &&
-             string_starts_with(member, "compiler_")) {
+    if native != "" && !string_starts_with(native, "h_compiler_") &&
+       !string_starts_with(native, "h_host_") {
+        if !(prog_internal(program) != 0 &&
+             ((compiler_text_size(member) >= 9 && string_starts_with(member, "compiler_")) ||
+              (compiler_text_size(member) >= 5 && string_starts_with(member, "host_")))) {
             return 0;
         }
     }

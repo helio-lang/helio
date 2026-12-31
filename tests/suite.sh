@@ -4445,6 +4445,15 @@ status_is 0 "$suite/run-output"
 [ "$(cat "$suite/stdout")" = 'Hello, Helio!' ] || fail "failed build replaced an existing output"
 pass native-compiler-failure
 
+newline_dir="$suite/output
+directory"
+mkdir "$newline_dir"
+newline_output="$newline_dir/program"
+status_is 0 "$compiler" build "$examples/basics/hello_world.hlo" -o "$newline_output"
+status_is 0 "$newline_output"
+[ "$(cat "$suite/stdout")" = 'Hello, Helio!' ] || fail "newline output directory build output"
+pass newline-output-directory
+
 mkdir "$suite/private-tmp"
 status_is 0 env TMPDIR="$suite/private-tmp" "$compiler" run "$examples/basics/hello_world.hlo"
 [ -z "$(find "$suite/private-tmp" -name "helio.*" -print)" ] || fail "temporary directory leaked after run"
@@ -4473,6 +4482,8 @@ pass version
 
 sh "$root/tests/check.sh" "$compiler" "$artifacts"
 pass editor-checking
+sh "$root/tests/check-lifetime.sh" "$compiler"
+pass check-lifetime
 sh "$root/tests/lsp.sh" "$compiler"
 pass language-server
 sh "$root/tests/nested-match.sh" "$compiler" "$artifacts"

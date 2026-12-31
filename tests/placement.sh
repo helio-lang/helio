@@ -12,6 +12,14 @@ export HELIO_REPORT_CC="${CC:-cc}"
 # Enable the same test-only report in the two hosted compilers.
 cat >"$work/report-cc" <<'CC'
 #!/bin/sh
+for arg in "$@"; do
+    case "$arg" in
+        *stage0*)
+            echo "FAIL: hosted compiler build linked stage0 support: $arg" >&2
+            exit 97
+            ;;
+    esac
+done
 exec "$HELIO_REPORT_CC" -DHELIO_TEXT_REPORT "$@"
 CC
 chmod +x "$work/report-cc"

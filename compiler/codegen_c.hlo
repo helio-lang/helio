@@ -25,11 +25,12 @@ func emit_binary(operation: string, kind: int, left: string, right: string,
 
 func emit_unit(types: string, declarations: string, functions: string, entry_int: bool,
                internal: bool, math: bool) -> string {
-    val includes = if internal { "#include \"helio_host.h\"\n"; } else { ""; };
+    val runtime_include = if internal { "#include \"helio_host.h\"\n"; }
+                          else { "#include \"helio_rt.h\"\n"; };
     val math_include = if math { "#include \"helio_math.h\"\n"; } else { ""; };
     val entry_call = if entry_int { "    return h_status(h_f_main());\n"; }
                      else { "    h_f_main();\n    return 0;\n"; };
-    "#include \"helio_rt.h\"\n" + includes + math_include + "\n" + types + declarations + "\n" +
+    runtime_include + math_include + "\n" + types + declarations + "\n" +
         functions + "int main(int argc, char **argv) {\n    h_start(argc, argv);\n" +
         entry_call + "}\n";
 }
@@ -2007,8 +2008,8 @@ func codegen_program(program: int) {
     cg_set(state, 5, 0);
     val internal = prog_internal(program) != 0;
     val math = span_is_set(program, rec_program(), mf_math_import());
-    cg_emit_text("#include \"helio_rt.h\"\n");
     if internal { cg_emit_text("#include \"helio_host.h\"\n"); }
+    else { cg_emit_text("#include \"helio_rt.h\"\n"); }
     if math { cg_emit_text("#include \"helio_math.h\"\n"); }
     cg_emit_text("\n");
     cg_generate_types(program);

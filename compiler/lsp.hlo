@@ -1,0 +1,1254 @@
+// Diagnostics-first language server (SH4).  JSON parsing, protocol dispatch,
+// document overlays, position encoding, and publication policy live here;
+// only bounded stdio and time binds to the runtime host shim.
+
+import text;
+
+struct JsonStr { ok: bool, next: int, text: string }
+struct JsonSpan { ok: bool, start: int, end: int }
+struct JsonNumber {
+    ok: bool, next: int, is_integer: bool, number_invalid: bool,
+    integer: int, number: float
+}
+struct JsonInt { ok: bool, value: int }
+struct IdInfo { valid: bool, scalar: string }
+struct CycleDiag {
+    path: string, uri: string, message: string,
+    start_line: int, start_char: int, end_line: int, end_char: int,
+    has_version: bool, version: int
+}
+struct Published { uri: string, params: string }
+struct Pending { uri: string, params: string }
+struct SavedOutcome {
+    root: string, status: int, path: string, rendered: string, message: string,
+    host_message: string, start: int, end: int
+}
+struct SavedSource { root: string, path: string, text: string }
+struct UriResult { ok: bool, path: string }
+struct Position { line: int, character: int }
+
+func lsp_cycle_empty() -> CycleDiag {
+    CycleDiag { path: "", uri: "", message: "", start_line: 0, start_char: 0,
+                end_line: 0, end_char: 0, has_version: false, version: 0 };
+}
+func lsp_published_empty() -> Published { Published { uri: "", params: "" }; }
+func lsp_pending_empty() -> Pending { Pending { uri: "", params: "" }; }
+func lsp_span_missing() -> JsonSpan { JsonSpan { ok: false, start: 0, end: 0 }; }
+func lsp_string_missing() -> JsonStr { JsonStr { ok: false, next: 0, text: "" }; }
+
+func lsp_contains_nul(value: string) -> bool {
+    for i in 0..compiler_text_size(value) {
+        if compiler_text_byte(value, i) == 0 { return true; }
+    }
+    false;
+}
+
+func lsp_ascii_equal(data: string, pos: int, lower: string) -> bool {
+    val length = compiler_text_size(lower);
+    if pos < 0 || pos + length > compiler_text_size(data) { return false; }
+    for i in 0..length {
+        var byte = compiler_text_byte(data, pos + i);
+        if byte >= 65 && byte <= 90 { byte += 32; }
+        if byte != compiler_text_byte(lower, i) { return false; }
+    }
+    true;
+}
+
+func lsp_json_ws(data: string, start: int, limit: int) -> int {
+    var pos = start;
+    for pos < limit {
+        val byte = compiler_text_byte(data, pos);
+        if byte == 32 || byte == 9 || byte == 13 || byte == 10 { pos += 1; }
+        else { break; }
+    }
+    pos;
+}
+
+func lsp_hex_digit(byte: int) -> int {
+    if byte >= 48 && byte <= 57 { return byte - 48; }
+    if byte >= 97 && byte <= 102 { return byte - 97 + 10; }
+    if byte >= 65 && byte <= 70 { return byte - 65 + 10; }
+    return -1;
+}
+
+func lsp_json_read_string(data: string, pos: int, limit: int) -> JsonStr {
+    if pos < 0 || pos >= limit || compiler_text_byte(data, pos) != 34 {
+        return lsp_string_missing();
+    }
+    val out = buffer.new();
+    var at = pos + 1;
+    for at < limit {
+        val byte = compiler_text_byte(data, at);
+        if byte == 34 {
+            return JsonStr { ok: true, next: at + 1, text: buffer.string(out) };
+        }
+        if byte < 32 { return lsp_string_missing(); }
+        if byte != 92 {
+            buffer.push(out, byte);
+            at += 1;
+            continue;
+        }
+        at += 1;
+        if at >= limit { return lsp_string_missing(); }
+        val escape = compiler_text_byte(data, at);
+        at += 1;
+        if escape == 34 || escape == 92 || escape == 47 { buffer.push(out, escape); }
+        else if escape == 98 { buffer.push(out, 8); }
+        else if escape == 102 { buffer.push(out, 12); }
+        else if escape == 110 { buffer.push(out, 10); }
+        else if escape == 114 { buffer.push(out, 13); }
+        else if escape == 116 { buffer.push(out, 9); }
+        else if escape == 117 {
+            if at + 4 > limit { return lsp_string_missing(); }
+            var codepoint = 0;
+            for i in 0..4 {
+                val digit = lsp_hex_digit(compiler_text_byte(data, at + i));
+                if digit < 0 { return lsp_string_missing(); }
+                codepoint = codepoint * 16 + digit;
+            }
+            at += 4;
+            if codepoint >= 55296 && codepoint <= 56319 {
+                if at + 2 > limit || compiler_text_byte(data, at) != 92 ||
+                   compiler_text_byte(data, at + 1) != 117 {
+                    return lsp_string_missing();
+                }
+                at += 2;
+                var low = 0;
+                for i in 0..4 {
+                    val digit = lsp_hex_digit(compiler_text_byte(data, at + i));
+                    if digit < 0 { return lsp_string_missing(); }
+                    low = low * 16 + digit;
+                }
+                at += 4;
+                if low < 56320 || low > 57343 { return lsp_string_missing(); }
+                codepoint = 65536 + (codepoint - 55296) * 1024 + (low - 56320);
+            } else if codepoint >= 56320 && codepoint <= 57343 {
+                return lsp_string_missing();
+            }
+            if codepoint <= 127 {
+                buffer.push(out, codepoint);
+            } else if codepoint <= 2047 {
+                buffer.push(out, 192 + codepoint / 64);
+                buffer.push(out, 128 + codepoint % 64);
+            } else if codepoint <= 65535 {
+                buffer.push(out, 224 + codepoint / 4096);
+                buffer.push(out, 128 + (codepoint / 64) % 64);
+                buffer.push(out, 128 + codepoint % 64);
+            } else {
+                buffer.push(out, 240 + codepoint / 262144);
+                buffer.push(out, 128 + (codepoint / 4096) % 64);
+                buffer.push(out, 128 + (codepoint / 64) % 64);
+                buffer.push(out, 128 + codepoint % 64);
+            }
+        } else {
+            return lsp_string_missing();
+        }
+    }
+    lsp_string_missing();
+}
+
+func lsp_json_scan_number(data: string, start: int, limit: int) -> JsonNumber {
+    val empty = JsonNumber { ok: false, next: start, is_integer: false,
+                             number_invalid: false, integer: 0, number: 0.0 };
+    var pos = start;
+    if pos < limit && compiler_text_byte(data, pos) == 45 { pos += 1; }
+    if pos >= limit { return empty; }
+    val first = compiler_text_byte(data, pos);
+    if first == 48 {
+        pos += 1;
+    } else if first >= 49 && first <= 57 {
+        pos += 1;
+        for pos < limit {
+            val digit = compiler_text_byte(data, pos);
+            if digit < 48 || digit > 57 { break; }
+            pos += 1;
+        }
+    } else {
+        return empty;
+    }
+    var integer = true;
+    if pos < limit && compiler_text_byte(data, pos) == 46 {
+        integer = false;
+        pos += 1;
+        if pos >= limit || compiler_text_byte(data, pos) < 48 ||
+           compiler_text_byte(data, pos) > 57 { return empty; }
+        for pos < limit {
+            val digit = compiler_text_byte(data, pos);
+            if digit < 48 || digit > 57 { break; }
+            pos += 1;
+        }
+    }
+    if pos < limit {
+        val exp = compiler_text_byte(data, pos);
+        if exp == 101 || exp == 69 {
+            integer = false;
+            pos += 1;
+            if pos < limit {
+                val sign = compiler_text_byte(data, pos);
+                if sign == 43 || sign == 45 { pos += 1; }
+            }
+            if pos >= limit || compiler_text_byte(data, pos) < 48 ||
+               compiler_text_byte(data, pos) > 57 { return empty; }
+            for pos < limit {
+                val digit = compiler_text_byte(data, pos);
+                if digit < 48 || digit > 57 { break; }
+                pos += 1;
+            }
+        }
+    }
+    val slice = compiler_text_slice(data, start, pos);
+    if integer {
+        var parsed_ok = false;
+        var parsed_value = 0;
+        match text.parse_int(slice) {
+            some(value) { parsed_ok = true; parsed_value = value; }
+            none { }
+        }
+        if parsed_ok {
+            return JsonNumber { ok: true, next: pos, is_integer: true,
+                                number_invalid: false, integer: parsed_value, number: 0.0 };
+        }
+        return JsonNumber { ok: true, next: pos, is_integer: false,
+                            number_invalid: true, integer: 0, number: 0.0 };
+    }
+    var float_ok = false;
+    var float_value = 0.0;
+    match text.parse_float(slice) {
+        some(value) { float_ok = true; float_value = value; }
+        none { }
+    }
+    if float_ok {
+        return JsonNumber { ok: true, next: pos, is_integer: false,
+                            number_invalid: false, integer: 0, number: float_value };
+    }
+    JsonNumber { ok: true, next: pos, is_integer: false,
+                 number_invalid: true, integer: 0, number: 0.0 };
+}
+
+func lsp_bytes_start_with(data: string, pos: int, limit: int, word: string) -> bool {
+    val length = compiler_text_size(word);
+    if pos + length > limit { return false; }
+    for i in 0..length {
+        if compiler_text_byte(data, pos + i) != compiler_text_byte(word, i) { return false; }
+    }
+    true;
+}
+
+// Returns the exclusive end offset of one valid JSON value, or -1.
+func lsp_json_validate_value(data: string, start: int, limit: int, depth: int) -> int {
+    if depth > 128 { return -1; }
+    val pos = lsp_json_ws(data, start, limit);
+    if pos >= limit { return -1; }
+    val byte = compiler_text_byte(data, pos);
+    if byte == 34 {
+        val str = lsp_json_read_string(data, pos, limit);
+        if !str.ok { return -1; }
+        return str.next;
+    }
+    if byte == 123 {
+        var at = pos + 1;
+        at = lsp_json_ws(data, at, limit);
+        if at < limit && compiler_text_byte(data, at) == 125 { return at + 1; }
+        for true {
+            at = lsp_json_ws(data, at, limit);
+            if at >= limit || compiler_text_byte(data, at) != 34 { return -1; }
+            val key = lsp_json_read_string(data, at, limit);
+            if !key.ok { return -1; }
+            at = lsp_json_ws(data, key.next, limit);
+            if at >= limit || compiler_text_byte(data, at) != 58 { return -1; }
+            at = lsp_json_validate_value(data, at + 1, limit, depth + 1);
+            if at < 0 { return -1; }
+            at = lsp_json_ws(data, at, limit);
+            if at < limit && compiler_text_byte(data, at) == 44 {
+                at += 1;
+                continue;
+            }
+            if at < limit && compiler_text_byte(data, at) == 125 { return at + 1; }
+            return -1;
+        }
+    }
+    if byte == 91 {
+        var at = pos + 1;
+        at = lsp_json_ws(data, at, limit);
+        if at < limit && compiler_text_byte(data, at) == 93 { return at + 1; }
+        for true {
+            at = lsp_json_validate_value(data, at, limit, depth + 1);
+            if at < 0 { return -1; }
+            at = lsp_json_ws(data, at, limit);
+            if at < limit && compiler_text_byte(data, at) == 44 {
+                at += 1;
+                continue;
+            }
+            if at < limit && compiler_text_byte(data, at) == 93 { return at + 1; }
+            return -1;
+        }
+    }
+    if lsp_bytes_start_with(data, pos, limit, "true") { return pos + 4; }
+    if lsp_bytes_start_with(data, pos, limit, "false") { return pos + 5; }
+    if lsp_bytes_start_with(data, pos, limit, "null") { return pos + 4; }
+    if byte == 45 || (byte >= 48 && byte <= 57) {
+        val number = lsp_json_scan_number(data, pos, limit);
+        if !number.ok { return -1; }
+        return number.next;
+    }
+    return -1;
+}
+
+func lsp_json_valid(data: string) -> bool {
+    val limit = compiler_text_size(data);
+    val end = lsp_json_validate_value(data, 0, limit, 1);
+    if end < 0 { return false; }
+    lsp_json_ws(data, end, limit) == limit;
+}
+
+func lsp_json_member(data: string, obj_start: int, obj_end: int, key: string) -> JsonSpan {
+    val start = lsp_json_ws(data, obj_start, obj_end);
+    if start >= obj_end || compiler_text_byte(data, start) != 123 { return lsp_span_missing(); }
+    var pos = lsp_json_ws(data, start + 1, obj_end);
+    if pos < obj_end && compiler_text_byte(data, pos) == 125 { return lsp_span_missing(); }
+    var found = lsp_span_missing();
+    for true {
+        pos = lsp_json_ws(data, pos, obj_end);
+        if pos >= obj_end || compiler_text_byte(data, pos) != 34 { return found; }
+        val name = lsp_json_read_string(data, pos, obj_end);
+        if !name.ok { return found; }
+        pos = lsp_json_ws(data, name.next, obj_end);
+        if pos >= obj_end || compiler_text_byte(data, pos) != 58 { return found; }
+        val value_start = lsp_json_ws(data, pos + 1, obj_end);
+        val value_end = lsp_json_validate_value(data, value_start, obj_end, 1);
+        if value_end < 0 { return found; }
+        if name.text == key { found = JsonSpan { ok: true, start: value_start, end: value_end }; }
+        pos = lsp_json_ws(data, value_end, obj_end);
+        if pos < obj_end && compiler_text_byte(data, pos) == 44 {
+            pos += 1;
+            continue;
+        }
+        return found;
+    }
+    found;
+}
+
+func lsp_json_string_at(data: string, span: JsonSpan) -> JsonStr {
+    if !span.ok { return lsp_string_missing(); }
+    return lsp_json_read_string(data, lsp_json_ws(data, span.start, span.end), span.end);
+}
+
+func lsp_json_int_at(data: string, span: JsonSpan) -> JsonInt {
+    if !span.ok { return JsonInt { ok: false, value: 0 }; }
+    val start = lsp_json_ws(data, span.start, span.end);
+    val number = lsp_json_scan_number(data, start, span.end);
+    if !number.ok || !number.is_integer || number.number_invalid {
+        return JsonInt { ok: false, value: 0 };
+    }
+    JsonInt { ok: true, value: number.integer };
+}
+
+func lsp_json_is_object(data: string, span: JsonSpan) -> bool {
+    if !span.ok { return false; }
+    val start = lsp_json_ws(data, span.start, span.end);
+    span.ok && start < span.end && compiler_text_byte(data, start) == 123;
+}
+
+func lsp_json_is_array(data: string, span: JsonSpan) -> bool {
+    if !span.ok { return false; }
+    val start = lsp_json_ws(data, span.start, span.end);
+    start < span.end && compiler_text_byte(data, start) == 91;
+}
+
+func lsp_json_string_equals_at(data: string, span: JsonSpan, expected: string) -> bool {
+    val value = lsp_json_string_at(data, span);
+    value.ok && value.text == expected;
+}
+
+func lsp_json_array_count(data: string, span: JsonSpan) -> int {
+    if !lsp_json_is_array(data, span) { return 0; }
+    var pos = lsp_json_ws(data, span.start, span.end) + 1;
+    pos = lsp_json_ws(data, pos, span.end);
+    if pos < span.end && compiler_text_byte(data, pos) == 93 { return 0; }
+    var count = 0;
+    for true {
+        val end = lsp_json_validate_value(data, pos, span.end, 1);
+        if end < 0 { return count; }
+        count += 1;
+        pos = lsp_json_ws(data, end, span.end);
+        if pos < span.end && compiler_text_byte(data, pos) == 44 {
+            pos = lsp_json_ws(data, pos + 1, span.end);
+            continue;
+        }
+        return count;
+    }
+    count;
+}
+
+func lsp_json_array_item(data: string, span: JsonSpan, index: int) -> JsonSpan {
+    if !lsp_json_is_array(data, span) { return lsp_span_missing(); }
+    var pos = lsp_json_ws(data, span.start, span.end) + 1;
+    pos = lsp_json_ws(data, pos, span.end);
+    if pos < span.end && compiler_text_byte(data, pos) == 93 { return lsp_span_missing(); }
+    var current = 0;
+    for true {
+        val end = lsp_json_validate_value(data, pos, span.end, 1);
+        if end < 0 { return lsp_span_missing(); }
+        if current == index { return JsonSpan { ok: true, start: pos, end: end }; }
+        current += 1;
+        pos = lsp_json_ws(data, end, span.end);
+        if pos < span.end && compiler_text_byte(data, pos) == 44 {
+            pos = lsp_json_ws(data, pos + 1, span.end);
+            continue;
+        }
+        return lsp_span_missing();
+    }
+    lsp_span_missing();
+}
+
+func lsp_json_member_string(data: string, parent: JsonSpan, key: string) -> JsonStr {
+    if !lsp_json_is_object(data, parent) { return lsp_string_missing(); }
+    lsp_json_string_at(data, lsp_json_member(data, parent.start, parent.end, key));
+}
+
+func lsp_json_member_span(data: string, parent: JsonSpan, key: string) -> JsonSpan {
+    if !lsp_json_is_object(data, parent) { return lsp_span_missing(); }
+    lsp_json_member(data, parent.start, parent.end, key);
+}
+
+func lsp_json_quote(value: string) -> string {
+    val out = buffer.new();
+    buffer.push(out, 34);
+    val hex = "0123456789abcdef";
+    for i in 0..compiler_text_size(value) {
+        val byte = compiler_text_byte(value, i);
+        if byte == 34 { buffer.push(out, 92); buffer.push(out, 34); }
+        else if byte == 92 { buffer.push(out, 92); buffer.push(out, 92); }
+        else if byte == 8 { buffer.push(out, 92); buffer.push(out, 98); }
+        else if byte == 12 { buffer.push(out, 92); buffer.push(out, 102); }
+        else if byte == 10 { buffer.push(out, 92); buffer.push(out, 110); }
+        else if byte == 13 { buffer.push(out, 92); buffer.push(out, 114); }
+        else if byte == 9 { buffer.push(out, 92); buffer.push(out, 116); }
+        else if byte < 32 {
+            buffer.push(out, 92);
+            buffer.push(out, 117);
+            buffer.push(out, 48);
+            buffer.push(out, 48);
+            buffer.push(out, compiler_text_byte(hex, (byte / 16) % 16));
+            buffer.push(out, compiler_text_byte(hex, byte % 16));
+        } else {
+            buffer.push(out, byte);
+        }
+    }
+    buffer.push(out, 34);
+    buffer.string(out);
+}
+
+func lsp_id_info(data: string, span: JsonSpan) -> IdInfo {
+    val start = lsp_json_ws(data, span.start, span.end);
+    if start >= span.end { return IdInfo { valid: false, scalar: "null" }; }
+    val byte = compiler_text_byte(data, start);
+    if byte == 110 { return IdInfo { valid: true, scalar: "null" }; }
+    if byte == 34 {
+        val str = lsp_json_read_string(data, start, span.end);
+        if str.ok { return IdInfo { valid: true, scalar: lsp_json_quote(str.text) }; }
+        return IdInfo { valid: false, scalar: "null" };
+    }
+    if byte == 123 || byte == 91 || byte == 116 || byte == 102 {
+        return IdInfo { valid: false, scalar: "null" };
+    }
+    val number = lsp_json_scan_number(data, start, span.end);
+    if !number.ok || number.number_invalid { return IdInfo { valid: false, scalar: "null" }; }
+    if number.is_integer {
+        return IdInfo { valid: true, scalar: compiler_int_text(number.integer) };
+    }
+    IdInfo { valid: true, scalar: "${number.number}" };
+}
+
+func lsp_find_header_end(data: string) -> int {
+    val length = compiler_text_size(data);
+    if length < 4 { return -1; }
+    for i in 0..length - 3 {
+        if compiler_text_byte(data, i) == 13 && compiler_text_byte(data, i + 1) == 10 &&
+           compiler_text_byte(data, i + 2) == 13 && compiler_text_byte(data, i + 3) == 10 {
+            return i;
+        }
+    }
+    return -1;
+}
+
+func lsp_decode_file_uri(uri: string) -> UriResult {
+    val prefix = "file://";
+    val plen = compiler_text_size(prefix);
+    val length = compiler_text_size(uri);
+    if length < plen { return UriResult { ok: false, path: "" }; }
+    for i in 0..plen {
+        if compiler_text_byte(uri, i) != compiler_text_byte(prefix, i) { return UriResult { ok: false, path: "" }; }
+    }
+    var pos = plen;
+    if length >= pos + 9 && lsp_bytes_start_with(uri, pos, length, "localhost") { pos += 9; }
+    if pos >= length || compiler_text_byte(uri, pos) != 47 { return UriResult { ok: false, path: "" }; }
+    val out = buffer.new();
+    for pos < length {
+        val byte = compiler_text_byte(uri, pos);
+        if byte == 63 || byte == 35 { break; }
+        if byte == 37 {
+            if pos + 2 >= length { return UriResult { ok: false, path: "" }; }
+            val high = lsp_hex_digit(compiler_text_byte(uri, pos + 1));
+            val low = lsp_hex_digit(compiler_text_byte(uri, pos + 2));
+            if high < 0 || low < 0 { return UriResult { ok: false, path: "" }; }
+            val decoded = high * 16 + low;
+            if decoded == 0 { return UriResult { ok: false, path: "" }; }
+            buffer.push(out, decoded);
+            pos += 3;
+        } else {
+            if byte == 0 { return UriResult { ok: false, path: "" }; }
+            buffer.push(out, byte);
+            pos += 1;
+        }
+    }
+    return UriResult { ok: true, path: buffer.string(out) };
+}
+
+func lsp_path_to_uri(path: string) -> string {
+    val out = buffer.new();
+    val prefix = "file://";
+    for i in 0..compiler_text_size(prefix) { buffer.push(out, compiler_text_byte(prefix, i)); }
+    val hex = "0123456789ABCDEF";
+    for i in 0..compiler_text_size(path) {
+        val byte = compiler_text_byte(path, i);
+        val safe = (byte >= 65 && byte <= 90) || (byte >= 97 && byte <= 122) ||
+                   (byte >= 48 && byte <= 57) || byte == 45 || byte == 46 ||
+                   byte == 95 || byte == 126 || byte == 47;
+        if safe {
+            buffer.push(out, byte);
+        } else {
+            buffer.push(out, 37);
+            buffer.push(out, compiler_text_byte(hex, byte / 16));
+            buffer.push(out, compiler_text_byte(hex, byte % 16));
+        }
+    }
+    buffer.string(out);
+}
+
+func lsp_has_hlo_extension(path: string) -> bool {
+    val length = compiler_text_size(path);
+    length >= 4 && compiler_text_byte(path, length - 4) == 46 &&
+        compiler_text_byte(path, length - 3) == 104 &&
+        compiler_text_byte(path, length - 2) == 108 &&
+        compiler_text_byte(path, length - 1) == 111;
+}
+
+func lsp_canonical_document_uri(uri: string) -> UriResult {
+    val decoded = lsp_decode_file_uri(uri);
+    if !decoded.ok { return UriResult { ok: false, path: "" }; }
+    if !lsp_has_hlo_extension(decoded.path) { return UriResult { ok: false, path: "" }; }
+    val canonical = compile_canonical_path(decoded.path);
+    if canonical == "" { return UriResult { ok: false, path: "" }; }
+    return UriResult { ok: true, path: canonical };
+}
+
+func lsp_offset_to_position(text: string, length: int, offset_in: int, utf8: bool) -> Position {
+    var offset = offset_in;
+    if offset < 0 { offset = 0; }
+    if offset > length { offset = length; }
+    var line = 0;
+    var line_start = 0;
+    var pos = 0;
+    for pos < offset {
+        val byte = compiler_text_byte(text, pos);
+        if byte == 13 {
+            if pos + 1 < length && compiler_text_byte(text, pos + 1) == 10 && pos + 1 < offset {
+                pos += 2;
+            } else {
+                pos += 1;
+            }
+            line += 1;
+            line_start = pos;
+            continue;
+        }
+        if byte == 10 {
+            pos += 1;
+            line += 1;
+            line_start = pos;
+            continue;
+        }
+        pos += 1;
+    }
+    if utf8 { return Position { line: line, character: offset - line_start }; }
+    var units = 0;
+    var at = line_start;
+    for at < offset {
+        val byte = compiler_text_byte(text, at);
+        var step = 1;
+        var codepoint = byte;
+        if (byte & 224) == 192 && at + 1 < length &&
+           (compiler_text_byte(text, at + 1) & 192) == 128 {
+            step = 2;
+            codepoint = (byte & 31) * 64 + (compiler_text_byte(text, at + 1) & 63);
+        } else if (byte & 240) == 224 && at + 2 < length &&
+                  (compiler_text_byte(text, at + 1) & 192) == 128 &&
+                  (compiler_text_byte(text, at + 2) & 192) == 128 {
+            step = 3;
+            codepoint = (byte & 15) * 4096 +
+                        (compiler_text_byte(text, at + 1) & 63) * 64 +
+                        (compiler_text_byte(text, at + 2) & 63);
+        } else if (byte & 248) == 240 && at + 3 < length &&
+                  (compiler_text_byte(text, at + 1) & 192) == 128 &&
+                  (compiler_text_byte(text, at + 2) & 192) == 128 &&
+                  (compiler_text_byte(text, at + 3) & 192) == 128 {
+            step = 4;
+            codepoint = (byte & 7) * 262144 +
+                        (compiler_text_byte(text, at + 1) & 63) * 4096 +
+                        (compiler_text_byte(text, at + 2) & 63) * 64 +
+                        (compiler_text_byte(text, at + 3) & 63);
+        }
+        if at + step > offset {
+            units += 1;
+            break;
+        }
+        if codepoint > 65535 { units += 2; } else { units += 1; }
+        at += step;
+    }
+    return Position { line: line, character: units };
+}
+
+func lsp_send_message(body: string) -> bool {
+    val framed = "Content-Length: " + compiler_int_text(compiler_text_size(body)) +
+                 "\r\n\r\n" + body;
+    host_stdout_send(framed);
+}
+
+func lsp_send_result(id_scalar: string, result_json: string) -> bool {
+    lsp_send_message("{\"jsonrpc\":\"2.0\",\"id\":" + id_scalar +
+                     ",\"result\":" + result_json + "}");
+}
+
+func lsp_send_error(id_scalar: string, code: int, message: string) -> bool {
+    lsp_send_message("{\"jsonrpc\":\"2.0\",\"id\":" + id_scalar +
+                     ",\"error\":{\"code\":" + compiler_int_text(code) +
+                     ",\"message\":" + lsp_json_quote(message) + "}}");
+}
+
+func lsp_send_notification(method: string, params_json: string) -> bool {
+    lsp_send_message("{\"jsonrpc\":\"2.0\",\"method\":" + lsp_json_quote(method) +
+                     ",\"params\":" + params_json + "}");
+}
+
+func lsp_send_empty_publish(uri: string) -> bool {
+    lsp_send_notification("textDocument/publishDiagnostics",
+        "{\"uri\":" + lsp_json_quote(uri) + ",\"diagnostics\":[]}");
+}
+
+func compiler_lsp() -> int {
+    var final_code = 0;
+    arena session {
+        var documents = array.alloc(session, 0, document_empty());
+        var published = array.alloc(session, 0, lsp_published_empty());
+        var input = "";
+        var initialized = false;
+        var shutdown_received = false;
+        var exit_requested = false;
+        var position_utf8 = false;
+        var exit_code = 0;
+        var dirty = false;
+        var has_deadline = false;
+        var deadline_ms = 0;
+        var workspace_folders = 0;
+        var fatal = false;
+
+        for !exit_requested && !fatal {
+            var framing = true;
+            for framing && !exit_requested && !fatal {
+                val input_length = compiler_text_size(input);
+                val header_end = lsp_find_header_end(input);
+                if header_end < 0 {
+                    if input_length >= 4096 {
+                        io.eprint("helio lsp: protocol header exceeds 4096 bytes\n");
+                        fatal = true;
+                    }
+                    framing = false;
+                    break;
+                }
+                if header_end > 4092 {
+                    io.eprint("helio lsp: protocol header exceeds 4096 bytes\n");
+                    fatal = true;
+                    break;
+                }
+                var content_length = 0;
+                var have_length = false;
+                var bad_header = false;
+                var hpos = 0;
+                for hpos < header_end {
+                    var line_end = hpos;
+                    for line_end < header_end &&
+                        !(compiler_text_byte(input, line_end) == 13 &&
+                          line_end + 1 < header_end &&
+                          compiler_text_byte(input, line_end + 1) == 10) {
+                        line_end += 1;
+                    }
+                    var colon = hpos;
+                    for colon < line_end && compiler_text_byte(input, colon) != 58 {
+                        colon += 1;
+                    }
+                    if colon < line_end {
+                        var name_len = colon - hpos;
+                        for name_len > 0 &&
+                            (compiler_text_byte(input, hpos + name_len - 1) == 32 ||
+                             compiler_text_byte(input, hpos + name_len - 1) == 9) {
+                            name_len -= 1;
+                        }
+                        if name_len == 14 && lsp_ascii_equal(input, hpos, "content-length") {
+                            var value_pos = colon + 1;
+                            for value_pos < line_end &&
+                                (compiler_text_byte(input, value_pos) == 32 ||
+                                 compiler_text_byte(input, value_pos) == 9) {
+                                value_pos += 1;
+                            }
+                            if value_pos == line_end { bad_header = true; }
+                            var value = 0;
+                            for value_pos < line_end && !bad_header {
+                                val ch = compiler_text_byte(input, value_pos);
+                                if ch < 48 || ch > 57 {
+                                    bad_header = true;
+                                } else {
+                                    if value > 1677721 { bad_header = true; }
+                                    else { value = value * 10 + (ch - 48); }
+                                }
+                                value_pos += 1;
+                            }
+                            if value > 16777216 { bad_header = true; }
+                            content_length = value;
+                            have_length = true;
+                        }
+                    }
+                    hpos = line_end + 2;
+                }
+                if bad_header || !have_length {
+                    io.eprint("helio lsp: malformed protocol header\n");
+                    fatal = true;
+                    break;
+                }
+                val body_start = header_end + 4;
+                if input_length - body_start < content_length { break; }
+                val body = compiler_text_slice(input, body_start, body_start + content_length);
+                val body_length = compiler_text_size(body);
+                if !lsp_json_valid(body) {
+                    lsp_send_error("null", -32700, "Parse error");
+                } else {
+                    val root_start = lsp_json_ws(body, 0, body_length);
+                    if root_start >= body_length || compiler_text_byte(body, root_start) != 123 {
+                        lsp_send_error("null", -32600, "Invalid Request");
+                    } else {
+                        val root_end = lsp_json_validate_value(body, root_start, body_length, 1);
+                        val root = JsonSpan { ok: true, start: root_start, end: root_end };
+                        val id_span = lsp_json_member_span(body, root, "id");
+                        val has_id = id_span.ok;
+                        val id_info = if has_id { lsp_id_info(body, id_span); }
+                                      else { IdInfo { valid: true, scalar: "null" }; };
+                        if !id_info.valid && has_id {
+                            lsp_send_error("null", -32600, "Invalid Request");
+                        } else {
+                            val id_scalar = if has_id { id_info.scalar; } else { "null"; };
+                            val method_span = lsp_json_member_span(body, root, "method");
+                            var method_ok = false;
+                            var method_value = "";
+                            if method_span.ok {
+                                val method_str = lsp_json_string_at(body, method_span);
+                                if method_str.ok {
+                                    method_value = method_str.text;
+                                    method_ok = true;
+                                }
+                            }
+                            if !method_ok || lsp_contains_nul(method_value) {
+                                if has_id { lsp_send_error(id_scalar, -32600, "Invalid Request"); }
+                            } else {
+                                val method_fits = compiler_text_size(method_value) < 128;
+                                val params_span = lsp_json_member_span(body, root, "params");
+                                if method_fits && method_value == "exit" {
+                                    exit_requested = true;
+                                    if shutdown_received { exit_code = 0; } else { exit_code = 1; }
+                                } else if !initialized &&
+                                    !(method_fits && method_value == "initialize") {
+                                    if has_id { lsp_send_error(id_scalar, -32002, "Server not initialized"); }
+                                } else if shutdown_received {
+                                    if has_id { lsp_send_error(id_scalar, -32600, "Invalid Request"); }
+                                } else {
+                                    var handled = true;
+                                    if method_fits && method_value == "initialize" {
+                                        if has_id {
+                                            var utf8 = false;
+                                            if lsp_json_is_object(body, params_span) {
+                                                val caps = lsp_json_member_span(body, params_span, "capabilities");
+                                                if lsp_json_is_object(body, caps) {
+                                                    val general = lsp_json_member_span(body, caps, "general");
+                                                    if lsp_json_is_object(body, general) {
+                                                        val encodings = lsp_json_member_span(body, general, "positionEncodings");
+                                                        if lsp_json_is_array(body, encodings) {
+                                                            var has_utf16 = false;
+                                                            val count = lsp_json_array_count(body, encodings);
+                                                            for i in 0..count {
+                                                                val item = lsp_json_array_item(body, encodings, i);
+                                                                if lsp_json_string_equals_at(body, item, "utf-16") {
+                                                                    has_utf16 = true;
+                                                                } else if lsp_json_string_equals_at(body, item, "utf-8") {
+                                                                    utf8 = true;
+                                                                }
+                                                            }
+                                                            if has_utf16 { utf8 = false; }
+                                                        }
+                                                    }
+                                                }
+                                                val folders = lsp_json_member_span(body, params_span, "workspaceFolders");
+                                                if lsp_json_is_array(body, folders) {
+                                                    workspace_folders = lsp_json_array_count(body, folders);
+                                                } else {
+                                                    val root_uri = lsp_json_member_span(body, params_span, "rootUri");
+                                                    if lsp_json_string_at(body, root_uri).ok {
+                                                        workspace_folders = 1;
+                                                    }
+                                                }
+                                            }
+                                            position_utf8 = utf8;
+                                            initialized = true;
+                                            val encoding = if utf8 { "utf-8"; } else { "utf-16"; };
+                                            val result =
+                                                "{\"capabilities\":{\"positionEncoding\":\"" + encoding +
+                                                "\",\"textDocumentSync\":{\"openClose\":true,\"change\":1,\"save\":true}}," +
+                                                "\"serverInfo\":{\"name\":\"helio-language-server\",\"version\":\"" +
+                                                host_version_value() + "\"}}";
+                                            lsp_send_result(id_scalar, result);
+                                        }
+                                    } else if method_fits && method_value == "initialized" {
+                                        handled = true;
+                                    } else if method_fits && method_value == "shutdown" {
+                                        shutdown_received = true;
+                                        dirty = false;
+                                        if has_id { lsp_send_result(id_scalar, "null"); }
+                                    } else if method_fits && method_value == "textDocument/didOpen" {
+                                        val td = lsp_json_member_span(body, params_span, "textDocument");
+                                        if lsp_json_is_object(body, td) {
+                                            val uri_str = lsp_json_member_string(body, td, "uri");
+                                            val text_str = lsp_json_member_string(body, td, "text");
+                                            if uri_str.ok && text_str.ok {
+                                                var version = 0;
+                                                val vspan = lsp_json_member_span(body, td, "version");
+                                                val vint = lsp_json_int_at(body, vspan);
+                                                if vint.ok { version = vint.value; }
+                                                if !lsp_contains_nul(uri_str.text) {
+                                                    val decoded = lsp_canonical_document_uri(uri_str.text);
+                                                    if !decoded.ok {
+                                                        io.eprint("helio lsp: ignoring unsupported document URI\n");
+                                                    } else {
+                                                        val canonical = decoded.path;
+                                                        var found = -1;
+                                                        for j in 0..documents.len {
+                                                            if documents[j].path == canonical { found = j; break; }
+                                                        }
+                                                        if found < 0 {
+                                                            for j in 0..documents.len {
+                                                                if documents[j].uri == uri_str.text { found = j; break; }
+                                                            }
+                                                        }
+                                                        val doc_value = Document { path: canonical,
+                                                            uri: uri_str.text, text: text_str.text,
+                                                            length: compiler_text_size(text_str.text),
+                                                            version: version };
+                                                        if found < 0 {
+                                                            array.push(documents, doc_value);
+                                                        } else {
+                                                            documents[found] = doc_value;
+                                                        }
+                                                        if !shutdown_received {
+                                                            dirty = true;
+                                                            has_deadline = true;
+                                                            deadline_ms = host_now_ms() + 60;
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    } else if method_fits && method_value == "textDocument/didChange" {
+                                        val td = lsp_json_member_span(body, params_span, "textDocument");
+                                        val uri_str = lsp_json_member_string(body, td, "uri");
+                                        if uri_str.ok {
+                                            var found = -1;
+                                            for j in 0..documents.len {
+                                                if documents[j].uri == uri_str.text { found = j; break; }
+                                            }
+                                            if found < 0 {
+                                                val decoded = lsp_canonical_document_uri(uri_str.text);
+                                                if decoded.ok {
+                                                    for j in 0..documents.len {
+                                                        if documents[j].path == decoded.path { found = j; break; }
+                                                    }
+                                                }
+                                            }
+                                            if found >= 0 {
+                                                var version = documents[found].version;
+                                                val vint = lsp_json_int_at(body, lsp_json_member_span(body, td, "version"));
+                                                if vint.ok { version = vint.value; }
+                                                val changes = lsp_json_member_span(body, params_span, "contentChanges");
+                                                var apply = true;
+                                                var new_text = documents[found].text;
+                                                if !lsp_json_is_array(body, changes) {
+                                                    apply = false;
+                                                } else {
+                                                    val count = lsp_json_array_count(body, changes);
+                                                    for i in 0..count {
+                                                        val change = lsp_json_array_item(body, changes, i);
+                                                        if !lsp_json_is_object(body, change) {
+                                                            apply = false;
+                                                            break;
+                                                        }
+                                                        val range = lsp_json_member_span(body, change, "range");
+                                                        if range.ok {
+                                                            io.eprint("helio lsp: incremental edits are not supported\n");
+                                                            apply = false;
+                                                            break;
+                                                        }
+                                                        val changed = lsp_json_member_string(body, change, "text");
+                                                        if !changed.ok {
+                                                            apply = false;
+                                                            break;
+                                                        }
+                                                        new_text = changed.text;
+                                                    }
+                                                }
+                                                if apply {
+                                                    val old = documents[found];
+                                                    documents[found] = Document { path: old.path,
+                                                        uri: old.uri, text: new_text,
+                                                        length: compiler_text_size(new_text),
+                                                        version: version };
+                                                    if !shutdown_received {
+                                                        dirty = true;
+                                                        has_deadline = true;
+                                                        deadline_ms = host_now_ms() + 60;
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    } else if method_fits && method_value == "textDocument/didSave" {
+                                        val td = lsp_json_member_span(body, params_span, "textDocument");
+                                        val uri_str = lsp_json_member_string(body, td, "uri");
+                                        if uri_str.ok {
+                                            var found = -1;
+                                            for j in 0..documents.len {
+                                                if documents[j].uri == uri_str.text { found = j; break; }
+                                            }
+                                            if found < 0 {
+                                                val decoded = lsp_canonical_document_uri(uri_str.text);
+                                                if decoded.ok {
+                                                    for j in 0..documents.len {
+                                                        if documents[j].path == decoded.path { found = j; break; }
+                                                    }
+                                                }
+                                            }
+                                            if found >= 0 && !shutdown_received {
+                                                dirty = true;
+                                                has_deadline = true;
+                                                deadline_ms = host_now_ms() + 60;
+                                            }
+                                        }
+                                    } else if method_fits && method_value == "textDocument/didClose" {
+                                        val td = lsp_json_member_span(body, params_span, "textDocument");
+                                        val uri_str = lsp_json_member_string(body, td, "uri");
+                                        if uri_str.ok {
+                                            var found = -1;
+                                            for j in 0..documents.len {
+                                                if documents[j].uri == uri_str.text { found = j; break; }
+                                            }
+                                            if found >= 0 {
+                                                val old_uri = documents[found].uri;
+                                                lsp_send_empty_publish(old_uri);
+                                                var pub_index = -1;
+                                                for j in 0..published.len {
+                                                    if published[j].uri == old_uri {
+                                                        pub_index = j;
+                                                        break;
+                                                    }
+                                                }
+                                                if pub_index >= 0 {
+                                                    for j in pub_index + 1..published.len {
+                                                        published[j - 1] = published[j];
+                                                    }
+                                                    val removed = array.pop(published);
+                                                }
+                                                for j in found + 1..documents.len {
+                                                    documents[j - 1] = documents[j];
+                                                }
+                                                val removed_doc = array.pop(documents);
+                                                if documents.len == 0 {
+                                                    for published.len > 0 {
+                                                        val old = published[published.len - 1];
+                                                        lsp_send_empty_publish(old.uri);
+                                                        val removed_pub = array.pop(published);
+                                                    }
+                                                }
+                                                if !shutdown_received {
+                                                    dirty = true;
+                                                    has_deadline = true;
+                                                    deadline_ms = host_now_ms() + 60;
+                                                }
+                                            }
+                                        }
+                                    } else if method_fits && compiler_text_size(method_value) > 0 &&
+                                              compiler_text_byte(method_value, 0) == 36 {
+                                        handled = !has_id;
+                                        if has_id { lsp_send_error(id_scalar, -32601, "Method not found"); }
+                                    } else {
+                                        handled = false;
+                                    }
+                                    if !handled && has_id {
+                                        lsp_send_error(id_scalar, -32601, "Method not found");
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                input = compiler_text_slice(input, body_start + content_length, input_length);
+            }
+            if exit_requested || fatal { break; }
+            if dirty && has_deadline {
+                val now = host_now_ms();
+                if now >= deadline_ms {
+                    if documents.len > 0 {
+                        arena lsp_run {
+                            var imported = array.alloc(lsp_run, 0, false);
+                            for i in 0..documents.len { array.push(imported, false); }
+                            var outcomes = array.alloc(lsp_run, 0, SavedOutcome {
+                                root: "", status: 0, path: "", rendered: "", message: "",
+                                host_message: "", start: 0, end: 0 });
+                            var sources = array.alloc(lsp_run, 0, SavedSource {
+                                root: "", path: "", text: "" });
+                            for i in 0..documents.len {
+                                val root_path = documents[i].path;
+                                val records = check_request(lsp_run, root_path,
+                                                            array.slice(documents), false);
+                                val outcome = records[0];
+                                if outcome.status == 2 {
+                                    val message = if outcome.host_message != "" {
+                                        outcome.host_message;
+                                    } else { "host failure"; };
+                                    io.eprint("helio lsp: check failed for " + root_path + ": " +
+                                              message + "\n");
+                                }
+                                array.push(outcomes, SavedOutcome {
+                                    root: root_path, status: outcome.status,
+                                    path: outcome.path, rendered: outcome.rendered,
+                                    message: outcome.message, host_message: outcome.host_message,
+                                    start: outcome.start, end: outcome.end });
+                                for r in 1..records.len {
+                                    if records[r].kind == 1 {
+                                        array.push(sources, SavedSource {
+                                            root: root_path, path: records[r].path,
+                                            text: records[r].text });
+                                        val source_path_value = records[r].path;
+                                        if source_path_value != root_path {
+                                            for j in 0..documents.len {
+                                                if documents[j].path == source_path_value {
+                                                    imported[j] = true;
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                            var cycle = array.alloc(lsp_run, 0, lsp_cycle_empty());
+                            for i in 0..outcomes.len {
+                                if imported[i] { continue; }
+                                val outcome = outcomes[i];
+                                if outcome.status == 1 && outcome.path != "" {
+                                    var snapshot_text = "";
+                                    var snapshot_length = 0;
+                                    var has_snapshot = false;
+                                    for r in 0..sources.len {
+                                        if sources[r].root == outcome.root &&
+                                           sources[r].path == outcome.path {
+                                            snapshot_text = sources[r].text;
+                                            snapshot_length = compiler_text_size(snapshot_text);
+                                            has_snapshot = true;
+                                            break;
+                                        }
+                                    }
+                                    var open_index = -1;
+                                    for j in 0..documents.len {
+                                        if documents[j].path == outcome.path { open_index = j; break; }
+                                    }
+                                    if has_snapshot {
+                                        val uri = if open_index >= 0 { documents[open_index].uri; }
+                                                  else { lsp_path_to_uri(outcome.path); };
+                                        val has_version = open_index >= 0;
+                                        val version = if open_index >= 0 {
+                                            documents[open_index].version;
+                                        } else { 0; };
+                                        val start_pos = lsp_offset_to_position(snapshot_text,
+                                            snapshot_length, outcome.start, position_utf8);
+                                        val end_pos = lsp_offset_to_position(snapshot_text,
+                                            snapshot_length, outcome.end, position_utf8);
+                                        var duplicate = false;
+                                        for d in 0..cycle.len {
+                                            if cycle[d].path == outcome.path &&
+                                               cycle[d].message == outcome.message &&
+                                               cycle[d].start_line == start_pos.line &&
+                                               cycle[d].start_char == start_pos.character &&
+                                               cycle[d].end_line == end_pos.line &&
+                                               cycle[d].end_char == end_pos.character {
+                                                duplicate = true;
+                                                break;
+                                            }
+                                        }
+                                        if !duplicate {
+                                            array.push(cycle, CycleDiag {
+                                                path: outcome.path, uri: uri,
+                                                message: outcome.message,
+                                                start_line: start_pos.line, start_char: start_pos.character,
+                                                end_line: end_pos.line, end_char: end_pos.character,
+                                                has_version: has_version, version: version });
+                                        }
+                                    } else if open_index >= 0 {
+                                        val doc = documents[open_index];
+                                        val start_pos = lsp_offset_to_position(doc.text, doc.length,
+                                            outcome.start, position_utf8);
+                                        val end_pos = lsp_offset_to_position(doc.text, doc.length,
+                                            outcome.end, position_utf8);
+                                        var duplicate = false;
+                                        for d in 0..cycle.len {
+                                            if cycle[d].path == outcome.path &&
+                                               cycle[d].message == outcome.message &&
+                                               cycle[d].start_line == start_pos.line &&
+                                               cycle[d].start_char == start_pos.character &&
+                                               cycle[d].end_line == end_pos.line &&
+                                               cycle[d].end_char == end_pos.character {
+                                                duplicate = true;
+                                                break;
+                                            }
+                                        }
+                                        if !duplicate {
+                                            array.push(cycle, CycleDiag {
+                                                path: outcome.path, uri: doc.uri,
+                                                message: outcome.message,
+                                                start_line: start_pos.line, start_char: start_pos.character,
+                                                end_line: end_pos.line, end_char: end_pos.character,
+                                                has_version: true, version: doc.version });
+                                        }
+                                    }
+                                }
+                            }
+                            var pending = array.alloc(lsp_run, 0, lsp_pending_empty());
+                            for i in 0..cycle.len {
+                                val first = cycle[i];
+                                var already = false;
+                                for j in 0..pending.len {
+                                    if pending[j].uri == first.uri { already = true; break; }
+                                }
+                                if already { continue; }
+                                var params = "{\"uri\":" + lsp_json_quote(first.uri);
+                                if first.has_version {
+                                    params = params + ",\"version\":" + compiler_int_text(first.version);
+                                }
+                                params = params + ",\"diagnostics\":[";
+                                var first_diag = true;
+                                for d in 0..cycle.len {
+                                    if cycle[d].uri == first.uri {
+                                        if !first_diag { params = params + ","; }
+                                        first_diag = false;
+                                        params = params + "{\"range\":{\"start\":{\"line\":" +
+                                            compiler_int_text(cycle[d].start_line) +
+                                            ",\"character\":" + compiler_int_text(cycle[d].start_char) +
+                                            "},\"end\":{\"line\":" + compiler_int_text(cycle[d].end_line) +
+                                            ",\"character\":" + compiler_int_text(cycle[d].end_char) +
+                                            "}},\"severity\":1,\"source\":\"helio\",\"message\":" +
+                                            lsp_json_quote(cycle[d].message) + "}";
+                                    }
+                                }
+                                params = params + "]}";
+                                array.push(pending, Pending { uri: first.uri, params: params });
+                            }
+                            for i in 0..pending.len {
+                                val entry = pending[i];
+                                var old_index = -1;
+                                for j in 0..published.len {
+                                    if published[j].uri == entry.uri { old_index = j; break; }
+                                }
+                                if old_index >= 0 {
+                                    if published[old_index].params != entry.params {
+                                        published[old_index] = Published {
+                                            uri: entry.uri, params: entry.params };
+                                        lsp_send_notification("textDocument/publishDiagnostics",
+                                                              entry.params);
+                                    }
+                                } else {
+                                    array.push(published, Published {
+                                        uri: entry.uri, params: entry.params });
+                                    lsp_send_notification("textDocument/publishDiagnostics",
+                                                          entry.params);
+                                }
+                            }
+                            var keep_index = 0;
+                            for keep_index < published.len {
+                                val old = published[keep_index];
+                                var keep = false;
+                                for j in 0..pending.len {
+                                    if pending[j].uri == old.uri { keep = true; break; }
+                                }
+                                if keep {
+                                    keep_index += 1;
+                                    continue;
+                                }
+                                var has_version = false;
+                                var version = 0;
+                                for j in 0..documents.len {
+                                    if documents[j].uri == old.uri {
+                                        has_version = true;
+                                        version = documents[j].version;
+                                        break;
+                                    }
+                                }
+                                var params = "{\"uri\":" + lsp_json_quote(old.uri);
+                                if has_version {
+                                    params = params + ",\"version\":" +
+                                             compiler_int_text(version);
+                                }
+                                params = params + ",\"diagnostics\":[]}";
+                                lsp_send_notification("textDocument/publishDiagnostics",
+                                                      params);
+                                for j in keep_index + 1..published.len {
+                                    published[j - 1] = published[j];
+                                }
+                                val removed = array.pop(published);
+                            }
+                        }
+                    }
+                    dirty = false;
+                    has_deadline = false;
+                    continue;
+                }
+            }
+            var timeout = -1;
+            if dirty && has_deadline {
+                val remaining = deadline_ms - host_now_ms();
+                if remaining < 0 { timeout = 0; } else { timeout = remaining; }
+            }
+            val ready = host_stdin_ready(timeout);
+            if ready < 0 {
+                io.eprint("helio lsp: select failed\n");
+                exit_code = 1;
+                break;
+            }
+            if ready == 0 { continue; }
+            var limit = 8192;
+            if lsp_find_header_end(input) < 0 {
+                val room = 4096 - compiler_text_size(input);
+                if room <= 0 {
+                    io.eprint("helio lsp: protocol header exceeds 4096 bytes\n");
+                    fatal = true;
+                    break;
+                }
+                if limit > room { limit = room; }
+            }
+            val chunk = host_stdin_read(limit);
+            if compiler_text_size(chunk) == 0 { break; }
+            input = input + chunk;
+        }
+        if fatal { final_code = 1; } else { final_code = exit_code; }
+    }
+    final_code;
+}

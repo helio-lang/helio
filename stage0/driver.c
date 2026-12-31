@@ -22,13 +22,6 @@
 #error HELIO_ROOT must be the absolute path to the Helio checkout
 #endif
 
-static const char *const support_sources[] = {
-    HELIO_ROOT "/stage0/common.c", HELIO_ROOT "/stage0/semantics.c", HELIO_ROOT "/stage0/check.c",
-    HELIO_ROOT "/stage0/lsp.c", HELIO_ROOT "/stage0/parser.c",
-    HELIO_ROOT "/stage0/checker.c", HELIO_ROOT "/stage0/codegen.c",
-    HELIO_ROOT "/stage0/driver.c"
-};
-
 static HString string(const char *text) { return h_string(text, strlen(text)); }
 
 HString h_compiler_int_text(int64_t value) { return string(format("%" PRId64, value)); }
@@ -97,17 +90,16 @@ int64_t h_compiler_native(HString source, HString path, HString output, bool run
     if (written) {
         const char *cc = getenv("CC");
         if (!cc || !*cc) cc = "cc";
-        const char *command[26] = {
+        const char *command[20] = {
             cc, "-std=c99", "-Wall", "-Wextra", "-Werror", "-pedantic", "-I" HELIO_ROOT "/runtime",
-            "-I" HELIO_ROOT "/stage0", "-o", executable, unit
+            "-o", executable, unit
         };
-        size_t index = 11;
+        size_t index = 10;
         if (internal) {
             command[index++] = "-DHELIO_HOSTED";
-            command[index++] = "-DHELIO_RUNTIME_SHARED";
             command[index++] = "-DHELIO_ROOT=\"" HELIO_ROOT "\"";
-            for (size_t i = 0; i < sizeof(support_sources) / sizeof(support_sources[0]); i++)
-                command[index++] = support_sources[i];
+            command[index++] = "-DHELIO_VERSION=\"" HELIO_VERSION "\"";
+            command[index++] = "-DHELIO_CODENAME=\"" HELIO_CODENAME "\"";
         }
         command[index++] = "-lm";
         command[index] = NULL;

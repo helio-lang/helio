@@ -1,0 +1,745 @@
+// Compiler host policy (SH4): source loading, overlays, module resolution and
+// parsing orchestration, request-local checking, C emission, temporary files,
+// compiler-internal cc invocation, and the check CLI.
+
+struct Document {
+    path: string,
+    uri: string,
+    text: string,
+    length: int,
+    version: int
+}
+
+struct CheckRecord {
+    kind: int,
+    status: int,
+    path: string,
+    text: string,
+    rendered: string,
+    message: string,
+    host_message: string,
+    start: int,
+    end: int,
+    severity: int
+}
+
+struct SourceLoad {
+    text: string,
+    has_nul: bool,
+    nul_offset: int
+}
+
+func check_record_empty() -> CheckRecord {
+    CheckRecord { kind: 0, status: 0, path: "", text: "", rendered: "",
+                  message: "", host_message: "", start: 0, end: 0, severity: 0 };
+}
+
+func document_empty() -> Document {
+    Document { path: "", uri: "", text: "", length: 0, version: 0 };
+}
+
+func compile_state_root(state: int) -> string { mstr(state, rec_state(), mf_path()); }
+func compile_state_set_root(state: int, value: string) {
+    mstrset(state, rec_state(), mf_path(), value);
+}
+func compile_state_source(state: int) -> int { mget(state, rec_state(), mf_source()); }
+func compile_state_set_source(state: int, value: int) {
+    mset(state, rec_state(), mf_source(), value);
+}
+func compile_state_overlays(state: int) -> int { mget(state, rec_state(), mf_annotation()); }
+func compile_state_set_overlays(state: int, value: int) {
+    mset(state, rec_state(), mf_annotation(), value);
+}
+
+func compile_last_slash(text: string) -> int {
+    val size = compiler_text_size(text);
+    var index = size - 1;
+    for index >= 0 {
+        if compiler_text_byte(text, index) == 47 { return index; }
+        index -= 1;
+    }
+    return -1;
+}
+
+func compile_lexical_absolute(path: string) -> string {
+    val absolute = if compiler_text_size(path) > 0 && compiler_text_byte(path, 0) == 47 {
+        path;
+    } else {
+        val cwd = host_cwd();
+        if cwd == "" { return ""; }
+        cwd + "/" + path;
+    };
+    val out = buffer.new();
+    buffer.push(out, 47);
+    val size = compiler_text_size(absolute);
+    var cursor = 0;
+    for cursor < size {
+        for cursor < size && compiler_text_byte(absolute, cursor) == 47 { cursor += 1; }
+        val start = cursor;
+        for cursor < size && compiler_text_byte(absolute, cursor) != 47 { cursor += 1; }
+        val part = cursor - start;
+        if part == 0 { continue; }
+        if part == 1 && compiler_text_byte(absolute, start) == 46 { continue; }
+        if part == 2 && compiler_text_byte(absolute, start) == 46 &&
+           compiler_text_byte(absolute, start + 1) == 46 {
+            var current_len = buffer.len(out);
+            for current_len > 1 {
+                val current = buffer.string(out);
+                if compiler_text_byte(current, current_len - 1) != 47 { break; }
+                buffer.pop(out);
+                current_len -= 1;
+            }
+            for current_len > 1 {
+                val current = buffer.string(out);
+                if compiler_text_byte(current, current_len - 1) == 47 { break; }
+                buffer.pop(out);
+                current_len -= 1;
+            }
+            continue;
+        }
+        if buffer.len(out) > 1 { buffer.push(out, 47); }
+        for offset in 0..part {
+            buffer.push(out, compiler_text_byte(absolute, start + offset));
+        }
+    }
+    buffer.string(out);
+}
+
+func compile_canonical_path(path: string) -> string {
+    if path == "" { return ""; }
+    val resolved = host_realpath(path);
+    if resolved != "" { return resolved; }
+    val slash = compile_last_slash(path);
+    val size = compiler_text_size(path);
+    if slash >= 0 && slash != 0 && slash + 1 < size {
+        val directory = compiler_text_slice(path, 0, slash);
+        val parent = host_realpath(directory);
+        if parent != "" {
+            val joined = parent + "/" + compiler_text_slice(path, slash + 1, size);
+            return compile_lexical_absolute(joined);
+        }
+    }
+    compile_lexical_absolute(path);
+}
+
+func compile_is_bundled_path(path: string) -> bool {
+    val prefix = host_root() + "/stdlib/";
+    val plen = compiler_text_size(prefix);
+    if compiler_text_size(path) < plen { return false; }
+    for i in 0..plen {
+        if compiler_text_byte(path, i) != compiler_text_byte(prefix, i) { return false; }
+    }
+    true;
+}
+
+func compile_find_overlay_by_canonical(state: int, path: string) -> int {
+    var head = compile_state_overlays(state);
+    for head != 0 {
+        if mstr(head, rec_module(), mf_path()) == path { return head; }
+        head = mget(head, rec_module(), mf_next());
+    }
+    0;
+}
+
+func compile_find_overlay(state: int, path: string) -> int {
+    if compile_state_overlays(state) == 0 || compile_is_bundled_path(path) { return 0; }
+    val canonical = compile_canonical_path(path);
+    if canonical == "" { return 0; }
+    compile_find_overlay_by_canonical(state, canonical);
+}
+
+func compile_source_record(path: string, text: string) -> int {
+    val record = compiler_model_new(rec_source());
+    mstrset(record, rec_source(), mf_path(), path);
+    mstrset(record, rec_source(), mf_text(), text);
+    record;
+}
+
+func compile_load_source_raw(program: int, state: int, path: string) -> SourceLoad {
+    val overlay = compile_find_overlay(state, path);
+    if overlay != 0 {
+        val raw = mstr(overlay, rec_module(), mf_alias());
+        val size = compiler_text_size(raw);
+        var nul = -1;
+        for i in 0..size {
+            if compiler_text_byte(raw, i) == 0 { nul = i; break; }
+        }
+        if nul >= 0 {
+            return SourceLoad { text: compiler_text_slice(raw, 0, nul),
+                                has_nul: true, nul_offset: nul };
+        }
+        return SourceLoad { text: raw, has_nul: false, nul_offset: 0 };
+    }
+    val result = io.read_file_result(path);
+    match result {
+        ok(text) {
+            val size = compiler_text_size(text);
+            var nul = -1;
+            for i in 0..size {
+                if compiler_text_byte(text, i) == 0 { nul = i; break; }
+            }
+            if nul >= 0 {
+                return SourceLoad { text: compiler_text_slice(text, 0, nul),
+                                    has_nul: true, nul_offset: nul };
+            }
+            return SourceLoad { text: text, has_nul: false, nul_offset: 0 };
+        }
+        err(error) {
+            val message = if error.operation == "open" {
+                "cannot open source file";
+            } else {
+                "cannot read source file";
+            };
+            compiler_fail(path + ":1:1: error: " + message + "\n\n^");
+        }
+    }
+    SourceLoad { text: "", has_nul: false, nul_offset: 0 };
+}
+
+func compile_reject_nul(program: int, source: int, offset: int) {
+    val text = source_text(source);
+    var line = 1;
+    var column = 1;
+    for i in 0..offset {
+        if compiler_text_byte(text, i) == 10 {
+            line += 1;
+            column = 1;
+        } else {
+            column += 1;
+        }
+    }
+    error_span(program, source, offset, 0, line, column, "NUL byte in source");
+}
+
+func compile_valid_module_alias(alias: string) -> bool {
+    val size = compiler_text_size(alias);
+    if size == 0 { return false; }
+    val first = compiler_text_byte(alias, 0);
+    if !((first >= 97 && first <= 122) || (first >= 65 && first <= 90) || first == 95) {
+        return false;
+    }
+    for i in 1..size {
+        val byte = compiler_text_byte(alias, i);
+        if !((byte >= 97 && byte <= 122) || (byte >= 65 && byte <= 90) ||
+             (byte >= 48 && byte <= 57) || byte == 95) { return false; }
+    }
+    true;
+}
+
+func compile_module_path(program: int, state: int, entry: int) -> string {
+    val path_text = import_path_text(entry);
+    val root = host_root() + "/stdlib/";
+    val names = ["arena", "array", "buffer", "text", "path", "io", "process"];
+    for i in 0..names.len {
+        if path_text == names[i] { return root + names[i] + ".hlo"; }
+    }
+    val plen = compiler_text_size(path_text);
+    if plen < 7 || compiler_text_byte(path_text, 0) != 34 ||
+       compiler_text_byte(path_text, plen - 1) != 34 {
+        error_at(program, entry, rec_import(), mf_import_path(), "invalid import path");
+    }
+    val relative = compiler_text_slice(path_text, 1, plen - 1);
+    val rlen = compiler_text_size(relative);
+    val relative_dot = rlen >= 2 && compiler_text_byte(relative, 0) == 46 &&
+                       compiler_text_byte(relative, 1) == 47;
+    val relative_parent = rlen >= 3 && compiler_text_byte(relative, 0) == 46 &&
+                          compiler_text_byte(relative, 1) == 46 &&
+                          compiler_text_byte(relative, 2) == 47;
+    val has_suffix = rlen >= 4 &&
+                     compiler_text_byte(relative, rlen - 4) == 46 &&
+                     compiler_text_byte(relative, rlen - 3) == 104 &&
+                     compiler_text_byte(relative, rlen - 2) == 108 &&
+                     compiler_text_byte(relative, rlen - 1) == 111;
+    if (!(relative_dot || relative_parent) || rlen < 5 || !has_suffix) {
+        error_at(program, entry, rec_import(), mf_import_path(),
+                 "module import must be a relative .hlo path");
+    }
+    val owner_source = import_owner(entry);
+    val owner = source_path(owner_source);
+    val slash = compile_last_slash(owner);
+    val joined = if slash >= 0 {
+        compiler_text_slice(owner, 0, slash) + "/" + relative;
+    } else {
+        relative;
+    };
+    val resolved = host_realpath(joined);
+    if resolved != "" { return resolved; }
+    val canonical = compile_canonical_path(joined);
+    if canonical != "" && compile_find_overlay(state, canonical) != 0 {
+        return canonical;
+    }
+    error_at(program, entry, rec_import(), mf_import_path(),
+             "cannot open imported source file");
+    "";
+}
+
+func compile_load_module(program: int, state: int, entry: int) -> int {
+    val path = compile_module_path(program, state, entry);
+    var other = prog_imports(program);
+    for other != 0 {
+        if other != entry && import_owner(other) == import_owner(entry) &&
+           import_module(other) != 0 && module_path(import_module(other)) == path {
+            error_at(program, entry, rec_import(), mf_import_path(), "duplicate import");
+        }
+        other = import_next(other);
+    }
+    var module = prog_modules(program);
+    for module != 0 {
+        if module_path(module) == path { return module; }
+        module = module_next(module);
+    }
+    val slash = compile_last_slash(path);
+    val base = if slash >= 0 { compiler_text_slice(path, slash + 1, compiler_text_size(path)); }
+               else { path; };
+    val base_len = compiler_text_size(base);
+    if base_len < 4 {
+        error_at(program, entry, rec_import(), mf_import_path(), "invalid module basename");
+    }
+    val alias = compiler_text_slice(base, 0, base_len - 4);
+    if !compile_valid_module_alias(alias) {
+        error_at(program, entry, rec_import(), mf_import_path(), "invalid module basename");
+    }
+    if alias == "math" && span_is_set(program, rec_program(), mf_math_import()) {
+        error_at(program, entry, rec_import(), mf_import_path(),
+                 "ambiguous module name 'math'");
+    }
+    var existing = prog_modules(program);
+    for existing != 0 {
+        if sem_module_for_source(program, prog_input(program)) != existing &&
+           module_alias(existing) == alias {
+            error_at(program, entry, rec_import(), mf_import_path(),
+                     "ambiguous module name '" + alias + "'");
+        }
+        existing = module_next(existing);
+    }
+    val loaded = compile_load_source_raw(program, state, path);
+    val source = compile_source_record(path, loaded.text);
+    val created = compiler_model_new(rec_module());
+    mset(created, rec_module(), mf_source(), source);
+    mstrset(created, rec_module(), mf_path(), path);
+    mstrset(created, rec_module(), mf_alias(), alias);
+    mset(created, rec_module(), mf_next(), prog_modules(program));
+    prog_set_modules(program, created);
+    val io_path = host_root() + "/stdlib/io.hlo";
+    if prog_io_error_type(program) != 0 && path == io_path {
+        val error_type = prog_io_error_type(program);
+        mset(error_type, rec_type(), mf_module(), created);
+        mset(error_type, rec_type(), mf_declared(), 0);
+        mset(error_type, rec_type(), mf_public(), 0);
+        mset(error_type, rec_type(), mf_fields(), 0);
+        val stream_type = prog_stream_type(program);
+        mset(stream_type, rec_type(), mf_module(), created);
+        mset(stream_type, rec_type(), mf_declared(), 1);
+        mset(stream_type, rec_type(), mf_public(), 1);
+    }
+    if loaded.has_nul { compile_reject_nul(program, source, loaded.nul_offset); }
+    created;
+}
+
+func compile_load_import_module(program: int, state: int, entry: int) {
+    mset(entry, rec_import(), mf_module(), compile_load_module(program, state, entry));
+}
+
+func prog_set_imports(p: int, v: int) { mset(p, rec_program(), mf_imports(), v); }
+func prog_set_modules(p: int, v: int) { mset(p, rec_program(), mf_modules(), v); }
+func prog_set_input(p: int, v: int) { mset(p, rec_program(), mf_input(), v); }
+func prog_set_math(p: int, v: int) { mset(p, rec_program(), mf_math(), v); }
+
+func compile_import_path(program: int, state: int, source: int, start: int, width: int,
+                         line: int, column: int) {
+    if source != prog_input(program) && sem_module_for_source(program, source) == 0 {
+        error_span(program, source, start, width, line, column, "invalid import path");
+    }
+    val entry = compiler_model_new(rec_import());
+    mset(entry, rec_import(), mf_owner(), source);
+    val text = source_slice(source, start, width);
+    set_span(entry, rec_import(), mf_import_path(),
+             Span { source: source, start: start, width: width, line: line, column: column }, text);
+    mset(entry, rec_import(), mf_next(), prog_imports(program));
+    prog_set_imports(program, entry);
+    compile_load_import_module(program, state, entry);
+}
+
+func compile_import_module(program: int, state: int, source: int, start: int, width: int,
+                           line: int, column: int) {
+    val name = source_slice(source, start, width);
+    val bundled = ["path", "io", "process", "arena", "array", "buffer", "text"];
+    var is_bundled = false;
+    for i in 0..bundled.len { if name == bundled[i] { is_bundled = true; } }
+    if is_bundled {
+        val entry = compiler_model_new(rec_import());
+        mset(entry, rec_import(), mf_owner(), source);
+        set_span(entry, rec_import(), mf_import_path(),
+                 Span { source: source, start: start, width: width, line: line, column: column }, name);
+        mset(entry, rec_import(), mf_next(), prog_imports(program));
+        prog_set_imports(program, entry);
+        compile_load_import_module(program, state, entry);
+        return;
+    }
+    if name != "math" {
+        error_span(program, source, start, width, line, column, "unknown module '" + name + "'");
+    }
+    if sem_has_math_import(program, source) {
+        error_span(program, source, start, width, line, column, "duplicate math import");
+    }
+    var module = prog_modules(program);
+    for module != 0 {
+        if module != sem_module_for_source(program, prog_input(program)) &&
+           module_alias(module) == "math" {
+            error_span(program, source, start, width, line, column,
+                       "ambiguous module name 'math'");
+        }
+        module = module_next(module);
+    }
+    if !span_is_set(program, rec_program(), mf_math_import()) {
+        set_span(program, rec_program(), mf_math_import(),
+                 Span { source: source, start: start, width: width, line: line, column: column }, name);
+    }
+    val entry = compiler_model_new(rec_import());
+    mset(entry, rec_import(), mf_owner(), source);
+    set_span(entry, rec_import(), mf_import_path(),
+             Span { source: source, start: start, width: width, line: line, column: column }, name);
+    mset(entry, rec_import(), mf_next(), prog_imports(program));
+    prog_set_imports(program, entry);
+}
+
+func compile_parse_source_record(program: int, state: int, source: int) {
+    val text = source_text(source);
+    val index = buffer.new();
+    for k in 0..8 { buffer.push(index, 0); }
+    val size = compiler_text_size(text);
+    for i in 0..size {
+        if compiler_text_byte(text, i) == 10 {
+            var remaining = i + 1;
+            for k in 0..8 {
+                buffer.push(index, remaining % 256);
+                remaining = remaining / 256;
+            }
+        }
+    }
+    mstrset(state, rec_state(), mf_text(), buffer.string(index));
+    compile_state_set_source(state, source);
+    mset(state, rec_state(), mf_c(), 0);
+    mset(state, rec_state(), mf_next(), 0);
+    mset(state, rec_state(), mf_parent(), 0);
+    mset(state, rec_state(), mf_type(), 0);
+    parse_source(text);
+}
+
+func compile_visit_imports(program: int, module: int) {
+    if mget(module, rec_module(), mf_state()) == 1 { return; }
+    mset(module, rec_module(), mf_state(), 1);
+    var entry = prog_imports(program);
+    for entry != 0 {
+        val target = import_module(entry);
+        if target != 0 && sem_module_for_source(program, import_owner(entry)) == module {
+            if mget(target, rec_module(), mf_state()) == 1 {
+                error_at(program, entry, rec_import(), mf_import_path(),
+                         "import cycle detected");
+            }
+            compile_visit_imports(program, target);
+        }
+        entry = import_next(entry);
+    }
+    mset(module, rec_module(), mf_state(), 2);
+}
+
+func compile_parse_modules(program: int, state: int) {
+    val root = sem_module_for_source(program, prog_input(program));
+    mset(root, rec_module(), mf_state(), -1);
+    for true {
+        var next = 0;
+        var entry = prog_imports(program);
+        for entry != 0 {
+            val module = import_module(entry);
+            if module != 0 && mget(module, rec_module(), mf_state()) == 0 {
+                next = entry;
+                break;
+            }
+            entry = import_next(entry);
+        }
+        if next == 0 { break; }
+        val module = import_module(next);
+        mset(module, rec_module(), mf_state(), -1);
+        compile_parse_source_record(program, state, module_source(module));
+    }
+    mset(root, rec_module(), mf_state(), 0);
+    var module = prog_modules(program);
+    for module != 0 {
+        if mget(module, rec_module(), mf_state()) == -1 {
+            mset(module, rec_module(), mf_state(), 0);
+        }
+        module = module_next(module);
+    }
+    compile_visit_imports(program, root);
+}
+
+func compile_parse_math(program: int, state: int) {
+    if !span_is_set(program, rec_program(), mf_math_import()) { return; }
+    val math_path = host_root() + "/stdlib/math.hlo";
+    val loaded = compile_load_source_raw(program, state, math_path);
+    val source = compile_source_record(math_path, loaded.text);
+    prog_set_math(program, source);
+    program_install_math_builtins(program);
+    if loaded.has_nul { compile_reject_nul(program, source, loaded.nul_offset); }
+    compile_parse_source_record(program, state, source);
+}
+
+func compiler_check_core(program: int, require_entry: bool) {
+    val state = prog_state(program);
+    if state == 0 { compiler_fail("internal error: missing compiler state"); }
+    val root = compile_state_root(state);
+    val loaded = compile_load_source_raw(program, state, root);
+    val input = compile_source_record(root, loaded.text);
+    prog_set_input(program, input);
+    program_init(program);
+    if loaded.has_nul { compile_reject_nul(program, input, loaded.nul_offset); }
+    compile_parse_source_record(program, state, input);
+    compile_parse_modules(program, state);
+    compile_parse_math(program, state);
+    sem_check_program(program, require_entry);
+}
+
+// Copy text into the caller-owned arena before request-local allocations and
+// trap strings are released.  Concatenation inside the explicit arena
+// capability uses the existing arena-aware h_concat_in helper.
+func compile_copy_text(memory: arena, text: string) -> string in memory {
+    text + "";
+}
+
+func compile_check_record_source(memory: arena, source: int) -> CheckRecord {
+    CheckRecord { kind: 1, status: 0,
+        path: compile_copy_text(memory, source_path(source)),
+        text: compile_copy_text(memory, source_text(source)),
+        rendered: "", message: "", host_message: "",
+        start: 0, end: 0, severity: 0 };
+}
+
+func check_request(memory: arena, root_path: string, overlays: view[Document],
+                   require_entry: bool) -> owned[CheckRecord] in memory {
+    var records = array.alloc(memory, 0, check_record_empty());
+    var invalid = false;
+    var invalid_message = "";
+    var normalized = array.alloc(memory, 0, "");
+    for i in 0..overlays.len {
+        val doc = overlays[i];
+        if doc.path == "" {
+            if !invalid { invalid = true; invalid_message = "invalid source overlay"; }
+            continue;
+        }
+        val canonical = compile_canonical_path(doc.path);
+        if canonical == "" {
+            if !invalid { invalid = true; invalid_message = "invalid source overlay path"; }
+            continue;
+        }
+        for j in 0..normalized.len {
+            if normalized[j] == canonical {
+                if !invalid { invalid = true; invalid_message = "duplicate source overlay"; }
+            }
+        }
+        array.push(normalized, canonical);
+    }
+    if invalid {
+        val message = compile_copy_text(memory, invalid_message);
+        array.push(records, CheckRecord { kind: 0, status: 2, path: "", text: "",
+            rendered: "", message: "", host_message: message,
+            start: 0, end: 0, severity: 0 });
+        return records;
+    }
+    host_request_begin();
+    compiler_context_open();
+    val program = compiler_model_new(rec_program());
+    compiler_context_set_program(program);
+    val state = compiler_model_new(rec_state());
+    prog_set_state(program, state);
+    compile_state_set_root(state, root_path);
+    var head = 0;
+    for i in 0..overlays.len {
+        val doc = overlays[i];
+        val canonical = compile_canonical_path(doc.path);
+        val rec = compiler_model_new(rec_module());
+        mstrset(rec, rec_module(), mf_path(), canonical);
+        mstrset(rec, rec_module(), mf_alias(), doc.text);
+        mset(rec, rec_module(), mf_next(), head);
+        head = rec;
+    }
+    compile_state_set_overlays(state, head);
+    val outcome = host_guard_check(program, require_entry);
+    if outcome == 0 {
+        array.push(records, CheckRecord { kind: 0, status: 0, path: "", text: "",
+            rendered: "", message: "", host_message: "", start: 0, end: 0, severity: 0 });
+    } else if outcome == 1 {
+        val trap_path = compile_copy_text(memory, host_trap_text(1));
+        val trap_rendered = compile_copy_text(memory, host_trap_text(3));
+        val trap_message = compile_copy_text(memory, host_trap_text(2));
+        array.push(records, CheckRecord { kind: 0, status: 1, path: trap_path,
+            text: "", rendered: trap_rendered, message: trap_message,
+            host_message: "", start: host_trap_start(), end: host_trap_end(), severity: 1 });
+    } else {
+        val trap_host = compile_copy_text(memory, host_trap_text(4));
+        array.push(records, CheckRecord { kind: 0, status: 2, path: "", text: "",
+            rendered: "", message: "", host_message: trap_host,
+            start: 0, end: 0, severity: 0 });
+    }
+    var module = prog_modules(program);
+    for module != 0 {
+        val source = module_source(module);
+        if source != 0 {
+            val path = source_path(source);
+            var duplicate = false;
+            for i in 0..records.len {
+                if records[i].kind == 1 && records[i].path == path { duplicate = true; }
+            }
+            if !duplicate { array.push(records, compile_check_record_source(memory, source)); }
+        }
+        module = module_next(module);
+    }
+    val math_source = prog_math(program);
+    if math_source != 0 {
+        val path = source_path(math_source);
+        var duplicate = false;
+        for i in 0..records.len {
+            if records[i].kind == 1 && records[i].path == path { duplicate = true; }
+        }
+        if !duplicate { array.push(records, compile_check_record_source(memory, math_source)); }
+    }
+    host_trap_clear();
+    compiler_context_close();
+    host_request_end();
+    records;
+}
+
+func compiler_check_cli(path: string) -> int {
+    var status = 0;
+    arena scratch {
+        var empty = array.alloc(scratch, 0, document_empty());
+        val records = check_request(scratch, path, array.slice(empty), true);
+        val outcome = records[0];
+        status = outcome.status;
+        if status == 1 {
+            if outcome.rendered != "" {
+                io.eprint(outcome.rendered + "\n");
+            } else if outcome.message != "" {
+                io.eprint(outcome.path + ":1:1: error: " + outcome.message + "\n\n^\n");
+            }
+            status = 1;
+        } else if status != 0 {
+            if outcome.host_message != "" {
+                io.eprint(outcome.host_message + "\n");
+            } else {
+                io.eprint(path + ":1:1: error: cannot check source file\n\n^\n");
+            }
+            status = 2;
+        }
+    }
+    status;
+}
+
+func compiler_check(path: string) -> int { compiler_check_cli(path); }
+
+func compiler_emit(path: string, internal: bool) -> string {
+    compiler_context_open();
+    val program = compiler_model_new(rec_program());
+    compiler_context_set_program(program);
+    prog_set_internal(program, internal);
+    val state = compiler_model_new(rec_state());
+    prog_set_state(program, state);
+    compile_state_set_root(state, path);
+    val loaded = compile_load_source_raw(program, state, path);
+    val input = compile_source_record(path, loaded.text);
+    prog_set_input(program, input);
+    program_init(program);
+    if loaded.has_nul { compile_reject_nul(program, input, loaded.nul_offset); }
+    compile_parse_source_record(program, state, input);
+    compile_parse_modules(program, state);
+    compile_parse_math(program, state);
+    sem_check_program(program, true);
+    compiler_codegen_reset();
+    codegen_program(program);
+    val output = compiler_codegen_take();
+    compiler_context_close();
+    output;
+}
+
+func compile_io_error(path: string, message: string) {
+    compiler_fail(path + ":1:1: error: " + message + "\n\n^");
+}
+
+func compile_temp_directory(path: string, output: string, run: bool) -> string {
+    var base = "";
+    if run {
+        base = host_getenv("TMPDIR");
+        if base == "" { base = "/tmp"; }
+    } else {
+        val slash = compile_last_slash(output);
+        base = if slash >= 0 { compiler_text_slice(output, 0, slash) + "/"; } else { "./"; };
+    }
+    val directory = host_make_temp_dir(base + "/helio.XXXXXX");
+    if directory == "" { compile_io_error(path, "cannot create temporary directory"); }
+    directory;
+}
+
+func compiler_native(source: string, path: string, output: string,
+                     run: bool, internal: bool) -> int {
+    if !run && host_same_file(path, output) {
+        compile_io_error(path, "output would overwrite the input source");
+    }
+    val directory = compile_temp_directory(path, output, run);
+    val unit = directory + "/unit.c";
+    val executable = directory + "/program";
+    val written = io.write_file_result(unit, source);
+    match written {
+        ok(count) { }
+        err(error) {
+            host_remove_file(unit);
+            host_remove_dir(directory);
+            compile_io_error(path, "cannot write temporary C source");
+        }
+    }
+    val configured = host_getenv("CC");
+    val cc = if configured == "" { "cc"; } else { configured; };
+    var args = "-std=c99\0-Wall\0-Wextra\0-Werror\0-pedantic\0-I" + host_root() +
+               "/runtime\0-o\0" + executable + "\0" + unit + "\0";
+    if internal {
+        args = args + "-DHELIO_HOSTED\0-DHELIO_ROOT=\"" + host_root() + "\"\0";
+        args = args + "-DHELIO_VERSION=\"" + host_version_value() + "\"\0";
+        args = args + "-DHELIO_CODENAME=\"" + host_codename_value() + "\"\0";
+    }
+    args = args + "-lm\0";
+    var status = host_process_run(cc, args);
+    if status == 0 && run {
+        status = host_process_run(executable, "");
+    } else if status != 0 {
+        io.eprint(path + ":1:1: error: C compiler failed (exit " +
+                  compiler_int_text(status) + ")\n\n^\n");
+        status = 1;
+    } else {
+        val rename_error = host_rename(executable, output);
+        if rename_error != "" {
+            io.eprint(path + ":1:1: error: cannot publish output " + output + ": " +
+                      rename_error + "\n\n^\n");
+            status = 1;
+        }
+    }
+    host_remove_file(unit);
+    host_remove_file(executable);
+    host_remove_dir(directory);
+    status;
+}
+
+func compiler_bootstrap() -> int {
+    host_process_run("sh", host_root() + "/tests/bootstrap.sh\0");
+}
+
+func compiler_usage() -> int {
+    io.eprint("usage: helio build <file.hlo> -o <out>\n" +
+              "       helio run <file.hlo>\n" +
+              "       helio emit-c <file.hlo>\n" +
+              "       helio check <file.hlo>\n" +
+              "       helio lsp\n" +
+              "       helio bootstrap-check\n" +
+              "       helio --version\n");
+    2;
+}
+
+func compiler_version() -> string { host_version_text(); }

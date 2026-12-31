@@ -1,6 +1,9 @@
 #ifndef HELIO_RT_H
 #define HELIO_RT_H
 
+#ifndef _XOPEN_SOURCE
+#define _XOPEN_SOURCE 700
+#endif
 #ifndef _POSIX_C_SOURCE
 #define _POSIX_C_SOURCE 200809L
 #endif
@@ -127,12 +130,11 @@ static int h_argc;
 static char **h_argv;
 static HFileStream *h_file_streams;
 static int64_t h_next_file_stream;
+static HFailHook h_fail_hook;
 #endif
 
 static inline void h_fail(const char *message) {
-#if defined(HELIO_RUNTIME_DEFINE) || defined(HELIO_RUNTIME_SHARED)
     if (h_fail_hook) h_fail_hook(message);
-#endif
     fprintf(stderr, "%s\n", message);
     exit(1);
 }

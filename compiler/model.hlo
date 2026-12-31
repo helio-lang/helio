@@ -427,7 +427,7 @@ func model_handles_record(table: view[int], token: int) -> int {
 // a row slot; slot zero stores the kind and zero entries are invalid fields.
 func model_layout_base() -> int { 8; }
 func model_layout_width() -> int { 128; }
-func model_layout_kinds() -> int { 15; }
+func model_layout_kinds() -> int { 16; }
 func model_layout_cell(kind: int, field: int) -> int {
     model_layout_base() + kind * model_layout_width() + field;
 }
@@ -593,8 +593,8 @@ func model_graph_create(m: arena) -> owned[int] in m {
     out[model_layout_cell(12, 85)] = 1; // arg_index
     out[model_layout_cell(12, 86)] = 2; // arg_value
     out[model_layout_cell(12, 6)] = 3; // next
-    // PROGRAM stride 34
-    out[model_layout_cell(13, 0)] = 34;
+    // PROGRAM stride 35
+    out[model_layout_cell(13, 0)] = 35;
     out[model_layout_cell(13, 94)] = 1; // input
     out[model_layout_cell(13, 95)] = 2; // math
     out[model_layout_cell(13, 96)] = 3; // modules
@@ -619,6 +619,7 @@ func model_graph_create(m: arena) -> owned[int] in m {
     out[model_layout_cell(13, 110)] = 31; // native_decl
     out[model_layout_cell(13, 123)] = 32; // borrow_head
     out[model_layout_cell(13, 124)] = 33; // borrow_frames
+    out[model_layout_cell(13, 125)] = 34; // parse/check state
     // STORAGE PLAN stride 9 (internal placement scratch)
     out[model_layout_cell(14, 0)] = 9;
     out[model_layout_cell(14, 94)] = 1; // program
@@ -629,6 +630,20 @@ func model_graph_create(m: arena) -> owned[int] in m {
     out[model_layout_cell(14, 27)] = 6; // fallback
     out[model_layout_cell(14, 26)] = 7; // reporting
     out[model_layout_cell(14, 18)] = 8; // worklist
+    // RUNTIME STATE stride 13 (parser and request-local checker state)
+    out[model_layout_cell(15, 0)] = 13;
+    out[model_layout_cell(15, 83)] = 1; // source
+    out[model_layout_cell(15, 93)] = 2; // line index text
+    out[model_layout_cell(15, 3)] = 3; // check scope
+    out[model_layout_cell(15, 4)] = 4; // check depth
+    out[model_layout_cell(15, 5)] = 5; // token kind
+    out[model_layout_cell(15, 6)] = 6; // token start
+    out[model_layout_cell(15, 7)] = 7; // token width
+    out[model_layout_cell(15, 8)] = 8; // token nesting depth
+    out[model_layout_cell(15, 9)] = 9; // overlay head
+    out[model_layout_cell(15, 87)] = 10; // root path text
+    out[model_layout_cell(15, 11)] = 11; // parse document ended
+    out[model_layout_cell(15, 12)] = 12; // request flag
 
     out;
 }
