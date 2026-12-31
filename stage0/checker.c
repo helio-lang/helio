@@ -598,6 +598,7 @@ void install_builtins(Program *p) {
         {"compiler_type_declared", "h_compiler_type_declared", T_BOOL, 1, {T_INT}, true},
         {"compiler_declare_type", "h_compiler_declare_type", T_VOID, 3, {T_INT, T_INT, T_INT}, true},
         {"compiler_type_public", "h_compiler_type_public", T_VOID, 2, {T_INT, T_BOOL}, true},
+        {"compiler_mark_enum", "h_compiler_mark_enum", T_VOID, 1, {T_INT}, true},
         {"compiler_type_fields", "h_compiler_type_fields", T_VOID, 2, {T_INT, T_INT}, true},
         {"compiler_has_field", "h_compiler_has_field", T_BOOL, 3, {T_INT, T_INT, T_INT}, true},
         {"compiler_field", "h_compiler_field", T_INT, 3, {T_INT, T_INT, T_INT}, true},
@@ -700,6 +701,7 @@ void install_builtins(Program *p) {
         {"compiler_check_move_snapshot", "h_compiler_check_move_snapshot", T_STRING, 0, {0}, true},
         {"compiler_check_restore_moves", "h_compiler_check_restore_moves", T_VOID, 2, {T_STRING, T_BOOL}, true},
         {"compiler_check_validate_match", "h_compiler_check_validate_match", T_VOID, 2, {T_INT, T_INT}, true},
+        {"compiler_check_enum_case", "h_compiler_check_enum_case", T_INT, 1, {T_INT}, true},
         {"compiler_int_text", "h_compiler_int_text", T_STRING, 1, {T_INT}, true},
         {"compiler_emit", "h_compiler_emit", T_STRING, 2, {T_STRING, T_BOOL}, true},
         {"compiler_native", "h_compiler_native", T_INT, 5,
@@ -854,6 +856,104 @@ static const char *type_name(Type *type) {
     if (record_get_kind(type) == T_OPTION) return format("option[%s]", type_name(record_get_element(type)));
     if (record_get_kind(type) == T_RESULT) return format("result[%s, %s]", type_name(record_get_element(type)), type_name(record_get_failure(type)));
     return format("%.*s", (int)record_get_name(type).len, record_get_name(type).data);
+}
+
+static Module *imported_module(Program *p, Span alias) {
+    Module *found = NULL;
+    for (Import *entry = record_get_imports(p); entry; entry = record_get_next(entry)) {
+        Module *module = record_get_module(entry);
+        if (!module || record_get_owner(entry) != alias.source) continue;
+        Span name = {.data = record_get_alias(module), .len = strlen(record_get_alias(module))};
+        if (!same(name, alias)) continue;
+        if (found && found != module)
+            error(p, alias, "ambiguous module name '%.*s'", (int)alias.len, alias.data);
+        found = module;
+    }
+    return found;
+}
+
+static Type *declared_enum(Program *p, Module *module, Span name) {
+    if (!module) return NULL;
+    for (Type *type = record_get_types(p); type; type = record_get_next(type))
+        if (record_get_kind(type) == T_ENUM && !record_get_template(type) &&
+            record_get_module(type) == module && same(record_get_name(type), name)) return type;
+    return NULL;
+}
+
+// Resolve the type named by the qualifier of an enum case. Returns NULL when
+// the node is not an enum type reference so ordinary field access can run.
+static Type *enum_qualifier_type(Program *p, Node *qualifier) {
+    if (record_get_kind(qualifier) == N_NAME) {
+        Module *module = module_for_source(p, record_get_span(qualifier).source);
+        return declared_enum(p, module, record_get_span(qualifier));
+    }
+    if (record_get_kind(qualifier) != N_FIELD || record_get_kind(record_get_a(qualifier)) != N_NAME)
+        return NULL;
+    Node *module_name = record_get_a(qualifier);
+    Module *module = imported_module(p, record_get_span(module_name));
+    if (!module) return NULL;
+    Type *type = declared_enum(p, module, record_get_span(qualifier));
+    if (!type) return NULL;
+    Module *current = module_for_source(p, record_get_span(qualifier).source);
+    if (current != module && record_get_declared(type) && !record_get_public(type))
+        error(p, record_get_span(qualifier), "private member '%.*s'",
+              (int)record_get_span(qualifier).len, record_get_span(qualifier).data);
+    return type;
+}
+
+static Type *enum_case_expression(Program *p, Node *node) {
+    if (record_get_kind(node) != N_FIELD) return NULL;
+    Type *type = enum_qualifier_type(p, record_get_a(node));
+    if (!type) return NULL;
+    Field *item = find_field(type, record_get_span(node));
+    if (!item)
+        error(p, record_get_span(node), "unknown enum case '%.*s' for %s",
+              (int)record_get_span(node).len, record_get_span(node).data, type_name(type));
+    unsigned ordinal = 0;
+    for (Field *field = record_get_fields(type); field && field != item; field = record_get_next(field))
+        ordinal++;
+    record_set_annotation(node, type);
+    record_set_op(node, (int)ordinal);
+    return type;
+}
+
+static void validate_enum_match_patterns(Program *p, Node *match, Type *type) {
+    for (Node *arm = record_get_b(match); arm; arm = record_get_next(arm)) {
+        if (!record_get_c(arm))
+            error(p, record_get_span(arm), "enum match arm requires an enum case pattern such as %.*s.%.*s",
+                  (int)record_get_name(type).len, record_get_name(type).data,
+                  (int)record_get_span(arm).len, record_get_span(arm).data);
+        if (record_get_b(arm) || record_get_name(arm).data)
+            error(p, record_get_span(arm), "enum match pattern does not accept a payload");
+        Type *pattern_type = enum_qualifier_type(p, record_get_c(arm));
+        if (!pattern_type)
+            error(p, record_get_span(arm), "enum match arm requires an enum case pattern");
+        if (pattern_type != type)
+            error(p, record_get_span(arm), "enum case belongs to %s, not %s",
+                  type_name(pattern_type), type_name(type));
+        Field *item = find_field(type, record_get_span(arm));
+        if (!item)
+            error(p, record_get_span(arm), "unknown enum case '%.*s' for %s",
+                  (int)record_get_span(arm).len, record_get_span(arm).data, type_name(type));
+        for (Node *prior = record_get_b(match); prior != arm; prior = record_get_next(prior))
+            if (same(record_get_span(prior), record_get_span(arm)))
+                error(p, record_get_span(arm), "duplicate match case");
+        unsigned ordinal = 0;
+        for (Field *field = record_get_fields(type); field && field != item; field = record_get_next(field))
+            ordinal++;
+        record_set_type(arm, type);
+        record_set_op(arm, (int)ordinal);
+    }
+    unsigned ordinal = 0;
+    for (Field *field = record_get_fields(type); field; field = record_get_next(field), ordinal++) {
+        bool present = false;
+        for (Node *arm = record_get_b(match); arm; arm = record_get_next(arm))
+            if ((unsigned)record_get_op(arm) == ordinal) present = true;
+        if (!present)
+            error(p, record_get_span(match), "match pattern is not exhaustive: missing %.*s.%.*s",
+                  (int)record_get_name(type).len, record_get_name(type).data,
+                  (int)record_get_name(field).len, record_get_name(field).data);
+    }
 }
 
 static void reject_bare_generic_struct(Program *p, Type *type, Span site, unsigned depth) {
@@ -1013,6 +1113,10 @@ static char *missing_nested_pattern(Program *p, Type *type, PatternRef *refs, No
 }
 
 static void validate_match_patterns(Program *p, Node *match, Type *type) {
+    if (record_get_kind(type) == T_ENUM) {
+        validate_enum_match_patterns(p, match, type);
+        return;
+    }
     for (Node *arm = record_get_b(match); arm; arm = record_get_next(arm))
         check_pattern_variant(p, arm, type);
     for (Node *a = record_get_b(match); a; a = record_get_next(a))
@@ -1611,6 +1715,11 @@ void h_compiler_check_validate_match(int64_t handle, int64_t type) {
                             check_record(type, HANDLE_TYPE));
 }
 
+int64_t h_compiler_check_enum_case(int64_t handle) {
+    Node *node = check_record(handle, HANDLE_NODE);
+    return type_id(enum_case_expression(current_check()->program, node));
+}
+
 int64_t h_compiler_check_binding(int64_t handle) {
     Node *node = check_record(handle, HANDLE_NODE);
     record_set_symbol(node, record_get_name(node).data?NULL:lookup(current_check()->scope,NULL,record_get_span(node)));
@@ -2083,8 +2192,8 @@ static Function *seed_specialize(Check *ctx, Node *call, Function *base) {
 
 static void check_match_subject(Check *ctx, Node *node, Type *type) {
     Program *p = ctx->program;
-    if (type->kind != T_OPTION && type->kind != T_RESULT)
-        error(p, node->a->span, "match requires an option or result");
+    if (type->kind != T_OPTION && type->kind != T_RESULT && type->kind != T_ENUM)
+        error(p, node->a->span, "match requires an option, result, or enum");
     move_value(ctx, node->a, type);
     validate_match_patterns(p, node, type);
 }
@@ -2227,6 +2336,12 @@ static Type *conditional_type(Check *ctx, Node *node, bool wants_value) {
 }
 
 static Type *binary_type(Check *ctx, Span span, int op, Type *left, Type *right) {
+    if (left->kind == T_ENUM || right->kind == T_ENUM) {
+        if (left != right) require_type(ctx, span, right, left);
+        if (op != EQ && op != NE)
+            error(ctx->program, span, "enum values support only == and !=");
+        return primitive(ctx->program, T_BOOL);
+    }
     const char *reason = rule(spelling(op), left, right, left == right);
     if (*reason) {
         if (left != right) require_type(ctx, span, right, left);
@@ -2629,7 +2744,11 @@ static Type *value_expected(Check *ctx, Node *node, Type *expected) {
         break;
     }
     case N_FIELD: {
+        Type *enum_type = enum_case_expression(p, node);
+        if (enum_type) { type = enum_type; break; }
         Type *base = value(ctx, node->a);
+        if (base->kind == T_ENUM)
+            error(p, node->span, "enum values do not have fields");
         bool buffer_handle = is_buffer_handle(p, base);
         if (!buffer_handle &&
             (base->kind == T_STRING || base->kind == T_ARRAY || base->kind == T_OWNED || base->kind == T_VIEW) &&
@@ -2911,6 +3030,10 @@ static void statement(Check *ctx, Node *node) {
 
 static void order_type(Program *p, Type *type, unsigned depth) {
     if (type_has_generic(type)) return;
+    if (record_get_kind(type) == T_ENUM) {
+        if (record_get_order(type) <= 0) record_set_order(type, record_bump_order(p));
+        return;
+    }
     bool tagged = record_get_kind(type) == T_OPTION || record_get_kind(type) == T_RESULT;
     if ((!tagged && record_get_kind(type) != T_ARRAY && record_get_kind(type) != T_STRUCT) || record_get_order(type) > 0) return;
     if (record_get_order(type) < 0) error(p, record_get_name(type), "recursive value type");
@@ -2987,8 +3110,11 @@ static void check_constant(Check *ctx, Node *node) {
     case N_TAG:
         if (node->a) check_constant(ctx, node->a);
         break;
-    case N_UNARY: case N_FIELD:
+    case N_UNARY:
         check_constant(ctx, node->a);
+        break;
+    case N_FIELD:
+        if (!enum_case_expression(p, node)) check_constant(ctx, node->a);
         break;
     case N_BINARY: case N_INDEX:
         check_constant(ctx, node->a);
@@ -3563,6 +3689,8 @@ static void demand_text(StoragePlan *plan, Node *node, TextDemand use, StorageLo
         demand_text(plan, b, returned, loop);
         break;
     case N_FIELD: case N_INDEX:
+        if (record_get_kind(node) == N_FIELD && record_get_annotation(node) &&
+            record_get_kind(record_get_annotation(node)) == T_ENUM) break;
         demand_text(plan, a, record_get_contains_text(record_get_type(node)) ? use : local, loop);
         demand_text(plan, b, local, loop);
         break;

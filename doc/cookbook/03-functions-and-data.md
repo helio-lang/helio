@@ -702,6 +702,65 @@ explains this ownership rule. See the
 As practice, define `Pair[A, B]` with two fields, then construct
 `Pair[int, string]` and read both fields.
 
+## Name fixed choices with an enum
+
+Sometimes a value is one of a small, closed set of choices: a direction, a
+connection state, or the kind of token in a compiler. A fieldless `enum`
+gives those choices one type, so the checker can reject a misspelled case and
+confirm that every case is handled.
+
+Write `enum Name { case1, case2 }`. Commas or semicolons may separate cases,
+and a trailing separator is allowed. Select a case with the enum type and a
+dot, such as `Mode.read`. Case names are not bare variables: you must write
+the type name too. Enum values compare with `==` and `!=`; they do not convert
+to numbers or strings. Use `match` with a qualified pattern for every case.
+Coverage is checked before the program runs, so leaving out a case is a
+compile error.
+
+```helio
+import io;
+
+enum Mode {
+    read,
+    write,
+}
+
+func describe(mode: Mode) -> string {
+    match mode {
+        Mode.read { "reading"; }
+        Mode.write { "writing"; }
+    };
+}
+
+func main() {
+    val mode = Mode.write;
+    io.println(describe(mode));
+    io.println(mode == Mode.write);
+    io.println(mode != Mode.read);
+}
+```
+
+```text
+writing
+true
+true
+```
+
+`Mode` is a new type; assigning an `int` or another enum to a `Mode` binding
+is rejected. `match` treats each qualified case as a distinct pattern and
+requires all of them exactly once. Arms may appear in any order. A case
+pattern does not take a payload binding, and there is no wildcard arm in this
+form. To branch on one case without matching every case, compare with `==` in
+an `if` instead. Enums are ordinary copyable values, so they can be stored in
+structs, fixed arrays, and `option` or `result` payloads.
+
+Try removing the `Mode.write` arm from the match and read the missing-case
+diagnostic. Then add a third case and update the match. See the
+[fieldless enums example](../examples/aggregates/fieldless_enums.hlo) and the
+[`enum` reference](../reference/keywords/enum.md) for the complete rules,
+including public module enums and the generated C99 representation. Payload-
+carrying enum variants are not implemented yet.
+
 ## Combine arrays and structs
 
 ```helio
@@ -787,6 +846,7 @@ limited to 128 specializations, so avoid generating unbounded combinations.
 - Write a function that returns the largest element of an `[int; 3]`.
 - Change its parameter to `[int; 4]` and update the caller.
 - Create a struct for a student and store two students in an array, then print each with `for student in students`.
+- Define an enum for three states, write an exhaustive `match` expression that returns a label for each state, and check the result of comparing two cases.
 
 Next, learn how to represent values that may be absent or operations that
 may fail in [Chapter 04](04-a-recoverable-errors.md).

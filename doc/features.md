@@ -110,6 +110,8 @@ backlog features can ship in `0.x` or `1.x`.
   arrays, plus compile-time-specialized `[T]` function parameters for calls
   with different fixed lengths.
 - [x] String concatenation, comparison, and interpolation of primitive values.
+- [x] Fieldless enum declarations with qualified case access, same-type equality, exhaustive matching, and C99 enum values.
+
 - [x] Line comments and multiline block comments.
 
 ## Memory and standard library
@@ -302,9 +304,8 @@ Priority numbers rank unfinished chunks in the current suggested order; complete
 chunks and unscheduled design candidates have no rank. Complete
 [SH1–SH5](#self-hosting-workstream) as a `0.x` milestone, then finish the
 [v1.0.0 capability work](#v100-capability-workstream). SH1 already established
-the Helio-owned compiler data model using existing language facilities; simple
-enums for compiler kinds remain a helpful optional follow-up, not a
-prerequisite for SH1. For all remaining work, implement in Helio as much as
+the Helio-owned compiler data model using existing language facilities; EN1
+fieldless enums are now available for follow-up compiler-kind refactors. For all remaining work, implement in Helio as much as
 possible. Keep host
 compiler changes limited to the syntax and runtime support required for
 bootstrapping.
@@ -356,13 +357,13 @@ Compiler and runtime changes also require bootstrap checks.
 | [ ] | 9 | PR1 | Public process execution with arguments, exit status, and recoverable launch errors | 4/5 | — |
 | [ ] | 14 | TH1 | Safe thread spawn, join, ownership transfer, and data sharing | 5/5 | — |
 | [x] | — | SH1 | Move compiler data model into Helio | 5/5 | — |
-| [ ] | 2 | EN1 | Fieldless enums for compiler kinds | 3/5 | — |
+| [x] | — | EN1 | Fieldless enums for compiler kinds | 3/5 | — |
 | [ ] | 3 | SH2 | Move semantic and layout helpers into Helio | 5/5 | SH1 |
 | [ ] | 4 | SH3 | Move ordered C99 emission into Helio | 5/5 | SH1 |
 | [ ] | 5 | SH4 | Move host services, check, and LSP into Helio | 5/5 | SH1 |
 | [ ] | 6 | SH5 | Minimize the seed and verify the full hosted fixpoint | 5/5 | SH2, SH3, SH4 |
 
-SH1, S0, T0, T1, T2, E0, E1, E2, H1, H2, H3a, H3b, P1, and I1 are
+SH1, S0, T0, T1, T2, E0, E1, E2, H1, H2, H3a, H3b, P1, I1, and EN1 are
 complete.
 The numbered priorities put the `0.x` self-hosting milestone first, then the
 v1.0.0 core capability gate. SH4 includes
@@ -378,11 +379,28 @@ A1 and F1 are design candidates without a delivery order yet.
 
 ### Feature milestones
 
-- [ ] **EN1. Fieldless enums.** Define named, distinct types with a finite set
-  of named cases for token, node, type, and other compiler kinds. Specify case
-  access, equality, exhaustive handling, and C99 representation before
-  implementation. Preserve Stage 0 and hosted bootstrap parity. Payload-bearing
-  variants remain a separate design question.
+- [x] **EN1. Fieldless enums.** `enum Name { case1, case2 }` declares named,
+  distinct, copyable types with a finite set of named cases for token, node,
+  type, and other compiler kinds. Cases are selected through the type
+  (`Name.case`, or `module.Name.case` for a public module enum), are constant
+  expressions including parameter defaults, and compare with `==`/`!=` only
+  when both operands have the same enum type. Ordering, arithmetic,
+  conversions, printing, and interpolation are rejected. `match` over an enum
+  requires qualified case arms covering every case exactly once in any order;
+  missing, duplicate, foreign, bare, payload-bearing, and wildcard patterns
+  are rejected before C generation. C99 output uses a dedicated `typedef enum`
+  with stable type ids and zero-based case ordinals, and exhaustive matches
+  lower to ordered `if`/`else if`/`else` comparisons. Stage 0 seed and hosted
+  parsers/checkers share type-kind ABI, case resolution, validation, and
+  lowering over the existing model records. See
+  [enum](reference/keywords/enum.md),
+  [match](reference/keywords/match.md), and
+  [ADR 0050](internals/decisions/0050-fieldless-enums.md). Payload-bearing
+  variants remain a separate design question. Verified with `make test` (609
+  cases plus storage placement and book project/diagnostic checks),
+  `make docs-check` (132 canonical reference pages), and
+  `make bootstrap-check` (582 cases per stage; compiler C, fixture C,
+  diagnostics, and native behavior agree across Stages 0–2).
 
 - [ ] **PR1. Public process execution.** Define a checked API to launch a
   program with arguments, obtain its exit status, and report launch failures.

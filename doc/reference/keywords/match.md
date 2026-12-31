@@ -1,15 +1,16 @@
 # `match`
 
-Exhaustively handles an `option[T]` or `result[T, E]`, including nested
-tagged payloads.
+Exhaustively handles an `option[T]`, a `result[T, E]`, or a fieldless
+[`enum`](enum.md), including nested tagged payloads.
 
 ## Syntax
 
 ```text
-MatchArm       := VariantPattern Block
+MatchArm       := VariantPattern Block | EnumPattern Block
 VariantPattern := some(PayloadPattern) | none
                 | ok(PayloadPattern) | err(PayloadPattern)
 PayloadPattern := name | VariantPattern
+EnumPattern    := EnumType "." Case
 ```
 
 A single-level arm such as `some(name)`, `none`, `ok(name)`, or `err(name)`
@@ -21,7 +22,9 @@ for example `ok(some(name))`, `ok(none)`, or `some(ok(name))`.
 - Helio evaluates the expression after `match` once. Each level inspects only
   the active variant of the value at that level; a nested pattern never
   evaluates a new expression.
-- The outer pattern must be a variant of the matched `option` or `result`. A
+- The outer pattern must be a variant of the matched `option` or `result`.
+  When the matched type is a fieldless enum, each arm must name a case as
+  `EnumType.case`; enum arms cannot have payload bindings or parentheses. A
   nested variant pattern is valid only when the containing payload has the
   matching `option` or `result` type. A payload `name` binds the entire payload
   at that depth, and `none` has no payload.
@@ -33,6 +36,11 @@ for example `ok(some(name))`, `ok(none)`, or `some(ok(name))`.
   `some(none)` follow the same rule. Because the name is reserved as the
   nested variant beside an `option` payload, bind an `option` payload to a
   different name, such as `ok(value)`.
+- Enum coverage must include every declared case exactly once, in any order.
+  Missing cases report `match pattern is not exhaustive: missing Mode.write`;
+  repeated cases report `duplicate match case`; a case from another enum
+  reports `enum case belongs to B, not A`. Bare case names and wildcards are
+  rejected for enums.
 - Coverage must be exhaustive and non-overlapping over the whole tagged-value
   tree. For `result[option[T], E]`, `ok(some(x))`, `ok(none)`, and `err(e)`
   cover all outcomes. Missing either nested `ok` outcome is an exhaustiveness

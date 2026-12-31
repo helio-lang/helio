@@ -76,8 +76,9 @@ is captured at build time; rebuild if you move the checkout.
 
 - Immutable `val`, mutable `var`, local type inference and statically typed
   functions, with named arguments and defaults.
-- Value structs, fixed-size arrays, checked indexing, integer arithmetic, and
-  compile-time specialization of length-independent array parameters.
+- Value structs, fieldless enums with exhaustive matching, fixed-size arrays,
+  checked indexing, integer arithmetic, and compile-time specialization of
+  length-independent array parameters.
 - Expression-oriented conditionals, condition, range, and direct array
   iteration loops, and recursion.
 - Nested tuple assignment and multiple returns for `int`, `float`, `bool`, and `string`, including text forwarding and caller-supplied result storage.
@@ -185,7 +186,7 @@ core collections, file and process operations, TCP networking, and safe
 threads. See the [roadmap target](ROADMAP.md#v100-target) and
 [feature checklist](doc/features.md#v100-capability-workstream).
 
-The current compiler reports `Helio 0.3.4-dev (Luna)`; the latest release is `v0.2.0`.
+The current compiler reports `Helio 0.3.5-dev (Luna)`; the latest release is `v0.2.0`.
 See the [release notes](CHANGELOG.md) for changes since that tag. CI targets
 Ubuntu with GCC. macOS with Clang is tested locally.
 Other POSIX systems are unverified, and native Windows is unsupported.

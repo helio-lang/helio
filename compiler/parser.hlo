@@ -337,13 +337,34 @@ func parse_match(source: string, start: LexToken) -> ParseNode {
     parse_expect(source, "{");
     var arms = parse_empty_list();
     for !parse_at("}") {
-        val arm = parse_node("arm", parse_expect(source, "identifier"));
+        val first = parse_expect(source, "identifier");
+        var arm = parse_node("arm", first);
+        var qualifier = 0;
+        if parse_at(".") {
+            var path = parse_node("name", first);
+            for true {
+                parse_advance(source);
+                val part = parse_expect(source, "identifier");
+                if parse_at(".") {
+                    val step = parse_node("field", part);
+                    compiler_node_children(step.id, path.id, 0, 0);
+                    path = step;
+                } else {
+                    arm = parse_node("arm", part);
+                    qualifier = path.id;
+                    break;
+                }
+            }
+            if parse_at("(") {
+                parse_error(parse_current(), "enum match pattern does not accept a payload");
+            }
+        }
         var payload = 0;
-        if parse_accept(source, "(") {
+        if qualifier == 0 && parse_accept(source, "(") {
             payload = parse_match_payload(source, arm.id);
             parse_expect(source, ")");
         }
-        compiler_node_children(arm.id, parse_block(source), payload, 0);
+        compiler_node_children(arm.id, parse_block(source), payload, qualifier);
         arms = parse_append(arms, arm.id, false);
     }
     parse_expect(source, "}");
@@ -913,6 +934,27 @@ func parse_source(source: string) {
             val fields = parse_fields(source, "}", true, false);
             if fields == 0 { parse_error(name, "struct must have at least one field"); }
             compiler_type_fields(type_id, fields);
+        } else if parse_accept(source, "enum") {
+            val name = parse_expect(source, "identifier");
+            val type_id = parse_named_type(name);
+            if compiler_type_declared(type_id) { parse_error(name, "duplicate type"); }
+            compiler_declare_type(type_id, name.start, name.width);
+            compiler_type_public(type_id, exported);
+            compiler_mark_enum(type_id);
+            parse_expect(source, "{");
+            var cases = parse_empty_list();
+            for !parse_at("}") {
+                val case_name = parse_expect(source, "identifier");
+                if compiler_has_field(cases.first, case_name.start, case_name.width) {
+                    parse_error(case_name, "duplicate enum case");
+                }
+                val field = compiler_field(case_name.start, case_name.width, type_id);
+                cases = parse_append(cases, field, true);
+                if !parse_accept(source, ",") && !parse_accept(source, ";") { break; }
+            }
+            parse_expect(source, "}");
+            if cases.first == 0 { parse_error(name, "enum must have at least one case"); }
+            compiler_type_fields(type_id, cases.first);
         } else if parse_accept(source, "func") {
             val name = parse_expect(source, "identifier");
             if native { compiler_native_begin(name.start, name.width); }

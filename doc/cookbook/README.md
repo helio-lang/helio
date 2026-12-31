@@ -46,6 +46,7 @@ to find which module to import for each task and how to qualify its calls.
 | `[T; N]` | [Fixed-size arrays](03-functions-and-data.md#understand-fixed-size-arrays) | [Arrays](../reference/types/arrays.md) |
 | `[T]` parameter | [Accept several fixed lengths](03-functions-and-data.md#accept-several-fixed-lengths) | [Arrays](../reference/types/arrays.md) |
 | User-defined structs | [Model a value with a struct](03-functions-and-data.md#model-a-value-with-a-struct) | [Structs](../reference/types/structs.md) |
+| Fieldless enums | [Name fixed choices with an enum](03-functions-and-data.md#name-fixed-choices-with-an-enum) | [Enums](../reference/keywords/enum.md) |
 | `option[T]`, `result[T, E]` | [Expected absence or failure](04-a-recoverable-errors.md#represent-an-expected-absence-or-failure) | [Options and results](../reference/types/tagged-types.md) |
 | `io.IoError` | [Handle file errors without trapping](04-b-io.md#handle-file-errors-without-trapping) | [I/O errors](../reference/types/io-error.md) |
 | `io.Stream` | [Use scoped streams with guaranteed cleanup](04-b-io.md#use-scoped-streams-with-guaranteed-cleanup) | [Stream handle](../reference/types/io-stream.md) |
@@ -71,6 +72,7 @@ contracts; the book shows how to use them.
 | Named arguments and defaults | [Self-explanatory calls](03-functions-and-data.md#make-calls-self-explanatory) |
 | Expression-oriented conditionals | [Conditionals as expressions](02-control-flow.md#conditionals-as-expressions) |
 | Value structs and fixed arrays | [Pass and return arrays](03-functions-and-data.md#pass-and-return-arrays-in-functions), [independent struct copies](03-functions-and-data.md#copies-are-independent-values) |
+| Fieldless enums with exhaustive match | [Name fixed choices with an enum](03-functions-and-data.md#name-fixed-choices-with-an-enum) |
 | Bounds-checked indexing | [Bounds checking](03-functions-and-data.md#bounds-checking-protects-memory) |
 | Direct array iteration | [Visit each element directly](03-functions-and-data.md#visit-each-element-directly), [iterate owned arrays and views](05-b-ownership.md#iterate-owned-arrays-and-views-directly) |
 | Length-independent fixed-array parameters | [Accept several fixed lengths](03-functions-and-data.md#accept-several-fixed-lengths) |
@@ -122,6 +124,7 @@ their priorities; this book will teach them when implemented.
 | Generic scoped returns, maps and sets | [Owner transfer](05-d-advanced-arenas.md#move-an-arena-with-its-data) and [generic value structs](03-functions-and-data.md#make-a-reusable-value-struct); implement small lookup algorithms yourself |
 | Expanded filesystem, time, networking and serialization APIs | [Existing file operations](04-b-io.md#read-and-write-an-entire-file), [recoverable whole-file results](04-b-io.md#handle-file-errors-without-trapping), and [scoped streams](04-b-io.md#use-scoped-streams-with-guaranteed-cleanup) |
 | Owned-resource and scoped-view tuple leaves | [Multiple returns with string leaves](03-functions-and-data.md#return-several-values) and [structs](03-functions-and-data.md#model-a-value-with-a-struct) for named structured data |
+| Payload-bearing enum variants | [Fieldless enums](03-functions-and-data.md#name-fixed-choices-with-an-enum) and [tagged `option`/`result` values](04-a-recoverable-errors.md#choose-option-or-result) |
 | User-defined extension declarations, explicit-argument collection receivers, chaining, and consuming receivers | Qualified library functions and the built-in receiver forms |
 | Generic scoped returns and scoped generic defaults | Generic scoped parameters and explicit `in` return contracts for concrete scoped results |
 | Public foreign C calls | [Generated C99](07-c99-and-debugging.md#look-behind-a-native-executable) for inspection only |
@@ -167,6 +170,7 @@ Use Find in your browser or editor to look up a name. Each row links to the less
 | `break` | [Control a loop](02-control-flow.md#skip-or-stop-an-iteration) | [`break`](../reference/keywords/break.md) |
 | `continue` | [Control a loop](02-control-flow.md#skip-or-stop-an-iteration) | [`continue`](../reference/keywords/continue.md) |
 | `else` | [Choose a branch](02-control-flow.md#choose-with-if) | [`else`](../reference/keywords/else.md) |
+| `enum` | [Name fixed choices](03-functions-and-data.md#name-fixed-choices-with-an-enum) | [`enum`](../reference/keywords/enum.md) |
 | `false` | [Use boolean values](01-basics-and-ergonomics.md#meet-the-primitive-types) | [`false`](../reference/keywords/false.md) |
 | `for` | [Repeat a block](02-control-flow.md#repeat-while-a-condition-holds), [visit each element directly](03-functions-and-data.md#visit-each-element-directly) | [`for`](../reference/keywords/for.md) |
 | `func` | [Define functions](03-functions-and-data.md#define-and-return-from-functions) | [`func`](../reference/keywords/func.md) |

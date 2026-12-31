@@ -82,6 +82,7 @@ static const char *c_type(Type *type) {
     if (type->kind < T_ARRAY) return names[type->kind];
     if (type->kind == T_STRUCT)
         return format("h_t_%.*s_%u", (int)type->name.len, type->name.data, type->id);
+    if (type->kind == T_ENUM) return format("h_enum_%u", type->id);
     if (type->kind == T_ARENA || type->kind == T_OWNER) return "HArena *";
     if (type->kind == T_STREAM) return "HStream *";
     if (type->kind == T_OWNED || type->kind == T_VIEW) return "HView";
@@ -336,6 +337,31 @@ static void match_level(Code *code, MatchItem *items, const char *value, const c
 
 static void match(Code *code, Node *node, const char *result) {
     const char *subject = freeze(code, record_get_a(node));
+    if (record_get_kind(record_get_type(record_get_a(node))) == T_ENUM) {
+        Type *type = record_get_type(record_get_a(node));
+        bool first = true;
+        Node *arm = record_get_b(node);
+        while (arm) {
+            bool last = !record_get_next(arm);
+            if (first && last) {
+                line(code, "(void)%s;", subject);
+                block(code, record_get_a(arm), result, false);
+                return;
+            }
+            if (last)
+                line(code, "else {");
+            else
+                line(code, "%s (%s == H_ENUM_%u_%.*s) {", first ? "if" : "else if",
+                     subject, record_get_id(type), (int)record_get_span(arm).len, record_get_span(arm).data);
+            code->indent++;
+            block(code, record_get_a(arm), result, false);
+            code->indent--;
+            line(code, "}");
+            first = false;
+            arm = record_get_next(arm);
+        }
+        return;
+    }
     MatchItem *items = NULL, **tail = &items;
     for (Node *arm = record_get_b(node); arm; arm = record_get_next(arm)) {
         MatchItem *item = allocate(sizeof(*item));
@@ -989,6 +1015,12 @@ static const char *raw_expression(Code *code, Node *node) {
         return result;
     }
     case N_FIELD:
+        if (record_get_annotation(node) && record_get_kind(record_get_annotation(node)) == T_ENUM &&
+            record_get_kind(record_get_type(node)) == T_ENUM) {
+            Type *type = record_get_type(node);
+            return format("H_ENUM_%u_%.*s", record_get_id(type),
+                          (int)record_get_span(node).len, record_get_span(node).data);
+        }
         if (record_get_owner_field(record_get_type(record_get_a(node)))) return place(code, node);
         if (record_get_kind(record_get_type(record_get_a(node))) == T_ARRAY) {
             discard(code, record_get_a(node));
@@ -1285,6 +1317,16 @@ void generate(Program *program, Buffer *output) {
         if (tagged && !tag_enum) {
             append(&types, "typedef enum { H_TAG_FIRST, H_TAG_SECOND } HTag;\n\n");
             tag_enum = true;
+        }
+        if (record_get_kind(type) == T_ENUM) {
+            append(&types, "typedef enum {\n");
+            unsigned ordinal = 0;
+            for (Field *item = record_get_fields(type); item; item = record_get_next(item))
+                append(&types, "    H_ENUM_%u_%.*s = %u%s\n", record_get_id(type),
+                       (int)record_get_name(item).len, record_get_name(item).data,
+                       ordinal++, record_get_next(item) ? "," : "");
+            append(&types, "} h_enum_%u;\n\n", record_get_id(type));
+            continue;
         }
         append(&types, "typedef struct {\n");
         if (record_get_kind(type) == T_ARRAY)

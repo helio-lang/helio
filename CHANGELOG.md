@@ -7,8 +7,18 @@ snapshot. `v1.0.0` is the planned first stable release, gated on full
 self-hosting, core capabilities, and stability as defined in the
 [v1.0.0 target](ROADMAP.md#v100-target).
 
-## 0.3.4-dev (unreleased; after v0.2.0)
+## 0.3.5-dev (unreleased; after v0.2.0)
 
+- Fieldless enums: `enum Name { case1, case2 }` declares a distinct named
+  value type with qualified case access (`Name.case`, and `module.Name.case`
+  for public module enums), `==`/`!=` equality within one enum, and
+  exhaustive `match` arms that must cover every case exactly once. Values copy
+  like other scalar values and store in structs, arrays, options, results, and
+  generic value types. No payload variants, ordering, numeric conversion, or
+  implicit formatting are included. C99 output uses a dedicated `typedef enum`
+  with unique case constants; Stage 0 and hosted parsers/checkers agree.
+  Single-case enum matches evaluate the subject once and compile cleanly under
+  strict C99 warnings.
 - Language-server module checking: open documents are checked in module mode,
   so compiler and user modules without `main` no longer report `missing main
   function` in VS Code while module bodies still receive full diagnostics.

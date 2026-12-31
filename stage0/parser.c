@@ -231,6 +231,7 @@ void h_compiler_declare_type(int64_t id, int64_t start, int64_t width) {
     record_set_name(type, compiler_span(start,width));
 }
 void h_compiler_type_public(int64_t id, bool public) { record_set_public(((Type*)record(id,HANDLE_TYPE)), public); }
+void h_compiler_mark_enum(int64_t id) { record_set_kind(record(id, HANDLE_TYPE), T_ENUM); }
 
 void h_compiler_type_fields(int64_t id, int64_t first) {
     Type *type = record(id, HANDLE_TYPE);

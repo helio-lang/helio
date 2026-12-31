@@ -69,7 +69,7 @@ static Token lex(Program *p) {
             {"if", IF}, {"else", ELSE}, {"for", FOR}, {"in", IN},
             {"break", BREAK}, {"continue", CONTINUE}, {"return", RETURN},
             {"true", TRUE}, {"false", FALSE}, {"arena", ARENA}, {"match", MATCH},
-            {"stream", STREAM}
+            {"stream", STREAM}, {"enum", ENUM}
         };
         while (letter(*p->cursor) || digit(*p->cursor)) take(p);
         span.len = (size_t)(p->cursor - span.data);
@@ -383,10 +383,33 @@ static Node *match_expression(Program *p, Span span) {
     expect(p, '{');
     Node **tail = &result->b;
     while (!at(p, '}')) {
-        Node *arm = node(N_ARM, expect(p, ID));
-        if (accept(p, '(')) {
-            match_payload_pattern(p, arm);
-            expect(p, ')');
+        Span first = expect(p, ID);
+        Node *arm;
+        if (at(p, '.')) {
+            Node *qualifier = node(N_NAME, first);
+            Span case_span = first;
+            for (;;) {
+                expect(p, '.');
+                Span part = expect(p, ID);
+                if (at(p, '.')) {
+                    Node *step = node(N_FIELD, part);
+                    step->a = qualifier;
+                    qualifier = step;
+                } else {
+                    case_span = part;
+                    break;
+                }
+            }
+            arm = node(N_ARM, case_span);
+            arm->c = qualifier;
+            if (at(p, '('))
+                error(p, p->current.span, "enum match pattern does not accept a payload");
+        } else {
+            arm = node(N_ARM, first);
+            if (accept(p, '(')) {
+                match_payload_pattern(p, arm);
+                expect(p, ')');
+            }
         }
         arm->a = block(p);
         *tail = arm;
@@ -961,6 +984,30 @@ void parse(Program *p, const Source *source) {
             if (!type->fields) error(p, name, "struct must have at least one field");
             finalize_generic_struct_instances(p, type);
             p->generic_params = NULL;
+        } else if (accept(p, ENUM)) {
+            Span name = expect(p, ID);
+            Type *type = named_type(p, name);
+            if (type->declared) error(p, name, "duplicate type");
+            type->kind = T_ENUM;
+            type->declared = true;
+            type->public = public;
+            type->name = name;
+            expect(p, '{');
+            Field *first = NULL, **tail = &first;
+            while (!at(p, '}')) {
+                Span case_name = expect(p, ID);
+                for (Field *item = first; item; item = item->next)
+                    if (same(item->name, case_name)) error(p, case_name, "duplicate enum case");
+                Field *item = record_new_record(REC_FIELD);
+                record_set_name(item, case_name);
+                record_set_type(item, type);
+                *tail = item;
+                tail = &item->next;
+                if (!accept(p, ',') && !accept(p, ';')) break;
+            }
+            expect(p, '}');
+            if (!first) error(p, name, "enum must have at least one case");
+            type->fields = first;
         } else if (accept(p, FUNC)) {
             Span name = expect(p, ID);
             if (native) native_begin(p, name);

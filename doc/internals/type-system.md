@@ -1,6 +1,6 @@
 # Type system implementation
 
-The canonical contracts are the [type reference](../reference/types/README.md). Internally, `Type` in `stage0/helio.h` has a `TypeKind`, unique id, source name, element/failure links, fixed array length, struct fields, declaration state, module owner, and scoped/owned payload flags. `primitive()` initializes `void`, `int`, `float`, `bool`, and `string`; helpers construct arrays, scoped handle types, and tagged `option`/`result` types.
+The canonical contracts are the [type reference](../reference/types/README.md). Internally, `Type` in `stage0/helio.h` has a `TypeKind`, unique id, source name, element/failure links, fixed array length, struct fields, declaration state, module owner, and scoped/owned payload flags. `primitive()` initializes `void`, `int`, `float`, `bool`, and `string`; helpers construct arrays, scoped handle types, tagged `option`/`result` types, and named `T_ENUM` types; fieldless enum declarations store their ordered case list in the existing `fields` record list and share the `Type`/`Field` layout without new model fields.
 
 `Field` represents struct fields and function parameters, including a default AST, parameter index, and (for scoped returns) lifetime relation. `Function` has result, parameter list/count, and optional template/specialization relationship. The hosted `Type`, `Field`, `Function`, and `Program` records, including field layout and mutation, are stored in the Helio-owned model graph and reached through generated model accessors; validated typed handles protect record identity across the bridge. Stage 0 keeps compact C value records only as the bootstrap seed.
 
@@ -25,7 +25,7 @@ An ordinary `[T; N]` is a fixed-size value type. A parameter written `[T]` is a 
 
 ## Tagged and scoped types
 
-`option[T]` and `result[T, E]` lower as tagged C representations. `owned[T]` and `view[T]` are scoped types with different mutability and move rules; `arena` is a capability-like type. Type layout, tags, and generated declarations are emitted by C lowering. Changing a type kind requires coordinated enum/ABI work across `helio.h`, seed and hosted parser/checker, C codegen, runtime if applicable, and tests.
+`option[T]` and `result[T, E]` lower as tagged C representations. Fieldless enums lower as dedicated C99 `enum` typedefs with unique case constants and ordered arm comparisons for exhaustive matches. `owned[T]` and `view[T]` are scoped types with different mutability and move rules; `arena` is a capability-like type. Type layout, tags, and generated declarations are emitted by C lowering. Changing a type kind requires coordinated enum/ABI work across `helio.h`, seed and hosted parser/checker, C codegen, runtime if applicable, and tests.
 
 There are no implicit primitive coercions. Keep type rules explicit and reject unsupported composite formatting, equality, or conversions at compile time rather than relying on C behavior.
 

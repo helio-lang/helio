@@ -8,6 +8,7 @@ operation defines another rule; there are no implicit coercions.
 | Primitives | `int`, `float`, `bool`, `string`, `void` | [Primitive values](primitive-values.md) |
 | Fixed-size sequence | `[T; N]`, plus parameter-only `[T]` specialization | [Arrays](arrays.md) |
 | Named aggregates | Value structs and move-only owner structs | [Structs](structs.md) |
+| Fieldless enums | Named value types with a finite set of cases | [Enums](../keywords/enum.md) |
 | Tagged outcomes | `option[T]`, `result[T, E]` | [Options and results](tagged-types.md) |
 | File I/O error | `io.IoError` from bundled `io` | [I/O errors](io-error.md) |
 | Typed file stream | `io.Stream` from bundled `io` | [Stream handle](io-stream.md) |

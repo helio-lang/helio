@@ -78,6 +78,13 @@ func check_owned_view_argument(actual: int, expected: int) -> bool {
 }
 
 func check_binary(node: int, op: string, left: int, right: int) -> int {
+    if compiler_check_type_kind(left) == 16 || compiler_check_type_kind(right) == 16 {
+        check_require_type(node, right, left);
+        if op != "==" && op != "!=" {
+            compiler_check_error(node, "enum values support only == and !=");
+        }
+        return compiler_check_primitive(3);
+    }
     check_require_type(node, right, left);
     val reason = check_operator(op, compiler_check_type_kind(left));
     if reason != "" { compiler_check_error(node, reason); }
@@ -592,7 +599,9 @@ func check_tag_constructor(node: int, context: CheckContext) -> int {
 
 func check_match_subject(node: int, subject: int, type: int, context: CheckContext) {
     val kind = compiler_check_type_kind(type);
-    if !tagged_type(kind) { compiler_check_error(subject, "match requires an option or result"); }
+    if !tagged_type(kind) && kind != 16 {
+        compiler_check_error(subject, "match requires an option, result, or enum");
+    }
     check_move(subject, type, context);
     compiler_check_validate_match(node, type);
 }
@@ -763,15 +772,13 @@ func check_value_type(node: int, context: CheckContext, expected: int) -> int {
     if kind == "struct" { return check_struct_literal(node, context); }
     if kind == "assign" { return check_assignment(node, context); }
 
-    val left = check_value(compiler_check_child(node, 0), context);
-    if kind == "index" {
-        val base = compiler_check_type_kind(left);
-        if base != 5 && base != 8 && base != 9 { compiler_check_error(node, "indexing requires an array, owned handle, or view"); }
-        val index = compiler_check_child(node, 1);
-        check_require_type(index, check_value(index, context), compiler_check_primitive(1));
-        return compiler_check_element(left);
-    }
     if kind == "field" {
+        val enum_type = compiler_check_enum_case(node);
+        if enum_type != 0 { return enum_type; }
+        val left = check_value(compiler_check_child(node, 0), context);
+        if compiler_check_type_kind(left) == 16 {
+            compiler_check_error(node, "enum values do not have fields");
+        }
         val name = compiler_check_text(node);
         val base = compiler_check_type_kind(left);
         val buffer_handle = base == 8 && compiler_check_type_name(left) == "owned[buffer]";
@@ -785,6 +792,14 @@ func check_value_type(node: int, context: CheckContext, expected: int) -> int {
         }
         compiler_check_error(node, "unknown field '" + name + "'");
         compiler_check_primitive(0);
+    }
+    val left = check_value(compiler_check_child(node, 0), context);
+    if kind == "index" {
+        val base = compiler_check_type_kind(left);
+        if base != 5 && base != 8 && base != 9 { compiler_check_error(node, "indexing requires an array, owned handle, or view"); }
+        val index = compiler_check_child(node, 1);
+        check_require_type(index, check_value(index, context), compiler_check_primitive(1));
+        return compiler_check_element(left);
     }
     val op = compiler_check_op(node);
     if kind == "unary" {
@@ -1148,6 +1163,10 @@ func check_entry(function: int) {
 func check_constant(node: int) {
     if compiler_check_depth(true) > 1024 { compiler_check_error(node, "expression nesting exceeds 1024 nodes"); }
     val kind = compiler_check_kind(node);
+    if kind == "field" && compiler_check_enum_case(node) != 0 {
+        compiler_check_depth(false);
+        return;
+    }
     if kind == "tag" {
         val payload = compiler_check_child(node, 0);
         if payload != 0 { check_constant(payload); }

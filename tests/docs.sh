@@ -23,7 +23,7 @@ require_page() {
     count=$((count + 1))
 }
 
-for name in val var func struct if else for in break continue return true false arena match \
+for name in val var func struct enum if else for in break continue return true false arena match \
     import pub native owned view option result tag propagation stream; do
     require_page "keywords/$name.md"
 done

@@ -140,6 +140,14 @@ async function main() {
   equal(scopesIn(grammar, 'stream read path as input { val as = 1; val read = 2; };', 'read', 1),
     [], 'mode spelling in stream body');
 
+  const enumDecl = 'pub enum Mode { read, write }';
+  contains(scopesIn(grammar, enumDecl, 'enum'), 'storage.type.enum.helio', 'enum declaration keyword');
+  contains(scopesIn(grammar, enumDecl, 'Mode'), 'entity.name.type.enum.helio', 'enum declaration name');
+  const enumUse = 'func pick(mode: Mode) -> int { match mode { Mode.read { 1; } Mode.write { 2; } }; }';
+  contains(scopesIn(grammar, enumUse, 'Mode', 0), 'support.type.struct.helio', 'enum type in parameter');
+  contains(scopesIn(grammar, enumUse, 'read'), 'constant.language.enum.helio', 'enum case in expression');
+  contains(scopesIn(grammar, enumUse, 'write'), 'constant.language.enum.helio', 'enum case in match arm');
+
   console.log(`ok - ${checks} editor syntax assertions`);
 }
 

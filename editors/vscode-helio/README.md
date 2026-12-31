@@ -148,7 +148,8 @@ The editor highlights and toggles Helio's `//` line comments and
 `arena` blocks, `owned[T]` and `view[T]` annotations, and `import math;`.
 For recoverable errors it highlights `option[T]` and `result[T, E]` types,
 `tag` constructors, and variant names and payload bindings in one-level and
-nested `match` arms.
+nested `match` arms. Fieldless `enum` declarations and `Type.case` enum
+accesses are highlighted in declarations, expressions, and match arms.
 It also highlights `stream` scopes, including the contextual `read`, `write`,
 and `append` modes immediately after `stream` and the `as` separator before
 the scope binding, while keeping those spellings as ordinary identifiers

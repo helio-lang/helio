@@ -2855,7 +2855,7 @@ Type *named_type(Program *p, Span name) {
     if (same(record_get_name(record_get_buffer_type(p)), name)) return record_get_buffer_type(p);
     Module *module = module_for_source(p, name.source);
     for (Type *type = record_get_types(p); type; type = record_get_next(type))
-        if ((record_get_kind(type) == T_STRUCT || record_get_kind(type) == T_STREAM) && !record_get_template(type) &&
+        if ((record_get_kind(type) == T_STRUCT || record_get_kind(type) == T_STREAM || record_get_kind(type) == T_ENUM) && !record_get_template(type) &&
             record_get_module(type) == module && same(record_get_name(type), name)) return type;
     Type *type = new_type_record(p, T_STRUCT, name, true);
     record_set_module(type, module);
@@ -3097,7 +3097,7 @@ bool local_module_import(Program *p, Span name) {
 Type *module_type(Program *p, Span module_name, Span name) {
     Module *module = find_module(p, module_name);
     for (Type *type = record_get_types(p); type; type = record_get_next(type))
-        if ((record_get_kind(type) == T_STRUCT || record_get_kind(type) == T_STREAM) && !record_get_template(type) &&
+        if ((record_get_kind(type) == T_STRUCT || record_get_kind(type) == T_STREAM || record_get_kind(type) == T_ENUM) && !record_get_template(type) &&
             record_get_module(type) == module && same(record_get_name(type), name)) {
             if (record_get_declared(type) && !record_get_public(type))
                 error(p, name, "private member '%.*s'", (int)name.len, name.data);
@@ -3365,6 +3365,7 @@ const char *spelling(int kind) {
     case SHL: return "<<";
     case SHR: return ">>";
     case STREAM: return "stream";
+    case ENUM: return "enum";
     case IN: return "in";
     default: return kind < 128 ? format("%c", kind) : "token";
     }

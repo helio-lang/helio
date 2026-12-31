@@ -63,6 +63,7 @@ guided path, see the [cookbook](../cookbook/README.md).
 | [fixed_arrays_and_value_copies.hlo](aggregates/fixed_arrays_and_value_copies.hlo) | Fixed and nested arrays, checked indexing, `.len`, element updates, and copying arrays across a call. |
 | [length_independent_parameters.hlo](aggregates/length_independent_parameters.hlo) | Compile-time specialization of one array parameter for multiple fixed lengths. |
 | [struct_fields_and_value_copies.hlo](aggregates/struct_fields_and_value_copies.hlo) | Struct declarations, named field initialization, projection, mutation, and value copies. |
+| [fieldless_enums.hlo](aggregates/fieldless_enums.hlo) | Named enum types, qualified case access, equality, parameter defaults, and exhaustive match. |
 | [array_of_structs.hlo](aggregates/array_of_structs.hlo) | Combining arrays and structs, updating a nested field, and iterating over the array. |
 | [generic_value_structs.hlo](aggregates/generic_value_structs.hlo) | Explicit type arguments for reusable value structs, nested fields, and generic functions over structs. |
 

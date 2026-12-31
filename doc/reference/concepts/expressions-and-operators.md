@@ -5,7 +5,8 @@ and compound `+=`/`-=`. Operators require compatible types; `&&` and `||`
 short-circuit. Operands and call arguments evaluate left-to-right. `if` and
 `match` may produce values. See the [operator example](../../examples/basics/operators_and_short_circuiting.hlo).
 
-Primitive equality includes strings; arrays and structs do not have equality
+Primitive equality includes strings, and fieldless enums support `==` and `!=`
+between values of the same enum type; arrays and structs do not have equality
 operators. String comparisons use byte order and `+` concatenates strings.
 
 Bitwise operators require two `int` operands (or one for prefix `~`). Their

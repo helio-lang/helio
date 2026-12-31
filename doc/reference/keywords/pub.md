@@ -1,12 +1,13 @@
 # `pub`
 
-Exports a top-level function or struct from a local module. Bundled `io` and
+Exports a top-level function, struct, or fieldless enum from a local module. Bundled `io` and
 `process` also use `pub native func` for checked runtime bindings; see
 [`native`](native.md).
 
 ```text
 pub func name(...) ...
 pub struct Name { ... }
+pub enum Name { ... }
 ```
 
 Imported declarations are private unless marked `pub`, and callers select them

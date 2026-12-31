@@ -451,6 +451,52 @@ positive fixed-arrays-and-value-copies "$examples/aggregates/fixed_arrays_and_va
 positive struct-fields-and-value-copies "$examples/aggregates/struct_fields_and_value_copies.hlo" 'before: (1, 2)
 after: (6, 2)
 '
+positive fieldless-enums "$examples/aggregates/fieldless_enums.hlo" 'end
+identifier
+integer
+symbol
+true
+true
+true
+false
+'
+grep -q 'typedef enum {' "$suite/emitted.c" &&
+    grep -q 'H_ENUM_' "$suite/emitted.c" &&
+    grep -q '} h_enum_' "$suite/emitted.c" ||
+    fail "fieldless enums did not use a dedicated C99 enum representation"
+pass enum-c99-representation
+cat > "$suite/single-case-enum-match.hlo" <<'PROGRAM'
+import io;
+
+enum One { only }
+
+func subject(n: int) -> One {
+    io.println("subject $n");
+    One.only;
+}
+
+func main() {
+    match One.only { One.only {} }
+    val chosen = match subject(1) {
+        One.only { io.println("value arm"); 7; }
+    };
+    io.println(chosen);
+    match subject(2) {
+        One.only {
+            io.println("nested");
+            match subject(3) { One.only { io.println("inner"); } }
+        }
+    }
+}
+PROGRAM
+positive single-case-enum-match "$suite/single-case-enum-match.hlo" 'subject 1
+value arm
+7
+subject 2
+nested
+subject 3
+inner
+'
 positive lexical-and-owned-arenas "$examples/memory/lexical-and-owned-arenas.hlo" 'Day 1: 12
 Day 2: 30
 '
@@ -3137,6 +3183,44 @@ status_is 1 env CC="$suite/forbidden-cc" "$compiler" build "$suite/modules/priva
 grep -F "private member 'hidden'" "$suite/stderr" >/dev/null || fail "module-private-access diagnostic"
 [ ! -e "$suite/cc-invoked" ] || fail "module-private-access reached native compilation"
 pass module-private-access
+cat > "$suite/modules/mode.hlo" <<'PROGRAM'
+pub enum Mode { read, write }
+enum Hidden { secret }
+pub func label(mode: Mode) -> string {
+    match mode {
+        Mode.read { "read"; }
+        Mode.write { "write"; }
+    };
+}
+PROGRAM
+cat > "$suite/modules/enum_main.hlo" <<'PROGRAM'
+import io;
+import "./mode.hlo";
+func main() {
+    val first = mode.Mode.read;
+    val second = mode.Mode.write;
+    io.println(mode.label(first));
+    io.println(first == mode.Mode.read);
+    io.println(first != second);
+    match second {
+        mode.Mode.read { io.println("R"); }
+        mode.Mode.write { io.println("W"); }
+    }
+}
+PROGRAM
+positive module-enum "$suite/modules/enum_main.hlo" 'read
+true
+true
+W
+'
+cat > "$suite/modules/private_enum_main.hlo" <<'PROGRAM'
+import "./mode.hlo";
+func main() { val value = mode.Hidden.secret; }
+PROGRAM
+status_is 1 env CC="$suite/forbidden-cc" "$compiler" build "$suite/modules/private_enum_main.hlo" -o "$suite/private-output"
+grep -F "private member 'Hidden'" "$suite/stderr" >/dev/null || fail "enum-private-access diagnostic"
+[ ! -e "$suite/cc-invoked" ] || fail "enum-private-access reached native compilation"
+pass enum-private-access
 fi
 
 negative unknown-module 'import extra; func main() {}' 1:8 'unknown module '"'"'extra'"'"'' 'import extra; func main() {}' '       ^^^^^'
@@ -3836,7 +3920,22 @@ negative match-duplicate 'func main() { match (tag option[int].none()) { none {}
 negative match-wrong-variant 'func main() { match (tag option[int].none()) { err(message) {} none {} } }' 1:48 'invalid variant '"'"'err'"'"' for option[int]' 'func main() { match (tag option[int].none()) { err(message) {} none {} } }' '                                               ^^^'
 negative match-missing-binding 'func main() { match (tag option[int].none()) { some {} none {} } }' 1:48 'pattern requires a payload binding' 'func main() { match (tag option[int].none()) { some {} none {} } }' '                                               ^^^^'
 negative match-unexpected-binding 'func main() { match (tag option[int].none()) { none(x) {} some(n) {} } }' 1:48 'pattern does not accept a payload binding' 'func main() { match (tag option[int].none()) { none(x) {} some(n) {} } }' '                                               ^^^^'
-negative match-wrong-type 'func main() { match 2 { none {} some(n) {} } }' 1:21 'match requires an option or result' 'func main() { match 2 { none {} some(n) {} } }' '                    ^'
+negative match-wrong-type 'func main() { match 2 { none {} some(n) {} } }' 1:21 'match requires an option, result, or enum' 'func main() { match 2 { none {} some(n) {} } }' '                    ^'
+negative enum-duplicate-case 'enum Mode { read, write, read } func main() {}' 1:26 'duplicate enum case' 'enum Mode { read, write, read } func main() {}' '                         ^^^^'
+negative enum-empty 'enum Mode { } func main() {}' 1:6 'enum must have at least one case' 'enum Mode { } func main() {}' '     ^^^^'
+negative enum-unknown-case 'enum Mode { read } func main() { val x = Mode.write; }' 1:47 "unknown enum case 'write' for Mode" 'enum Mode { read } func main() { val x = Mode.write; }' '                                              ^^^^^'
+negative enum-distinct-types 'enum A { a } enum B { b } func main() { val x = A.a == B.b; }' 1:53 'type mismatch: expected A, got B' 'enum A { a } enum B { b } func main() { val x = A.a == B.b; }' '                                                    ^^'
+negative enum-no-ordering 'enum Mode { read, write } func main() { val x = Mode.read < Mode.write; }' 1:59 'enum values support only == and !=' 'enum Mode { read, write } func main() { val x = Mode.read < Mode.write; }' '                                                          ^'
+negative enum-no-arithmetic 'enum Mode { read } func main() { val x = Mode.read + 1; }' 1:52 'type mismatch: expected Mode, got int' 'enum Mode { read } func main() { val x = Mode.read + 1; }' '                                                   ^'
+negative enum-match-missing 'enum Mode { read, write } func main() { match Mode.read { Mode.read {} } }' 1:41 'match pattern is not exhaustive: missing Mode.write' 'enum Mode { read, write } func main() { match Mode.read { Mode.read {} } }' '                                        ^^^^^'
+negative enum-match-duplicate 'enum Mode { read, write } func main() { match Mode.read { Mode.read {} Mode.read {} } }' 1:77 'duplicate match case' 'enum Mode { read, write } func main() { match Mode.read { Mode.read {} Mode.read {} } }' '                                                                            ^^^^'
+negative enum-match-wrong-enum 'enum A { a } enum B { b } func main() { match A.a { B.b {} } }' 1:55 'enum case belongs to B, not A' 'enum A { a } enum B { b } func main() { match A.a { B.b {} } }' '                                                      ^'
+negative enum-match-bare 'enum Mode { read } func main() { match Mode.read { read {} } }' 1:52 'enum match arm requires an enum case pattern such as Mode.read' 'enum Mode { read } func main() { match Mode.read { read {} } }' '                                                   ^^^^'
+negative enum-match-payload 'enum Mode { read } func main() { match Mode.read { Mode.read(x) {} } }' 1:61 'enum match pattern does not accept a payload' 'enum Mode { read } func main() { match Mode.read { Mode.read(x) {} } }' '                                                            ^'
+negative enum-no-fields 'enum Mode { read } func main() { val a = Mode.read; val b = a.read; }' 1:63 'enum values do not have fields' 'enum Mode { read } func main() { val a = Mode.read; val b = a.read; }' '                                                              ^^^^'
+negative enum-no-print 'import io; enum Mode { read } func main() { io.println(Mode.read); }' 1:61 'print expects a primitive value' 'import io; enum Mode { read } func main() { io.println(Mode.read); }' '                                                            ^^^^'
+negative enum-no-implicit-int 'enum Mode { read } func main() { val x: int = Mode.read; }' 1:52 'type mismatch: expected int, got Mode' 'enum Mode { read } func main() { val x: int = Mode.read; }' '                                                   ^^^^'
+negative enum-duplicate-type 'enum Mode { read } struct Mode { x: int } func main() {}' 1:27 'duplicate type' 'enum Mode { read } struct Mode { x: int } func main() {}' '                          ^^^^'
 negative match-branch-type 'func main() { val value = match (tag result[int, string].ok(1)) { ok(n) { n; } err(e) { e; } }; }' 1:87 'type mismatch: expected int, got string' 'func main() { val value = match (tag result[int, string].ok(1)) { ok(n) { n; } err(e) { e; } }; }' '                                                                                      ^'
 negative tag-payload-type 'func main() { val value = tag result[int, bool].ok("wrong"); }' 1:52 'type mismatch: expected int, got string' 'func main() { val value = tag result[int, bool].ok("wrong"); }' '                                                   ^^^^^^^'
 negative tag-void-type 'func main() { val value = tag option[void].none(); }' 1:31 'tagged payload cannot be void' 'func main() { val value = tag option[void].none(); }' '                              ^^^^^^'

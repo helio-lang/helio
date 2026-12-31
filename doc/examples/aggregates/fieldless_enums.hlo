@@ -1,0 +1,49 @@
+// Execute: ./helio run doc/examples/aggregates/fieldless_enums.hlo
+// Behavior: Name a finite set of cases with an enum, compare values, and handle every case exhaustively.
+// Expected output (exit 0):
+// end
+// identifier
+// integer
+// symbol
+// true
+// true
+// true
+// false
+
+import io;
+
+enum TokenKind {
+    end,
+    identifier,
+    integer,
+    symbol,
+}
+
+func describe(kind: TokenKind) -> string {
+    match kind {
+        TokenKind.end { "end"; }
+        TokenKind.identifier { "identifier"; }
+        TokenKind.integer { "integer"; }
+        TokenKind.symbol { "symbol"; }
+    };
+}
+
+func is_end(kind: TokenKind = TokenKind.end) -> bool {
+    kind == TokenKind.end;
+}
+
+func main() {
+    val kinds = [
+        TokenKind.end,
+        TokenKind.identifier,
+        TokenKind.integer,
+        TokenKind.symbol,
+    ];
+    for kind in kinds {
+        io.println(describe(kind));
+    }
+    io.println(TokenKind.integer == TokenKind.integer);
+    io.println(TokenKind.integer != TokenKind.end);
+    io.println(is_end());
+    io.println(is_end(TokenKind.symbol));
+}
