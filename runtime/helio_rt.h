@@ -419,6 +419,48 @@ static inline HCheckedFloat h_parse_float(HString text) {
     return (HCheckedFloat){true, value};
 }
 
+/* Compiler literal validation needs the converted value and ERANGE result
+   separately so nonzero subnormal results remain valid.  Copy the bounded
+   token span because strtod has no length-taking C99 variant. */
+enum {
+    H_FLOAT_LITERAL_FINITE = 1,
+    H_FLOAT_LITERAL_ERANGE = 2,
+    H_FLOAT_LITERAL_NONZERO = 4
+};
+
+typedef struct {
+    double value;
+    int64_t flags;
+} HFloatLiteral;
+
+static inline HFloatLiteral h_parse_float_literal(HString text) {
+    char local[64];
+    char *terminated = local;
+    if (text.len >= sizeof(local)) {
+        if (text.len == SIZE_MAX) h_fail("float literal too long");
+        terminated = malloc(text.len + 1);
+        if (!terminated) h_fail("out of memory");
+    }
+    if (text.len) memcpy(terminated, text.data, text.len);
+    terminated[text.len] = '\0';
+    errno = 0;
+    double value = strtod(terminated, NULL);
+    int64_t flags = 0;
+    if (isfinite(value)) flags |= H_FLOAT_LITERAL_FINITE;
+    if (errno == ERANGE) flags |= H_FLOAT_LITERAL_ERANGE;
+    if (value != 0.0) flags |= H_FLOAT_LITERAL_NONZERO;
+    if (terminated != local) free(terminated);
+    return (HFloatLiteral){value, flags};
+}
+
+static inline double h_float_literal_value(HString text) {
+    return h_parse_float_literal(text).value;
+}
+
+static inline int64_t h_float_literal_flags(HString text) {
+    return h_parse_float_literal(text).flags;
+}
+
 static inline char *h_text_storage(HArena *arena, size_t len) {
     if (!arena) return h_allocate(len);
     if (len == SIZE_MAX) h_fail("string too large");

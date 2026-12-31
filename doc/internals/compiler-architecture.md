@@ -6,7 +6,7 @@
 .hlo source
   -> source loading / spans (C)
   -> Helio model record shapes + parser policy -> Helio-owned AST and type records
-  -> checker policy (Helio) + model accessors and C semantic/layout helpers
+  -> checker policy and semantic/layout helpers (Helio) + model accessors
   -> Helio emission helpers + ordered C lowering
   -> C99 translation unit -> cc/clang/gcc -> native executable
 ```
@@ -31,7 +31,7 @@ Stage 0 is `helio_stage0`: C support files plus `stage0/seed_parser.c`. Stage 1 
 | Hosted model | `compiler/model.hlo` | Authoritative hosted record definitions, layout table, graph and string tables, `Program`/`Source` collections, links, record construction/mutation/copying, and typed handle registry across callbacks. Hosted C has opaque record types and generated accessors over borrowed graph capabilities; Stage 0 keeps compact C value records only as the bootstrap seed. |
 | Hosted frontend | `compiler/lexer.hlo`, `compiler/parser.hlo` | Makes token and grammar decisions through the bridge. |
 | Diagnostics | `compiler/diagnostics.hlo`, `stage0/common.c` | Every frontend failure retains a source span and caret diagnostic. |
-| Semantic policy | `compiler/checker.hlo` | Applies language rules; C still owns some semantic/layout helpers and traverses through model accessors. |
+| Semantic policy | `compiler/checker.hlo`, `compiler/semantics.hlo` | Applies language rules and owns type predicates/interning, generic specialization/cloning, aggregate ordering, move/borrow snapshots, declaration/entry validation, name/match resolution, and placement analysis over the model graph; C retains thin bridge adapters and seed-only implementations. |
 | C emission | `compiler/codegen_c.hlo`, `stage0/codegen.c` | Hosted helpers spell selected constructs; C walks ordered ASTs and performs aggregate/control-flow lowering. |
 | CLI and host services | `compiler/driver.hlo`, `stage0/driver.c`, `stage0/check.c`, `stage0/lsp.c` | Helio dispatches commands; C performs filesystem, process, temporary-file, `cc`, request-local checking/overlays, and stdio LSP work. |
 
@@ -41,4 +41,4 @@ The hosted modules intentionally rely on `compiler_*` bridge functions declared 
 
 A grammar change generally touches lexer, parser, seed parser, references, syntax highlighting, fixtures, and bootstrap. A semantic rule usually touches checker policy and C bridge helpers, then negative diagnostics. A generated representation change also touches C codegen and `runtime/helio_rt.h`. Keep Stage 0 sufficient to build the hosted bundle; it is a seed, not an alternate product compiler.
 
-Known boundary: the project is partially, not fully, self-hosted. The hosted data model is Helio-owned; C still retains some semantic/layout helpers, parts of code generation, float validation, type/layout operations, import/file/process services, and bootstrap orchestration (SH2–SH4), and Stage 0 retains bootstrap seed records (SH5). See [bootstrap](bootstrap.md) and the [self-hosting milestone](../../ROADMAP.md#self-hosting-milestone-in-0x).
+Known boundary: the project is partially, not fully, self-hosted. The hosted data model and semantic/layout helpers are Helio-owned (SH1 and SH2 complete); C still retains parts of code generation, module/source loading, import/file/process services, thin bridge adapters, and bootstrap orchestration (SH3–SH4), and Stage 0 retains bootstrap seed records (SH5). Float-literal validation remains Helio-owned over the shared bounded `strtod` status primitive in `runtime/helio_rt.h`. See [bootstrap](bootstrap.md) and the [self-hosting milestone](../../ROADMAP.md#self-hosting-milestone-in-0x).

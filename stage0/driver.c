@@ -23,7 +23,7 @@
 #endif
 
 static const char *const support_sources[] = {
-    HELIO_ROOT "/stage0/common.c", HELIO_ROOT "/stage0/check.c",
+    HELIO_ROOT "/stage0/common.c", HELIO_ROOT "/stage0/semantics.c", HELIO_ROOT "/stage0/check.c",
     HELIO_ROOT "/stage0/lsp.c", HELIO_ROOT "/stage0/parser.c",
     HELIO_ROOT "/stage0/checker.c", HELIO_ROOT "/stage0/codegen.c",
     HELIO_ROOT "/stage0/driver.c"
@@ -97,7 +97,7 @@ int64_t h_compiler_native(HString source, HString path, HString output, bool run
     if (written) {
         const char *cc = getenv("CC");
         if (!cc || !*cc) cc = "cc";
-        const char *command[24] = {
+        const char *command[26] = {
             cc, "-std=c99", "-Wall", "-Wextra", "-Werror", "-pedantic", "-I" HELIO_ROOT "/runtime",
             "-I" HELIO_ROOT "/stage0", "-o", executable, unit
         };

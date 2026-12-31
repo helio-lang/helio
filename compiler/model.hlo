@@ -160,7 +160,9 @@ struct Program {
     order: int,
     depth: int,
     internal: bool,
-    native_decl: bool
+    native_decl: bool,
+    borrow_head: int,
+    borrow_frames: int
 }
 
 // A generic arena-owned record store.  Records are allocated in one lexically
@@ -273,7 +275,7 @@ func empty_program() -> Program {
         primitives: [0, 0, 0, 0, 0], arena_type: 0, owner_type: 0,
         buffer_type: 0, io_error_type: 0, stream_type: 0,
         type_id: 0, symbol_id: 0, temp_id: 0, order: 0, depth: 0,
-        internal: false, native_decl: false };
+        internal: false, native_decl: false, borrow_head: 0, borrow_frames: 0 };
 }
 
 func node_store(capacity: int, initial: Node) -> ModelStore[Node] {
@@ -425,7 +427,7 @@ func model_handles_record(table: view[int], token: int) -> int {
 // a row slot; slot zero stores the kind and zero entries are invalid fields.
 func model_layout_base() -> int { 8; }
 func model_layout_width() -> int { 128; }
-func model_layout_kinds() -> int { 14; }
+func model_layout_kinds() -> int { 15; }
 func model_layout_cell(kind: int, field: int) -> int {
     model_layout_base() + kind * model_layout_width() + field;
 }
@@ -591,8 +593,8 @@ func model_graph_create(m: arena) -> owned[int] in m {
     out[model_layout_cell(12, 85)] = 1; // arg_index
     out[model_layout_cell(12, 86)] = 2; // arg_value
     out[model_layout_cell(12, 6)] = 3; // next
-    // PROGRAM stride 32
-    out[model_layout_cell(13, 0)] = 32;
+    // PROGRAM stride 34
+    out[model_layout_cell(13, 0)] = 34;
     out[model_layout_cell(13, 94)] = 1; // input
     out[model_layout_cell(13, 95)] = 2; // math
     out[model_layout_cell(13, 96)] = 3; // modules
@@ -615,6 +617,18 @@ func model_graph_create(m: arena) -> owned[int] in m {
     out[model_layout_cell(13, 112)] = 29; // depth
     out[model_layout_cell(13, 109)] = 30; // internal
     out[model_layout_cell(13, 110)] = 31; // native_decl
+    out[model_layout_cell(13, 123)] = 32; // borrow_head
+    out[model_layout_cell(13, 124)] = 33; // borrow_frames
+    // STORAGE PLAN stride 9 (internal placement scratch)
+    out[model_layout_cell(14, 0)] = 9;
+    out[model_layout_cell(14, 94)] = 1; // program
+    out[model_layout_cell(14, 98)] = 2; // function
+    out[model_layout_cell(14, 112)] = 3; // depth
+    out[model_layout_cell(14, 28)] = 4; // first
+    out[model_layout_cell(14, 29)] = 5; // changed
+    out[model_layout_cell(14, 27)] = 6; // fallback
+    out[model_layout_cell(14, 26)] = 7; // reporting
+    out[model_layout_cell(14, 18)] = 8; // worklist
 
     out;
 }

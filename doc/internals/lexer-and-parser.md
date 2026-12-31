@@ -2,7 +2,7 @@
 
 ## Hosted frontend
 
-`compiler/lexer.hlo` scans bytes, whitespace/comments, identifiers, numeric and string literals, operators, and interpolation fragments. `compiler/parser.hlo` is a recursive-descent parser with precedence-based expression parsing. It uses the Helio `ParseNode` and `ParseList` value records from `compiler/model.hlo` and converts tokens into calls on the C bridge, which currently creates the AST records declared in `stage0/helio.h`.
+`compiler/lexer.hlo` scans bytes, whitespace/comments, identifiers, numeric and string literals, operators, and interpolation fragments. `compiler/parser.hlo` is a recursive-descent parser with precedence-based expression parsing. It uses the Helio `ParseNode` and `ParseList` value records from `compiler/model.hlo` and converts tokens into calls on the C bridge, which currently creates the AST records declared in `stage0/helio.h`. Float-literal range validation is parser policy over bounded token spans and the runtime `strtod` status flags; it accepts finite nonzero subnormals and rejects overflow, underflow-to-zero, and non-finite results. `stage0/seed_parser.c` applies the same rule directly over the shared runtime primitive.
 
 The hosted lexer/parser are used by Stages 1 and 2. `stage0/seed_parser.c` implements the seed equivalent needed to build them. Grammar changes must preserve both paths until the seed can build the changed bundle.
 

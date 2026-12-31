@@ -314,6 +314,7 @@ void native_begin(Program *p, Span name) {
     record_set_native_decl(p, true);
 }
 
+#ifndef HELIO_HOSTED
 static Function *find_builtin_declaration(Program *p, Module *module, Span name) {
     Function *fallback = NULL;
     for (Function *candidate = record_get_functions(p); candidate; candidate = record_get_next(candidate)) {
@@ -328,7 +329,33 @@ static Function *find_builtin_declaration(Program *p, Module *module, Span name)
     return fallback;
 }
 
+#endif
+
+#ifdef HELIO_HOSTED
+static int64_t host_span_offset(Span span) {
+    if (!span.source || span.line < 1 || span.col < 1) return 0;
+    HString text = record_get_text(span.source);
+    const char *base = text.data ? text.data : "";
+    size_t at = 0;
+    int line = 1;
+    while (line < span.line && at < text.len) {
+        if (base[at++] == '\n') line++;
+    }
+    if (line != span.line) return 0;
+    size_t column = (size_t)(span.col - 1);
+    if (column > text.len - at) return 0;
+    return (int64_t)(at + column);
+}
+#endif
+
 void native_declaration(Program *p, Span name, Field *params, Type *result) {
+#ifdef HELIO_HOSTED
+    h_f_sem_native_declaration_id(host_handle((void *)p, HANDLE_PROGRAM),
+        name.source ? host_handle((void *)name.source, HANDLE_SOURCE) : 0,
+        host_span_offset(name), (int64_t)name.len, name.line, name.col,
+        params ? host_handle((void *)params, HANDLE_FIELD) : 0,
+        result ? host_handle((void *)result, HANDLE_TYPE) : 0);
+#else
     Module *module = module_for_source(p, name.source);
     Function *function = find_builtin_declaration(p, module, name);
     if (!function || !record_get_native(function) || record_get_math_private(function) || record_get_module(function))
@@ -345,6 +372,7 @@ void native_declaration(Program *p, Span name, Field *params, Type *result) {
     record_set_module(function, module);
     record_set_public(function, true);
     record_set_native_decl(p, false);
+#endif
 }
 
 static void visit_imports(Program *p, Module *module) {

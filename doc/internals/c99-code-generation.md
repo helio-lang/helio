@@ -1,6 +1,6 @@
 # C99 code generation
 
-`stage0/codegen.c` performs the ordered AST traversal and emits declarations, aggregate layouts, statements, control flow, temporaries, arena cleanup, and call lowering. `compiler/codegen_c.hlo` owns selected policy/spelling helpers: primitive type names, binary/string operators, interpolation formatting/assembly, memory-call spelling, and translation-unit assembly. Generated programs include `helio_rt.h`; math users also include `helio_math.h`.
+`stage0/codegen.c` performs the ordered AST traversal over type order and metadata computed by Helio, and emits declarations, aggregate layouts, statements, control flow, temporaries, arena cleanup, and call lowering. `compiler/codegen_c.hlo` owns selected policy/spelling helpers: primitive type names, binary/string operators, interpolation formatting/assembly, memory-call spelling, and translation-unit assembly. Generated programs include `helio_rt.h`; math users also include `helio_math.h`.
 
 Examples of deliberate lowering choices:
 

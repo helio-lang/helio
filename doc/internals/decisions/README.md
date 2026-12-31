@@ -55,5 +55,7 @@ These retrospective ADRs record durable decisions evidenced by the repository. T
 | [0048](0048-authoritative-helio-compiler-records.md) | Accepted | Make Helio-owned graph, layout, fields, spans, strings, Program collections, and accessors authoritative for hosted compiler records; completes SH1. |
 | [0049](0049-lsp-module-mode.md) | Accepted; supersedes the imported-module clause of [0039](0039-editor-checking-and-language-server.md) | Check LSP open documents in module mode without requiring `main`; keep entry-point checks for build/check roots. |
 | [0050](0050-fieldless-enums.md) | Accepted | Add distinct fieldless enum types with qualified case access, same-type equality, exhaustive `match`, and C99 enum representation. |
+| [0051](0051-bounded-float-literal-validation.md) | Accepted | Move float-literal validation policy into the hosted parser over a bounded shared runtime `strtod` primitive. |
+| [0052](0052-semantic-and-layout-helpers-in-helio.md) | Accepted | Move hosted semantic and layout helpers, move/borrow state, declaration/entry validation, name/match resolution, and placement analysis into Helio; completes SH2. |
 
 When a decision materially changes, add a new ADR that supersedes the old one; do not rewrite accepted history.

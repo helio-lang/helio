@@ -7,7 +7,28 @@ snapshot. `v1.0.0` is the planned first stable release, gated on full
 self-hosting, core capabilities, and stability as defined in the
 [v1.0.0 target](ROADMAP.md#v100-target).
 
-## 0.3.5-dev (unreleased; after v0.2.0)
+## 0.3.7-dev (unreleased; after v0.2.0)
+
+- Compiler float-literal validation (SH2): the hosted parser now owns
+  the finite/range decision in Helio over a narrow bounded `strtod` status
+  primitive, replacing the C `valid_float` semantic helper and bridge. Bounded
+  token spans, `errno == ERANGE`, overflow, underflow-to-zero, and nonzero
+  subnormal acceptance match Stage 0; `text.parse_float` retains its stricter
+  all-`ERANGE` rejection. The Stage 0 seed parser and codegen use the same
+  bounded runtime primitive. Expected diagnostics and generated C are
+  unchanged, and boundary tests cover maximum, minimum normal, subnormal,
+  overflow, underflow, and range-error parsing differences.
+- Compiler semantic and layout helpers (SH2 complete): `compiler/semantics.hlo`
+  now owns type predicates, equality, and interning; generic specialization and
+  cloning; aggregate type ordering and owner/lifetime validation; move
+  snapshots and call-scoped borrow frames; declaration validation and entry
+  discovery; receiver/enum/nested-match resolution; and automatic text and
+  collection placement analysis over the Helio-owned model graph through narrow
+  model primitives. Hosted C keeps thin bridge adapters, the builtin catalog,
+  module/source loading, ordered C99 emission, and host services; Stage 0 keeps
+  the C seed implementations until SH5. Diagnostics, generated C, and native
+  behavior match across Stages 0–2, and focused regression coverage was added
+  for the migrated helpers.
 
 - Fieldless enums: `enum Name { case1, case2 }` declares a distinct named
   value type with qualified case access (`Name.case`, and `module.Name.case`
@@ -34,8 +55,8 @@ self-hosting, core capabilities, and stability as defined in the
   kinds, invalid indices, and stale sessions fail before access. Stage 0 keeps
   compact C value records only as its bootstrap seed. Model tests cover layout,
   fields, spans, strings, arrays, copies, graph/table growth, and malformed
-  sessions; SH2–SH5 track the remaining C helpers, lowering, host services, and
-  seed reduction.
+  sessions; SH2–SH5 tracked the remaining C helpers, lowering, host services,
+  and seed reduction (SH2 is now complete).
 
 - Defined the `v1.0.0` release target: full self-hosting in `0.x`, followed by
   core collections, file and process operations, TCP networking, safe threads,

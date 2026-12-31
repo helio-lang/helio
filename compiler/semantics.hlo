@@ -1,0 +1,4049 @@
+// Helio-owned semantic and layout helpers (SH2).  These operate on the
+// authoritative compiler graph through narrow model primitives in the host
+// bridge; Stage 0 keeps the bootstrap seed implementations in C until SH5.
+
+// Record kinds (Shared with stage0/helio.h RecordKind).
+func rec_node() -> int { 0; }
+func rec_type() -> int { 1; }
+func rec_field() -> int { 2; }
+func rec_function() -> int { 3; }
+func rec_symbol() -> int { 4; }
+func rec_span() -> int { 5; }
+func rec_source() -> int { 6; }
+func rec_module() -> int { 7; }
+func rec_import() -> int { 8; }
+func rec_origin() -> int { 9; }
+func rec_producer() -> int { 10; }
+func rec_flow() -> int { 11; }
+func rec_argument() -> int { 12; }
+func rec_program() -> int { 13; }
+func rec_storage_plan() -> int { 14; }
+
+// Model field keys (Shared with stage0/helio.h ModelField).
+func mf_kind() -> int { 1; }
+func mf_span() -> int { 2; }
+func mf_a() -> int { 3; }
+func mf_b() -> int { 4; }
+func mf_c() -> int { 5; }
+func mf_next() -> int { 6; }
+func mf_parent() -> int { 7; }
+func mf_type() -> int { 8; }
+func mf_annotation() -> int { 9; }
+func mf_generic_arguments() -> int { 10; }
+func mf_symbol() -> int { 11; }
+func mf_function() -> int { 12; }
+func mf_arguments() -> int { 13; }
+func mf_parameter() -> int { 14; }
+func mf_name() -> int { 15; }
+func mf_op() -> int { 16; }
+func mf_origin_depth() -> int { 17; }
+func mf_origin() -> int { 18; }
+func mf_arena() -> int { 19; }
+func mf_collection_form() -> int { 20; }
+func mf_placement() -> int { 21; }
+func mf_storage_iteration() -> int { 22; }
+func mf_copy_element() -> int { 23; }
+func mf_store_element() -> int { 24; }
+func mf_needs_storage_arena() -> int { 25; }
+func mf_copy_result() -> int { 26; }
+func mf_deferred_escape() -> int { 27; }
+func mf_mutable() -> int { 28; }
+func mf_stops() -> int { 29; }
+func mf_parsing_receiver() -> int { 30; }
+func mf_id() -> int { 31; }
+func mf_element() -> int { 32; }
+func mf_failure() -> int { 33; }
+func mf_length() -> int { 34; }
+func mf_fields() -> int { 35; }
+func mf_owner_field() -> int { 36; }
+func mf_generic_params() -> int { 37; }
+func mf_template() -> int { 38; }
+func mf_default_type() -> int { 39; }
+func mf_type_args() -> int { 40; }
+func mf_type_arg_count() -> int { 41; }
+func mf_order() -> int { 42; }
+func mf_declared() -> int { 43; }
+func mf_scoped_payload() -> int { 44; }
+func mf_owned_payload() -> int { 45; }
+func mf_contains_text() -> int { 46; }
+func mf_contains_resource() -> int { 47; }
+func mf_public() -> int { 48; }
+func mf_module() -> int { 49; }
+func mf_text_flags() -> int { 50; }
+func mf_text_depth() -> int { 51; }
+func mf_default_value() -> int { 52; }
+func mf_param_index() -> int { 53; }
+func mf_lifetime_name() -> int { 54; }
+func mf_lifetime() -> int { 55; }
+func mf_result_arena() -> int { 56; }
+func mf_fresh_result() -> int { 57; }
+func mf_fresh_proven() -> int { 58; }
+func mf_return_sources() -> int { 59; }
+func mf_planning_storage() -> int { 60; }
+func mf_storage_planned() -> int { 61; }
+func mf_result() -> int { 62; }
+func mf_params() -> int { 63; }
+func mf_param_count() -> int { 64; }
+func mf_symbols() -> int { 65; }
+func mf_body() -> int { 66; }
+func mf_native() -> int { 67; }
+func mf_public_name() -> int { 68; }
+func mf_builtin_module() -> int { 69; }
+func mf_math_private() -> int { 70; }
+func mf_result_lifetime_name() -> int { 71; }
+func mf_result_lifetime() -> int { 72; }
+func mf_specialization_id() -> int { 73; }
+func mf_scope_depth() -> int { 74; }
+func mf_moved() -> int { 75; }
+func mf_stream_scoped() -> int { 76; }
+func mf_borrow_count() -> int { 77; }
+func mf_borrow_source() -> int { 78; }
+func mf_sources() -> int { 79; }
+func mf_uses() -> int { 80; }
+func mf_loop_depth() -> int { 81; }
+func mf_binding() -> int { 82; }
+func mf_source() -> int { 83; }
+func mf_target() -> int { 84; }
+func mf_arg_index() -> int { 85; }
+func mf_arg_value() -> int { 86; }
+func mf_path() -> int { 87; }
+func mf_alias() -> int { 88; }
+func mf_state() -> int { 89; }
+func mf_imports() -> int { 90; }
+func mf_owner() -> int { 91; }
+func mf_import_path() -> int { 92; }
+func mf_text() -> int { 93; }
+func mf_input() -> int { 94; }
+func mf_math() -> int { 95; }
+func mf_modules() -> int { 96; }
+func mf_types() -> int { 97; }
+func mf_functions() -> int { 98; }
+func mf_entry() -> int { 99; }
+func mf_primitives() -> int { 100; }
+func mf_arena_type() -> int { 101; }
+func mf_owner_type() -> int { 102; }
+func mf_buffer_type() -> int { 103; }
+func mf_io_error_type() -> int { 104; }
+func mf_stream_type() -> int { 105; }
+func mf_type_id() -> int { 106; }
+func mf_symbol_id() -> int { 107; }
+func mf_temp_id() -> int { 108; }
+func mf_internal() -> int { 109; }
+func mf_native_decl() -> int { 110; }
+func mf_math_import() -> int { 111; }
+func mf_depth() -> int { 112; }
+func mf_borrow_head() -> int { 123; }
+func mf_borrow_frames() -> int { 124; }
+
+// Node kinds.
+func nk_block() -> int { 0; }
+func nk_bind() -> int { 1; }
+func nk_expr() -> int { 2; }
+func nk_if_stmt() -> int { 3; }
+func nk_loop() -> int { 4; }
+func nk_range() -> int { 5; }
+func nk_break() -> int { 6; }
+func nk_continue() -> int { 7; }
+func nk_return() -> int { 8; }
+func nk_int() -> int { 9; }
+func nk_real() -> int { 10; }
+func nk_string() -> int { 11; }
+func nk_bool() -> int { 12; }
+func nk_name() -> int { 13; }
+func nk_call() -> int { 14; }
+func nk_if_expr() -> int { 15; }
+func nk_unary() -> int { 16; }
+func nk_binary() -> int { 17; }
+func nk_assign() -> int { 18; }
+func nk_index() -> int { 19; }
+func nk_field() -> int { 20; }
+func nk_array() -> int { 21; }
+func nk_struct() -> int { 22; }
+func nk_init() -> int { 23; }
+func nk_text() -> int { 24; }
+func nk_interpolation() -> int { 25; }
+func nk_named_arg() -> int { 26; }
+func nk_arena() -> int { 27; }
+func nk_tag() -> int { 28; }
+func nk_match_expr() -> int { 29; }
+func nk_match_stmt() -> int { 30; }
+func nk_arm() -> int { 31; }
+func nk_try() -> int { 32; }
+func nk_tuple() -> int { 33; }
+func nk_destruct() -> int { 34; }
+func nk_stream() -> int { 35; }
+func nk_pattern() -> int { 36; }
+func nk_foreach() -> int { 37; }
+
+// Type kinds.
+func tk_void() -> int { 0; }
+func tk_int() -> int { 1; }
+func tk_float() -> int { 2; }
+func tk_bool() -> int { 3; }
+func tk_string() -> int { 4; }
+func tk_array() -> int { 5; }
+func tk_struct() -> int { 6; }
+func tk_arena() -> int { 7; }
+func tk_owned() -> int { 8; }
+func tk_view() -> int { 9; }
+func tk_option() -> int { 10; }
+func tk_result() -> int { 11; }
+func tk_owner() -> int { 12; }
+func tk_generic() -> int { 13; }
+func tk_tuple() -> int { 14; }
+func tk_stream() -> int { 15; }
+func tk_enum() -> int { 16; }
+
+func mget(record: int, kind: int, field: int) -> int {
+    compiler_model_get(record, kind, field);
+}
+func mset(record: int, kind: int, field: int, value: int) {
+    compiler_model_set(record, kind, field, value);
+}
+func mstr(record: int, kind: int, field: int) -> string {
+    compiler_model_string_get(record, kind, field);
+}
+func mstrset(record: int, kind: int, field: int, value: string) {
+    compiler_model_string_set(record, kind, field, value);
+}
+func marray(record: int, kind: int, field: int, index: int, length: int) -> int {
+    compiler_model_array_get(record, kind, field, index, length);
+}
+func marrayset(record: int, kind: int, field: int, index: int, length: int, value: int) {
+    compiler_model_array_set(record, kind, field, index, length, value);
+}
+
+func get_span(record: int, kind: int, field: int) -> Span {
+    Span { source: compiler_model_span_get(record, kind, field, 1),
+           start: compiler_model_span_get(record, kind, field, 2),
+           width: compiler_model_span_get(record, kind, field, 3),
+           line: compiler_model_span_get(record, kind, field, 4),
+           column: compiler_model_span_get(record, kind, field, 5) };
+}
+func span_text(record: int, kind: int, field: int) -> string {
+    compiler_model_span_text(record, kind, field);
+}
+func set_span(record: int, kind: int, field: int, value: Span, text: string) {
+    compiler_model_span_set(record, kind, field, value.source, value.start,
+                            value.width, value.line, value.column, text);
+}
+func span_set_components(record: int, kind: int, field: int,
+                         source: int, start: int, width: int, line: int, column: int,
+                         text: string) {
+    compiler_model_span_set(record, kind, field, source, start, width, line, column, text);
+}
+func copy_span(dst: int, dkind: int, dfield: int, src: int, skind: int, sfield: int) {
+    val span = get_span(src, skind, sfield);
+    set_span(dst, dkind, dfield, span, span_text(src, skind, sfield));
+}
+func source_text(source: int) -> string {
+    if source == 0 { return ""; }
+    mstr(source, rec_source(), mf_text());
+}
+func source_slice(source: int, start: int, width: int) -> string {
+    val text = source_text(source);
+    if width <= 0 { return ""; }
+    compiler_text_slice(text, start, start + width);
+}
+func span_is_set(record: int, kind: int, field: int) -> bool {
+    val source = compiler_model_span_get(record, kind, field, 1);
+    val line = compiler_model_span_get(record, kind, field, 4);
+    val text = span_text(record, kind, field);
+    source != 0 || line != 0 || compiler_text_size(text) != 0;
+}
+func same_span_text(a: int, akind: int, afield: int, b: int, bkind: int, bfield: int) -> bool {
+    span_text(a, akind, afield) == span_text(b, bkind, bfield);
+}
+func error_span(program: int, source: int, start: int, width: int, line: int, column: int,
+                message: string) {
+    compiler_model_error(program, source, start, width, line, column, message);
+}
+func error_at_span(program: int, span: Span, message: string) {
+    compiler_model_error(program, span.source, span.start, span.width, span.line, span.column, message);
+}
+func error_at(program: int, record: int, kind: int, field: int, message: string) {
+    error_at_span(program, get_span(record, kind, field), message);
+}
+
+// Type field helpers.
+func type_kind(t: int) -> int { mget(t, rec_type(), mf_kind()); }
+func type_id(t: int) -> int { mget(t, rec_type(), mf_id()); }
+func type_element(t: int) -> int { mget(t, rec_type(), mf_element()); }
+func type_failure(t: int) -> int { mget(t, rec_type(), mf_failure()); }
+func type_length(t: int) -> int { mget(t, rec_type(), mf_length()); }
+func type_fields(t: int) -> int { mget(t, rec_type(), mf_fields()); }
+func type_owner_field(t: int) -> int { mget(t, rec_type(), mf_owner_field()); }
+func type_generic_params(t: int) -> int { mget(t, rec_type(), mf_generic_params()); }
+func type_template(t: int) -> int { mget(t, rec_type(), mf_template()); }
+func type_default_type(t: int) -> int { mget(t, rec_type(), mf_default_type()); }
+func type_arg(t: int, index: int) -> int {
+    marray(t, rec_type(), mf_type_args(), index, 8);
+}
+func type_arg_count(t: int) -> int { mget(t, rec_type(), mf_type_arg_count()); }
+func type_next(t: int) -> int { mget(t, rec_type(), mf_next()); }
+func type_order(t: int) -> int { mget(t, rec_type(), mf_order()); }
+func type_declared(t: int) -> int { mget(t, rec_type(), mf_declared()); }
+func type_scoped_payload(t: int) -> int { mget(t, rec_type(), mf_scoped_payload()); }
+func type_owned_payload(t: int) -> int { mget(t, rec_type(), mf_owned_payload()); }
+func type_contains_text(t: int) -> int { mget(t, rec_type(), mf_contains_text()); }
+func type_contains_resource(t: int) -> int { mget(t, rec_type(), mf_contains_resource()); }
+func type_public(t: int) -> int { mget(t, rec_type(), mf_public()); }
+func type_module(t: int) -> int { mget(t, rec_type(), mf_module()); }
+
+func type_set_kind(t: int, v: int) { mset(t, rec_type(), mf_kind(), v); }
+func type_set_id(t: int, v: int) { mset(t, rec_type(), mf_id(), v); }
+func type_set_element(t: int, v: int) { mset(t, rec_type(), mf_element(), v); }
+func type_set_failure(t: int, v: int) { mset(t, rec_type(), mf_failure(), v); }
+func type_set_length(t: int, v: int) { mset(t, rec_type(), mf_length(), v); }
+func type_set_fields(t: int, v: int) { mset(t, rec_type(), mf_fields(), v); }
+func type_set_owner_field(t: int, v: int) { mset(t, rec_type(), mf_owner_field(), v); }
+func type_set_generic_params(t: int, v: int) { mset(t, rec_type(), mf_generic_params(), v); }
+func type_set_template(t: int, v: int) { mset(t, rec_type(), mf_template(), v); }
+func type_set_default_type(t: int, v: int) { mset(t, rec_type(), mf_default_type(), v); }
+func type_set_arg(t: int, index: int, v: int) {
+    marrayset(t, rec_type(), mf_type_args(), index, 8, v);
+}
+func type_set_arg_count(t: int, v: int) { mset(t, rec_type(), mf_type_arg_count(), v); }
+func type_set_next(t: int, v: int) { mset(t, rec_type(), mf_next(), v); }
+func type_set_order(t: int, v: int) { mset(t, rec_type(), mf_order(), v); }
+func type_set_declared(t: int, v: int) { mset(t, rec_type(), mf_declared(), v); }
+func type_set_scoped_payload(t: int, v: bool) { mset(t, rec_type(), mf_scoped_payload(), if v { 1; } else { 0; }); }
+func type_set_owned_payload(t: int, v: bool) { mset(t, rec_type(), mf_owned_payload(), if v { 1; } else { 0; }); }
+func type_set_contains_text(t: int, v: bool) { mset(t, rec_type(), mf_contains_text(), if v { 1; } else { 0; }); }
+func type_set_contains_resource(t: int, v: bool) { mset(t, rec_type(), mf_contains_resource(), if v { 1; } else { 0; }); }
+func type_set_public(t: int, v: bool) { mset(t, rec_type(), mf_public(), if v { 1; } else { 0; }); }
+func type_set_module(t: int, v: int) { mset(t, rec_type(), mf_module(), v); }
+
+// Field helpers.
+func field_name_span(f: int) -> string { span_text(f, rec_field(), mf_name()); }
+func field_type(f: int) -> int { mget(f, rec_field(), mf_type()); }
+func field_next(f: int) -> int { mget(f, rec_field(), mf_next()); }
+func field_default(f: int) -> int { mget(f, rec_field(), mf_default_value()); }
+func field_param_index(f: int) -> int { mget(f, rec_field(), mf_param_index()); }
+func field_lifetime_name(f: int) -> string { span_text(f, rec_field(), mf_lifetime_name()); }
+func field_lifetime(f: int) -> int { mget(f, rec_field(), mf_lifetime()); }
+func field_text_flags(f: int) -> int { mget(f, rec_field(), mf_text_flags()); }
+func field_text_depth(f: int) -> int { mget(f, rec_field(), mf_text_depth()); }
+
+func field_set_type(f: int, v: int) { mset(f, rec_field(), mf_type(), v); }
+func field_set_next(f: int, v: int) { mset(f, rec_field(), mf_next(), v); }
+func field_set_default(f: int, v: int) { mset(f, rec_field(), mf_default_value(), v); }
+func field_set_lifetime(f: int, v: int) { mset(f, rec_field(), mf_lifetime(), v); }
+func field_set_text_flags(f: int, v: int) { mset(f, rec_field(), mf_text_flags(), v); }
+func field_set_text_depth(f: int, v: int) { mset(f, rec_field(), mf_text_depth(), v); }
+
+// Function field helpers.
+func fn_name(f: int) -> string { span_text(f, rec_function(), mf_name()); }
+func fn_span(f: int) -> Span { get_span(f, rec_function(), mf_name()); }
+func fn_result(f: int) -> int { mget(f, rec_function(), mf_result()); }
+func fn_generic_params(f: int) -> int { mget(f, rec_function(), mf_generic_params()); }
+func fn_generic_arg(f: int, index: int) -> int {
+    marray(f, rec_function(), mf_generic_arguments(), index, 8);
+}
+func fn_set_generic_arg(f: int, index: int, v: int) {
+    marrayset(f, rec_function(), mf_generic_arguments(), index, 8, v);
+}
+func fn_params(f: int) -> int { mget(f, rec_function(), mf_params()); }
+func fn_symbols(f: int) -> int { mget(f, rec_function(), mf_symbols()); }
+func fn_body(f: int) -> int { mget(f, rec_function(), mf_body()); }
+func fn_native(f: int) -> string { mstr(f, rec_function(), mf_native()); }
+func fn_public_name(f: int) -> string { mstr(f, rec_function(), mf_public_name()); }
+func fn_public(f: int) -> int { mget(f, rec_function(), mf_public()); }
+func fn_module(f: int) -> int { mget(f, rec_function(), mf_module()); }
+func fn_result_lifetime_name(f: int) -> string {
+    span_text(f, rec_function(), mf_result_lifetime_name());
+}
+func fn_result_lifetime(f: int) -> int { mget(f, rec_function(), mf_result_lifetime()); }
+func fn_template(f: int) -> int { mget(f, rec_function(), mf_template()); }
+func fn_specialization_id(f: int) -> int { mget(f, rec_function(), mf_specialization_id()); }
+func fn_next(f: int) -> int { mget(f, rec_function(), mf_next()); }
+func fn_needs_storage_arena(f: int) -> int { mget(f, rec_function(), mf_needs_storage_arena()); }
+func fn_result_arena(f: int) -> int { mget(f, rec_function(), mf_result_arena()); }
+func fn_fresh_result(f: int) -> int { mget(f, rec_function(), mf_fresh_result()); }
+func fn_fresh_proven(f: int) -> int { mget(f, rec_function(), mf_fresh_proven()); }
+func fn_return_sources(f: int) -> int { mget(f, rec_function(), mf_return_sources()); }
+func fn_planning_storage(f: int) -> int { mget(f, rec_function(), mf_planning_storage()); }
+func fn_storage_planned(f: int) -> int { mget(f, rec_function(), mf_storage_planned()); }
+func fn_math_private(f: int) -> int { mget(f, rec_function(), mf_math_private()); }
+func fn_param_count(f: int) -> int { mget(f, rec_function(), mf_param_count()); }
+
+func fn_set_result(f: int, v: int) { mset(f, rec_function(), mf_result(), v); }
+func fn_set_generic_params(f: int, v: int) { mset(f, rec_function(), mf_generic_params(), v); }
+func fn_set_params(f: int, v: int) { mset(f, rec_function(), mf_params(), v); }
+func fn_set_symbols(f: int, v: int) { mset(f, rec_function(), mf_symbols(), v); }
+func fn_set_body(f: int, v: int) { mset(f, rec_function(), mf_body(), v); }
+func fn_set_result_lifetime_name(f: int, span: Span, text: string) {
+    set_span(f, rec_function(), mf_result_lifetime_name(), span, text);
+}
+func fn_set_result_lifetime(f: int, v: int) { mset(f, rec_function(), mf_result_lifetime(), v); }
+func fn_set_template(f: int, v: int) { mset(f, rec_function(), mf_template(), v); }
+func fn_set_specialization_id(f: int, v: int) { mset(f, rec_function(), mf_specialization_id(), v); }
+func fn_set_next(f: int, v: int) { mset(f, rec_function(), mf_next(), v); }
+func fn_set_needs_storage_arena(f: int, v: bool) { mset(f, rec_function(), mf_needs_storage_arena(), if v { 1; } else { 0; }); }
+func fn_set_result_arena(f: int, v: bool) { mset(f, rec_function(), mf_result_arena(), if v { 1; } else { 0; }); }
+func fn_set_fresh_result(f: int, v: bool) { mset(f, rec_function(), mf_fresh_result(), if v { 1; } else { 0; }); }
+func fn_set_fresh_proven(f: int, v: bool) { mset(f, rec_function(), mf_fresh_proven(), if v { 1; } else { 0; }); }
+func fn_set_return_sources(f: int, v: int) { mset(f, rec_function(), mf_return_sources(), v); }
+func fn_set_planning_storage(f: int, v: bool) { mset(f, rec_function(), mf_planning_storage(), if v { 1; } else { 0; }); }
+func fn_set_storage_planned(f: int, v: bool) { mset(f, rec_function(), mf_storage_planned(), if v { 1; } else { 0; }); }
+
+// Node field helpers.
+func node_kind(n: int) -> int { mget(n, rec_node(), mf_kind()); }
+func node_a(n: int) -> int { mget(n, rec_node(), mf_a()); }
+func node_b(n: int) -> int { mget(n, rec_node(), mf_b()); }
+func node_c(n: int) -> int { mget(n, rec_node(), mf_c()); }
+func node_next(n: int) -> int { mget(n, rec_node(), mf_next()); }
+func node_parent(n: int) -> int { mget(n, rec_node(), mf_parent()); }
+func node_type(n: int) -> int { mget(n, rec_node(), mf_type()); }
+func node_annotation(n: int) -> int { mget(n, rec_node(), mf_annotation()); }
+func node_generic_arg(n: int, index: int) -> int {
+    marray(n, rec_node(), mf_generic_arguments(), index, 8);
+}
+func node_symbol(n: int) -> int { mget(n, rec_node(), mf_symbol()); }
+func node_function(n: int) -> int { mget(n, rec_node(), mf_function()); }
+func node_arguments(n: int) -> int { mget(n, rec_node(), mf_arguments()); }
+func node_parameter(n: int) -> int { mget(n, rec_node(), mf_parameter()); }
+func node_op(n: int) -> int { mget(n, rec_node(), mf_op()); }
+func node_origin_depth(n: int) -> int { mget(n, rec_node(), mf_origin_depth()); }
+func node_origin(n: int) -> int { mget(n, rec_node(), mf_origin()); }
+func node_arena(n: int) -> int { mget(n, rec_node(), mf_arena()); }
+func node_collection_form(n: int) -> int { mget(n, rec_node(), mf_collection_form()); }
+func node_placement(n: int) -> int { mget(n, rec_node(), mf_placement()); }
+func node_storage_iteration(n: int) -> int { mget(n, rec_node(), mf_storage_iteration()); }
+func node_copy_element(n: int) -> int { mget(n, rec_node(), mf_copy_element()); }
+func node_store_element(n: int) -> int { mget(n, rec_node(), mf_store_element()); }
+func node_needs_storage_arena(n: int) -> int { mget(n, rec_node(), mf_needs_storage_arena()); }
+func node_copy_result(n: int) -> int { mget(n, rec_node(), mf_copy_result()); }
+func node_deferred_escape(n: int) -> int { mget(n, rec_node(), mf_deferred_escape()); }
+func node_stops(n: int) -> int { mget(n, rec_node(), mf_stops()); }
+func node_parsing_receiver(n: int) -> int { mget(n, rec_node(), mf_parsing_receiver()); }
+func node_name_text(n: int) -> string { span_text(n, rec_node(), mf_name()); }
+func node_span_text_text(n: int) -> string { span_text(n, rec_node(), mf_span()); }
+func node_span(n: int) -> Span { get_span(n, rec_node(), mf_span()); }
+
+func node_set_kind(n: int, v: int) { mset(n, rec_node(), mf_kind(), v); }
+func node_set_a(n: int, v: int) { mset(n, rec_node(), mf_a(), v); }
+func node_set_b(n: int, v: int) { mset(n, rec_node(), mf_b(), v); }
+func node_set_c(n: int, v: int) { mset(n, rec_node(), mf_c(), v); }
+func node_set_next(n: int, v: int) { mset(n, rec_node(), mf_next(), v); }
+func node_set_parent(n: int, v: int) { mset(n, rec_node(), mf_parent(), v); }
+func node_set_type(n: int, v: int) { mset(n, rec_node(), mf_type(), v); }
+func node_set_annotation(n: int, v: int) { mset(n, rec_node(), mf_annotation(), v); }
+func node_set_generic_arg(n: int, index: int, v: int) {
+    marrayset(n, rec_node(), mf_generic_arguments(), index, 8, v);
+}
+func node_set_symbol(n: int, v: int) { mset(n, rec_node(), mf_symbol(), v); }
+func node_set_function(n: int, v: int) { mset(n, rec_node(), mf_function(), v); }
+func node_set_arguments(n: int, v: int) { mset(n, rec_node(), mf_arguments(), v); }
+func node_set_parameter(n: int, v: int) { mset(n, rec_node(), mf_parameter(), v); }
+func node_set_op(n: int, v: int) { mset(n, rec_node(), mf_op(), v); }
+func node_set_origin_depth(n: int, v: int) { mset(n, rec_node(), mf_origin_depth(), v); }
+func node_set_arena(n: int, v: int) { mset(n, rec_node(), mf_arena(), v); }
+func node_set_collection_form(n: int, v: int) { mset(n, rec_node(), mf_collection_form(), v); }
+func node_set_placement(n: int, v: int) { mset(n, rec_node(), mf_placement(), v); }
+func node_set_storage_iteration(n: int, v: int) { mset(n, rec_node(), mf_storage_iteration(), v); }
+func node_set_copy_element(n: int, v: bool) { mset(n, rec_node(), mf_copy_element(), if v { 1; } else { 0; }); }
+func node_set_store_element(n: int, v: bool) { mset(n, rec_node(), mf_store_element(), if v { 1; } else { 0; }); }
+func node_set_needs_storage_arena(n: int, v: bool) { mset(n, rec_node(), mf_needs_storage_arena(), if v { 1; } else { 0; }); }
+func node_set_copy_result(n: int, v: bool) { mset(n, rec_node(), mf_copy_result(), if v { 1; } else { 0; }); }
+func node_set_deferred_escape(n: int, v: bool) { mset(n, rec_node(), mf_deferred_escape(), if v { 1; } else { 0; }); }
+func node_set_stops(n: int, v: bool) { mset(n, rec_node(), mf_stops(), if v { 1; } else { 0; }); }
+func node_set_name_span(n: int, span: Span, text: string) {
+    set_span(n, rec_node(), mf_name(), span, text);
+}
+func node_set_parsing_receiver(n: int, v: bool) { mset(n, rec_node(), mf_parsing_receiver(), if v { 1; } else { 0; }); }
+
+// Symbol helpers.
+func sym_next(s: int) -> int { mget(s, rec_symbol(), mf_next()); }
+func sym_type(s: int) -> int { mget(s, rec_symbol(), mf_type()); }
+func sym_name_span(s: int) -> string { span_text(s, rec_symbol(), mf_name()); }
+func sym_origin(s: int) -> int { mget(s, rec_symbol(), mf_origin()); }
+func sym_origin_depth(s: int) -> int { mget(s, rec_symbol(), mf_origin_depth()); }
+func sym_scope_depth(s: int) -> int { mget(s, rec_symbol(), mf_scope_depth()); }
+func sym_moved(s: int) -> int { mget(s, rec_symbol(), mf_moved()); }
+func sym_borrow_count(s: int) -> int { mget(s, rec_symbol(), mf_borrow_count()); }
+func sym_borrow_source(s: int) -> int { mget(s, rec_symbol(), mf_borrow_source()); }
+func sym_text_flags(s: int) -> int { mget(s, rec_symbol(), mf_text_flags()); }
+func sym_text_depth(s: int) -> int { mget(s, rec_symbol(), mf_text_depth()); }
+func sym_arena(s: int) -> int { mget(s, rec_symbol(), mf_arena()); }
+func sym_set_moved(s: int, v: bool) { mset(s, rec_symbol(), mf_moved(), if v { 1; } else { 0; }); }
+func sym_set_borrow_count(s: int, v: int) { mset(s, rec_symbol(), mf_borrow_count(), v); }
+func sym_set_text_use(s: int, flags: int, depth: int) {
+    mset(s, rec_symbol(), mf_text_flags(), flags);
+    mset(s, rec_symbol(), mf_text_depth(), depth);
+}
+
+// Program/Module/Import/Source helpers.
+func prog_input(p: int) -> int { mget(p, rec_program(), mf_input()); }
+func prog_math(p: int) -> int { mget(p, rec_program(), mf_math()); }
+func prog_modules(p: int) -> int { mget(p, rec_program(), mf_modules()); }
+func prog_imports(p: int) -> int { mget(p, rec_program(), mf_imports()); }
+func prog_types(p: int) -> int { mget(p, rec_program(), mf_types()); }
+func prog_functions(p: int) -> int { mget(p, rec_program(), mf_functions()); }
+func prog_entry(p: int) -> int { mget(p, rec_program(), mf_entry()); }
+func prog_generic_params(p: int) -> int { mget(p, rec_program(), mf_generic_params()); }
+func prog_primitive(p: int, index: int) -> int {
+    marray(p, rec_program(), mf_primitives(), index, 5);
+}
+func prog_arena_type(p: int) -> int { mget(p, rec_program(), mf_arena_type()); }
+func prog_owner_type(p: int) -> int { mget(p, rec_program(), mf_owner_type()); }
+func prog_buffer_type(p: int) -> int { mget(p, rec_program(), mf_buffer_type()); }
+func prog_io_error_type(p: int) -> int { mget(p, rec_program(), mf_io_error_type()); }
+func prog_stream_type(p: int) -> int { mget(p, rec_program(), mf_stream_type()); }
+func prog_type_id(p: int) -> int { mget(p, rec_program(), mf_type_id()); }
+func prog_symbol_id(p: int) -> int { mget(p, rec_program(), mf_symbol_id()); }
+func prog_order(p: int) -> int { mget(p, rec_program(), mf_order()); }
+func prog_internal(p: int) -> int { mget(p, rec_program(), mf_internal()); }
+func prog_native_decl(p: int) -> int { mget(p, rec_program(), mf_native_decl()); }
+func prog_set_types(p: int, v: int) { mset(p, rec_program(), mf_types(), v); }
+func prog_set_functions(p: int, v: int) { mset(p, rec_program(), mf_functions(), v); }
+func prog_set_entry(p: int, v: int) { mset(p, rec_program(), mf_entry(), v); }
+func prog_set_generic_params(p: int, v: int) { mset(p, rec_program(), mf_generic_params(), v); }
+func prog_set_type_id(p: int, v: int) { mset(p, rec_program(), mf_type_id(), v); }
+func prog_set_symbol_id(p: int, v: int) { mset(p, rec_program(), mf_symbol_id(), v); }
+func prog_set_order(p: int, v: int) { mset(p, rec_program(), mf_order(), v); }
+func prog_borrow_head(p: int) -> int { mget(p, rec_program(), mf_borrow_head()); }
+func prog_borrow_frames(p: int) -> int { mget(p, rec_program(), mf_borrow_frames()); }
+func prog_set_borrow_head(p: int, v: int) { mset(p, rec_program(), mf_borrow_head(), v); }
+func prog_set_borrow_frames(p: int, v: int) { mset(p, rec_program(), mf_borrow_frames(), v); }
+
+func module_next(m: int) -> int { mget(m, rec_module(), mf_next()); }
+func module_source(m: int) -> int { mget(m, rec_module(), mf_source()); }
+func module_path(m: int) -> string { mstr(m, rec_module(), mf_path()); }
+func module_alias(m: int) -> string { mstr(m, rec_module(), mf_alias()); }
+func module_set_source(m: int, v: int) { mset(m, rec_module(), mf_source(), v); }
+
+func import_next(i: int) -> int { mget(i, rec_import(), mf_next()); }
+func import_owner(i: int) -> int { mget(i, rec_import(), mf_owner()); }
+func import_path_text(i: int) -> string { span_text(i, rec_import(), mf_import_path()); }
+func import_module(i: int) -> int { mget(i, rec_import(), mf_module()); }
+
+func source_path(s: int) -> string { mstr(s, rec_source(), mf_path()); }
+
+// Type interning, predicates, and equality.
+func sem_new_type(program: int, kind: int, bump_id: bool) -> int {
+    val t = compiler_model_new(rec_type());
+    type_set_kind(t, kind);
+    if bump_id {
+        val id = prog_type_id(program) + 1;
+        prog_set_type_id(program, id);
+        type_set_id(t, id);
+    }
+    t;
+}
+
+func sem_type_primitive(program: int, kind: int) -> int {
+    prog_primitive(program, kind);
+}
+
+func sem_type_array(program: int, element: int, length: int) -> int {
+    var type = prog_types(program);
+    for type != 0 {
+        if type_kind(type) == tk_array() && type_element(type) == element &&
+           type_length(type) == length {
+            return type;
+        }
+        type = type_next(type);
+    }
+    val created = sem_new_type(program, tk_array(), true);
+    type_set_element(created, element);
+    type_set_length(created, length);
+    type_set_declared(created, 1);
+    type_set_next(created, prog_types(program));
+    prog_set_types(program, created);
+    created;
+}
+
+func sem_type_scoped(program: int, kind: int, element: int) -> int {
+    if kind == tk_arena() { return prog_arena_type(program); }
+    var type = prog_types(program);
+    for type != 0 {
+        if type_kind(type) == kind && type_element(type) == element { return type; }
+        type = type_next(type);
+    }
+    val created = sem_new_type(program, kind, false);
+    type_set_element(created, element);
+    type_set_declared(created, 1);
+    type_set_next(created, prog_types(program));
+    prog_set_types(program, created);
+    created;
+}
+
+func sem_type_tagged(program: int, element: int, failure: int,
+                      source: int, start: int, width: int, line: int, column: int,
+                      text: string) -> int {
+    if type_kind(element) == tk_arena() ||
+       (failure != 0 && type_kind(failure) == tk_arena()) {
+        error_span(program, source, start, width, line, column,
+                   "arena capability cannot be a tagged payload");
+    }
+    if type_kind(element) == tk_owner() ||
+       (failure != 0 && type_kind(failure) == tk_owner()) {
+        error_span(program, source, start, width, line, column,
+                   "arena owner cannot be a tagged payload");
+    }
+    if type_kind(element) == tk_stream() ||
+       (failure != 0 && type_kind(failure) == tk_stream()) {
+        error_span(program, source, start, width, line, column,
+                   "stream handle cannot be a tagged payload");
+    }
+    val kind = if failure != 0 { tk_result(); } else { tk_option(); };
+    var type = prog_types(program);
+    for type != 0 {
+        if type_kind(type) == kind && type_element(type) == element &&
+           type_failure(type) == failure {
+            return type;
+        }
+        type = type_next(type);
+    }
+    val created = sem_new_type(program, kind, true);
+    span_set_components(created, rec_type(), mf_name(), source, start, width, line, column,
+                        text);
+    type_set_element(created, element);
+    type_set_failure(created, failure);
+    type_set_declared(created, 1);
+    type_set_next(created, prog_types(program));
+    type_set_scoped_payload(created, sem_type_is_scoped(element) ||
+        (failure != 0 && sem_type_is_scoped(failure)));
+    type_set_owned_payload(created, sem_type_is_move_only(element) ||
+        (failure != 0 && sem_type_is_move_only(failure)));
+    prog_set_types(program, created);
+    created;
+}
+
+func sem_type_tagged_copy(program: int, element: int, failure: int, template: int) -> int {
+    val kind = if failure != 0 { tk_result(); } else { tk_option(); };
+    var type = prog_types(program);
+    for type != 0 {
+        if type_kind(type) == kind && type_element(type) == element &&
+           type_failure(type) == failure {
+            return type;
+        }
+        type = type_next(type);
+    }
+    val created = sem_new_type(program, kind, true);
+    copy_span(created, rec_type(), mf_name(), template, rec_type(), mf_name());
+    type_set_element(created, element);
+    type_set_failure(created, failure);
+    type_set_declared(created, 1);
+    type_set_next(created, prog_types(program));
+    type_set_scoped_payload(created, sem_type_is_scoped(element) ||
+        (failure != 0 && sem_type_is_scoped(failure)));
+    type_set_owned_payload(created, sem_type_is_move_only(element) ||
+        (failure != 0 && sem_type_is_move_only(failure)));
+    prog_set_types(program, created);
+    created;
+}
+
+func sem_type_is_scoped(t: int) -> bool {
+    val kind = type_kind(t);
+    kind == tk_arena() || kind == tk_owned() || kind == tk_view() || type_scoped_payload(t) != 0;
+}
+
+func sem_type_is_move_only(t: int) -> bool {
+    type_owner_field(t) != 0 || type_kind(t) == tk_owner() || type_kind(t) == tk_owned() ||
+        type_kind(t) == tk_stream() || type_owned_payload(t) != 0;
+}
+
+func sem_type_forbids_copy(t: int) -> bool {
+    sem_type_is_scoped(t) || type_kind(t) == tk_owner() || type_kind(t) == tk_stream() ||
+        type_owner_field(t) != 0;
+}
+
+func sem_type_has_generic(t: int) -> bool {
+    if type_kind(t) == tk_generic() { return true; }
+    if type_generic_params(t) != 0 { return true; }
+    if type_template(t) != 0 {
+        for i in 0..type_arg_count(t) {
+            if sem_type_has_generic(type_arg(t, i)) { return true; }
+        }
+    }
+    val kind = type_kind(t);
+    if kind == tk_array() || kind == tk_option() || kind == tk_result() ||
+       kind == tk_owned() || kind == tk_view() {
+        if sem_type_has_generic(type_element(t)) { return true; }
+        val failure = type_failure(t);
+        if failure != 0 && sem_type_has_generic(failure) { return true; }
+    }
+    false;
+}
+
+func sem_type_uses_generic(t: int, parameter: int) -> bool {
+    if t == parameter { return true; }
+    if type_template(t) != 0 {
+        for i in 0..type_arg_count(t) {
+            if sem_type_uses_generic(type_arg(t, i), parameter) { return true; }
+        }
+    }
+    val kind = type_kind(t);
+    if kind == tk_array() || kind == tk_option() || kind == tk_result() ||
+       kind == tk_owned() || kind == tk_view() {
+        if sem_type_uses_generic(type_element(t), parameter) { return true; }
+        val failure = type_failure(t);
+        if failure != 0 && sem_type_uses_generic(failure, parameter) { return true; }
+    }
+    false;
+}
+
+func sem_type_generic_value(t: int, depth: int) -> bool {
+    if depth > 64 || type_kind(t) == tk_void() || type_kind(t) == tk_stream() ||
+       sem_type_is_scoped(t) { return false; }
+    if type_kind(t) == tk_owner() { return true; }
+    val kind = type_kind(t);
+    if kind == tk_array() || kind == tk_option() || kind == tk_result() {
+        if !sem_type_generic_value(type_element(t), depth + 1) { return false; }
+        val failure = type_failure(t);
+        if failure != 0 && !sem_type_generic_value(failure, depth + 1) { return false; }
+    }
+    if kind == tk_struct() {
+        var owner = 0;
+        var field = type_fields(t);
+        for field != 0 {
+            if type_kind(field_type(field)) == tk_owner() { owner = field; }
+            field = field_next(field);
+        }
+        field = type_fields(t);
+        for field != 0 {
+            val ft = field_type(field);
+            if owner != 0 && (type_kind(ft) == tk_owned() || type_kind(ft) == tk_view()) &&
+               field_lifetime_name(field) == field_name_span(owner) {
+                field = field_next(field);
+                continue;
+            }
+            if !sem_type_generic_value(ft, depth + 1) { return false; }
+            field = field_next(field);
+        }
+    }
+    true;
+}
+
+func sem_generic_struct_scoped_accepts(base: int, parameter: int) -> bool {
+    var owner = 0;
+    var field = type_fields(base);
+    for field != 0 {
+        if type_kind(field_type(field)) == tk_owner() { owner = field; }
+        field = field_next(field);
+    }
+    if owner == 0 { return false; }
+    var used = false;
+    field = type_fields(base);
+    for field != 0 {
+        val ft = field_type(field);
+        if !sem_type_uses_generic(ft, parameter) { field = field_next(field); continue; }
+        if ft != parameter || field_lifetime_name(field) != field_name_span(owner) { return false; }
+        used = true;
+        field = field_next(field);
+    }
+    used;
+}
+
+func sem_module_for_source(program: int, source: int) -> int {
+    val input = prog_input(program);
+    if source == input {
+        val input_path = source_path(input);
+        var module = prog_modules(program);
+        for module != 0 {
+            if module_path(module) == input_path { return module; }
+            module = module_next(module);
+        }
+    }
+    var module = prog_modules(program);
+    for module != 0 {
+        if module_source(module) == source { return module; }
+        module = module_next(module);
+    }
+    0;
+}
+
+func sem_find_module(program: int, owner: int, source: int, start: int, width: int,
+                     line: int, column: int, name: string) -> int {
+    var found = 0;
+    val input_module = sem_module_for_source(program, prog_input(program));
+    var module = prog_modules(program);
+    for module != 0 {
+        if module == input_module { module = module_next(module); continue; }
+        if module_alias(module) == name {
+            var imported = false;
+            var entry = prog_imports(program);
+            for entry != 0 {
+                if import_owner(entry) == owner && import_module(entry) == module { imported = true; }
+                entry = import_next(entry);
+            }
+            if imported {
+                if found != 0 {
+                    error_span(program, source, start, width, line, column,
+                               "ambiguous module name '" + name + "'");
+                }
+                found = module;
+            }
+        }
+        module = module_next(module);
+    }
+    if found == 0 {
+        error_span(program, source, start, width, line, column, "unknown module '" + name + "'");
+    }
+    found;
+}
+
+func sem_type_module(program: int, source: int,
+                     ms: int, mw: int, ml: int, mc: int,
+                     ns: int, nw: int, nl: int, nc: int) -> int {
+    val module_name = source_slice(source, ms, mw);
+    val name = source_slice(source, ns, nw);
+    val module = sem_find_module(program, source, source, ms, mw, ml, mc, module_name);
+    var type = prog_types(program);
+    for type != 0 {
+        val kind = type_kind(type);
+        if (kind == tk_struct() || kind == tk_stream() || kind == tk_enum()) &&
+           type_template(type) == 0 && type_module(type) == module &&
+           span_text(type, rec_type(), mf_name()) == name {
+            if type_declared(type) != 0 && type_public(type) == 0 {
+                error_span(program, source, ns, nw, nl, nc, "private member '" + name + "'");
+            }
+            return type;
+        }
+        type = type_next(type);
+    }
+    val created = sem_new_type(program, tk_struct(), true);
+    span_set_components(created, rec_type(), mf_name(), source, ns, nw, nl, nc, name);
+    type_set_module(created, module);
+    type_set_next(created, prog_types(program));
+    prog_set_types(program, created);
+    created;
+}
+
+func sem_type_named(program: int, source: int, start: int, width: int,
+                    line: int, column: int) -> int {
+    val name = source_slice(source, start, width);
+    if prog_native_decl(program) != 0 && name == "any" {
+        return sem_type_primitive(program, tk_void());
+    }
+    var param = prog_generic_params(program);
+    for param != 0 {
+        if span_text(param, rec_type(), mf_name()) == name { return param; }
+        param = type_next(param);
+    }
+    val owner_type = prog_owner_type(program);
+    if span_text(owner_type, rec_type(), mf_name()) == name { return owner_type; }
+    val arena_type = prog_arena_type(program);
+    if span_text(arena_type, rec_type(), mf_name()) == name { return arena_type; }
+    for i in 0..5 {
+        val primitive_type = prog_primitive(program, i);
+        if span_text(primitive_type, rec_type(), mf_name()) == name { return primitive_type; }
+    }
+    val buffer = prog_buffer_type(program);
+    if span_text(buffer, rec_type(), mf_name()) == name { return buffer; }
+    val module = sem_module_for_source(program, source);
+    var type = prog_types(program);
+    for type != 0 {
+        val kind = type_kind(type);
+        if (kind == tk_struct() || kind == tk_stream() || kind == tk_enum()) &&
+           type_template(type) == 0 && type_module(type) == module &&
+           span_text(type, rec_type(), mf_name()) == name {
+            return type;
+        }
+        type = type_next(type);
+    }
+    val created = sem_new_type(program, tk_struct(), true);
+    span_set_components(created, rec_type(), mf_name(), source, start, width, line, column, name);
+    type_set_module(created, module);
+    type_set_next(created, prog_types(program));
+    prog_set_types(program, created);
+    created;
+}
+
+func sem_type_find_generic_struct(program: int, source: int, start: int, width: int,
+                                  line: int, column: int) -> int {
+    val name = source_slice(source, start, width);
+    val module = sem_module_for_source(program, source);
+    var type = prog_types(program);
+    for type != 0 {
+        if type_kind(type) == tk_struct() && type_template(type) == 0 &&
+           type_generic_params(type) != 0 && type_module(type) == module &&
+           span_text(type, rec_type(), mf_name()) == name {
+            return type;
+        }
+        type = type_next(type);
+    }
+    0;
+}
+
+func sem_type_declare_generic(program: int, source: int, start: int, width: int,
+                              line: int, column: int) -> int {
+    val name = source_slice(source, start, width);
+    if name == "void" || name == "int" || name == "float" || name == "bool" ||
+       name == "string" || name == "arena" || name == "arena_owner" ||
+       name == "owned" || name == "view" || name == "option" ||
+       name == "result" || name == "buffer" {
+        error_span(program, source, start, width, line, column, "reserved type parameter name");
+    }
+    var count = 0;
+    var item = prog_generic_params(program);
+    for item != 0 {
+        if span_text(item, rec_type(), mf_name()) == name {
+            error_span(program, source, start, width, line, column, "duplicate type parameter");
+        }
+        count += 1;
+        item = type_next(item);
+    }
+    if count == 8 {
+        error_span(program, source, start, width, line, column,
+                   "generic function supports at most 8 type parameters");
+    }
+    val created = sem_new_type(program, tk_generic(), false);
+    span_set_components(created, rec_type(), mf_name(), source, start, width, line, column, name);
+    type_set_id(created, count);
+    type_set_declared(created, 1);
+    var last = 0;
+    item = prog_generic_params(program);
+    for item != 0 {
+        last = item;
+        item = type_next(item);
+    }
+    if last != 0 { type_set_next(last, created); }
+    else { prog_set_generic_params(program, created); }
+    created;
+}
+
+func sem_type_generic_arity(t: int) -> int {
+    var count = 0;
+    var param = type_generic_params(t);
+    for param != 0 {
+        count += 1;
+        param = type_next(param);
+    }
+    count;
+}
+
+func sem_type_name(t: int) -> string {
+    if t == 0 { return ""; }
+    val kind = type_kind(t);
+    if kind == tk_tuple() {
+        var out = "(";
+        var part = type_fields(t);
+        var first = true;
+        for part != 0 {
+            if !first { out = out + ", "; }
+            out = out + sem_type_name(field_type(part));
+            first = false;
+            part = field_next(part);
+        }
+        return out + ")";
+    }
+    val raw = span_text(t, rec_type(), mf_name());
+    if kind == tk_generic() { return raw; }
+    if type_template(t) != 0 {
+        var out = raw + "[";
+        for i in 0..type_arg_count(t) {
+            if i != 0 { out = out + ", "; }
+            out = out + sem_type_name(type_arg(t, i));
+        }
+        return out + "]";
+    }
+    if kind == tk_array() {
+        return "[" + sem_type_name(type_element(t)) + "; " +
+            compiler_int_text(type_length(t)) + "]";
+    }
+    if kind == tk_owned() || kind == tk_view() {
+        val prefix = if kind == tk_owned() { "owned"; } else { "view"; };
+        return prefix + "[" + sem_type_name(type_element(t)) + "]";
+    }
+    if kind == tk_option() {
+        return "option[" + sem_type_name(type_element(t)) + "]";
+    }
+    if kind == tk_result() {
+        return "result[" + sem_type_name(type_element(t)) + ", " +
+            sem_type_name(type_failure(t)) + "]";
+    }
+    raw;
+}
+
+func sem_find_field(t: int, name: string) -> int {
+    var field = type_fields(t);
+    for field != 0 {
+        if field_name_span(field) == name { return field; }
+        field = field_next(field);
+    }
+    0;
+}
+
+// Generic struct instantiation and type specialization.
+func sem_fill_generic_struct_instance(program: int, t: int) {
+    val base = type_template(t);
+    if type_declared(base) == 0 || type_fields(base) == 0 { return; }
+    if type_generic_params(base) == 0 {
+        error_at(program, t, rec_type(), mf_name(), "type is not generic");
+    }
+    val site = get_span(t, rec_type(), mf_name());
+    if sem_module_for_source(program, site.source) != type_module(base) &&
+       type_public(base) == 0 {
+        error_at_span(program, site, "private member '" + type_name_of(base) + "'");
+    }
+    val arity = sem_type_generic_arity(base);
+    if type_arg_count(t) != arity {
+        error_at_span(program, site, "wrong number of type arguments: expected " +
+                      compiler_int_text(arity) + ", got " +
+                      compiler_int_text(type_arg_count(t)));
+    }
+    var param = type_generic_params(base);
+    for i in 0..type_arg_count(t) {
+        val argument = type_arg(t, i);
+        if sem_type_has_generic(argument) || sem_type_generic_value(argument, 0) {
+            param = type_next(param);
+            continue;
+        }
+        if (type_kind(argument) == tk_owned() || type_kind(argument) == tk_view()) &&
+           sem_generic_struct_scoped_accepts(base, param) {
+            param = type_next(param);
+            continue;
+        }
+        error_at_span(program, site,
+            "generic struct type argument must be an unscoped value type or associated handle");
+        param = type_next(param);
+    }
+    if type_fields(t) != 0 { return; }
+    var args = [0, 0, 0, 0, 0, 0, 0, 0];
+    for i in 0..8 { args[i] = type_arg(t, i); }
+    var last = 0;
+    var field = type_fields(base);
+    for field != 0 {
+        val copy = compiler_model_new(rec_field());
+        compiler_model_copy(rec_field(), copy, rec_field(), field);
+        field_set_type(copy, sem_specialize_type(program, field_type(field), args));
+        field_set_next(copy, 0);
+        if last != 0 { field_set_next(last, copy); }
+        else { type_set_fields(t, copy); }
+        last = copy;
+        field = field_next(field);
+    }
+}
+
+func type_name_of(t: int) -> string { sem_type_name(t); }
+
+func sem_instantiate_generic_struct(program: int, base: int, args_in: [int; 8],
+                                    supplied_count: int,
+                                    source: int, start: int, width: int,
+                                    line: int, column: int) -> int {
+    var args = args_in;
+    var count = supplied_count;
+    if type_declared(base) != 0 && type_fields(base) != 0 &&
+       type_generic_params(base) == 0 {
+        error_span(program, source, start, width, line, column, "type is not generic");
+    }
+    if count > 8 {
+        error_span(program, source, start, width, line, column,
+                   "generic type supports at most 8 arguments");
+    }
+    val supplied = count;
+    var param = type_generic_params(base);
+    for param != 0 {
+        val id = type_id(param);
+        if id < supplied { param = type_next(param); continue; }
+        val def = type_default_type(param);
+        if def == 0 {
+            error_span(program, source, start, width, line, column,
+                       "missing type argument for '" + span_text(param, rec_type(), mf_name()) + "'");
+        }
+        val specialized = sem_specialize_type(program, def, args);
+        if count < 8 { args[count] = specialized; }
+        count += 1;
+        param = type_next(param);
+    }
+    if count != supplied && type_generic_params(base) == 0 {
+        error_span(program, source, start, width, line, column, "type is not generic");
+    }
+    var instances = 0;
+    var type = prog_types(program);
+    for type != 0 {
+        if type_template(type) == base {
+            if !sem_type_has_generic(type) { instances += 1; }
+            var same_args = type_arg_count(type) == count;
+            for i in 0..count {
+                if same_args && type_arg(type, i) != args[i] { same_args = false; }
+            }
+            if same_args { return type; }
+        }
+        type = type_next(type);
+    }
+    var concrete = true;
+    for i in 0..count {
+        if sem_type_has_generic(args[i]) { concrete = false; }
+    }
+    if concrete && instances >= 128 {
+        error_span(program, source, start, width, line, column,
+                   "generic struct specialization limit exceeded (128)");
+    }
+    val created = sem_new_type(program, tk_struct(), true);
+    span_set_components(created, rec_type(), mf_name(), source, start, width, line, column,
+                        source_slice(source, start, width));
+    type_set_module(created, type_module(base));
+    type_set_public(created, type_public(base) != 0);
+    type_set_declared(created, 1);
+    type_set_template(created, base);
+    type_set_arg_count(created, count);
+    type_set_next(created, prog_types(program));
+    for i in 0..count { type_set_arg(created, i, args[i]); }
+    prog_set_types(program, created);
+    sem_fill_generic_struct_instance(program, created);
+    created;
+}
+
+func sem_finalize_generic_struct_instances(program: int, base: int) {
+    var type = prog_types(program);
+    for type != 0 {
+        if type_template(type) == base { sem_fill_generic_struct_instance(program, type); }
+        type = type_next(type);
+    }
+}
+
+func sem_specialize_type(program: int, type: int, args: [int; 8]) -> int {
+    if type_kind(type) == tk_generic() { return args[type_id(type)]; }
+    if !sem_type_has_generic(type) { return type; }
+    val template = type_template(type);
+    if template != 0 {
+        var child_args = [0, 0, 0, 0, 0, 0, 0, 0];
+        val count = type_arg_count(type);
+        for i in 0..count {
+            child_args[i] = sem_specialize_type(program, type_arg(type, i), args);
+        }
+        val site = get_span(type, rec_type(), mf_name());
+        val text = span_text(type, rec_type(), mf_name());
+        val args2 = child_args;
+        // Reuse the existing site span for interning and diagnostics.
+        val specialized = sem_instantiate_generic_struct(program, template, args2, count,
+            site.source, site.start, site.width, site.line, site.column);
+        // Ensure the site text is retained even when the type has a span.
+        if text == "" && span_text(specialized, rec_type(), mf_name()) == "" { }
+        return specialized;
+    }
+    val kind = type_kind(type);
+    if kind == tk_array() {
+        return sem_type_array(program, sem_specialize_type(program, type_element(type), args),
+                              type_length(type));
+    }
+    if kind == tk_owned() || kind == tk_view() {
+        return sem_type_scoped(program, kind,
+                               sem_specialize_type(program, type_element(type), args));
+    }
+    val element = sem_specialize_type(program, type_element(type), args);
+    val failure_raw = type_failure(type);
+    val failure = if failure_raw == 0 { 0; }
+                  else { sem_specialize_type(program, failure_raw, args); };
+    sem_type_tagged_copy(program, element, failure, type);
+}
+
+func sem_specialize_type_at(program: int, type: int, args: [int; 8],
+                            source: int, start: int, width: int, line: int, column: int) -> int {
+    if type_kind(type) == tk_generic() { return args[type_id(type)]; }
+    if !sem_type_has_generic(type) { return type; }
+    val template = type_template(type);
+    if template != 0 {
+        var child_args = [0, 0, 0, 0, 0, 0, 0, 0];
+        val count = type_arg_count(type);
+        for i in 0..count {
+            child_args[i] = sem_specialize_type(program, type_arg(type, i), args);
+        }
+        return sem_instantiate_generic_struct(program, template, child_args, count,
+                                              source, start, width, line, column);
+    }
+    val kind = type_kind(type);
+    if kind == tk_array() {
+        return sem_type_array(program, sem_specialize_type(program, type_element(type), args),
+                              type_length(type));
+    }
+    if kind == tk_owned() || kind == tk_view() {
+        return sem_type_scoped(program, kind,
+                               sem_specialize_type(program, type_element(type), args));
+    }
+    val element = sem_specialize_type(program, type_element(type), args);
+    val failure_raw = type_failure(type);
+    val failure = if failure_raw == 0 { 0; }
+                  else { sem_specialize_type(program, failure_raw, args); };
+    sem_type_tagged_at(program, element, failure, source, start, width, line, column);
+}
+
+func sem_type_tagged_at(program: int, element: int, failure: int,
+                        source: int, start: int, width: int, line: int, column: int) -> int {
+    sem_type_tagged(program, element, failure, source, start, width, line, column,
+                    source_slice(source, start, width));
+}
+
+
+func sem_type_generic_default(program: int, default_type: int) -> int {
+    var last = prog_generic_params(program);
+    for last != 0 && type_next(last) != 0 { last = type_next(last); }
+    if last == 0 { compiler_fail("internal error: missing generic parameter"); }
+    type_set_default_type(last, default_type);
+    if sem_type_has_generic(default_type) {
+        error_at(program, last, rec_type(), mf_name(),
+                 "type parameter default must be concrete");
+    }
+    if !sem_type_generic_value(default_type, 0) {
+        error_at(program, last, rec_type(), mf_name(),
+                 "type parameter default must be an unscoped value type");
+    }
+    1;
+}
+
+func sem_instantiate_generic_struct_ids(program: int, base: int,
+                                        a0: int, a1: int, a2: int, a3: int,
+                                        a4: int, a5: int, a6: int, a7: int,
+                                        count: int, source: int, start: int, width: int,
+                                        line: int, column: int) -> int {
+    val args = [a0, a1, a2, a3, a4, a5, a6, a7];
+    sem_instantiate_generic_struct(program, base, args, count,
+                                   source, start, width, line, column);
+}
+
+func sem_specialize_type_ids(program: int, t: int,
+                             a0: int, a1: int, a2: int, a3: int,
+                             a4: int, a5: int, a6: int, a7: int) -> int {
+    val args = [a0, a1, a2, a3, a4, a5, a6, a7];
+    sem_specialize_type(program, t, args);
+}
+
+// Generic call checking, specialization, cloning, and typed type equality.
+func sem_open_array(t: int) -> bool {
+    type_kind(t) == tk_array() && type_length(t) == 0;
+}
+
+func sem_is_specialization_template(function: int) -> bool {
+    if fn_generic_params(function) != 0 { return true; }
+    var param = fn_params(function);
+    for param != 0 {
+        val t = field_type(param);
+        if type_kind(t) == tk_array() && type_length(t) == 0 { return true; }
+        param = field_next(param);
+    }
+    false;
+}
+
+func sem_argument_get(call: int, index: int) -> int {
+    var item = node_arguments(call);
+    for item != 0 {
+        if mget(item, rec_argument(), mf_arg_index()) == index {
+            return mget(item, rec_argument(), mf_arg_value());
+        }
+        item = mget(item, rec_argument(), mf_next());
+    }
+    0;
+}
+
+func sem_generic_function_accepts(actual: int, parameter: int, target: int) -> bool {
+    if sem_type_generic_value(actual, 0) { return true; }
+    return (type_kind(actual) == tk_owned() || type_kind(actual) == tk_view()) &&
+        !sem_type_uses_generic(fn_result(target), parameter);
+}
+
+func sem_prepare_generic_call(program: int, call: int, target: int) {
+    var arity = 0;
+    var param = fn_generic_params(target);
+    for param != 0 {
+        arity += 1;
+        param = type_next(param);
+    }
+    val count = node_op(call);
+    if count > arity {
+        error_at(program, call, rec_node(), mf_span(),
+            "wrong number of function type arguments: expected at most " +
+            compiler_int_text(arity) + ", got " + compiler_int_text(count));
+    }
+    param = fn_generic_params(target);
+    for param != 0 && type_id(param) < count {
+        val slot = node_generic_arg(call, type_id(param));
+        if !sem_generic_function_accepts(slot, param, target) {
+            error_at(program, call, rec_node(), mf_span(),
+                     "generic type argument cannot escape its arena");
+        }
+        param = type_next(param);
+    }
+}
+
+func sem_complete_generic_call(program: int, call: int, target: int) {
+    var param = fn_generic_params(target);
+    for param != 0 {
+        val id = type_id(param);
+        var slot = node_generic_arg(call, id);
+        if slot == 0 {
+            slot = type_default_type(param);
+            node_set_generic_arg(call, id, slot);
+        }
+        if slot == 0 {
+            error_at(program, call, rec_node(), mf_span(),
+                "cannot infer type argument '" +
+                span_text(param, rec_type(), mf_name()) + "'");
+        }
+        if !sem_generic_function_accepts(slot, param, target) {
+            error_at(program, call, rec_node(), mf_span(),
+                     "generic type argument cannot escape its arena");
+        }
+        param = type_next(param);
+    }
+}
+
+func sem_parameter_generics_bound(t: int, arguments: [int; 8]) -> bool {
+    if type_kind(t) == tk_generic() {
+        val id = type_id(t);
+        val argument = if id >= 0 && id < 8 { arguments[id]; } else { 0; };
+        return argument != 0 && !sem_type_has_generic(argument);
+    }
+    if type_generic_params(t) != 0 { return false; }
+    if type_template(t) != 0 {
+        for i in 0..type_arg_count(t) {
+            if !sem_parameter_generics_bound(type_arg(t, i), arguments) { return false; }
+        }
+        return true;
+    }
+    val kind = type_kind(t);
+    if kind == tk_array() || kind == tk_option() || kind == tk_result() ||
+       kind == tk_owned() || kind == tk_view() {
+        if !sem_parameter_generics_bound(type_element(t), arguments) { return false; }
+        val failure = type_failure(t);
+        if failure != 0 && !sem_parameter_generics_bound(failure, arguments) { return false; }
+        return true;
+    }
+    true;
+}
+
+func sem_call_parameter_type(program: int, call: int, parameter: int) -> int {
+    val function = node_function(call);
+    if !sem_type_has_generic(parameter) || function == 0 || fn_generic_params(function) == 0 {
+        return parameter;
+    }
+    var arguments = [0, 0, 0, 0, 0, 0, 0, 0];
+    var param = fn_generic_params(function);
+    for param != 0 {
+        val id = type_id(param);
+        if id >= 0 && id < 8 {
+            arguments[id] = node_generic_arg(call, id);
+        }
+        param = type_next(param);
+    }
+    if !sem_parameter_generics_bound(parameter, arguments) { return parameter; }
+    sem_specialize_type(program, parameter, arguments);
+}
+
+func sem_generic_accepts_inner(program: int, call: int, actual: int, expected: int) -> bool {
+    val expected_kind = type_kind(expected);
+    if expected_kind == tk_generic() {
+        val id = type_id(expected);
+        var slot = node_generic_arg(call, id);
+        if !sem_generic_function_accepts(actual, expected, node_function(call)) {
+            error_at(program, call, rec_node(), mf_span(),
+                     "generic type argument cannot escape its arena");
+        }
+        if slot == 0 {
+            slot = actual;
+            node_set_generic_arg(call, id, slot);
+        }
+        return slot == actual;
+    }
+    if expected_kind == tk_view() || expected_kind == tk_owned() {
+        if type_kind(actual) != expected_kind { return false; }
+        if !sem_type_has_generic(type_element(expected)) {
+            return type_element(actual) == type_element(expected);
+        }
+        return sem_generic_accepts_inner(program, call, type_element(actual), type_element(expected));
+    }
+    if !sem_type_has_generic(expected) { return false; }
+    if type_kind(actual) != expected_kind ||
+       (expected_kind == tk_array() && type_length(expected) != 0 &&
+        type_length(actual) != type_length(expected)) { return false; }
+    if expected_kind == tk_array() || expected_kind == tk_option() || expected_kind == tk_result() {
+        val element = if sem_type_has_generic(type_element(expected)) {
+            sem_generic_accepts_inner(program, call, type_element(actual), type_element(expected));
+        } else {
+            type_element(actual) == type_element(expected);
+        };
+        if !element { return false; }
+        val expected_failure = type_failure(expected);
+        if expected_failure != 0 {
+            if sem_type_has_generic(expected_failure) {
+                return sem_generic_accepts_inner(program, call, type_failure(actual), expected_failure);
+            }
+            return type_failure(actual) == expected_failure;
+        }
+        return true;
+    }
+    if type_template(expected) != 0 {
+        if type_template(actual) != type_template(expected) { return false; }
+        for i in 0..type_arg_count(expected) {
+            val expected_arg = type_arg(expected, i);
+            val actual_arg = type_arg(actual, i);
+            if sem_type_has_generic(expected_arg) {
+                if !sem_generic_accepts_inner(program, call, actual_arg, expected_arg) { return false; }
+            } else if actual_arg != expected_arg { return false; }
+        }
+        return true;
+    }
+    false;
+}
+
+func sem_generic_accepts(program: int, call: int, actual: int, expected: int) -> bool {
+    sem_generic_accepts_inner(program, call, actual, expected);
+}
+
+func sem_replace_generic_annotations(program: int, node: int, arguments: [int; 8]) {
+    if node == 0 { return; }
+    val annotation = node_annotation(node);
+    if annotation != 0 && sem_type_has_generic(annotation) {
+        node_set_annotation(node, sem_specialize_type(program, annotation, arguments));
+    }
+    for i in 0..8 {
+        val argument = node_generic_arg(node, i);
+        if argument != 0 && sem_type_has_generic(argument) {
+            node_set_generic_arg(node, i, sem_specialize_type(program, argument, arguments));
+        }
+    }
+    sem_replace_generic_annotations(program, node_a(node), arguments);
+    sem_replace_generic_annotations(program, node_b(node), arguments);
+    sem_replace_generic_annotations(program, node_c(node), arguments);
+    sem_replace_generic_annotations(program, node_next(node), arguments);
+}
+
+func sem_copy_node(node: int) -> int {
+    if node == 0 { return 0; }
+    val copy = compiler_model_new(rec_node());
+    compiler_model_copy(rec_node(), copy, rec_node(), node);
+    node_set_a(copy, sem_copy_node(node_a(node)));
+    node_set_b(copy, sem_copy_node(node_b(node)));
+    node_set_c(copy, sem_copy_node(node_c(node)));
+    node_set_next(copy, sem_copy_node(node_next(node)));
+    node_set_type(copy, 0);
+    node_set_symbol(copy, 0);
+    node_set_function(copy, 0);
+    node_set_arguments(copy, 0);
+    node_set_parameter(copy, 0);
+    node_set_arena(copy, 0);
+    node_set_origin_depth(copy, 0);
+    node_set_stops(copy, false);
+    copy;
+}
+
+func sem_copy_params(program: int, field_in: int, call: int) -> int {
+    var field = field_in;
+    var first = 0;
+    var last = 0;
+    for field != 0 {
+        val copy = compiler_model_new(rec_field());
+        compiler_model_copy(rec_field(), copy, rec_field(), field);
+        field_set_next(copy, 0);
+        mset(copy, rec_field(), mf_param_index(), 0);
+        var call_args = [0, 0, 0, 0, 0, 0, 0, 0];
+        for i in 0..8 { call_args[i] = node_generic_arg(call, i); }
+        val field_t = field_type(field);
+        if sem_open_array(field_t) {
+            val argument = sem_argument_get(call, field_param_index(field));
+            val expression = if argument != 0 && node_kind(argument) == nk_named_arg() {
+                node_a(argument);
+            } else { argument; };
+            val expression_type = if expression != 0 { node_type(expression); } else { 0; };
+            if expression == 0 || type_kind(expression_type) != tk_array() ||
+               type_length(expression_type) == 0 ||
+               type_element(expression_type) !=
+                   sem_specialize_type(program, type_element(field_t), call_args) {
+                val got = if expression != 0 {
+                    sem_type_name(expression_type);
+                } else { "missing argument"; };
+                val message = "type mismatch: expected " + sem_type_name(field_t) +
+                    ", got " + got;
+                if expression != 0 {
+                    error_at(program, expression, rec_node(), mf_span(), message);
+                } else {
+                    error_at(program, call, rec_node(), mf_span(), message);
+                }
+            }
+            field_set_type(copy, expression_type);
+        } else if sem_type_has_generic(field_t) {
+            field_set_type(copy, sem_specialize_type(program, field_t, call_args));
+        }
+        if last != 0 { field_set_next(last, copy); } else { first = copy; }
+        last = copy;
+        field = field_next(field);
+    }
+    first;
+}
+
+func sem_same_concrete_signature(function: int, base: int, params: int, call: int) -> bool {
+    if fn_template(function) != base { return false; }
+    var param = fn_generic_params(base);
+    for param != 0 {
+        val id = type_id(param);
+        if fn_generic_arg(function, id) != node_generic_arg(call, id) { return false; }
+        param = type_next(param);
+    }
+    var left = fn_params(function);
+    var right = params;
+    for left != 0 && right != 0 {
+        if field_type(left) != field_type(right) { return false; }
+        left = field_next(left);
+        right = field_next(right);
+    }
+    left == 0;
+}
+
+func sem_specialize_call(program: int, call: int) -> int {
+    val base = node_function(call);
+    sem_complete_generic_call(program, call, base);
+    var needs = false;
+    var param = fn_params(base);
+    for param != 0 {
+        if sem_open_array(field_type(param)) { needs = true; }
+        param = field_next(param);
+    }
+    if fn_generic_params(base) != 0 { needs = true; }
+    if !needs { return base; }
+    val params = sem_copy_params(program, fn_params(base), call);
+    var candidate = prog_functions(program);
+    for candidate != 0 {
+        if sem_same_concrete_signature(candidate, base, params, call) {
+            node_set_function(call, candidate);
+            return candidate;
+        }
+        candidate = fn_next(candidate);
+    }
+    var count = 0;
+    candidate = prog_functions(program);
+    for candidate != 0 {
+        if fn_template(candidate) == base { count += 1; }
+        candidate = fn_next(candidate);
+    }
+    if count >= 128 {
+        error_at(program, call, rec_node(), mf_span(),
+                 "specialization limit exceeded (128 per function)");
+    }
+    val special = compiler_model_new(rec_function());
+    compiler_model_copy(rec_function(), special, rec_function(), base);
+    param = fn_generic_params(base);
+    for param != 0 {
+        val id = type_id(param);
+        fn_set_generic_arg(special, id, node_generic_arg(call, id));
+        param = type_next(param);
+    }
+    fn_set_params(special, params);
+    fn_set_body(special, sem_copy_node(fn_body(base)));
+    fn_set_symbols(special, 0);
+    fn_set_generic_params(special, 0);
+    var call_args = [0, 0, 0, 0, 0, 0, 0, 0];
+    for i in 0..8 { call_args[i] = node_generic_arg(call, i); }
+    if sem_type_has_generic(fn_result(base)) {
+        fn_set_result(special, sem_specialize_type(program, fn_result(base), call_args));
+    }
+    sem_replace_generic_annotations(program, fn_body(special), call_args);
+    fn_set_template(special, base);
+    fn_set_specialization_id(special, count + 1);
+    fn_set_next(special, 0);
+    var last = 0;
+    var item = prog_functions(program);
+    for item != 0 {
+        last = item;
+        item = fn_next(item);
+    }
+    if last != 0 { fn_set_next(last, special); }
+    else { prog_set_functions(program, special); }
+    node_set_function(call, special);
+    special;
+}
+
+func sem_generic_accepts_ids(program: int, call: int, actual: int, expected: int) -> bool {
+    sem_generic_accepts(program, call, actual, expected);
+}
+func sem_call_parameter_type_ids(program: int, call: int, parameter_field: int) -> int {
+    sem_call_parameter_type(program, call, field_type(parameter_field));
+}
+func sem_specialize_call_id(program: int, call: int) -> int {
+    sem_specialize_call(program, call);
+}
+func sem_open_array_accepts(actual: int, expected: int) -> bool {
+    sem_open_array(expected) && type_kind(actual) == tk_array() &&
+        type_length(actual) > 0 && type_element(actual) == type_element(expected);
+}
+func sem_prepare_generic_call_ids(program: int, call: int, target: int) {
+    sem_prepare_generic_call(program, call, target);
+}
+func sem_complete_generic_call_ids(program: int, call: int, target: int) {
+    sem_complete_generic_call(program, call, target);
+}
+
+// Move tracking and call-scoped borrow frames, stored in the request graph.
+func sem_borrow_begin(program: int) {
+    val frame = compiler_model_new(rec_argument());
+    mset(frame, rec_argument(), mf_arg_index(), prog_borrow_head(program));
+    mset(frame, rec_argument(), mf_arg_value(), prog_borrow_frames(program));
+    prog_set_borrow_head(program, 0);
+    prog_set_borrow_frames(program, frame);
+}
+
+func sem_borrow_active(program: int) -> bool {
+    prog_borrow_frames(program) != 0;
+}
+
+func sem_borrow_add(program: int, node: int) {
+    if prog_borrow_frames(program) == 0 || node == 0 { return; }
+    if node_kind(node) == nk_call() {
+        val target = node_function(node);
+        if target != 0 && fn_native(target) != "" && fn_name(target) == "array.slice" &&
+           node_a(node) != 0 {
+            sem_borrow_add(program, node_a(node));
+            return;
+        }
+    }
+    if node_kind(node) != nk_name() { return; }
+    val symbol = node_symbol(node);
+    if symbol == 0 { return; }
+    val kind = type_kind(sym_type(symbol));
+    if kind != tk_owned() && kind != tk_array() { return; }
+    val item = compiler_model_new(rec_argument());
+    mset(item, rec_argument(), mf_arg_index(), symbol);
+    mset(item, rec_argument(), mf_next(), prog_borrow_head(program));
+    prog_set_borrow_head(program, item);
+    sym_set_borrow_count(symbol, sym_borrow_count(symbol) + 1);
+}
+
+func sem_borrow_end(program: int) {
+    val frame = prog_borrow_frames(program);
+    if frame == 0 { compiler_fail("internal error: missing borrow frame"); }
+    var item = prog_borrow_head(program);
+    for item != 0 {
+        val symbol = mget(item, rec_argument(), mf_arg_index());
+        if sym_borrow_count(symbol) == 0 {
+            compiler_fail("internal error: invalid borrow count");
+        }
+        sym_set_borrow_count(symbol, sym_borrow_count(symbol) - 1);
+        item = mget(item, rec_argument(), mf_next());
+    }
+    prog_set_borrow_head(program, mget(frame, rec_argument(), mf_arg_index()));
+    prog_set_borrow_frames(program, mget(frame, rec_argument(), mf_arg_value()));
+}
+
+func sem_check_unborrowed_mutation(program: int, node: int) {
+    val symbol = node_symbol(node);
+    if symbol != 0 && sym_borrow_count(symbol) != 0 {
+        val message = if type_kind(sym_type(symbol)) == tk_owned() {
+            "cannot mutate an owned array while it is borrowed";
+        } else {
+            "cannot mutate an array while it is borrowed";
+        };
+        error_at(program, node, rec_node(), mf_span(), message);
+    }
+}
+
+func sem_mark_moved(program: int, node: int) {
+    val symbol = node_symbol(node);
+    if symbol != 0 && sym_borrow_count(symbol) != 0 {
+        error_at(program, node, rec_node(), mf_span(),
+                 "cannot move an owned handle while it is borrowed");
+    }
+    if symbol != 0 { sym_set_moved(symbol, true); }
+}
+
+func sem_move_snapshot(program: int, scope: int) -> string {
+    var count = 0;
+    var symbol = scope;
+    for symbol != 0 {
+        if sem_type_is_move_only(sym_type(symbol)) { count += 1; }
+        symbol = sym_next(symbol);
+    }
+    if count == 0 { return ""; }
+    var bits = "";
+    symbol = scope;
+    for symbol != 0 {
+        if sem_type_is_move_only(sym_type(symbol)) {
+            bits = bits + (if sym_moved(symbol) != 0 { "1"; } else { "0"; });
+        }
+        symbol = sym_next(symbol);
+    }
+    bits;
+}
+
+func sem_restore_moves(program: int, scope: int, bits: string, merge: bool) {
+    val size = compiler_text_size(bits);
+    if size == 0 { return; }
+    var index = 0;
+    var symbol = scope;
+    for symbol != 0 {
+        if sem_type_is_move_only(sym_type(symbol)) {
+            val bit = index < size && compiler_text_byte(bits, index) == 49;
+            val current = bit || (merge && sym_moved(symbol) != 0);
+            sym_set_moved(symbol, current);
+            index += 1;
+        }
+        symbol = sym_next(symbol);
+    }
+}
+
+func sem_borrow_begin_id(program: int) { sem_borrow_begin(program); }
+func sem_borrow_active_id(program: int) -> bool { sem_borrow_active(program); }
+func sem_borrow_add_id(program: int, node: int) { sem_borrow_add(program, node); }
+func sem_borrow_end_id(program: int) { sem_borrow_end(program); }
+func sem_check_unborrowed_mutation_id(program: int, node: int) {
+    sem_check_unborrowed_mutation(program, node);
+}
+func sem_mark_moved_id(program: int, node: int) { sem_mark_moved(program, node); }
+func sem_move_snapshot_id(program: int, scope: int) -> string {
+    sem_move_snapshot(program, scope);
+}
+func sem_restore_moves_id(program: int, scope: int, bits: string, merge: bool) {
+    sem_restore_moves(program, scope, bits, merge);
+}
+
+// Declaration validation, aggregate ordering, and entry discovery.
+func sem_find_function(program: int, name: string, source: int) -> int {
+    var function = prog_functions(program);
+    for function != 0 {
+        if fn_name(function) == name {
+            if fn_math_private(function) == 0 { return function; }
+            val math = prog_math(program);
+            if math != 0 && source == math { return function; }
+        }
+        function = fn_next(function);
+    }
+    0;
+}
+
+func sym_lookup(first: int, name: string) -> int {
+    var symbol = first;
+    for symbol != 0 {
+        if sym_name_span(symbol) == name { return symbol; }
+        symbol = sym_next(symbol);
+    }
+    0;
+}
+
+func sem_resolve_owner_fields(program: int) {
+    var t = prog_types(program);
+    for t != 0 {
+        var f = type_fields(t);
+        for f != 0 {
+            if type_kind(field_type(f)) == tk_owner() {
+                if type_owner_field(t) != 0 {
+                    error_at(program, f, rec_field(), mf_name(),
+                             "struct can have only one arena owner");
+                }
+                type_set_owner_field(t, f);
+            }
+            f = field_next(f);
+        }
+        t = type_next(t);
+    }
+    t = prog_types(program);
+    for t != 0 {
+        val element = type_element(t);
+        val failure = type_failure(t);
+        if (element != 0 && type_owner_field(element) != 0) ||
+           (failure != 0 && type_owner_field(failure) != 0) {
+            if span_is_set(t, rec_type(), mf_name()) {
+                error_at(program, t, rec_type(), mf_name(),
+                         "owner struct cannot be a container element");
+            } else {
+                error_at(program, element, rec_type(), mf_name(),
+                         "owner struct cannot be a container element");
+            }
+        }
+        var f = type_fields(t);
+        for f != 0 {
+            val ft = field_type(f);
+            if type_owner_field(ft) != 0 {
+                error_at(program, f, rec_field(), mf_name(), "owner structs cannot be nested");
+            }
+            if !span_is_set(f, rec_field(), mf_lifetime_name()) {
+                if type_kind(ft) == tk_stream() {
+                    error_at(program, f, rec_field(), mf_name(), "field cannot be a stream handle");
+                }
+                if sem_type_is_scoped(ft) {
+                    error_at(program, f, rec_field(), mf_name(), "field cannot be a scoped value");
+                }
+                f = field_next(f);
+                continue;
+            }
+            if type_kind(ft) != tk_owned() && type_kind(ft) != tk_view() &&
+               !(type_generic_params(t) != 0 && type_kind(ft) == tk_generic()) {
+                error_at(program, f, rec_field(), mf_name(),
+                         "only owned and view fields may use an in clause");
+            }
+            val owner = type_owner_field(t);
+            if owner == 0 || !same_span_text(f, rec_field(), mf_lifetime_name(),
+                                             owner, rec_field(), mf_name()) {
+                error_at(program, f, rec_field(), mf_lifetime_name(),
+                         "field association must name an arena_owner field");
+            }
+            field_set_lifetime(f, owner);
+            f = field_next(f);
+        }
+        t = type_next(t);
+    }
+}
+
+func sem_link_parents(node_in: int, parent: int) {
+    var node = node_in;
+    for node != 0 {
+        node_set_parent(node, parent);
+        sem_link_parents(node_a(node), node);
+        sem_link_parents(node_b(node), node);
+        sem_link_parents(node_c(node), node);
+        node = node_next(node);
+    }
+}
+
+func sem_reject_bare_generic_struct(program: int, t: int, site_kind: int,
+                                    site_token: int, site_field: int, depth: int) {
+    if t == 0 || depth > 64 { return; }
+    val site = get_span(site_token, site_kind, site_field);
+    if type_kind(t) == tk_struct() && type_module(t) != 0 &&
+       sem_module_for_source(program, site.source) != type_module(t) {
+        val template = type_template(t);
+        val public_value = if template != 0 { type_public(template); } else { type_public(t); };
+        if public_value == 0 {
+            error_at_span(program, site,
+                "private member '" + span_text(t, rec_type(), mf_name()) + "'");
+        }
+    }
+    if type_kind(t) == tk_struct() && type_generic_params(t) != 0 && type_template(t) == 0 {
+        error_at_span(program, site, "generic struct requires type arguments");
+    }
+    val kind = type_kind(t);
+    if kind == tk_array() || kind == tk_option() || kind == tk_result() {
+        sem_reject_bare_generic_struct(program, type_element(t), site_kind, site_token, site_field, depth + 1);
+        sem_reject_bare_generic_struct(program, type_failure(t), site_kind, site_token, site_field, depth + 1);
+    }
+    if type_template(t) != 0 {
+        for i in 0..type_arg_count(t) {
+            sem_reject_bare_generic_struct(program, type_arg(t, i), site_kind, site_token, site_field, depth + 1);
+        }
+    }
+}
+
+func sem_reject_bare_generic_annotations(program: int, node: int) {
+    if node == 0 { return; }
+    sem_reject_bare_generic_struct(program, node_annotation(node),
+                                   rec_node(), node, mf_span(), 0);
+    sem_reject_bare_generic_annotations(program, node_a(node));
+    sem_reject_bare_generic_annotations(program, node_b(node));
+    sem_reject_bare_generic_annotations(program, node_c(node));
+    sem_reject_bare_generic_annotations(program, node_next(node));
+}
+
+func sem_resolve_lifetimes(program: int, function: int) {
+    val result = fn_result(function);
+    if sem_type_is_scoped(result) && sem_type_has_generic(result) {
+        error_at(program, function, rec_function(), mf_name(), "cannot return a scoped value");
+    }
+    var field = fn_params(function);
+    for field != 0 {
+        if !span_is_set(field, rec_field(), mf_lifetime_name()) {
+            field = field_next(field);
+            continue;
+        }
+        var candidate = fn_params(function);
+        for candidate != 0 {
+            if same_span_text(candidate, rec_field(), mf_name(),
+                              field, rec_field(), mf_lifetime_name()) {
+                field_set_lifetime(field, candidate);
+            }
+            candidate = field_next(candidate);
+        }
+        val lifetime = field_lifetime(field);
+        if lifetime == 0 || type_kind(field_type(lifetime)) != tk_arena() {
+            error_at(program, field, rec_field(), mf_lifetime_name(),
+                     "lifetime association must name an arena parameter");
+        }
+        if !sem_type_is_scoped(field_type(field)) {
+            error_at(program, field, rec_field(), mf_name(),
+                     "only arena-backed parameters may use an in clause");
+        }
+        field = field_next(field);
+    }
+    if !span_is_set(function, rec_function(), mf_result_lifetime_name()) {
+        val fresh = prog_internal(program) == 0 && fn_body(function) != 0 &&
+            type_kind(result) == tk_owned() && !sem_type_has_generic(result);
+        fn_set_fresh_result(function, fresh);
+        if sem_type_is_scoped(result) && fn_result_lifetime(function) == 0 && !fresh {
+            error_at(program, function, rec_function(), mf_name(),
+                     "cannot return a scoped value");
+        }
+        return;
+    }
+    var candidate = fn_params(function);
+    for candidate != 0 {
+        if same_span_text(candidate, rec_field(), mf_name(),
+                          function, rec_function(), mf_result_lifetime_name()) {
+            fn_set_result_lifetime(function, candidate);
+        }
+        candidate = field_next(candidate);
+    }
+    val lifetime = fn_result_lifetime(function);
+    if lifetime == 0 || type_kind(field_type(lifetime)) != tk_arena() {
+        error_at(program, function, rec_function(), mf_result_lifetime_name(),
+                 "return lifetime must name an arena parameter");
+    }
+    if !sem_type_is_scoped(result) && type_kind(result) != tk_string() {
+        error_at(program, function, rec_function(), mf_name(),
+                 "only arena-backed or temporary string return types may use an in clause");
+    }
+}
+
+func sem_bump_param_count(function: int) -> int {
+    val count = fn_param_count(function);
+    mset(function, rec_function(), mf_param_count(), count + 1);
+    count;
+}
+
+func sem_order_type(program: int, t: int, depth: int) {
+    if sem_type_has_generic(t) { return; }
+    val kind = type_kind(t);
+    if kind == tk_enum() {
+        if type_order(t) <= 0 {
+            val order = prog_order(program) + 1;
+            prog_set_order(program, order);
+            type_set_order(t, order);
+        }
+        return;
+    }
+    val tagged = kind == tk_option() || kind == tk_result();
+    if ((!tagged && kind != tk_array() && kind != tk_struct()) || type_order(t) > 0) {
+        return;
+    }
+    if type_order(t) < 0 {
+        error_at(program, t, rec_type(), mf_name(), "recursive value type");
+    }
+    if depth > 256 {
+        error_at(program, t, rec_type(), mf_name(), "aggregate nesting exceeds 256 levels");
+    }
+    type_set_order(t, -1);
+    if kind == tk_array() || tagged {
+        sem_order_type(program, type_element(t), depth + 1);
+        if type_failure(t) != 0 { sem_order_type(program, type_failure(t), depth + 1); }
+    } else {
+        var field = type_fields(t);
+        for field != 0 {
+            sem_order_type(program, field_type(field), depth + 1);
+            field = field_next(field);
+        }
+    }
+    val element = type_element(t);
+    val failure = type_failure(t);
+    if element != 0 {
+        type_set_contains_text(t, type_contains_text(t) != 0 || type_contains_text(element) != 0);
+        type_set_contains_resource(t, type_contains_resource(t) != 0 ||
+            sem_type_forbids_copy(element) || type_contains_resource(element) != 0);
+    }
+    if failure != 0 {
+        type_set_contains_text(t, type_contains_text(t) != 0 || type_contains_text(failure) != 0);
+        type_set_contains_resource(t, type_contains_resource(t) != 0 ||
+            sem_type_forbids_copy(failure) || type_contains_resource(failure) != 0);
+    }
+    var field = type_fields(t);
+    for field != 0 {
+        val field_t = field_type(field);
+        type_set_contains_text(t, type_contains_text(t) != 0 || type_contains_text(field_t) != 0);
+        type_set_contains_resource(t, type_contains_resource(t) != 0 ||
+            sem_type_forbids_copy(field_t) || type_contains_resource(field_t) != 0);
+        field = field_next(field);
+    }
+    val order = prog_order(program) + 1;
+    prog_set_order(program, order);
+    type_set_order(t, order);
+}
+
+func sem_tuple_shape_text(shape: int) {
+    if shape == 0 || type_kind(shape) != tk_tuple() { return; }
+    type_set_contains_text(shape, false);
+    var part = type_fields(shape);
+    for part != 0 {
+        val part_t = field_type(part);
+        if type_kind(part_t) == tk_tuple() { sem_tuple_shape_text(part_t); }
+        if type_contains_text(part_t) != 0 || type_kind(part_t) == tk_string() {
+            type_set_contains_text(shape, true);
+        }
+        part = field_next(part);
+    }
+}
+
+// Placement analysis (automatic collections and temporary text lifetimes).
+func op_eq_token() -> int { 61; }
+func op_plus_token() -> int { 43; }
+func op_and_token() -> int { 280; }
+func op_or_token() -> int { 281; }
+func op_add_eq_token() -> int { 282; }
+
+struct FreshState { ok: bool, returned: bool }
+struct TextDemand { flags: int, depth: int }
+
+func origin_sources(o: int) -> int { mget(o, rec_origin(), mf_sources()); }
+func origin_set_sources(o: int, v: int) { mset(o, rec_origin(), mf_sources(), v); }
+func origin_uses(o: int) -> int { mget(o, rec_origin(), mf_uses()); }
+func origin_set_uses(o: int, v: int) { mset(o, rec_origin(), mf_uses(), v); }
+func origin_loop_depth(o: int) -> int { mget(o, rec_origin(), mf_loop_depth()); }
+func origin_set_loop_depth(o: int, v: int) { mset(o, rec_origin(), mf_loop_depth(), v); }
+func origin_binding(o: int) -> int { mget(o, rec_origin(), mf_binding()); }
+func origin_set_binding(o: int, v: int) { mset(o, rec_origin(), mf_binding(), v); }
+
+func producer_source(p: int) -> int { mget(p, rec_producer(), mf_source()); }
+func producer_next(p: int) -> int { mget(p, rec_producer(), mf_next()); }
+func flow_target(f: int) -> int { mget(f, rec_flow(), mf_target()); }
+func flow_next(f: int) -> int { mget(f, rec_flow(), mf_next()); }
+
+func plan_program(pl: int) -> int { mget(pl, rec_storage_plan(), mf_input()); }
+func plan_function(pl: int) -> int { mget(pl, rec_storage_plan(), mf_functions()); }
+func plan_depth(pl: int) -> int { mget(pl, rec_storage_plan(), mf_depth()); }
+func plan_first(pl: int) -> int { mget(pl, rec_storage_plan(), mf_mutable()); }
+func plan_changed(pl: int) -> int { mget(pl, rec_storage_plan(), mf_stops()); }
+func plan_fallback(pl: int) -> int { mget(pl, rec_storage_plan(), mf_deferred_escape()); }
+func plan_reporting(pl: int) -> int { mget(pl, rec_storage_plan(), mf_copy_result()); }
+func plan_work(pl: int) -> int { mget(pl, rec_storage_plan(), mf_origin()); }
+
+func plan_set_program(pl: int, v: int) { mset(pl, rec_storage_plan(), mf_input(), v); }
+func plan_set_function(pl: int, v: int) { mset(pl, rec_storage_plan(), mf_functions(), v); }
+func plan_set_depth(pl: int, v: int) { mset(pl, rec_storage_plan(), mf_depth(), v); }
+func plan_set_first(pl: int, v: bool) { mset(pl, rec_storage_plan(), mf_mutable(), if v { 1; } else { 0; }); }
+func plan_set_changed(pl: int, v: bool) { mset(pl, rec_storage_plan(), mf_stops(), if v { 1; } else { 0; }); }
+func plan_set_fallback(pl: int, v: bool) { mset(pl, rec_storage_plan(), mf_deferred_escape(), if v { 1; } else { 0; }); }
+func plan_set_reporting(pl: int, v: bool) { mset(pl, rec_storage_plan(), mf_copy_result(), if v { 1; } else { 0; }); }
+func plan_set_work(pl: int, v: int) { mset(pl, rec_storage_plan(), mf_origin(), v); }
+
+// Scratch linked records reuse REC_ARGUMENT slots: index, value, next.
+func scratch_make(index: int, value: int, next: int) -> int {
+    val item = compiler_model_new(rec_argument());
+    mset(item, rec_argument(), mf_arg_index(), index);
+    mset(item, rec_argument(), mf_arg_value(), value);
+    mset(item, rec_argument(), mf_next(), next);
+    item;
+}
+func scratch_index(item: int) -> int { mget(item, rec_argument(), mf_arg_index()); }
+func scratch_value(item: int) -> int { mget(item, rec_argument(), mf_arg_value()); }
+func scratch_next(item: int) -> int { mget(item, rec_argument(), mf_next()); }
+
+func node_line(n: int) -> int { compiler_model_span_get(n, rec_node(), mf_span(), 4); }
+func node_column(n: int) -> int { compiler_model_span_get(n, rec_node(), mf_span(), 5); }
+func fn_name_line(f: int) -> int { compiler_model_span_get(f, rec_function(), mf_name(), 4); }
+func fn_name_column(f: int) -> int { compiler_model_span_get(f, rec_function(), mf_name(), 5); }
+func pattern_child(node: int) -> int {
+    if node_kind(node) == nk_arm() { return node_b(node); }
+    return node_a(node);
+}
+
+func sem_add_source(holder: int, hkind: int, hfield: int, origin: int, source: int) {
+    var item = origin_sources(origin);
+    for item != 0 {
+        if producer_source(item) == source { return; }
+        item = producer_next(item);
+    }
+    val producer = compiler_model_new(rec_producer());
+    mset(producer, rec_producer(), mf_source(), source);
+    mset(producer, rec_producer(), mf_next(), origin_sources(origin));
+    origin_set_sources(origin, producer);
+    val pending = scratch_make(origin, source, mget(holder, hkind, hfield));
+    mset(holder, hkind, hfield, pending);
+}
+
+func sem_flows(from: int, to: int) {
+    if from == 0 || to == 0 { return; }
+    val edge = compiler_model_new(rec_flow());
+    mset(edge, rec_flow(), mf_target(), to);
+    mset(edge, rec_flow(), mf_next(), origin_uses(from));
+    origin_set_uses(from, edge);
+}
+
+func sem_bind_origin(value: int, symbol: int, depth: int) {
+    if symbol == 0 || !sem_type_is_scoped(sym_type(symbol)) { return; }
+    val origin = sym_origin(symbol);
+    origin_set_binding(origin, 1);
+    origin_set_loop_depth(origin, depth);
+    sem_flows(node_origin(value), origin);
+}
+
+func sem_automatic_source(node: int) -> bool {
+    node_collection_form(node) == 2 || node_collection_form(node) == 3;
+}
+
+func sem_collection_flow(pl: int, node: int, depth: int) {
+    val a = node_a(node);
+    val b = node_b(node);
+    val kind = node_kind(node);
+    if kind == nk_bind() {
+        sem_bind_origin(a, node_symbol(node), depth);
+        return;
+    }
+    if kind == nk_assign() && node_kind(a) == nk_name() && sem_type_is_scoped(node_type(a)) {
+        sem_flows(node_origin(b), sym_origin(node_symbol(a)));
+    }
+    if kind == nk_match_expr() || kind == nk_match_stmt() {
+        var arm = b;
+        for arm != 0 {
+            var pattern = arm;
+            for pattern != 0 {
+                if node_symbol(pattern) != 0 {
+                    sem_bind_origin(a, node_symbol(pattern), depth);
+                }
+                pattern = pattern_child(pattern);
+            }
+            arm = node_next(arm);
+        }
+    }
+    if node_type(node) == 0 || !sem_type_is_scoped(node_type(node)) { return; }
+    val out = node_origin(node);
+    if kind == nk_call() {
+        val callee = node_function(node);
+        val name = if callee != 0 { fn_native(callee); } else { ""; };
+        if name != "" && name == "h_view_slice" {
+            sem_flows(node_origin(a), out);
+            return;
+        }
+        if name != "" && (name == "h_arena_fill" || name == "h_buffer_new" ||
+                          name == "h_buffer_with_capacity") {
+            origin_set_loop_depth(out, depth);
+            if node_collection_form(node) != 2 {
+                node_set_collection_form(node, 1);
+                node_set_placement(node, 1);
+            }
+        } else if node_collection_form(node) == 3 {
+            origin_set_loop_depth(out, depth);
+        }
+        sem_add_source(pl, rec_storage_plan(), mf_origin(), out, node);
+        return;
+    }
+    if kind == nk_name() {
+        val symbol = node_symbol(node);
+        if symbol != 0 && origin_binding(sym_origin(symbol)) != 0 {
+            sem_flows(sym_origin(symbol), out);
+        } else {
+            sem_add_source(pl, rec_storage_plan(), mf_origin(), out, node);
+        }
+        return;
+    }
+    if kind == nk_if_expr() {
+        sem_flows(node_origin(node_c(node)), out);
+        sem_flows(node_origin(b), out);
+        return;
+    }
+    if kind == nk_match_expr() {
+        var arm = b;
+        for arm != 0 {
+            sem_flows(node_origin(node_a(arm)), out);
+            arm = node_next(arm);
+        }
+        return;
+    }
+    if kind == nk_assign() || kind == nk_block() {
+        if b != 0 && node_stops(node) == 0 { sem_flows(node_origin(b), out); }
+        return;
+    }
+    if kind == nk_try() || kind == nk_tag() || kind == nk_named_arg() {
+        if kind == nk_tag() && a != 0 && !sem_type_is_scoped(node_type(a)) &&
+           type_contains_text(node_type(a)) != 0 {
+            sem_add_source(pl, rec_storage_plan(), mf_origin(), out, node);
+        }
+        if a != 0 { sem_flows(node_origin(a), out); }
+        return;
+    }
+    sem_add_source(pl, rec_storage_plan(), mf_origin(), out, node);
+}
+
+func sem_propagate_sources(pl: int, work_head: int) {
+    val holder = scratch_make(work_head, 0, 0);
+    for scratch_index(holder) != 0 {
+        val item = scratch_index(holder);
+        mset(holder, rec_argument(), mf_arg_index(), scratch_next(item));
+        val pending_origin = scratch_index(item);
+        val pending_source = scratch_value(item);
+        if origin_binding(pending_origin) != 0 && sem_automatic_source(pending_source) &&
+           origin_loop_depth(pending_origin) < origin_loop_depth(node_origin(pending_source)) {
+            origin_set_loop_depth(node_origin(pending_source), origin_loop_depth(pending_origin));
+        }
+        var edge = origin_uses(pending_origin);
+        for edge != 0 {
+            sem_add_source(holder, rec_argument(), mf_arg_index(),
+                           flow_target(edge), pending_source);
+            edge = flow_next(edge);
+        }
+    }
+}
+
+func sem_record_owned_return(program: int, function: int, value: int) {
+    if value == 0 || node_stops(value) != 0 { return; }
+    if origin_sources(node_origin(value)) == 0 {
+        error_at(program, value, rec_node(), mf_span(), "cannot prove a fresh owned result");
+    }
+    var p = origin_sources(node_origin(value));
+    for p != 0 {
+        val source = producer_source(p);
+        if !sem_automatic_source(source) {
+            error_at(program, value, rec_node(), mf_span(),
+                     "owned result must come from a fresh automatic allocation");
+        }
+        if node_placement(source) == 4 {
+            p = producer_next(p);
+            continue;
+        }
+        node_set_placement(source, 4);
+        val entry = compiler_model_new(rec_producer());
+        mset(entry, rec_producer(), mf_source(), source);
+        mset(entry, rec_producer(), mf_next(), fn_return_sources(function));
+        fn_set_return_sources(function, entry);
+        p = producer_next(p);
+    }
+}
+
+func sem_collect_owned_returns(program: int, function: int, node: int) {
+    if node == 0 { return; }
+    if node_kind(node) == nk_return() {
+        sem_record_owned_return(program, function, node_a(node));
+    }
+    if node_kind(node) == nk_try() && node_b(node) != 0 {
+        sem_record_owned_return(program, function, node_b(node));
+    }
+    var child = node_a(node);
+    for child != 0 {
+        sem_collect_owned_returns(program, function, child);
+        if node_kind(node) == nk_block() && node_stops(child) != 0 { return; }
+        child = node_next(child);
+    }
+    child = node_b(node);
+    for child != 0 {
+        sem_collect_owned_returns(program, function, child);
+        child = node_next(child);
+    }
+    sem_collect_owned_returns(program, function, node_c(node));
+    if node == fn_body(function) {
+        sem_record_owned_return(program, function, node_b(node));
+    }
+}
+
+func sem_fresh_path(node: int, returned: bool) -> FreshState {
+    if node == 0 { return FreshState { ok: true, returned: returned }; }
+    var state = returned;
+    var item = node_a(node);
+    for item != 0 {
+        val result = sem_fresh_path(item, state);
+        state = result.returned;
+        if !result.ok { return FreshState { ok: false, returned: state }; }
+        item = node_next(item);
+    }
+    val kind = node_kind(node);
+    if kind == nk_call() {
+        val function = node_function(node);
+        return FreshState { ok: fn_fresh_result(function) == 0 || fn_fresh_proven(function) != 0,
+                            returned: state };
+    }
+    if kind == nk_return() { return FreshState { ok: false, returned: true }; }
+    if kind == nk_break() || kind == nk_continue() {
+        return FreshState { ok: false, returned: state };
+    }
+    if kind == nk_if_expr() || kind == nk_if_stmt() {
+        val yes = sem_fresh_path(node_b(node), state);
+        state = yes.returned;
+        val no = sem_fresh_path(node_c(node), state);
+        state = no.returned;
+        return FreshState { ok: no.ok || yes.ok, returned: state };
+    }
+    if kind == nk_match_expr() || kind == nk_match_stmt() {
+        var continues = false;
+        var arm = node_b(node);
+        for arm != 0 {
+            val result = sem_fresh_path(node_a(arm), state);
+            state = result.returned;
+            continues = continues || result.ok;
+            arm = node_next(arm);
+        }
+        return FreshState { ok: continues, returned: state };
+    }
+    if kind == nk_try() {
+        if node_b(node) != 0 {
+            val result = sem_fresh_path(node_b(node), state);
+            state = result.returned;
+            if result.ok { state = true; }
+        }
+        return FreshState { ok: true, returned: state };
+    }
+    if kind == nk_loop() || kind == nk_range() || kind == nk_foreach() {
+        val body = sem_fresh_path(node_b(node), state);
+        state = body.returned;
+        if !body.ok { return FreshState { ok: false, returned: state }; }
+        val tail = sem_fresh_path(node_c(node), state);
+        state = tail.returned;
+        return FreshState { ok: true, returned: state };
+    }
+    if kind == nk_binary() &&
+       (node_op(node) == op_and_token() || node_op(node) == op_or_token()) {
+        val right = sem_fresh_path(node_b(node), state);
+        state = right.returned;
+        return FreshState { ok: true, returned: state };
+    }
+    val b = sem_fresh_path(node_b(node), state);
+    state = b.returned;
+    if !b.ok { return FreshState { ok: false, returned: state }; }
+    val c = sem_fresh_path(node_c(node), state);
+    state = c.returned;
+    return FreshState { ok: c.ok, returned: state };
+}
+
+func sem_prove_owned_results(program: int) {
+    var changed = true;
+    for changed {
+        changed = false;
+        var function = prog_functions(program);
+        for function != 0 {
+            if fn_fresh_result(function) != 0 && fn_fresh_proven(function) == 0 &&
+               !sem_is_specialization_template(function) {
+                val result = sem_fresh_path(fn_body(function), false);
+                if result.ok || result.returned {
+                    var p = fn_return_sources(function);
+                    for p != 0 {
+                        val source = producer_source(p);
+                        if node_collection_form(source) == 2 ||
+                           fn_fresh_proven(node_function(source)) != 0 {
+                            fn_set_fresh_proven(function, true);
+                            changed = true;
+                            break;
+                        }
+                        p = producer_next(p);
+                    }
+                }
+            }
+            function = fn_next(function);
+        }
+    }
+    var function = prog_functions(program);
+    for function != 0 {
+        if fn_fresh_result(function) != 0 && fn_fresh_proven(function) == 0 &&
+           !sem_is_specialization_template(function) {
+            error_at(program, function, rec_function(), mf_name(),
+                     "owned result has no concrete fresh allocation");
+        }
+        function = fn_next(function);
+    }
+}
+
+func sem_join_text(a: TextDemand, b: TextDemand) -> TextDemand {
+    TextDemand { flags: a.flags | b.flags,
+                 depth: if a.depth < b.depth { a.depth; } else { b.depth; } };
+}
+
+func sem_place_local(pl: int, node: int, depth: int, loop: int) {
+    if depth != 0 {
+        var frame = loop;
+        for frame != 0 && scratch_value(frame) > depth {
+            frame = scratch_next(frame);
+        }
+        node_set_placement(node, 3);
+        if frame != 0 {
+            node_set_storage_iteration(node, scratch_index(frame));
+            node_set_needs_storage_arena(scratch_index(frame), true);
+        }
+    } else {
+        node_set_placement(node, 2);
+        fn_set_needs_storage_arena(plan_function(pl), true);
+    }
+}
+
+func sem_place_text(pl: int, node: int, use: TextDemand, loop: int, explicit_arena: bool) {
+    if explicit_arena {
+        node_set_placement(node, 1);
+    } else if use.flags == 4 && plan_fallback(pl) == 0 {
+        node_set_placement(node, 4);
+    } else if use.flags != 0 || plan_fallback(pl) != 0 {
+        node_set_placement(node, 0);
+    } else {
+        sem_place_local(pl, node, use.depth, loop);
+    }
+    if plan_reporting(pl) != 0 {
+        val placement = node_placement(node);
+        val lifetime = if placement == 2 { "function"; }
+            else if placement == 3 { "iteration"; }
+            else if placement == 4 { "result"; }
+            else if placement == 1 { "explicit"; }
+            else { "process"; };
+        val reason = if explicit_arena { "lexical arena"; }
+            else if placement == 4 { "caller destination"; }
+            else if placement != 0 { "local use"; }
+            else if plan_fallback(pl) != 0 { "analysis limit"; }
+            else if (use.flags & 2) != 0 { "retained or unknown"; }
+            else { "returned"; };
+        val function = plan_function(pl);
+        compiler_text_report(fn_name(function) + ":" + compiler_int_text(node_line(node)) +
+            ":" + compiler_int_text(node_column(node)) + " " + lifetime +
+            " text (" + reason + ")");
+    }
+}
+
+func sem_demand_tuple_targets(pl: int, pattern: int, rhs: int, declare: bool,
+                              local: TextDemand, loop: int) {
+    var target = node_a(pattern);
+    var source = node_a(rhs);
+    for target != 0 && source != 0 {
+        if node_kind(target) == nk_tuple() {
+            sem_demand_tuple_targets(pl, target, source, declare, local, loop);
+            target = node_next(target);
+            source = node_next(source);
+            continue;
+        }
+        if span_text(target, rec_node(), mf_span()) == "_" {
+            sem_demand_text(pl, source, local, loop);
+        } else if declare {
+            val symbol = node_symbol(target);
+            if plan_first(pl) != 0 {
+                sym_set_text_use(symbol, local.flags, local.depth);
+            }
+            sem_demand_text(pl, source,
+                TextDemand { flags: sym_text_flags(symbol), depth: sym_text_depth(symbol) },
+                loop);
+        } else {
+            val symbol = node_symbol(target);
+            val use = sem_join_text(local,
+                TextDemand { flags: sym_text_flags(symbol), depth: sym_text_depth(symbol) });
+            sem_demand_text(pl, target, local, loop);
+            sem_demand_text(pl, source, use, loop);
+        }
+        target = node_next(target);
+        source = node_next(source);
+    }
+}
+
+func sem_demand_tuple_call_targets(pl: int, pattern: int, shape: int, declare: bool,
+                                   local: TextDemand, loop: int,
+                                   combined: TextDemand) -> TextDemand {
+    var out = combined;
+    var target = node_a(pattern);
+    var part = type_fields(shape);
+    for target != 0 && part != 0 {
+        val part_t = field_type(part);
+        if type_kind(part_t) == tk_tuple() {
+            out = sem_demand_tuple_call_targets(pl, target, part_t, declare, local, loop, out);
+        } else if type_contains_text(part_t) != 0 {
+            var use = local;
+            if span_text(target, rec_node(), mf_span()) != "_" {
+                val symbol = node_symbol(target);
+                if declare {
+                    if plan_first(pl) != 0 {
+                        sym_set_text_use(symbol, local.flags, local.depth);
+                    }
+                    use = TextDemand { flags: sym_text_flags(symbol), depth: sym_text_depth(symbol) };
+                } else {
+                    use = sem_join_text(local,
+                        TextDemand { flags: sym_text_flags(symbol), depth: sym_text_depth(symbol) });
+                    sem_demand_text(pl, target, local, loop);
+                }
+            }
+            out = sem_join_text(out, use);
+        }
+        target = node_next(target);
+        part = field_next(part);
+    }
+    out;
+}
+
+func sem_demand_tuple_return(pl: int, group: int, use: TextDemand, loop: int) {
+    var item = node_a(group);
+    for item != 0 {
+        if node_kind(item) == nk_tuple() {
+            sem_demand_tuple_return(pl, item, use, loop);
+        } else {
+            sem_demand_text(pl, item, use, loop);
+        }
+        item = node_next(item);
+    }
+}
+
+func sem_produces_text(call: int) -> bool {
+    val function = node_function(call);
+    if fn_result_arena(function) != 0 { return true; }
+    val name = fn_native(function);
+    return name != "" && (name == "h_buffer_string" || name == "h_read_file" ||
+        name == "h_read_line" || name == "h_file_read_line" ||
+        name == "h_read_file_result" || name == "h_write_file_result" ||
+        name == "h_stream_read_line_result" ||
+        name == "h_stream_write_result" ||
+        name == "h_stream_close_result");
+}
+
+func sem_automatic_owner(owner: int) -> bool {
+    val first = origin_sources(node_origin(owner));
+    if first == 0 { return false; }
+    var p = first;
+    for p != 0 {
+        if !sem_automatic_source(producer_source(p)) { return false; }
+        p = producer_next(p);
+    }
+    true;
+}
+
+func sem_indexed_owner(target_in: int) -> int {
+    var target = target_in;
+    for node_kind(target) == nk_field() || node_kind(target) == nk_index() {
+        if node_kind(target) == nk_index() &&
+           type_kind(node_type(node_a(target))) == tk_owned() {
+            return node_a(target);
+        }
+        target = node_a(target);
+    }
+    0;
+}
+
+func sem_argument_use(pl: int, callee: int, arg: int, result: TextDemand,
+                      local: TextDemand) -> TextDemand {
+    val value = if node_kind(arg) == nk_named_arg() { node_a(arg); } else { arg; };
+    if node_type(value) == 0 { return TextDemand { flags: 2, depth: 0 }; }
+    if type_contains_text(node_type(value)) == 0 { return local; }
+    var use = 0;
+    val native = fn_native(callee);
+    if native != "" {
+        use = native_text_use(native);
+    } else {
+        if fn_body(callee) == 0 || fn_planning_storage(callee) != 0 ||
+           plan_depth(pl) >= 32 || node_parameter(arg) == 0 {
+            return TextDemand { flags: 2, depth: 0 };
+        }
+        sem_plan_function_storage(plan_program(pl), callee, plan_depth(pl) + 1);
+        val wanted = field_param_index(node_parameter(arg));
+        var param = fn_params(callee);
+        for param != 0 && field_param_index(param) != wanted {
+            param = field_next(param);
+        }
+        use = if param != 0 { field_text_flags(param); } else { 2; };
+    }
+    var demand = if (use & 1) != 0 { result; } else { local; };
+    demand.flags = demand.flags | (use & 2);
+    demand;
+}
+
+func sem_demand_text(pl: int, node: int, use_in: TextDemand, loop: int) {
+    if node == 0 { return; }
+    var use = use_in;
+    val first = plan_first(pl) != 0;
+    val program = plan_program(pl);
+    val loop_depth = if loop != 0 { scratch_value(loop); } else { 0; };
+    if first { sem_collection_flow(pl, node, loop_depth); }
+    if node_deferred_escape(node) != 0 {
+        if first {
+            plan_set_changed(pl, true);
+        } else {
+            val sources = origin_sources(node_origin(node));
+            if sources == 0 {
+                error_at(program, node, rec_node(), mf_span(), "scoped value would escape its arena");
+            }
+            var p = sources;
+            for p != 0 {
+                if !sem_automatic_source(producer_source(p)) {
+                    error_at(program, node, rec_node(), mf_span(),
+                             "scoped value would escape its arena");
+                }
+                p = producer_next(p);
+            }
+        }
+    }
+    if sem_automatic_source(node) {
+        if first {
+            plan_set_changed(pl, true);
+        } else if node_placement(node) != 4 {
+            val depth = if plan_fallback(pl) != 0 { 0; }
+                        else { origin_loop_depth(node_origin(node)); };
+            sem_place_local(pl, node, depth, loop);
+        }
+    }
+    if plan_reporting(pl) != 0 {
+        val function = plan_function(pl);
+        val fname = fn_name(function);
+        val line = compiler_int_text(node_line(node));
+        val column = compiler_int_text(node_column(node));
+        if sem_automatic_source(node) {
+            val placement = node_placement(node);
+            val label = if placement == 4 { "result"; }
+                else if placement == 3 { "iteration"; }
+                else { "function"; };
+            compiler_text_report(fname + ":" + line + ":" + column + " " + label +
+                                 " collection (omitted arena)");
+        }
+        if node_collection_form(node) == 1 {
+            compiler_text_report(fname + ":" + line + ":" + column +
+                                 " explicit collection (arena argument)");
+        }
+        if node_kind(node) == nk_bind() {
+            val symbol = node_symbol(node);
+            val sname = sym_name_span(symbol);
+            var p = origin_sources(sym_origin(symbol));
+            for p != 0 {
+                val source = producer_source(p);
+                compiler_text_report(fname + ":" + line + ":" + column + " binding " +
+                    sname + " (producer " + compiler_int_text(node_line(source)) + ":" +
+                    compiler_int_text(node_column(source)) + ")");
+                p = producer_next(p);
+            }
+        }
+    }
+    val local = TextDemand { flags: 0, depth: loop_depth };
+    val returned = TextDemand {
+        flags: if fn_result_arena(plan_function(pl)) != 0 { 4; } else { 1; },
+        depth: 0
+    };
+    val a = node_a(node);
+    val b = node_b(node);
+    val kind = node_kind(node);
+    val node_t = node_type(node);
+    if node_t != 0 && type_contains_text(node_t) != 0 &&
+       ((kind == nk_index() && type_kind(node_type(a)) != tk_array()) ||
+        (kind == nk_call() && node_function(node) != 0 && fn_native(node_function(node)) != "" &&
+         fn_name(node_function(node)) == "array.pop")) {
+        node_set_copy_element(node, true);
+        sem_place_text(pl, node, use, loop, false);
+        use = local;
+    }
+    if use.flags == 4 && node_t != 0 && type_contains_text(node_t) != 0 &&
+       (kind == nk_name() || kind == nk_field() || kind == nk_index() ||
+        kind == nk_assign() || kind == nk_try() ||
+        (kind == nk_call() && !sem_produces_text(node))) {
+        node_set_copy_result(node, true);
+        use = local;
+    }
+    if kind == nk_destruct() {
+        if node_kind(b) == nk_tuple() {
+            sem_demand_tuple_targets(pl, a, b, node_op(node) != op_eq_token(), local, loop);
+        } else if node_type(b) != 0 && type_kind(node_type(b)) == tk_tuple() {
+            val combined = sem_demand_tuple_call_targets(pl, a, node_type(b),
+                node_op(node) != op_eq_token(), local, loop, local);
+            sem_demand_text(pl, b, combined, loop);
+        } else {
+            sem_demand_text(pl, b, local, loop);
+        }
+        return;
+    }
+    if kind == nk_tuple() {
+        var item = a;
+        for item != 0 {
+            sem_demand_text(pl, item, local, loop);
+            item = node_next(item);
+        }
+        return;
+    }
+    if kind == nk_block() {
+        var item = a;
+        for item != 0 {
+            sem_demand_text(pl, item, local, loop);
+            item = node_next(item);
+        }
+        sem_demand_text(pl, b, use, loop);
+        return;
+    }
+    if kind == nk_return() {
+        if a != 0 && node_kind(a) == nk_tuple() {
+            sem_demand_tuple_return(pl, a, returned, loop);
+        } else {
+            sem_demand_text(pl, a, returned, loop);
+        }
+        return;
+    }
+    if kind == nk_bind() {
+        val symbol = node_symbol(node);
+        if plan_first(pl) != 0 {
+            sym_set_text_use(symbol, local.flags, local.depth);
+        }
+        sem_demand_text(pl, a,
+            TextDemand { flags: sym_text_flags(symbol), depth: sym_text_depth(symbol) }, loop);
+        return;
+    }
+    if kind == nk_name() {
+        val symbol = node_symbol(node);
+        if symbol != 0 && type_contains_text(sym_type(symbol)) != 0 {
+            val old = TextDemand { flags: sym_text_flags(symbol), depth: sym_text_depth(symbol) };
+            val merged = sem_join_text(old, use);
+            if old.flags != merged.flags || old.depth != merged.depth {
+                sym_set_text_use(symbol, merged.flags, merged.depth);
+                plan_set_changed(pl, true);
+            }
+        }
+        return;
+    }
+    if kind == nk_assign() {
+        val owner = sem_indexed_owner(a);
+        node_set_store_element(node, owner != 0 && type_contains_text(node_type(b)) != 0 &&
+                               sem_automatic_owner(owner));
+        if plan_first(pl) != 0 && owner != 0 { plan_set_changed(pl, true); }
+        if node_kind(a) == nk_name() {
+            val symbol = node_symbol(a);
+            use = sem_join_text(use,
+                TextDemand { flags: sym_text_flags(symbol), depth: sym_text_depth(symbol) });
+        } else if node_store_element(node) == 0 && !(plan_first(pl) != 0 && owner != 0) {
+            use.flags = use.flags | 2;
+        }
+        sem_demand_text(pl, a, local, loop);
+        if node_op(node) == op_add_eq_token() && type_kind(node_type(node)) == tk_string() {
+            var explicit_arena = false;
+            var scope = node_parent(node);
+            for scope != 0 {
+                if node_kind(scope) == nk_arena() { explicit_arena = true; }
+                scope = node_parent(scope);
+            }
+            var p = fn_params(plan_function(pl));
+            for p != 0 {
+                if type_kind(field_type(p)) == tk_arena() { explicit_arena = true; }
+                p = field_next(p);
+            }
+            sem_place_text(pl, node, use, loop, explicit_arena);
+            use = local;
+        }
+        sem_demand_text(pl, b, use, loop);
+        return;
+    }
+    if kind == nk_if_stmt() || kind == nk_if_expr() {
+        sem_demand_text(pl, a, local, loop);
+        sem_demand_text(pl, b, use, loop);
+        sem_demand_text(pl, node_c(node), use, loop);
+        return;
+    }
+    if kind == nk_match_stmt() || kind == nk_match_expr() {
+        var subject = local;
+        var arm = b;
+        for arm != 0 {
+            var pattern = arm;
+            for pattern != 0 {
+                if plan_first(pl) != 0 && node_symbol(pattern) != 0 {
+                    sym_set_text_use(node_symbol(pattern), local.flags, local.depth);
+                }
+                pattern = pattern_child(pattern);
+            }
+            sem_demand_text(pl, node_a(arm), use, loop);
+            pattern = arm;
+            for pattern != 0 {
+                val symbol = node_symbol(pattern);
+                if symbol != 0 {
+                    subject = sem_join_text(subject,
+                        TextDemand { flags: sym_text_flags(symbol), depth: sym_text_depth(symbol) });
+                }
+                pattern = pattern_child(pattern);
+            }
+            arm = node_next(arm);
+        }
+        sem_demand_text(pl, a, subject, loop);
+        return;
+    }
+    if kind == nk_try() {
+        if b == 0 && type_failure(node_type(a)) != 0 &&
+           sem_type_is_scoped(type_failure(node_type(a))) {
+            if plan_first(pl) != 0 {
+                plan_set_changed(pl, true);
+            } else {
+                val function = plan_function(pl);
+                val lifetime = fn_result_lifetime(function);
+                val dst = if lifetime != 0 {
+                    sym_lookup(fn_symbols(function), span_text(lifetime, rec_field(), mf_name()));
+                } else { 0; };
+                var p = origin_sources(node_origin(a));
+                for p != 0 {
+                    val source = producer_source(p);
+                    if dst == 0 || node_arena(source) != sym_arena(dst) {
+                        error_at(program, node, rec_node(), mf_span(),
+                            "cannot propagate scoped storage from " +
+                            compiler_int_text(node_line(source)) + ":" +
+                            compiler_int_text(node_column(source)) + " outside its arena");
+                    }
+                    p = producer_next(p);
+                }
+            }
+        }
+        if b == 0 && fn_result_arena(plan_function(pl)) == 0 &&
+           type_failure(node_type(a)) != 0 &&
+           type_contains_text(type_failure(node_type(a))) != 0 {
+            use.flags = use.flags | 1;
+        }
+        sem_demand_text(pl, a, use, loop);
+        sem_demand_text(pl, b, returned, loop);
+        return;
+    }
+    if kind == nk_field() || kind == nk_index() {
+        if kind == nk_field() && node_annotation(node) != 0 &&
+           type_kind(node_annotation(node)) == tk_enum() { return; }
+        val demand = if type_contains_text(node_type(node)) != 0 { use; } else { local; };
+        sem_demand_text(pl, a, demand, loop);
+        sem_demand_text(pl, b, local, loop);
+        return;
+    }
+    if kind == nk_array() || kind == nk_struct() || kind == nk_interpolation() {
+        if kind == nk_interpolation() {
+            sem_place_text(pl, node, use, loop, node_arena(node) != 0);
+            use = local;
+        }
+        var item = a;
+        for item != 0 {
+            sem_demand_text(pl, item, use, loop);
+            item = node_next(item);
+        }
+        return;
+    }
+    if kind == nk_binary() {
+        if node_op(node) == op_plus_token() && type_kind(node_type(node)) == tk_string() {
+            sem_place_text(pl, node, use, loop, node_arena(node) != 0);
+        }
+        sem_demand_text(pl, a, local, loop);
+        sem_demand_text(pl, b, local, loop);
+        return;
+    }
+    if kind == nk_call() {
+        val callee = node_function(node);
+        val push = callee != 0 && fn_native(callee) != "" && fn_name(callee) == "array.push";
+        node_set_store_element(node, push && sem_automatic_owner(a));
+        if plan_first(pl) != 0 && push { plan_set_changed(pl, true); }
+        if node_collection_form(node) == 2 || node_store_element(node) != 0 ||
+           (plan_first(pl) != 0 && push) {
+            var arg = a;
+            for arg != 0 {
+                sem_demand_text(pl, arg, local, loop);
+                arg = node_next(arg);
+            }
+            return;
+        }
+        if sem_produces_text(node) { sem_place_text(pl, node, use, loop, false); }
+        var arg = a;
+        for arg != 0 {
+            sem_demand_text(pl, arg, sem_argument_use(pl, callee, arg, use, local), loop);
+            arg = node_next(arg);
+        }
+        return;
+    }
+    if kind == nk_loop() || kind == nk_range() || kind == nk_foreach() {
+        val inner = scratch_make(node, local.depth + 1, loop);
+        val iteration = TextDemand { flags: 0, depth: local.depth + 1 };
+        node_set_needs_storage_arena(node, false);
+        if kind == nk_range() {
+            sem_demand_text(pl, a, local, loop);
+            sem_demand_text(pl, b, local, loop);
+        } else if kind == nk_foreach() {
+            val symbol = node_symbol(node);
+            if plan_first(pl) != 0 && symbol != 0 {
+                sym_set_text_use(symbol, iteration.flags, iteration.depth);
+            }
+            val element_text = symbol != 0 && type_contains_text(sym_type(symbol)) != 0;
+            if element_text && type_kind(node_type(a)) != tk_array() {
+                node_set_copy_element(node, true);
+                sem_place_text(pl, node,
+                    TextDemand { flags: sym_text_flags(symbol), depth: sym_text_depth(symbol) },
+                    inner, false);
+                sem_demand_text(pl, a, local, loop);
+            } else if element_text {
+                use = TextDemand { flags: sym_text_flags(symbol), depth: sym_text_depth(symbol) };
+                if use.depth > local.depth { use.depth = local.depth; }
+                sem_demand_text(pl, a, use, loop);
+            } else {
+                sem_demand_text(pl, a, local, loop);
+            }
+        } else {
+            sem_demand_text(pl, a, iteration, inner);
+        }
+        sem_demand_text(pl, node_c(node), iteration, inner);
+        return;
+    }
+    if kind == nk_init() || kind == nk_tag() || kind == nk_named_arg() ||
+       kind == nk_expr() || kind == nk_unary() || kind == nk_arena() {
+        sem_demand_text(pl, a, use, loop);
+        return;
+    }
+    if kind == nk_stream() {
+        sem_place_text(pl, node, use, loop, node_arena(node) != 0);
+        sem_demand_text(pl, a, local, loop);
+        sem_demand_text(pl, b, local, loop);
+        return;
+    }
+    if kind == nk_break() || kind == nk_continue() || kind == nk_int() ||
+       kind == nk_real() || kind == nk_string() || kind == nk_bool() ||
+       kind == nk_text() || kind == nk_arm() || kind == nk_pattern() {
+        return;
+    }
+}
+
+func sem_plan_function_storage(program: int, function: int, depth: int) {
+    if fn_storage_planned(function) != 0 { return; }
+    fn_set_planning_storage(function, true);
+    val pl = compiler_model_new(rec_storage_plan());
+    plan_set_program(pl, program);
+    plan_set_function(pl, function);
+    plan_set_depth(pl, depth);
+    plan_set_first(pl, false);
+    plan_set_changed(pl, false);
+    plan_set_fallback(pl, false);
+    plan_set_reporting(pl, false);
+    plan_set_work(pl, 0);
+    var result = TextDemand {
+        flags: if type_contains_text(fn_result(function)) != 0 { 1; } else { 0; },
+        depth: 0
+    };
+    if fn_result_arena(function) != 0 { result.flags = 4; }
+    var pass = 0;
+    for true {
+        val first = pass == 0;
+        val fallback = pass == 64;
+        plan_set_first(pl, first);
+        plan_set_fallback(pl, fallback);
+        plan_set_changed(pl, false);
+        fn_set_needs_storage_arena(function, false);
+        sem_demand_text(pl, fn_body(function), result, 0);
+        if first {
+            sem_propagate_sources(pl, plan_work(pl));
+            if fn_fresh_result(function) != 0 {
+                sem_collect_owned_returns(program, function, fn_body(function));
+            }
+        }
+        if plan_changed(pl) == 0 || fallback { break; }
+        pass += 1;
+    }
+    if compiler_report_enabled() != 0 {
+        plan_set_first(pl, false);
+        plan_set_reporting(pl, true);
+        sem_demand_text(pl, fn_body(function), result, 0);
+    }
+    var field = fn_params(function);
+    for field != 0 {
+        if type_contains_text(field_type(field)) != 0 {
+            val param = sym_lookup(fn_symbols(function), span_text(field, rec_field(), mf_name()));
+            val flags = if plan_fallback(pl) != 0 || param == 0 { 2; }
+                        else { sym_text_flags(param); };
+            field_set_text_flags(field, flags);
+        }
+        field = field_next(field);
+    }
+    fn_set_planning_storage(function, false);
+    fn_set_storage_planned(function, true);
+}
+
+func sem_check_program(program: int, require_entry: bool) {
+    val main = sem_find_function(program, "main", 0);
+    prog_set_entry(program, main);
+    if main == 0 && require_entry {
+        error_span(program, prog_input(program), 0, 0, 1, 1, "missing main function");
+    }
+    if main != 0 { check_entry(main); }
+
+    var type = prog_types(program);
+    for type != 0 {
+        if type_declared(type) == 0 {
+            error_at(program, type, rec_type(), mf_name(),
+                     "undefined type '" + span_text(type, rec_type(), mf_name()) + "'");
+        }
+        type = type_next(type);
+    }
+
+    type = prog_types(program);
+    for type != 0 {
+        var field = type_fields(type);
+        for field != 0 {
+            sem_reject_bare_generic_struct(program, field_type(field),
+                                           rec_field(), field, mf_name(), 0);
+            field = field_next(field);
+        }
+        type = type_next(type);
+    }
+    var function = prog_functions(program);
+    for function != 0 {
+        sem_reject_bare_generic_struct(program, fn_result(function),
+                                       rec_function(), function, mf_name(), 0);
+        var field = fn_params(function);
+        for field != 0 {
+            sem_reject_bare_generic_struct(program, field_type(field),
+                                           rec_field(), field, mf_name(), 0);
+            field = field_next(field);
+        }
+        sem_reject_bare_generic_annotations(program, fn_body(function));
+        function = fn_next(function);
+    }
+
+    sem_resolve_owner_fields(program);
+    function = prog_functions(program);
+    for function != 0 {
+        if fn_name(function) == "main" && fn_module(function) != 0 &&
+           fn_module(function) != sem_module_for_source(program, prog_input(program)) {
+            error_at(program, function, rec_function(), mf_name(),
+                     "imported modules may not define main");
+        }
+        sem_resolve_lifetimes(program, function);
+        var field = fn_params(function);
+        for field != 0 {
+            mset(field, rec_field(), mf_param_index(), sem_bump_param_count(function));
+            field = field_next(field);
+        }
+        if fn_body(function) == 0 {
+            function = fn_next(function);
+            continue;
+        }
+        check_defaults(function);
+        function = fn_next(function);
+    }
+
+    function = prog_functions(program);
+    for function != 0 {
+        if fn_body(function) == 0 {
+            function = fn_next(function);
+            continue;
+        }
+        if !sem_is_specialization_template(function) {
+            sem_link_parents(fn_body(function), 0);
+            check_function(function);
+        }
+        function = fn_next(function);
+    }
+
+    type_set_contains_text(prog_primitive(program, 4), true);
+    type = prog_types(program);
+    for type != 0 {
+        sem_order_type(program, type, 0);
+        type = type_next(type);
+    }
+    function = prog_functions(program);
+    for function != 0 {
+        sem_tuple_shape_text(fn_result(function));
+        function = fn_next(function);
+    }
+    type = prog_types(program);
+    for type != 0 {
+        if type_owner_field(type) != 0 {
+            var field = type_fields(type);
+            for field != 0 {
+                val field_t = field_type(field);
+                val element = type_element(field_t);
+                if field_lifetime(field) != 0 && element != 0 &&
+                   type_contains_text(element) != 0 {
+                    error_at(program, field, rec_field(), mf_name(),
+                             "arena-backed field elements cannot contain strings");
+                }
+                field = field_next(field);
+            }
+        }
+        type = type_next(type);
+    }
+    function = prog_functions(program);
+    for function != 0 {
+        if prog_internal(program) != 0 || fn_body(function) == 0 ||
+           fn_native(function) != "" || function == prog_entry(program) ||
+           fn_result_lifetime(function) != 0 ||
+           sem_is_specialization_template(function) {
+            function = fn_next(function);
+            continue;
+        }
+        val result = fn_result(function);
+        val result_arena = type_contains_text(result) != 0 &&
+            !sem_type_forbids_copy(result) &&
+            type_contains_resource(result) == 0;
+        fn_set_result_arena(function, result_arena);
+        function = fn_next(function);
+    }
+    function = prog_functions(program);
+    for function != 0 {
+        if fn_body(function) != 0 && !sem_is_specialization_template(function) {
+            sem_plan_function_storage(program, function, 0);
+        }
+        function = fn_next(function);
+    }
+    sem_prove_owned_results(program);
+}
+
+// Residual checker helpers moved out of the hosted C bridge.
+func sem_automatic_collection(node: int) {
+    node_set_collection_form(node, 2);
+    node_set_origin_depth(node, 1);
+}
+
+func sem_defer_escape(node: int, depth: int) -> bool {
+    if depth < 1 || node_arena(node) != 0 || node_type(node) == 0 ||
+       !sem_type_is_scoped(node_type(node)) { return false; }
+    node_set_deferred_escape(node, true);
+    true;
+}
+
+func sem_returning_owner(name: int) -> bool {
+    val init = node_parent(name);
+    if init == 0 || node_kind(init) != nk_init() { return false; }
+    val literal = node_parent(init);
+    if literal == 0 || node_kind(literal) != nk_struct() { return false; }
+    val owner = type_owner_field(node_annotation(literal));
+    if owner == 0 { return false; }
+    if span_text(init, rec_node(), mf_span()) != span_text(owner, rec_field(), mf_name()) { return false; }
+    val parent = node_parent(literal);
+    return parent != 0 && node_kind(parent) == nk_return();
+}
+
+func sem_check_owner_literal(program: int, node: int, type: int) {
+    var owner = 0;
+    val owner_field = type_owner_field(type);
+    var item = node_a(node);
+    for item != 0 {
+        if owner_field != 0 &&
+           span_text(item, rec_node(), mf_span()) ==
+               span_text(owner_field, rec_field(), mf_name()) {
+            owner = node_a(item);
+        }
+        item = node_next(item);
+    }
+    item = node_a(node);
+    for item != 0 {
+        val field = sem_find_field(type, span_text(item, rec_node(), mf_span()));
+        val value = node_a(item);
+        if field != 0 && field_lifetime(field) != 0 {
+            val arena_value = node_arena(value);
+            if owner == 0 || node_kind(owner) != nk_name() || arena_value == 0 ||
+               sym_borrow_source(arena_value) != node_symbol(owner) {
+                error_at(program, value, rec_node(), mf_span(),
+                         "field does not belong to the supplied arena owner");
+            }
+        } else if node_origin_depth(value) != 0 {
+            error_at(program, value, rec_node(), mf_span(),
+                     "scoped value would escape its arena");
+        }
+        item = node_next(item);
+    }
+}
+
+func sem_zero_argument_member(name: string) -> bool {
+    name == "parse_int" || name == "parse_float" || name == "capacity" ||
+    name == "pop" || name == "len" || name == "string" || name == "clear" ||
+    name == "to_int" || name == "to_float" || name == "abs" || name == "isqrt" ||
+    name == "sqrt" || name == "floor" || name == "ceil" || name == "round" ||
+    name == "sin" || name == "cos";
+}
+
+func sem_receiver_function_name(member: string) -> string {
+    if member == "parse_int" { return "parse_int"; }
+    if member == "parse_float" { return "parse_float"; }
+    if member == "byte" { return "text.byte"; }
+    if member == "slice" { return "text.slice"; }
+    "";
+}
+
+func sem_is_buffer_handle(program: int, t: int) -> bool {
+    type_kind(t) == tk_owned() && type_element(t) == prog_buffer_type(program);
+}
+
+func sem_receiver_operation(program: int, member: string, t: int) -> string {
+    if member == "parse_int" { return "parse_int"; }
+    if member == "parse_float" { return "parse_float"; }
+    if member == "byte" { return "text.byte"; }
+    if member == "slice" { return "text.slice"; }
+    if member == "capacity" {
+        return if sem_is_buffer_handle(program, t) { "buffer.capacity"; } else { "array.capacity"; };
+    }
+    if member == "pop" {
+        return if sem_is_buffer_handle(program, t) { "buffer.pop"; } else { "array.pop"; };
+    }
+    if member == "len" {
+        return if sem_is_buffer_handle(program, t) { "buffer.len"; } else { ""; };
+    }
+    if member == "string" {
+        return if sem_is_buffer_handle(program, t) { "buffer.string"; } else { ""; };
+    }
+    if member == "clear" {
+        return if sem_is_buffer_handle(program, t) { "buffer.clear"; } else { ""; };
+    }
+    if member == "to_int" { return "to_int"; }
+    if member == "to_float" { return "to_float"; }
+    if member == "abs" {
+        return if type_kind(t) == tk_float() { "compiler_member_fabs"; }
+               else { "compiler_member_abs_int"; };
+    }
+    if member == "isqrt" { return "compiler_member_isqrt"; }
+    if member == "sqrt" { return "compiler_member_sqrt"; }
+    if member == "floor" { return "compiler_member_floor"; }
+    if member == "ceil" { return "compiler_member_ceil"; }
+    if member == "round" { return "compiler_member_round"; }
+    if member == "sin" { return "compiler_member_sin"; }
+    if member == "cos" { return "compiler_member_cos"; }
+    "";
+}
+
+func sem_check_owner_projection(program: int, field: int, type: int) {
+    if node_kind(node_a(field)) != nk_name() {
+        error_at(program, field, rec_node(), mf_span(),
+                 "bind the owner struct before accessing its fields");
+    }
+    if type_kind(type) == tk_owner() {
+        error_at(program, field, rec_node(), mf_span(),
+                 "cannot extract an arena owner from its struct");
+    }
+    if !sem_type_is_scoped(type) { return; }
+    val use = node_parent(field);
+    if use != 0 && node_a(use) == field {
+        if node_kind(use) == nk_index() { return; }
+        if node_kind(use) == nk_field() &&
+           span_text(use, rec_node(), mf_span()) == "len" &&
+           type_element(type) != prog_buffer_type(program) { return; }
+        var operation = "";
+        if node_kind(use) == nk_call() && node_function(use) != 0 &&
+           fn_native(node_function(use)) != "" {
+            val name = fn_name(node_function(use));
+            if name == "array.capacity" { operation = "array.capacity"; }
+            else if name == "buffer.len" { operation = "buffer.len"; }
+            else if name == "buffer.capacity" { operation = "buffer.capacity"; }
+            else if name == "buffer.string" { operation = "buffer.string"; }
+        } else if ((node_kind(use) == nk_field() &&
+                    sem_zero_argument_member(span_text(use, rec_node(), mf_span()))) ||
+                   (node_kind(use) == nk_call() && node_parsing_receiver(use) != 0)) {
+            operation = sem_receiver_operation(program,
+                span_text(use, rec_node(), mf_span()), type);
+        }
+        if operation != "" && (operation == "array.capacity" ||
+                               operation == "buffer.len" ||
+                               operation == "buffer.capacity" ||
+                               operation == "buffer.string") { return; }
+    }
+    error_at(program, field, rec_node(), mf_span(),
+             "cannot extract an arena-backed field from its owner struct");
+}
+
+func sem_check_owner_access(program: int, scope: int, node: int) {
+    val symbol = node_symbol(node);
+    if symbol == 0 || type_kind(sym_type(symbol)) != tk_owner() { return; }
+    var s = scope;
+    for s != 0 {
+        if sym_borrow_source(s) == symbol && !sem_returning_owner(node) {
+            error_at(program, node, rec_node(), mf_span(), "arena owner is borrowed");
+        }
+        s = sym_next(s);
+    }
+}
+
+func sem_finish_value(program: int, node: int, type: int) {
+    val kind = node_kind(node);
+    val parent = node_parent(node);
+    if type_kind(type) == tk_tuple() && kind == nk_call() &&
+       (parent == 0 || !((node_kind(parent) == nk_destruct() && node_b(parent) == node) ||
+                         (node_kind(parent) == nk_return() && node_a(parent) == node))) {
+        error_at(program, node, rec_node(), mf_span(),
+                 "multiple return call requires destructuring or return");
+    }
+    if kind == nk_call() && node_function(node) != 0 &&
+       fn_fresh_result(node_function(node)) != 0 {
+        node_set_collection_form(node, 3);
+        node_set_origin_depth(node, 1);
+    }
+    node_set_type(node, type);
+    if kind == nk_struct() && type_owner_field(type) != 0 {
+        sem_check_owner_literal(program, node, type);
+    }
+    if kind == nk_field() && type_owner_field(node_type(node_a(node))) != 0 {
+        sem_check_owner_projection(program, node, type);
+    }
+    if kind == nk_assign() {
+        var root = node_a(node);
+        for node_kind(root) == nk_index() || node_kind(root) == nk_field() {
+            root = node_a(root);
+        }
+        if type_owner_field(node_type(root)) != 0 && root != node_a(node) {
+            error_at(program, node, rec_node(), mf_span(),
+                     "replace the whole owner struct instead of a field");
+        }
+        if root == node_a(node) && sem_type_is_scoped(node_type(root)) &&
+           mget(node_symbol(root), rec_symbol(), mf_arena()) != node_arena(node_b(node)) {
+            mset(node_symbol(root), rec_symbol(), mf_arena(), 0);
+        }
+    }
+    if kind == nk_name() && type_owner_field(type) != 0 &&
+       (parent == 0 || node_kind(parent) != nk_field()) {
+        var child = node;
+        for node_parent(child) != 0 {
+            val index = node_parent(child);
+            if node_kind(index) == nk_index() && node_b(index) == child &&
+               node_kind(node_a(index)) == nk_field() &&
+               node_symbol(node_a(node_a(index))) == node_symbol(node) {
+                error_at(program, node, rec_node(), mf_span(),
+                         "cannot move an owner struct during indexing");
+            }
+            child = node_parent(child);
+        }
+    }
+}
+
+func sem_scope_lookup(first: int, boundary: int, name: string) -> int {
+    var symbol = first;
+    for symbol != 0 && symbol != boundary {
+        if sym_name_span(symbol) == name { return symbol; }
+        symbol = sym_next(symbol);
+    }
+    0;
+}
+
+func sem_binding(program: int, scope: int, node: int) -> int {
+    var symbol = 0;
+    if !span_is_set(node, rec_node(), mf_name()) {
+        symbol = sem_scope_lookup(scope, 0, node_span_text_text(node));
+    }
+    node_set_symbol(node, symbol);
+    sem_check_owner_access(program, scope, node);
+    if symbol != 0 {
+        node_set_arena(node, sym_arena(symbol));
+        return sym_type(symbol);
+    }
+    0;
+}
+
+func sem_bump_symbol_id(program: int) -> int {
+    val id = prog_symbol_id(program) + 1;
+    prog_set_symbol_id(program, id);
+    id;
+}
+
+func sem_new_symbol(program: int, span_token: int, type: int, mutable: bool,
+                    owner: int, scope: int) -> int {
+    val symbol = compiler_model_new(rec_symbol());
+    copy_span(symbol, rec_symbol(), mf_name(), span_token, rec_span(), mf_span());
+    mset(symbol, rec_symbol(), mf_type(), type);
+    mset(symbol, rec_symbol(), mf_mutable(), if mutable { 1; } else { 0; });
+    mset(symbol, rec_symbol(), mf_id(), sem_bump_symbol_id(program));
+    mset(symbol, rec_symbol(), mf_next(), scope);
+    if type_kind(type) == tk_arena() { mset(symbol, rec_symbol(), mf_arena(), symbol); }
+    if owner != 0 {
+        val node = owner;
+        if node_kind(node) == nk_arena() && node_b(node) != 0 {
+            mset(symbol, rec_symbol(), mf_borrow_source(), node_symbol(node_b(node)));
+        }
+        node_set_symbol(node, symbol);
+    }
+    symbol;
+}
+
+func sem_temporary_text(program: int, scope: int, node: int) -> int {
+    var symbol = scope;
+    for symbol != 0 {
+        if type_kind(sym_type(symbol)) == tk_arena() {
+            node_set_arena(node, sym_arena(symbol));
+            return sym_origin_depth(symbol);
+        }
+        symbol = sym_next(symbol);
+    }
+    0;
+}
+
+func sem_relocate(program: int, scope: int, source: int, destination: int) {
+    val from = node_symbol(source);
+    val to = node_symbol(destination);
+    if sym_borrow_source(from) != 0 {
+        error_at(program, source, rec_node(), mf_span(), "cannot relocate a borrowed arena");
+    }
+    if from == to || sym_scope_depth(from) != sym_scope_depth(to) + 1 {
+        error_at(program, source, rec_node(), mf_span(),
+                 "relocation destination must be the enclosing arena");
+    }
+    var symbol = scope;
+    for symbol != 0 {
+        if symbol != from && sym_arena(symbol) == from {
+            mset(symbol, rec_symbol(), mf_arena(), to);
+            mset(symbol, rec_symbol(), mf_origin_depth(), sym_origin_depth(to));
+        }
+        symbol = sym_next(symbol);
+    }
+    sym_set_moved(from, true);
+}
+
+func sem_require_parameter_arena(program: int, node: int, parameter: int,
+                                 arena_argument: int) {
+    val lifetime = field_lifetime(parameter);
+    if lifetime != 0 && node_arena(node) != node_arena(arena_argument) {
+        error_at(program, node, rec_node(), mf_span(),
+            "value is not associated with required arena '" +
+            span_text(lifetime, rec_field(), mf_name()) + "'");
+    }
+}
+
+func sem_call_provenance(program: int, call: int) {
+    val function = node_function(call);
+    val lifetime = fn_result_lifetime(function);
+    if lifetime == 0 { return; }
+    val argument = sem_argument_get(call, field_param_index(lifetime));
+    if argument == 0 { compiler_fail("internal error: missing arena argument"); }
+    node_set_arena(call, node_arena(argument));
+    node_set_origin_depth(call, node_origin_depth(argument));
+}
+
+func sem_return_arena(program: int, expression: int, function: int) {
+    val lifetime = fn_result_lifetime(function);
+    val wanted = if lifetime != 0 {
+        sym_lookup(fn_symbols(function), span_text(lifetime, rec_field(), mf_name()));
+    } else { 0; };
+    if wanted == 0 || node_arena(expression) != sym_arena(wanted) {
+        val name = if lifetime != 0 { span_text(lifetime, rec_field(), mf_name()); } else { ""; };
+        error_at(program, expression, rec_node(), mf_span(),
+                 "returned value is not valid for the declared arena '" + name + "'");
+    }
+}
+
+func sem_parameter_provenance(program: int, scope: int, parameter: int, arena_field: int) {
+    val value = sym_lookup(scope, span_text(parameter, rec_field(), mf_name()));
+    val capability = sym_lookup(scope, span_text(arena_field, rec_field(), mf_name()));
+    if value == 0 || capability == 0 {
+        compiler_fail("internal error: missing parameter provenance");
+    }
+    mset(value, rec_symbol(), mf_arena(), sym_arena(capability));
+}
+func sem_set_lifetime(scope: int, depth: int, origin: int) {
+    if scope == 0 { return; }
+    mset(scope, rec_symbol(), mf_scope_depth(), depth);
+    mset(scope, rec_symbol(), mf_origin_depth(), origin);
+}
+
+// Name and receiver resolution.
+func string_starts_with(text: string, prefix: string) -> bool {
+    val length = compiler_text_size(text);
+    val plen = compiler_text_size(prefix);
+    if length < plen { return false; }
+    for i in 0..plen {
+        if compiler_text_byte(text, i) != compiler_text_byte(prefix, i) { return false; }
+    }
+    true;
+}
+
+func function_export_name(function: int) -> string {
+    val public_name = fn_public_name(function);
+    if public_name != "" { return public_name; }
+    span_text(function, rec_function(), mf_name());
+}
+
+func sem_find_qualified_function(program: int, module: int, name: string) -> int {
+    var function = prog_functions(program);
+    for function != 0 {
+        if fn_module(function) == module && function_export_name(function) == name {
+            return function;
+        }
+        function = fn_next(function);
+    }
+    0;
+}
+
+func sem_has_math_import(program: int, source: int) -> bool {
+    var entry = prog_imports(program);
+    for entry != 0 {
+        if import_owner(entry) == source && import_path_text(entry) == "math" { return true; }
+        entry = import_next(entry);
+    }
+    false;
+}
+
+func sem_math_constant(program: int, node: int) -> bool {
+    if !sem_has_math_import(program, compiler_model_span_get(node, rec_node(), mf_name(), 1)) {
+        error_at(program, node, rec_node(), mf_name(), "unknown module 'math'");
+    }
+    val name = node_span_text_text(node);
+    if !span_is_set(program, rec_program(), mf_math_import()) { return false; }
+    name == "PI" || name == "E";
+}
+
+func sem_math_constant_check(program: int, node: int) -> bool {
+    if !span_is_set(node, rec_node(), mf_name()) || node_name_text(node) != "math" {
+        return false;
+    }
+    sem_math_constant(program, node);
+}
+
+func sem_qualified_math_function(program: int, node: int) -> int {
+    if !sem_has_math_import(program, compiler_model_span_get(node, rec_node(), mf_name(), 1)) {
+        error_at(program, node, rec_node(), mf_name(), "unknown module 'math'");
+    }
+    val member = node_span_text_text(node);
+    var candidate = prog_functions(program);
+    for candidate != 0 {
+        if span_text(candidate, rec_function(), mf_name()) == member {
+            val math = prog_math(program);
+            if math != 0 &&
+               compiler_model_span_get(candidate, rec_function(), mf_name(), 1) == math {
+                return candidate;
+            }
+            val name = fn_name(candidate);
+            if fn_native(candidate) != "" &&
+               (name == "sqrt" || name == "floor" || name == "ceil" || name == "round" ||
+                name == "sin" || name == "cos" || name == "pow" || name == "fabs" ||
+                name == "to_int" || name == "to_float") {
+                return candidate;
+            }
+        }
+        candidate = fn_next(candidate);
+    }
+    0;
+}
+
+func sem_unqualified_call(program: int, node: int) -> int {
+    val member = node_span_text_text(node);
+    val receiver = if node_parsing_receiver(node) != 0 {
+        sem_receiver_function_name(member);
+    } else { ""; };
+    val node_source = compiler_model_span_get(node, rec_node(), mf_span(), 1);
+    val target = if receiver != "" {
+        sem_find_function(program, receiver, 0);
+    } else {
+        sem_find_function(program, member, node_source);
+    };
+    if target == 0 { return 0; }
+    val math = prog_math(program);
+    if math != 0 && node_source == math { return target; }
+    val native = fn_native(target);
+    if native != "" && receiver != "" { return target; }
+    if native != "" && !string_starts_with(native, "h_compiler_") {
+        if !(prog_internal(program) != 0 && compiler_text_size(member) >= 9 &&
+             string_starts_with(member, "compiler_")) {
+            return 0;
+        }
+    }
+    if math != 0 &&
+       compiler_model_span_get(target, rec_function(), mf_name(), 1) == math {
+        return 0;
+    }
+    target;
+}
+
+func sem_local_module_import(program: int, source: int, name: string) -> bool {
+    var entry = prog_imports(program);
+    for entry != 0 {
+        if import_owner(entry) == source && import_module(entry) != 0 {
+            val path = import_path_text(entry);
+            if compiler_text_size(path) > 0 && compiler_text_byte(path, 0) == 34 &&
+               module_alias(import_module(entry)) == name {
+                return true;
+            }
+        }
+        entry = import_next(entry);
+    }
+    false;
+}
+
+func sem_argument_count(node: int) -> int {
+    var count = 0;
+    var arg = node;
+    for arg != 0 {
+        count += 1;
+        arg = node_next(arg);
+    }
+    count;
+}
+
+func sem_module_receiver_shape(module: string, member: string, arguments: int) -> bool {
+    if module == "array" { return member == "slice"; }
+    if module != "text" { return false; }
+    if member == "byte" { return sem_argument_count(arguments) != 2; }
+    if member == "slice" { return sem_argument_count(arguments) != 3; }
+    false;
+}
+
+func sem_resolve_module_receiver(program: int, scope: int, node: int) {
+    if !span_is_set(node, rec_node(), mf_name()) { return; }
+    val module_name = node_name_text(node);
+    val member = node_span_text_text(node);
+    if !sem_module_receiver_shape(module_name, member, node_a(node)) { return; }
+    val source = compiler_model_span_get(node, rec_node(), mf_name(), 1);
+    if sem_local_module_import(program, source, module_name) { return; }
+    var symbol = scope;
+    for symbol != 0 {
+        if sym_name_span(symbol) == module_name {
+            val receiver = compiler_model_new(rec_node());
+            node_set_kind(receiver, nk_name());
+            copy_span(receiver, rec_node(), mf_span(), node, rec_node(), mf_name());
+            node_set_parent(receiver, node);
+            node_set_next(receiver, node_a(node));
+            node_set_a(node, receiver);
+            span_set_components(node, rec_node(), mf_name(), 0, 0, 0, 0, 0, "");
+            node_set_parsing_receiver(node, true);
+            return;
+        }
+        symbol = sym_next(symbol);
+    }
+}
+
+func sem_resolve_text_receiver(program: int, scope: int, node: int) {
+    sem_resolve_module_receiver(program, scope, node);
+    if !span_is_set(node, rec_node(), mf_name()) || node_a(node) != 0 ||
+       !sem_zero_argument_member(node_span_text_text(node)) { return; }
+    val name = node_name_text(node);
+    var symbol = scope;
+    for symbol != 0 {
+        if sym_name_span(symbol) == name {
+            val receiver = compiler_model_new(rec_node());
+            node_set_kind(receiver, nk_name());
+            copy_span(receiver, rec_node(), mf_span(), node, rec_node(), mf_name());
+            node_set_parent(receiver, node);
+            node_set_a(node, receiver);
+            span_set_components(node, rec_node(), mf_name(), 0, 0, 0, 0, 0, "");
+            node_set_parsing_receiver(node, true);
+            return;
+        }
+        symbol = sym_next(symbol);
+    }
+}
+
+func sem_target(program: int, scope: int, node: int) -> int {
+    sem_resolve_text_receiver(program, scope, node);
+    if span_is_set(node, rec_node(), mf_name()) {
+        val module_name = node_name_text(node);
+        if module_name == "math" {
+            node_set_function(node, sem_qualified_math_function(program, node));
+        } else {
+            val source = compiler_model_span_get(node, rec_node(), mf_name(), 1);
+            val start = compiler_model_span_get(node, rec_node(), mf_name(), 2);
+            val width = compiler_model_span_get(node, rec_node(), mf_name(), 3);
+            val line = compiler_model_span_get(node, rec_node(), mf_name(), 4);
+            val column = compiler_model_span_get(node, rec_node(), mf_name(), 5);
+            val module = sem_find_module(program, source, source, start, width, line, column,
+                                         module_name);
+            val candidate = sem_find_qualified_function(program, module,
+                                                        node_span_text_text(node));
+            if candidate != 0 {
+                if fn_public(candidate) == 0 {
+                    error_at(program, node, rec_node(), mf_span(),
+                             "private member '" + node_span_text_text(node) + "'");
+                }
+                node_set_function(node, candidate);
+            }
+        }
+        if node_function(node) == 0 {
+            error_at(program, node, rec_node(), mf_span(),
+                     "unknown export '" + node_span_text_text(node) + "'");
+        }
+    } else {
+        node_set_function(node, sem_unqualified_call(program, node));
+    }
+    val target = node_function(node);
+    if target != 0 { sem_prepare_generic_call(program, node, target); }
+    target;
+}
+
+func sem_receiver_target(program: int, node: int, type: int) -> int {
+    val operation = sem_receiver_operation(program, node_span_text_text(node), type);
+    if operation == "" { return 0; }
+    val target = sem_find_function(program, operation, 0);
+    if target == 0 { return 0; }
+    node_set_function(node, target);
+    target;
+}
+
+func sem_rewrite_member(program: int, node: int, type: int) -> bool {
+    if !sem_zero_argument_member(node_span_text_text(node)) ||
+       sem_receiver_operation(program, node_span_text_text(node), type) == "" {
+        return false;
+    }
+    node_set_kind(node, nk_call());
+    node_set_parsing_receiver(node, true);
+    span_set_components(node, rec_node(), mf_name(), 0, 0, 0, 0, 0, "");
+    true;
+}
+
+func sem_resolve_syntax(program: int, scope: int, node: int) {
+    sem_resolve_text_receiver(program, scope, node);
+}
+func sem_target_id(program: int, scope: int, node: int) -> int { sem_target(program, scope, node); }
+func sem_receiver_target_id(program: int, node: int, type: int) -> int {
+    sem_receiver_target(program, node, type);
+}
+func sem_rewrite_member_id(program: int, node: int, type: int) -> bool {
+    sem_rewrite_member(program, node, type);
+}
+func sem_resolve_syntax_id(program: int, scope: int, node: int) {
+    sem_resolve_syntax(program, scope, node);
+}
+func sem_math_constant_check_id(program: int, node: int) -> bool {
+    sem_math_constant_check(program, node);
+}
+
+// Enum case resolution and exhaustive match validation.
+struct MissingPattern { text: string, span: int }
+
+func sem_imported_module(program: int, source: int, start: int, width: int,
+                         line: int, column: int, alias: string) -> int {
+    var found = 0;
+    var entry = prog_imports(program);
+    for entry != 0 {
+        val module = import_module(entry);
+        if module != 0 && import_owner(entry) == source && module_alias(module) == alias {
+            if found != 0 && found != module {
+                error_span(program, source, start, width, line, column,
+                           "ambiguous module name '" + alias + "'");
+            }
+            found = module;
+        }
+        entry = import_next(entry);
+    }
+    found;
+}
+
+func sem_declared_enum(program: int, module: int, name: string) -> int {
+    if module == 0 { return 0; }
+    var type = prog_types(program);
+    for type != 0 {
+        if type_kind(type) == tk_enum() && type_template(type) == 0 &&
+           type_module(type) == module &&
+           span_text(type, rec_type(), mf_name()) == name {
+            return type;
+        }
+        type = type_next(type);
+    }
+    0;
+}
+
+func sem_enum_qualifier_type(program: int, qualifier: int) -> int {
+    if node_kind(qualifier) == nk_name() {
+        val module = sem_module_for_source(program,
+            compiler_model_span_get(qualifier, rec_node(), mf_span(), 1));
+        return sem_declared_enum(program, module, node_span_text_text(qualifier));
+    }
+    if node_kind(qualifier) != nk_field() ||
+       node_kind(node_a(qualifier)) != nk_name() { return 0; }
+    val module_name = node_a(qualifier);
+    val module = sem_imported_module(program,
+        compiler_model_span_get(module_name, rec_node(), mf_span(), 1),
+        compiler_model_span_get(module_name, rec_node(), mf_span(), 2),
+        compiler_model_span_get(module_name, rec_node(), mf_span(), 3),
+        compiler_model_span_get(module_name, rec_node(), mf_span(), 4),
+        compiler_model_span_get(module_name, rec_node(), mf_span(), 5),
+        node_span_text_text(module_name));
+    if module == 0 { return 0; }
+    val type = sem_declared_enum(program, module, node_span_text_text(qualifier));
+    if type == 0 { return 0; }
+    val current = sem_module_for_source(program,
+        compiler_model_span_get(qualifier, rec_node(), mf_span(), 1));
+    if current != module && type_declared(type) != 0 && type_public(type) == 0 {
+        error_at(program, qualifier, rec_node(), mf_span(),
+                 "private member '" + node_span_text_text(qualifier) + "'");
+    }
+    type;
+}
+
+func sem_enum_case(program: int, node: int) -> int {
+    if node_kind(node) != nk_field() { return 0; }
+    val type = sem_enum_qualifier_type(program, node_a(node));
+    if type == 0 { return 0; }
+    val item = sem_find_field(type, node_span_text_text(node));
+    if item == 0 {
+        error_at(program, node, rec_node(), mf_span(),
+                 "unknown enum case '" + node_span_text_text(node) + "' for " +
+                 sem_type_name(type));
+    }
+    var ordinal = 0;
+    var field = type_fields(type);
+    for field != 0 && field != item {
+        ordinal += 1;
+        field = field_next(field);
+    }
+    node_set_annotation(node, type);
+    node_set_op(node, ordinal);
+    type;
+}
+
+func sem_validate_enum_match(program: int, match_node: int, type: int) {
+    var arm = node_b(match_node);
+    for arm != 0 {
+        if node_c(arm) == 0 {
+            error_at(program, arm, rec_node(), mf_span(),
+                "enum match arm requires an enum case pattern such as " +
+                span_text(type, rec_type(), mf_name()) + "." + node_span_text_text(arm));
+        }
+        if node_b(arm) != 0 || span_is_set(arm, rec_node(), mf_name()) {
+            error_at(program, arm, rec_node(), mf_span(),
+                     "enum match pattern does not accept a payload");
+        }
+        val pattern_type = sem_enum_qualifier_type(program, node_c(arm));
+        if pattern_type == 0 {
+            error_at(program, arm, rec_node(), mf_span(),
+                     "enum match arm requires an enum case pattern");
+        }
+        if pattern_type != type {
+            error_at(program, arm, rec_node(), mf_span(),
+                "enum case belongs to " + sem_type_name(pattern_type) + ", not " +
+                sem_type_name(type));
+        }
+        val item = sem_find_field(type, node_span_text_text(arm));
+        if item == 0 {
+            error_at(program, arm, rec_node(), mf_span(),
+                "unknown enum case '" + node_span_text_text(arm) + "' for " +
+                sem_type_name(type));
+        }
+        var prior = node_b(match_node);
+        for prior != arm {
+            if span_text(prior, rec_node(), mf_span()) ==
+               span_text(arm, rec_node(), mf_span()) {
+                error_at(program, arm, rec_node(), mf_span(), "duplicate match case");
+            }
+            prior = node_next(prior);
+        }
+        var ordinal = 0;
+        var field = type_fields(type);
+        for field != 0 && field != item {
+            ordinal += 1;
+            field = field_next(field);
+        }
+        node_set_type(arm, type);
+        node_set_op(arm, ordinal);
+        arm = node_next(arm);
+    }
+    var ordinal = 0;
+    var field = type_fields(type);
+    for field != 0 {
+        var present = false;
+        arm = node_b(match_node);
+        for arm != 0 {
+            if node_op(arm) == ordinal { present = true; }
+            arm = node_next(arm);
+        }
+        if !present {
+            error_at(program, match_node, rec_node(), mf_span(),
+                "match pattern is not exhaustive: missing " +
+                span_text(type, rec_type(), mf_name()) + "." + field_name_span(field));
+        }
+        field = field_next(field);
+        ordinal += 1;
+    }
+}
+
+func sem_pattern_first_variant(node: int) -> bool {
+    val text = node_span_text_text(node);
+    text == "some" || text == "ok";
+}
+
+func sem_tag_payload(program: int, node: int, type: int) -> int {
+    val kind = type_kind(type);
+    val text = node_span_text_text(node);
+    if kind == tk_option() {
+        if text == "some" { return type_element(type); }
+        if text == "none" { return 0; }
+    }
+    if kind == tk_result() {
+        if text == "ok" { return type_element(type); }
+        if text == "err" { return type_failure(type); }
+    }
+    error_at(program, node, rec_node(), mf_span(),
+             "invalid variant '" + text + "' for " + sem_type_name(type));
+    0;
+}
+
+func sem_variant_spelling(type: int, first: bool) -> string {
+    if type_kind(type) == tk_option() {
+        return if first { "some"; } else { "none"; };
+    }
+    return if first { "ok"; } else { "err"; };
+}
+
+func sem_variant_payload(type: int, first: bool) -> int {
+    if type_kind(type) == tk_option() {
+        return if first { type_element(type); } else { 0; };
+    }
+    if first { return type_element(type); }
+    return type_failure(type);
+}
+
+func sem_check_pattern_variant(program: int, node: int, type: int) {
+    val payload = sem_tag_payload(program, node, type);
+    var child = pattern_child(node);
+    var binding = span_is_set(node, rec_node(), mf_name());
+    if payload != 0 && type_kind(payload) == tk_option() && binding && child == 0 &&
+       node_name_text(node) == "none" {
+        val nested = compiler_model_new(rec_node());
+        node_set_kind(nested, nk_pattern());
+        copy_span(nested, rec_node(), mf_span(), node, rec_node(), mf_name());
+        if node_kind(node) == nk_arm() { node_set_b(node, nested); }
+        else { node_set_a(node, nested); }
+        span_set_components(node, rec_node(), mf_name(), 0, 0, 0, 0, 0, "");
+        child = nested;
+        binding = false;
+    }
+    if payload == 0 {
+        if binding || child != 0 {
+            error_at(program, node, rec_node(), mf_span(),
+                     "pattern does not accept a payload binding");
+        }
+        node_set_type(node, 0);
+        return;
+    }
+    if !binding && child == 0 {
+        error_at(program, node, rec_node(), mf_span(),
+                 "pattern requires a payload binding");
+    }
+    node_set_type(node, payload);
+    if child != 0 { sem_check_pattern_variant(program, child, payload); }
+}
+
+func sem_pattern_overlap(a: int, b: int, type: int) -> int {
+    if sem_pattern_first_variant(a) != sem_pattern_first_variant(b) { return 0; }
+    val ca = pattern_child(a);
+    val cb = pattern_child(b);
+    if ca == 0 || cb == 0 { return b; }
+    val payload = sem_variant_payload(type, sem_pattern_first_variant(a));
+    sem_pattern_overlap(ca, cb, payload);
+}
+
+func sem_pattern_ref(node: int, owner: int) -> int {
+    scratch_make(node, owner, 0);
+}
+
+func sem_missing_nested_pattern(program: int, type: int, refs: int) -> MissingPattern {
+    for pass in 0..2 {
+        val first = pass == 0;
+        var present = false;
+        var covers = false;
+        var children_head = 0;
+        var children_tail = 0;
+        var ref = refs;
+        for ref != 0 {
+            val ref_node = scratch_index(ref);
+            val ref_owner = scratch_value(ref);
+            if sem_pattern_first_variant(ref_node) == first {
+                present = true;
+                val child = pattern_child(ref_node);
+                if child == 0 {
+                    covers = true;
+                } else {
+                    val item = sem_pattern_ref(child, ref_owner);
+                    if children_tail == 0 { children_head = item; }
+                    else { mset(children_tail, rec_argument(), mf_next(), item); }
+                    children_tail = item;
+                }
+            }
+            ref = scratch_next(ref);
+        }
+        if !present {
+            val span_node = if refs != 0 { scratch_index(refs); } else { 0; };
+            return MissingPattern { text: sem_variant_spelling(type, first), span: span_node };
+        }
+        val payload = sem_variant_payload(type, first);
+        if payload == 0 || covers { continue; }
+        val inner = sem_missing_nested_pattern(program, payload, children_head);
+        if inner.text != "" {
+            val span_node = if inner.span != 0 { inner.span; }
+                            else if refs != 0 { scratch_index(refs); }
+                            else { 0; };
+            return MissingPattern {
+                text: sem_variant_spelling(type, first) + "(" + inner.text + ")",
+                span: span_node
+            };
+        }
+    }
+    MissingPattern { text: "", span: 0 };
+}
+
+func sem_validate_match_patterns(program: int, match_node: int, type: int) {
+    if type_kind(type) == tk_enum() {
+        sem_validate_enum_match(program, match_node, type);
+        return;
+    }
+    var arm = node_b(match_node);
+    for arm != 0 {
+        sem_check_pattern_variant(program, arm, type);
+        arm = node_next(arm);
+    }
+    var a = node_b(match_node);
+    for a != 0 {
+        var b = node_next(a);
+        for b != 0 {
+            val conflict = sem_pattern_overlap(a, b, type);
+            if conflict != 0 {
+                val duplicate = pattern_child(a) == 0 && pattern_child(b) == 0;
+                if duplicate {
+                    error_at(program, b, rec_node(), mf_span(), "duplicate match case");
+                }
+                error_at(program, conflict, rec_node(), mf_span(),
+                         "overlapping match pattern");
+            }
+            b = node_next(b);
+        }
+        a = node_next(a);
+    }
+    var has_first = false;
+    var has_second = false;
+    arm = node_b(match_node);
+    for arm != 0 {
+        if sem_pattern_first_variant(arm) { has_first = true; }
+        else { has_second = true; }
+        arm = node_next(arm);
+    }
+    if !has_first || !has_second {
+        val cases = if type_kind(type) == tk_option() { "some and none"; }
+                    else { "ok and err"; };
+        error_at(program, match_node, rec_node(), mf_span(),
+                 "match requires both " + cases + " cases");
+    }
+    for pass in 0..2 {
+        val first = pass == 0;
+        val payload = sem_variant_payload(type, first);
+        if payload == 0 { continue; }
+        var children_head = 0;
+        var children_tail = 0;
+        var present = false;
+        var covers = false;
+        arm = node_b(match_node);
+        for arm != 0 {
+            if sem_pattern_first_variant(arm) == first {
+                present = true;
+                val child = pattern_child(arm);
+                if child == 0 {
+                    covers = true;
+                } else {
+                    val item = sem_pattern_ref(child, arm);
+                    if children_tail == 0 { children_head = item; }
+                    else { mset(children_tail, rec_argument(), mf_next(), item); }
+                    children_tail = item;
+                }
+            }
+            arm = node_next(arm);
+        }
+        if !present || covers { continue; }
+        val missing = sem_missing_nested_pattern(program, payload, children_head);
+        if missing.text != "" {
+            if missing.span != 0 {
+                error_at(program, missing.span, rec_node(), mf_span(),
+                    "match pattern is not exhaustive: missing " +
+                    sem_variant_spelling(type, first) + "(" + missing.text + ")");
+            } else {
+                error_at(program, match_node, rec_node(), mf_span(),
+                    "match pattern is not exhaustive: missing " +
+                    sem_variant_spelling(type, first) + "(" + missing.text + ")");
+            }
+        }
+    }
+}
+
+func sem_validate_match_id(program: int, match_node: int, type: int) {
+    sem_validate_match_patterns(program, match_node, type);
+}
+func sem_enum_case_id(program: int, node: int) -> int {
+    sem_enum_case(program, node);
+}
+
+func fn_builtin_module(f: int) -> string { mstr(f, rec_function(), mf_builtin_module()); }
+
+func sem_native_declaration(program: int, source: int, start: int, width: int,
+                            line: int, column: int, params: int, result: int) {
+    val module = sem_module_for_source(program, source);
+    val name = source_slice(source, start, width);
+    var chosen = 0;
+    var fallback = 0;
+    var function = prog_functions(program);
+    for function != 0 {
+        if fn_native(function) != "" && fn_math_private(function) == 0 &&
+           fn_module(function) == 0 && function_export_name(function) == name {
+            val builtin_module = fn_builtin_module(function);
+            if builtin_module != "" {
+                if module != 0 && builtin_module == module_alias(module) {
+                    chosen = function;
+                    break;
+                }
+            } else if fallback == 0 {
+                fallback = function;
+            }
+        }
+        function = fn_next(function);
+    }
+    if chosen == 0 { chosen = fallback; }
+    if chosen == 0 || fn_native(chosen) == "" || fn_math_private(chosen) != 0 ||
+       fn_module(chosen) != 0 {
+        error_span(program, source, start, width, line, column,
+                   "unknown or duplicate native binding '" + name + "'");
+    }
+    var actual = params;
+    var expected = fn_params(chosen);
+    for actual != 0 && expected != 0 {
+        if field_type(actual) != field_type(expected) || field_default(actual) != 0 {
+            error_at(program, actual, rec_field(), mf_name(),
+                     "native signature does not match builtin '" + name + "'");
+        }
+        actual = field_next(actual);
+        expected = field_next(expected);
+    }
+    if actual != 0 || expected != 0 || result != fn_result(chosen) {
+        error_span(program, source, start, width, line, column,
+                   "native signature does not match builtin '" + name + "'");
+    }
+    mset(chosen, rec_function(), mf_module(), module);
+    mset(chosen, rec_function(), mf_public(), 1);
+    mset(program, rec_program(), mf_native_decl(), 0);
+}
+
+func sem_native_declaration_id(program: int, source: int, start: int, width: int,
+                               line: int, column: int, params: int, result: int) {
+    sem_native_declaration(program, source, start, width, line, column, params, result);
+}

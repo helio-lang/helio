@@ -1,6 +1,6 @@
 # Type system implementation
 
-The canonical contracts are the [type reference](../reference/types/README.md). Internally, `Type` in `stage0/helio.h` has a `TypeKind`, unique id, source name, element/failure links, fixed array length, struct fields, declaration state, module owner, and scoped/owned payload flags. `primitive()` initializes `void`, `int`, `float`, `bool`, and `string`; helpers construct arrays, scoped handle types, tagged `option`/`result` types, and named `T_ENUM` types; fieldless enum declarations store their ordered case list in the existing `fields` record list and share the `Type`/`Field` layout without new model fields.
+The canonical contracts are the [type reference](../reference/types/README.md). Internally, `Type` has a `TypeKind`, unique id, source name, element/failure links, fixed array length, struct fields, declaration state, module owner, and scoped/owned payload flags. `primitive()` exposes the preinitialized `void`, `int`, `float`, `bool`, and `string` records; Helio helpers in `compiler/semantics.hlo` intern arrays, scoped handle types, tagged `option`/`result` types, named types, generic instantiations, and fieldless enums (whose ordered case list uses the existing `fields` list without new model fields). Hosted C keeps only thin provider adapters; the Stage 0 seed retains C implementations until SH5.
 
 `Field` represents struct fields and function parameters, including a default AST, parameter index, and (for scoped returns) lifetime relation. `Function` has result, parameter list/count, and optional template/specialization relationship. The hosted `Type`, `Field`, `Function`, and `Program` records, including field layout and mutation, are stored in the Helio-owned model graph and reached through generated model accessors; validated typed handles protect record identity across the bridge. Stage 0 keeps compact C value records only as the bootstrap seed.
 
@@ -21,7 +21,7 @@ concrete instance then follows the ordinary owner struct checks. See
 
 ## Arrays and specialization
 
-An ordinary `[T; N]` is a fixed-size value type. A parameter written `[T]` is a length-independent array parameter: the checker accepts compatible fixed arrays and C-side specialization cloning produces a concrete function copy for each required length. This makes C layout concrete while preserving a simple source-level call. Do not add runtime-sized array semantics by assuming this mechanism supplies them; dynamic storage is represented by scoped handles/views instead.
+An ordinary `[T; N]` is a fixed-size value type. A parameter written `[T]` is a length-independent array parameter: the checker accepts compatible fixed arrays and Helio specialization cloning in `compiler/semantics.hlo` produces a concrete function copy for each required length. This makes C layout concrete while preserving a simple source-level call. Do not add runtime-sized array semantics by assuming this mechanism supplies them; dynamic storage is represented by scoped handles/views instead.
 
 ## Tagged and scoped types
 

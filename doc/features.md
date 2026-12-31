@@ -41,11 +41,26 @@ runtime/host shim.
       access. Stage 0 keeps compact C value records only as a bootstrap seed;
       Stages 1–2 use the Helio-owned graph and match Stage 0 on bootstrap
       parity. See [ADR 0048](internals/decisions/0048-authoritative-helio-compiler-records.md).
-- [ ] **SH2. Semantic and layout helpers in Helio.** Move float-literal
+- [x] **SH2. Semantic and layout helpers in Helio.** Move float-literal
       validation, type interning and equality, generic specialization and
       cloning, aggregate layout, move/borrow snapshots, declaration validation,
       entry discovery, and placement analysis into Helio without C semantic
       helpers.
+
+      Verified in Stages 0–2: `compiler/semantics.hlo` now owns type
+      predicates/equality/interning, generic specialization and cloning,
+      aggregate ordering and owner/lifetime validation, move and borrow
+      snapshots, declaration validation, entry discovery, name/receiver and
+      exhaustive-match resolution, and automatic text/collection placement
+      analysis over the SH1 model graph through narrow `compiler_model_*`
+      primitives. Hosted float-literal validation remains in
+      `compiler/parser.hlo` over the bounded `runtime/helio_rt.h` primitive;
+      Stage 0 seed parsing and emit-c value conversion use the same primitive.
+      `stage0/semantics.c` and the hosted checker bridges are thin adapters;
+      Stage 0 retains the compact C seed implementations through SH5. Hosted C
+      no longer implements semantic/layout helper policy. Focused regression
+      cases cover semantic helpers, borrow snapshots, and model layout kinds,
+      and the full suite, placement report, and bootstrap parity pass.
 - [ ] **SH3. C99 emission in Helio.** Implement ordered AST lowering,
       declaration and aggregate emission, statement and control-flow lowering,
       temporaries, cleanup scopes, calls, and translation-unit assembly in
@@ -153,8 +168,8 @@ user modules.
 - [x] Native builds through C99 with `build`, `run`, `emit-c`, and `--version`.
 - [x] Source-span diagnostics with caret underlines for frontend errors.
 - [x] Stage 0 → 1 → 2 bootstrap checks for generated C, diagnostics, and native
-  behavior. The hosted compiler still uses C for internal storage, parts of
-  C emission, and OS services.
+  behavior. The hosted compiler still uses C bridge adapters, parts of C
+  emission, module/source loading, and OS services; Stage 0 retains the seed.
 - [x] Runnable examples, a regression suite, and VS Code syntax highlighting.
 - [x] Editor-facing checking and a diagnostics-first language server for VS Code.
   `helio check <file.hlo>` runs the shared frontend without C emission or
@@ -358,18 +373,18 @@ Compiler and runtime changes also require bootstrap checks.
 | [ ] | 14 | TH1 | Safe thread spawn, join, ownership transfer, and data sharing | 5/5 | — |
 | [x] | — | SH1 | Move compiler data model into Helio | 5/5 | — |
 | [x] | — | EN1 | Fieldless enums for compiler kinds | 3/5 | — |
-| [ ] | 3 | SH2 | Move semantic and layout helpers into Helio | 5/5 | SH1 |
+| [x] | 3 | SH2 | Move semantic and layout helpers into Helio | 5/5 | SH1 |
 | [ ] | 4 | SH3 | Move ordered C99 emission into Helio | 5/5 | SH1 |
 | [ ] | 5 | SH4 | Move host services, check, and LSP into Helio | 5/5 | SH1 |
 | [ ] | 6 | SH5 | Minimize the seed and verify the full hosted fixpoint | 5/5 | SH2, SH3, SH4 |
 
-SH1, S0, T0, T1, T2, E0, E1, E2, H1, H2, H3a, H3b, P1, I1, and EN1 are
+SH1, SH2, S0, T0, T1, T2, E0, E1, E2, H1, H2, H3a, H3b, P1, I1, and EN1 are
 complete.
 The numbered priorities put the `0.x` self-hosting milestone first, then the
 v1.0.0 core capability gate. SH4 includes
 the narrow OS bindings needed for hosted source and module loading; the broader
 public filesystem API remains S2. PR1 adds the public process API separately.
-SH1 is complete; SH2 and SH3 build on its Helio-owned data model. Reorder
+SH1 and SH2 are complete; SH3 builds on the Helio-owned data model and semantic helpers. Reorder
 independent chunks when a concrete migration reveals a dependency. For S5,
 evaluate text ownership and collection needs when
 choosing the JSON API. For networking, establish socket ownership and error

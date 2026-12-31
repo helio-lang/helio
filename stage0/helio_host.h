@@ -6,7 +6,26 @@
 void h_compiler_parse_error(int64_t start, int64_t width, HString message);
 int64_t h_compiler_parse_get(int64_t slot);
 void h_compiler_parse_set(int64_t slot, int64_t value);
-bool h_compiler_valid_float(int64_t start, int64_t width);
+int64_t h_compiler_model_new(int64_t kind);
+void h_compiler_model_copy(int64_t dst_kind, int64_t dst, int64_t src_kind, int64_t src);
+int64_t h_compiler_model_get(int64_t record, int64_t kind, int64_t field);
+void h_compiler_model_set(int64_t record, int64_t kind, int64_t field, int64_t value);
+HString h_compiler_model_string_get(int64_t record, int64_t kind, int64_t field);
+void h_compiler_model_string_set(int64_t record, int64_t kind, int64_t field, HString value);
+int64_t h_compiler_model_span_get(int64_t record, int64_t kind, int64_t field, int64_t component);
+HString h_compiler_model_span_text(int64_t record, int64_t kind, int64_t field);
+void h_compiler_model_span_set(int64_t record, int64_t kind, int64_t field,
+                               int64_t source, int64_t start, int64_t width,
+                               int64_t line, int64_t col, HString text);
+int64_t h_compiler_model_array_get(int64_t record, int64_t kind, int64_t field,
+                                   int64_t index, int64_t length);
+void h_compiler_model_array_set(int64_t record, int64_t kind, int64_t field,
+                                int64_t index, int64_t length, int64_t value);
+void h_compiler_model_error(int64_t program, int64_t source, int64_t start,
+                            int64_t width, int64_t line, int64_t col, HString message);
+void h_compiler_fail(HString message);
+void h_compiler_text_report(HString message);
+int64_t h_compiler_report_enabled(void);
 int64_t h_compiler_node(HString tag, int64_t start, int64_t width);
 void h_compiler_node_children(int64_t id, int64_t a, int64_t b, int64_t c);
 void h_compiler_node_link(int64_t id, int64_t next);

@@ -900,10 +900,12 @@ static const char *raw_expression(Code *code, Node *node) {
         while (len > 1 && *digits == '0') { digits++; len--; }
         return format("INT64_C(%.*s)", (int)len, digits);
     }
-    case N_REAL:
+    case N_REAL: {
         if (record_get_op(node) == '-') return "(-DBL_MAX)";
         if (record_get_op(node) == '+') return "DBL_MAX";
-        return format("%a", strtod(record_get_span(node).data, NULL));
+        Span span = record_get_span(node);
+        return format("%a", h_float_literal_value(h_string(span.data, span.len)));
+    }
     case N_BOOL: return record_get_op(node) == TRUE ? "true" : "false";
     case N_STRING: case N_TEXT: return string_literal(record_get_span(node), record_get_kind(node) == N_STRING);
     case N_INTERPOLATION: return interpolation(code, node);

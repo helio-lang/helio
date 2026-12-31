@@ -372,6 +372,13 @@ func parse_match(source: string, start: LexToken) -> ParseNode {
     result;
 }
 
+// Runtime flags report strtod observations: 1 finite, 2 ERANGE, 4 nonzero.
+func valid_float_literal(source: string, token: LexToken) -> bool {
+    val text = compiler_text_slice(source, token.start, token.start + token.width);
+    val flags = compiler_float_literal_flags(text);
+    (flags & 1) != 0 && ((flags & 2) == 0 || (flags & 4) != 0);
+}
+
 func parse_prefix(source: string) -> ParseNode {
     if parse_at("string part") { return parse_interpolation(source, parse_current()); }
     if parse_at("}") { parse_error(parse_current(), "expected expression"); }
@@ -382,7 +389,7 @@ func parse_prefix(source: string) -> ParseNode {
         return parse_node("int", token);
     }
     if kind == lex_kind("float") {
-        if !compiler_valid_float(token.start, token.width) {
+        if !valid_float_literal(source, token) {
             parse_error(token, "float literal out of range");
         }
         return parse_node("real", token);

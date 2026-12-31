@@ -117,9 +117,10 @@ promote an entire scratch arena to rescue an escaping handle.
 
 ### 5A — Represent destinations without changing accepted programs
 
-The seed and hosted compilers share the placement planner in
-`stage0/checker.c`. The checked constructor form, lexical arena identity
-and chosen destination are separate. Each expression or binding can have
+The hosted placement planner lives in `compiler/semantics.hlo`; Stage 0
+retains the equivalent seed planner in `stage0/checker.c` until SH5. The
+checked constructor form, lexical arena identity and chosen destination are
+separate. Each expression or binding can have
 several possible producers. An unknown arena alone never proves that a
 collection is automatic.
 
@@ -130,8 +131,8 @@ C across Stages 0–2. Arithmetic-only functions need no private arena.
 
 [ADR 0018](decisions/0018-local-collections.md) introduced the three
 short forms. The seed and hosted checkers resolve the native target before
-checking positional arguments. The hosted checker records the form with
-`compiler_check_automatic_collection`. The builtin signatures stay unchanged.
+checking positional arguments. The hosted checker records the form through
+`compiler_check_automatic_collection`, backed by the Helio helper. The builtin signatures stay unchanged.
 
 The emitter evaluates the count and initializer once each in source order,
 including for a zero count. It passes a live arena to `h_arena_fill`,

@@ -56,12 +56,17 @@ func main() {
         val handles = model_handles_create(work, 1);
         val record = model_record_new(graph, handles, 1);
         io.println(record > 0);
+        io.println(model_layout_kinds());
+        val graph2 = model_graph_create(work);
+        val handles2 = model_handles_create(work, 1);
+        val plan = model_record_new(graph2, handles2, 14);
+        io.println(plan > 0);
     }
     model_arena_release(model_arena_create());
 }
 PROGRAM
 } > "$work/model.hlo"
-printf '7\ntrue\n4\n2\n2\n2\ntrue\n4\n9\n2\ntrue\n1\nunit\n3\nfalse\n0\n3\n0\ntrue\n128\ntrue\n' > "$work/expected"
+printf '7\ntrue\n4\n2\n2\n2\ntrue\n4\n9\n2\ntrue\n1\nunit\n3\nfalse\n0\n3\n0\ntrue\n128\ntrue\n15\ntrue\n' > "$work/expected"
 "$compiler" run "$work/model.hlo" > "$work/stdout"
 cmp "$work/expected" "$work/stdout"
 

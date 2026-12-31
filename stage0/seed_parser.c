@@ -428,9 +428,14 @@ static Node *prefix(Program *p) {
     case INTEGER:
         integer(p, token.span, INT64_MAX);
         return node(N_INT, token.span);
-    case REAL:
-        if (!valid_float(token.span)) error(p, token.span, "float literal out of range");
+    case REAL: {
+        HString text = h_string(token.span.data, token.span.len);
+        int64_t flags = h_float_literal_flags(text);
+        if (!(flags & H_FLOAT_LITERAL_FINITE) ||
+            ((flags & H_FLOAT_LITERAL_ERANGE) && !(flags & H_FLOAT_LITERAL_NONZERO)))
+            error(p, token.span, "float literal out of range");
         return node(N_REAL, token.span);
+    }
     case STRING: return node(N_STRING, token.span);
     case TRUE: case FALSE:
         result = node(N_BOOL, token.span);

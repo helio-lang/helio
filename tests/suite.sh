@@ -293,6 +293,62 @@ positive length-independent-arrays "$examples/aggregates/length_independent_para
 positive float-limits "$examples/basics/float_limits.hlo" 'true
 true
 '
+cat > "$suite/float-literal-boundaries.hlo" <<'PROGRAM'
+import io;
+import text;
+func main() {
+    io.println(1.7976931348623157e308 > 0.0);
+    io.println(1.7976931348623158e308 == 1.7976931348623157e308);
+    io.println(4.9406564584124654e-324 > 0.0);
+    io.println(5e-324 > 0.0);
+    io.println(1e-323 > 5e-324);
+    io.println(2.225073858507201e-308 > 0.0);
+    io.println(2.2250738585072014e-308 > 2.225073858507201e-308);
+    io.println(0e-9999 == 0.0);
+    match "5e-324".parse_float { some(value) { io.println("some"); } none { io.println("none"); } }
+    match "1e-400".parse_float { some(value) { io.println("some"); } none { io.println("none"); } }
+    match "1.7976931348623157e308".parse_float {
+        some(value) { io.println(value == 1.7976931348623157e308); }
+        none { io.println("none"); }
+    }
+}
+PROGRAM
+positive float-literal-boundaries "$suite/float-literal-boundaries.hlo" 'true
+true
+true
+true
+true
+true
+true
+true
+none
+none
+true
+'
+cat > "$suite/float-literal-runtime.c" <<'PROGRAM'
+#include "helio_rt.h"
+
+int main(void) {
+    const char input[] = "1.5e2junk";
+    if (h_float_literal_value(h_string(input, 3)) != 1.5) return 1;
+    if (h_float_literal_value(h_string(input, 5)) != 150.0) return 2;
+    if (h_float_literal_flags(h_string(input, 3)) !=
+        (H_FLOAT_LITERAL_FINITE | H_FLOAT_LITERAL_NONZERO)) return 3;
+    if (h_float_literal_flags(h_string("1e-400", 6)) !=
+        (H_FLOAT_LITERAL_FINITE | H_FLOAT_LITERAL_ERANGE)) return 4;
+    if (h_float_literal_flags(h_string("1e309", 5)) !=
+        (H_FLOAT_LITERAL_ERANGE | H_FLOAT_LITERAL_NONZERO)) return 5;
+    int64_t subnormal = h_float_literal_flags(h_string("5e-324", 6));
+    if (subnormal != (H_FLOAT_LITERAL_FINITE | H_FLOAT_LITERAL_NONZERO) &&
+        subnormal != (H_FLOAT_LITERAL_FINITE | H_FLOAT_LITERAL_ERANGE | H_FLOAT_LITERAL_NONZERO))
+        return 6;
+    return 0;
+}
+PROGRAM
+"$cc" -std=c99 -Wall -Wextra -Werror -pedantic -I"$root/runtime" \
+    "$suite/float-literal-runtime.c" -o "$suite/float-literal-runtime" -lm
+status_is 0 "$suite/float-literal-runtime"
+pass float-literal-runtime-bounds
 positive integer-limits "$examples/basics/integer_limits.hlo" '-9223372036854775808
 9223372036854775807
 '
@@ -3729,6 +3785,14 @@ negative integer-too-large 'import io;
 func main() { io.println(9223372036854775808); }' 2:26 'integer literal out of range' 'func main() { io.println(9223372036854775808); }' '                         ^^^^^^^^^^^^^^^^^^^'
 negative integer-too-small 'import io;
 func main() { io.println(-9223372036854775809); }' 2:27 'integer literal out of range' 'func main() { io.println(-9223372036854775809); }' '                          ^^^^^^^^^^^^^^^^^^^'
+negative float-literal-overflow 'import io;
+func main() { io.println(1e309); }' 2:26 'float literal out of range' 'func main() { io.println(1e309); }' '                         ^^^^^'
+negative float-literal-underflow-zero 'import io;
+func main() { io.println(1e-400); }' 2:26 'float literal out of range' 'func main() { io.println(1e-400); }' '                         ^^^^^^'
+negative float-literal-rounds-zero 'import io;
+func main() { io.println(2e-324); }' 2:26 'float literal out of range' 'func main() { io.println(2e-324); }' '                         ^^^^^^'
+negative float-literal-overflow-threshold 'import io;
+func main() { io.println(1.7976931348623159e308); }' 2:26 'float literal out of range' 'func main() { io.println(1.7976931348623159e308); }' '                         ^^^^^^^^^^^^^^^^^^^^^^'
 negative lazy-lexing 'func main() { val 3 = 0; @ }' 1:19 'expected identifier' 'func main() { val 3 = 0; @ }' '                  ^'
 negative crlf-span "$(printf '// comment\r\nfunc main() {\r\n\t@\r\n}')" 3:2 \
     'unexpected character' "$(printf '\t@')" "$(printf '\t^')"
@@ -4254,6 +4318,54 @@ runtime_failure 'view-reversed-slice' 'import array; func main() { arena a { arr
 runtime_failure 'view-slice-upper-bound' 'import array; func main() { arena a { array.slice(array.alloc(a, 2, 0), 0, 3); } }' '1:45' 'view slice out of bounds' '                                            ^^^^^'
 runtime_failure 'arena-negative-size' 'import array; func main() { arena a { array.alloc(a, -1, 0); } }' '1:45' 'invalid arena allocation count' '                                            ^^^^^'
 runtime_failure 'arena-size-overflow' 'import array; func main() { arena a { array.alloc(a, 9223372036854775807, 0); } }' '1:45' 'invalid arena allocation count' '                                            ^^^^^'
+
+cat > "$suite/sh2-semantic-helpers.hlo" <<'PROGRAM'
+import array;
+import io;
+struct Box[T] { value: T }
+struct Pair[A, B] { first: A, second: B }
+enum Mode { read, write }
+func identity[T](value: T) -> T { value; }
+func head(values: [int]) -> int { values[0]; }
+func bump(values: [int]) -> int { var copy = values; copy[1] = copy[0] + 1; copy[1]; }
+func branch_move(flag: bool) -> int {
+    val box = Box[int] { value: 7 };
+    return if flag { val taken = box; taken.value; } else { val other = box; other.value; };
+}
+func main() {
+    val a = Box[int] { value: 3 };
+    val b = identity[Box[int]](a);
+    io.println(b.value);
+    val pair = Pair[int, string] { first: 4, second: "ok" };
+    io.println(pair.second);
+    io.println(head([5, 6]));
+    var values = [1, 2];
+    io.println(bump(values));
+    io.println(values[1]);
+    io.println(branch_move(true));
+    io.println(branch_move(false));
+    val mode = Mode.write;
+    match mode { Mode.read { io.println("read"); } Mode.write { io.println("write"); } }
+    val maybe: option[Box[int]] = some(Box[int] { value: 9 });
+    match maybe { some(inner) { io.println(inner.value); } none { io.println(0); } }
+}
+PROGRAM
+positive sh2-semantic-helpers "$suite/sh2-semantic-helpers.hlo" '3
+ok
+5
+2
+2
+7
+7
+write
+9
+'
+source='import array;
+func both(v: view[int], x: owned[int]) {}
+func main() { arena a { val xs = array.alloc(a, 2, 1); both(array.slice(xs), xs); } }'
+negative sh2-borrow-snapshot 'import array;
+func both(v: view[int], x: owned[int]) {}
+func main() { arena a { val xs = array.alloc(a, 2, 1); both(array.slice(xs), xs); } }' 3:78 'cannot move an owned handle while it is borrowed' 'func main() { arena a { val xs = array.alloc(a, 2, 1); both(array.slice(xs), xs); } }' '                                                                             ^^'
 
 status_is 0 "$compiler" build "$examples/basics/hello_world.hlo" -o "$suite/run-output"
 status_is 1 env CC="$suite/missing-cc" "$compiler" build "$examples/basics/hello_world.hlo" -o "$suite/run-output"

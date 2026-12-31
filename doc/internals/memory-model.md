@@ -1,6 +1,6 @@
 # Memory model implementation
 
-After type checking and aggregate layout, `plan_function_storage` analyzes
+After type checking and aggregate layout, the Helio `plan_function_storage` analysis in `compiler/semantics.hlo` analyzes
 each concrete body. `demand_text` propagates lifetime requirements backwards
 from uses to definitions. A parameter may supply a returned alias, be retained by a
 store, or both. A caller passes its demand through returned aliases and
@@ -147,7 +147,7 @@ allocations after relocation. See [ADR 0011](decisions/0011-growable-owned-array
 
 [ADR 0020](decisions/0020-fresh-results.md) reserves a separate result mode
 for plain owned signatures. Both checkers postpone freshness checks until
-concrete specializations have been checked. The shared planner validates
+concrete specializations have been checked. The Helio planner validates
 the producer set of each return, marks its sources for caller placement
 and resolves recursive groups to a fixed point before emission. A function
 needs a concrete constructor or proven forwarding source and a path to

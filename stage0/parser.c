@@ -50,10 +50,6 @@ void h_compiler_parse_set(int64_t slot, int64_t value) {
     bridge->slots[h_index(slot, 4, "internal error: invalid parser slot")] = value;
 }
 
-bool h_compiler_valid_float(int64_t start, int64_t width) {
-    return valid_float(compiler_span(start, width));
-}
-
 int64_t h_compiler_node(HString tag, int64_t start, int64_t width) {
     Span name = {.data = tag.data, .len = tag.len};
     for (int i = N_BLOCK; i <= N_FOREACH; i++) {

@@ -1,6 +1,7 @@
 #include "helio_host.h"
 #include "helio.h"
 
+#ifndef HELIO_HOSTED
 static Function *find_qualified_function(Program *p, Module *module, Span name) {
     for (Function *candidate = record_get_functions(p); candidate; candidate = record_get_next(candidate))
         if (record_get_module(candidate) == module && same(function_export_name(candidate), name))
@@ -94,6 +95,9 @@ static Function *unqualified_call(Program *p, Node *node) {
     return target;
 }
 
+#endif
+
+#ifndef HELIO_HOSTED
 static bool generic_function_accepts(Type *actual, Type *parameter, Function *target) {
     if (generic_value_type(actual, 0)) return true;
     return (record_get_kind(actual) == T_OWNED || record_get_kind(actual) == T_VIEW) &&
@@ -157,6 +161,8 @@ static Type *call_parameter_type(Program *p, Node *call, Type *parameter) {
     return specialize_type(p, parameter, arguments);
 }
 
+#endif
+
 #ifndef HELIO_HOSTED
 /* Recognize the removed owned-array-to-view call conversion so diagnostics
    can point at array.slice(source). Buffers keep their explicit handle APIs
@@ -193,6 +199,7 @@ typedef struct {
     BorrowFrame *borrow_frames;
 } Check;
 
+#ifndef HELIO_HOSTED
 static void begin_borrows(Check *ctx) {
     BorrowFrame *frame = allocate(sizeof(*frame));
     *frame = (BorrowFrame){ctx->borrows, ctx->borrow_frames};
@@ -238,6 +245,9 @@ static void check_unborrowed_move(Program *p, Symbol *symbol, Span span) {
         error(p, span, "cannot move an owned handle while it is borrowed");
 }
 
+#endif
+
+#ifndef HELIO_HOSTED
 static int argument_count(Node *node) {
     int count = 0;
     for (Node *arg = node; arg; arg = record_get_next(arg)) count++;
@@ -293,6 +303,9 @@ static void resolve_text_receiver(Check *ctx, Node *node) {
     }
 }
 
+#endif
+
+#ifndef HELIO_HOSTED
 static void automatic_collection(Node *node) {
     record_set_collection_form(node, COLLECTION_AUTOMATIC);
     record_set_origin_depth(node, 1); // Private storage has no lexical capability.
@@ -305,6 +318,7 @@ static bool defer_escape(Node *node, int64_t depth) {
     return true;
 }
 
+#ifndef HELIO_HOSTED
 // Resolve owner fields before checking any uses, including forward references.
 static void resolve_owner_fields(Program *p) {
     for (Type *t = record_get_types(p); t; t = record_get_next(t)) {
@@ -335,6 +349,7 @@ static void resolve_owner_fields(Program *p) {
     }
 }
 
+#ifndef HELIO_HOSTED
 static void link_parents(Node *node, Node *parent) {
     for (; node; node = record_get_next(node)) {
         record_set_parent(node, parent);
@@ -343,6 +358,9 @@ static void link_parents(Node *node, Node *parent) {
         link_parents(record_get_c(node), node);
     }
 }
+
+#endif
+#endif
 
 // The direct return consumes the owner and ends the borrow atomically.
 static bool returning_owner(Node *name) {
@@ -441,12 +459,13 @@ static void check_owner_access(Check *ctx, Node *node) {
         if (record_get_borrow_source(s) == record_get_symbol(node) && !returning_owner(node))
             error(ctx->program, record_get_span(node), "arena owner is borrowed");
 }
+#endif
 
 typedef struct {
     const char *b_name, *b_native;
     TypeKind b_result;
     unsigned b_argc;
-    TypeKind b_args[7];
+    TypeKind b_args[10];
     bool b_internal;
 } Builtin;
 
@@ -567,7 +586,26 @@ void install_builtins(Program *p) {
         {"compiler_parse_error", "h_compiler_parse_error", T_VOID, 3, {T_INT, T_INT, T_STRING}, true},
         {"compiler_parse_get", "h_compiler_parse_get", T_INT, 1, {T_INT}, true},
         {"compiler_parse_set", "h_compiler_parse_set", T_VOID, 2, {T_INT, T_INT}, true},
-        {"compiler_valid_float", "h_compiler_valid_float", T_BOOL, 2, {T_INT, T_INT}, true},
+        {"compiler_float_literal_flags", "h_float_literal_flags", T_INT, 1, {T_STRING}, true},
+        {"compiler_model_new", "h_compiler_model_new", T_INT, 1, {T_INT}, true},
+        {"compiler_model_copy", "h_compiler_model_copy", T_VOID, 4, {T_INT, T_INT, T_INT, T_INT}, true},
+        {"compiler_model_get", "h_compiler_model_get", T_INT, 3, {T_INT, T_INT, T_INT}, true},
+        {"compiler_model_set", "h_compiler_model_set", T_VOID, 4, {T_INT, T_INT, T_INT, T_INT}, true},
+        {"compiler_model_string_get", "h_compiler_model_string_get", T_STRING, 3, {T_INT, T_INT, T_INT}, true},
+        {"compiler_model_string_set", "h_compiler_model_string_set", T_VOID, 4, {T_INT, T_INT, T_INT, T_STRING}, true},
+        {"compiler_model_span_get", "h_compiler_model_span_get", T_INT, 4, {T_INT, T_INT, T_INT, T_INT}, true},
+        {"compiler_model_span_text", "h_compiler_model_span_text", T_STRING, 3, {T_INT, T_INT, T_INT}, true},
+        {"compiler_model_span_set", "h_compiler_model_span_set", T_VOID, 9,
+         {T_INT, T_INT, T_INT, T_INT, T_INT, T_INT, T_INT, T_INT, T_STRING}, true},
+        {"compiler_model_array_get", "h_compiler_model_array_get", T_INT, 5,
+         {T_INT, T_INT, T_INT, T_INT, T_INT}, true},
+        {"compiler_model_array_set", "h_compiler_model_array_set", T_VOID, 6,
+         {T_INT, T_INT, T_INT, T_INT, T_INT, T_INT}, true},
+        {"compiler_model_error", "h_compiler_model_error", T_VOID, 7,
+         {T_INT, T_INT, T_INT, T_INT, T_INT, T_INT, T_STRING}, true},
+        {"compiler_fail", "h_compiler_fail", T_VOID, 1, {T_STRING}, true},
+        {"compiler_text_report", "h_compiler_text_report", T_VOID, 1, {T_STRING}, true},
+        {"compiler_report_enabled", "h_compiler_report_enabled", T_INT, 0, {0}, true},
         {"compiler_node", "h_compiler_node", T_INT, 3, {T_STRING, T_INT, T_INT}, true},
         {"compiler_node_children", "h_compiler_node_children", T_VOID, 4, {T_INT, T_INT, T_INT, T_INT}, true},
         {"compiler_node_link", "h_compiler_node_link", T_VOID, 2, {T_INT, T_INT}, true},
@@ -831,6 +869,7 @@ static void bind_argument(Node *call, Field *parameter, Node *argument) {
     }
 }
 
+#ifndef HELIO_HOSTED
 static const char *type_name(Type *type) {
     if (record_get_kind(type) == T_TUPLE) {
         Buffer name = {0};
@@ -956,6 +995,7 @@ static void validate_enum_match_patterns(Program *p, Node *match, Type *type) {
     }
 }
 
+#ifndef HELIO_HOSTED
 static void reject_bare_generic_struct(Program *p, Type *type, Span site, unsigned depth) {
     if (!type || depth > 64) return;
     if (record_get_kind(type) == T_STRUCT && record_get_module(type) &&
@@ -982,6 +1022,9 @@ static void reject_bare_generic_annotations(Program *p, Node *node) {
     reject_bare_generic_annotations(p, record_get_next(node));
 }
 
+#ifndef HELIO_HOSTED
+#endif
+
 // Move snapshots only contain the visible move-only bindings, innermost first.
 static HString move_snapshot(Symbol *scope) {
     size_t count = 0;
@@ -1002,6 +1045,8 @@ static void restore_moves(Symbol *scope, HString bits, bool merge) {
         if (type_is_move_only(record_get_type(symbol)))
             record_set_moved(symbol, bits.data[i++]||(merge&&record_get_moved(symbol)));
 }
+
+#endif
 
 static Node *pattern_child_node(Node *node) {
     return record_get_kind(node) == N_ARM ? record_get_b(node) : record_get_a(node);
@@ -1157,6 +1202,8 @@ static void validate_match_patterns(Program *p, Node *match, Type *type) {
                   variant_spelling(type, first), missing);
     }
 }
+
+#endif
 
 #ifndef HELIO_HOSTED
 static const char *seed_rule(const char *operation, int lhs, int rhs, bool flag) {
@@ -1340,19 +1387,6 @@ void h_f_check_defaults(int64_t function);
 void h_f_check_entry(int64_t function);
 int64_t h_f_scope_index(HString names, HString wanted);
 
-static Symbol *lookup(Symbol *first, Symbol *end, Span name) {
-    if (first == end) return NULL;
-    Buffer snapshot = {0};
-    for (Symbol *symbol = first; symbol != end; symbol = record_get_next(symbol))
-        append(&snapshot, "%.*s\n", (int)record_get_name(symbol).len, record_get_name(symbol).data);
-    int64_t index = h_f_scope_index(h_string(snapshot.data, snapshot.len), h_string(name.data, name.len));
-    if (index < 0) return NULL;
-    for (Symbol *symbol = first; symbol != end; symbol = record_get_next(symbol))
-        if (index-- == 0) return symbol;
-    h_fail("internal error: invalid scope index");
-    return NULL;
-}
-
 static Check *current_check(void) {
     if (!active_check) h_fail("internal error: no active checker scope");
     return active_check;
@@ -1377,195 +1411,60 @@ static void *check_record(int64_t handle, HandleKind kind) {
     return host_required(handle, kind);
 }
 
-static bool open_array(Type *type) { return type && record_get_kind(type) == T_ARRAY && record_get_length(type) == 0; }
-
-
-static bool generic_accepts_inner(Program *p, Node *call, Type *actual, Type *expected) {
-    if (record_get_kind(expected) == T_GENERIC) {
-        int64_t id = record_get_id(expected);
-        Type *slot = record_array_get_generic_arguments(call, id);
-        if (!generic_function_accepts(actual, expected, record_get_function(call)))
-            error(p, record_get_span(call), "generic type argument cannot escape its arena");
-        if (!slot) {
-            slot = actual;
-            record_array_set_generic_arguments(call, id, slot);
-        }
-        return slot == actual;
-    }
-    if (record_get_kind(expected) == T_VIEW || record_get_kind(expected) == T_OWNED) {
-        if (record_get_kind(actual) != record_get_kind(expected)) return false;
-        if (!type_has_generic(record_get_element(expected))) return record_get_element(actual) == record_get_element(expected);
-        return generic_accepts_inner(p, call, record_get_element(actual), record_get_element(expected));
-    }
-    if (!type_has_generic(expected)) return false;
-    if (record_get_kind(actual) != record_get_kind(expected) ||
-        (record_get_kind(expected) == T_ARRAY && record_get_length(expected) != 0 && record_get_length(actual) != record_get_length(expected))) return false;
-    if (record_get_kind(expected) == T_ARRAY || record_get_kind(expected) == T_OPTION || record_get_kind(expected) == T_RESULT) {
-        bool element = type_has_generic(record_get_element(expected)) ?
-            generic_accepts_inner(p, call, record_get_element(actual), record_get_element(expected)) :
-            record_get_element(actual) == record_get_element(expected);
-        if (!element) return false;
-        if (record_get_failure(expected))
-            return type_has_generic(record_get_failure(expected)) ?
-                generic_accepts_inner(p, call, record_get_failure(actual), record_get_failure(expected)) :
-                record_get_failure(actual) == record_get_failure(expected);
-        return true;
-    }
-    if (record_get_template(expected)) {
-        if (record_get_template(actual) != record_get_template(expected)) return false;
-        for (unsigned i = 0; i < record_get_type_arg_count(expected); i++)
-            if (type_has_generic(record_array_get_type_args(expected, i)) ?
-                !generic_accepts_inner(p, call, record_array_get_type_args(actual, i), record_array_get_type_args(expected, i)) :
-                record_array_get_type_args(actual, i) != record_array_get_type_args(expected, i)) return false;
-        return true;
-    }
-    return false;
-}
-
-static bool generic_accepts(Program *p, Node *call, Type *actual, Type *expected) {
-    return generic_accepts_inner(p, call, actual, expected);
-}
-
-static void replace_generic_annotations(Program *p, Node *node, Type **arguments) {
-    if (!node) return;
-    if (record_get_annotation(node) && type_has_generic(record_get_annotation(node)))
-        record_set_annotation(node, specialize_type(p,record_get_annotation(node),arguments));
-    for (unsigned i = 0; i < 8; i++)
-        if (record_array_get_generic_arguments(node, i) && type_has_generic(record_array_get_generic_arguments(node, i)))
-            record_array_set_generic_arguments(node, i, specialize_type(p,record_array_get_generic_arguments(node, i),arguments));
-    replace_generic_annotations(p, record_get_a(node), arguments);
-    replace_generic_annotations(p, record_get_b(node), arguments);
-    replace_generic_annotations(p, record_get_c(node), arguments);
-    replace_generic_annotations(p, record_get_next(node), arguments);
-}
-
 bool h_compiler_check_generic_accepts(int64_t call_id, int64_t actual_id, int64_t expected_id) {
-    Node *call = check_record(call_id, HANDLE_NODE);
-    return generic_accepts(current_check()->program, call,
-                           check_record(actual_id, HANDLE_TYPE), check_record(expected_id, HANDLE_TYPE));
+    (void)check_record(call_id, HANDLE_NODE);
+    (void)check_record(actual_id, HANDLE_TYPE);
+    (void)check_record(expected_id, HANDLE_TYPE);
+    return h_f_sem_generic_accepts_ids(host_handle((void*)current_check()->program, HANDLE_PROGRAM),
+                                       call_id, actual_id, expected_id) != 0;
 }
 
 int64_t h_compiler_check_parameter_type(int64_t call_id, int64_t parameter_id) {
-    Node *call = check_record(call_id, HANDLE_NODE);
-    Field *parameter = check_record(parameter_id, HANDLE_FIELD);
-    return type_id(call_parameter_type(current_check()->program, call, record_get_type(parameter)));
+    (void)check_record(call_id, HANDLE_NODE);
+    (void)check_record(parameter_id, HANDLE_FIELD);
+    return h_f_sem_call_parameter_type_ids(host_handle((void*)current_check()->program, HANDLE_PROGRAM),
+                                           call_id, parameter_id);
+}
+
+static int64_t checker_program_handle(void) {
+    return host_handle((void *)current_check()->program, HANDLE_PROGRAM);
+}
+static int64_t checker_scope_handle(void) {
+    Symbol *scope = current_check()->scope;
+    return scope ? host_handle(scope, HANDLE_SYMBOL) : 0;
 }
 
 void h_compiler_check_borrow_begin(void) {
-    begin_borrows(current_check());
+    h_f_sem_borrow_begin_id(checker_program_handle());
 }
 
 bool h_compiler_check_borrow_active(void) {
-    return current_check()->borrow_frames != NULL;
+    return h_f_sem_borrow_active_id(checker_program_handle());
 }
 
 void h_compiler_check_borrow_add(int64_t node_id) {
-    borrow_expression(current_check(), check_record(node_id, HANDLE_NODE));
+    (void)check_record(node_id, HANDLE_NODE);
+    h_f_sem_borrow_add_id(checker_program_handle(), node_id);
 }
 
 void h_compiler_check_borrow_end(void) {
-    end_borrows(current_check());
+    h_f_sem_borrow_end_id(checker_program_handle());
 }
 
 void h_compiler_check_mutating(int64_t node_id) {
-    Node *node = check_record(node_id, HANDLE_NODE);
-    check_unborrowed_mutation(current_check()->program, record_get_symbol(node), record_get_span(node));
-}
-
-static Node *copy_node(Node *node) {
-    if (!node) return NULL;
-    Node *copy = record_new_record(REC_NODE);
-    record_copy(copy, node);
-    record_set_a(copy, copy_node(record_get_a(node))); record_set_b(copy, copy_node(record_get_b(node)));
-    record_set_c(copy, copy_node(record_get_c(node))); record_set_next(copy, copy_node(record_get_next(node)));
-    record_set_type(copy, NULL); record_set_symbol(copy, NULL); record_set_function(copy, NULL);
-    record_set_arguments(copy, NULL); record_set_parameter(copy, NULL); record_set_arena(copy, NULL);
-    record_set_origin_depth(copy, 0); record_set_stops(copy, false);
-    return copy;
-}
-
-static Field *copy_params(Field *field, Node *call) {
-    Field *first = NULL, *last = NULL;
-    for (; field; field = record_get_next(field)) {
-        Field *copy = record_new_record(REC_FIELD);
-        record_copy(copy, field);
-        record_set_next(copy, NULL); record_set_param_index(copy, 0);
-        Type *call_args[8] = {0};
-        for (int i = 0; i < 8; i++) call_args[i] = record_array_get_generic_arguments(call, i);
-        if (open_array(record_get_type(field))) {
-            Node *argument = record_arguments_get(call, record_get_param_index(field));
-            Node *expression = argument && record_get_kind(argument) == N_NAMED_ARG ? record_get_a(argument) : argument;
-            if (!expression || record_get_kind(record_get_type(expression)) != T_ARRAY || record_get_length(record_get_type(expression)) == 0 ||
-                record_get_element(record_get_type(expression)) !=
-                    specialize_type(current_check()->program, record_get_element(record_get_type(field)), call_args))
-                error(current_check()->program, expression ? record_get_span(expression) : record_get_span(call),
-                      "type mismatch: expected %s, got %s", type_name(record_get_type(field)),
-                      expression ? type_name(record_get_type(expression)) : "missing argument");
-            record_set_type(copy, record_get_type(expression));
-        } else if (type_has_generic(record_get_type(field))) {
-            record_set_type(copy, specialize_type(current_check()->program,
-                record_get_type(field), call_args));
-        }
-        if (last) record_set_next(last, copy); else first = copy;
-        last = copy;
-    }
-    return first;
-}
-
-static bool same_concrete_signature(Function *function, Function *base, Field *params, Node *call) {
-    if (record_get_template(function) != base) return false;
-    for (Type *param = record_get_generic_params(base); param; param = record_get_next(param))
-        if (record_array_get_generic_arguments(function, record_get_id(param)) != record_array_get_generic_arguments(call, record_get_id(param))) return false;
-    Field *left = record_get_params(function);
-    for (Field *right = params; left && right; left = record_get_next(left), right = record_get_next(right))
-        if (record_get_type(left) != record_get_type(right)) return false;
-    return !left;
+    (void)check_record(node_id, HANDLE_NODE);
+    h_f_sem_check_unborrowed_mutation_id(checker_program_handle(), node_id);
 }
 
 bool h_compiler_check_open_array_accepts(int64_t actual_id, int64_t expected_id) {
-    Type *actual = check_record(actual_id, HANDLE_TYPE);
-    Type *expected = check_record(expected_id, HANDLE_TYPE);
-    return open_array(expected) && record_get_kind(actual) == T_ARRAY && record_get_length(actual) > 0 &&
-           record_get_element(actual) == record_get_element(expected);
+    (void)check_record(actual_id, HANDLE_TYPE);
+    (void)check_record(expected_id, HANDLE_TYPE);
+    return h_f_sem_open_array_accepts(actual_id, expected_id) != 0;
 }
 
 int64_t h_compiler_check_specialize_call(int64_t call_id) {
-    Node *call = check_record(call_id, HANDLE_NODE);
-    Function *base = record_get_function(call);
-    complete_generic_call(current_check()->program, call, base);
-    bool needs = false;
-    for (Field *field = record_get_params(base); field; field = record_get_next(field)) if (open_array(record_get_type(field))) needs = true;
-    if (record_get_generic_params(base)) needs = true;
-    if (!needs) return host_handle(base, HANDLE_FUNCTION);
-    Field *params = copy_params(record_get_params(base), call);
-    Program *p = current_check()->program;
-    for (Function *candidate = record_get_functions(p); candidate; candidate = record_get_next(candidate)) {
-        if (same_concrete_signature(candidate, base, params, call)) {
-            record_set_function(call, candidate);
-            return host_handle(candidate, HANDLE_FUNCTION);
-        }
-    }
-    unsigned count = 0;
-    for (Function *candidate = record_get_functions(p); candidate; candidate = record_get_next(candidate))
-        if (record_get_template(candidate) == base) count++;
-    if (count >= 128) error(p, record_get_span(call), "specialization limit exceeded (128 per function)");
-    Function *special = record_new_record(REC_FUNCTION);
-    record_copy(special, base);
-    for (Type *param = record_get_generic_params(base); param; param = record_get_next(param))
-        record_array_set_generic_arguments(special, record_get_id(param), record_array_get_generic_arguments(call, record_get_id(param)));
-    record_set_params(special, params); record_set_body(special, copy_node(record_get_body(base))); record_set_symbols(special, NULL);
-    record_set_generic_params(special, NULL);
-    Type *call_args[8] = {0};
-    for (int i = 0; i < 8; i++) call_args[i] = record_array_get_generic_arguments(call, i);
-    if (type_has_generic(record_get_result(base)))
-        record_set_result(special, specialize_type(p, record_get_result(base), call_args));
-    replace_generic_annotations(p, record_get_body(special), call_args);
-    record_set_template(special, base); record_set_specialization_id(special, count+1); record_set_next(special, NULL);
-    Function *last = NULL;
-    for (Function *item = record_get_functions(p); item; item = record_get_next(item)) last = item;
-    if (last) record_set_next(last, special); else record_set_functions(p, special);
-    record_set_function(call, special);
-    return host_handle(special, HANDLE_FUNCTION);
+    (void)check_record(call_id, HANDLE_NODE);
+    return h_f_sem_specialize_call_id(host_handle((void*)current_check()->program, HANDLE_PROGRAM), call_id);
 }
 
 HString h_compiler_check_kind(int64_t handle) {
@@ -1612,8 +1511,9 @@ int64_t h_compiler_check_type(int64_t handle, bool annotation) {
 }
 
 void h_compiler_check_set_type(int64_t handle, int64_t type) {
-    Node *node = check_record(handle, HANDLE_NODE);
-    finish_value(current_check()->program, node, check_record(type, HANDLE_TYPE));
+    (void)check_record(handle, HANDLE_NODE);
+    (void)check_record(type, HANDLE_TYPE);
+    h_f_sem_finish_value(checker_program_handle(), handle, type);
 }
 
 void h_compiler_check_context_tag(int64_t handle, int64_t type) {
@@ -1632,8 +1532,8 @@ int64_t h_compiler_check_type_kind(int64_t handle) {
 }
 
 HString h_compiler_check_type_name(int64_t handle) {
-    const char *name = type_name(check_record(handle, HANDLE_TYPE));
-    return h_string(name, strlen(name));
+    (void)check_record(handle, HANDLE_TYPE);
+    return h_f_sem_type_name(handle);
 }
 
 int64_t h_compiler_check_element(int64_t handle) {
@@ -1667,7 +1567,8 @@ int64_t h_compiler_check_scoped_type(int64_t kind, int64_t element) {
 }
 
 bool h_compiler_check_defer_escape(int64_t handle, int64_t depth) {
-    return defer_escape(check_record(handle, HANDLE_NODE), depth);
+    (void)check_record(handle, HANDLE_NODE);
+    return h_f_sem_defer_escape(handle, depth) != 0;
 }
 int64_t h_compiler_check_origin(int64_t handle) {
     Node *node = check_record(handle, HANDLE_NODE);
@@ -1685,9 +1586,7 @@ int64_t h_compiler_check_binding_depth(int64_t handle, bool origin) {
 }
 
 void h_compiler_check_lifetime(int64_t depth, int64_t origin) {
-    Symbol *symbol = current_check()->scope;
-    record_set_scope_depth(symbol, depth);
-    record_set_origin_depth(symbol, origin);
+    h_f_sem_set_lifetime(checker_scope_handle(), depth, origin);
 }
 
 bool h_compiler_check_moved(int64_t handle) {
@@ -1696,36 +1595,32 @@ bool h_compiler_check_moved(int64_t handle) {
 }
 
 void h_compiler_check_mark_moved(int64_t handle) {
-    Node *node = check_record(handle, HANDLE_NODE);
-    check_unborrowed_move(current_check()->program, record_get_symbol(node), record_get_span(node));
-    record_set_moved(record_get_symbol(node), true);
+    (void)check_record(handle, HANDLE_NODE);
+    h_f_sem_mark_moved_id(checker_program_handle(), handle);
 }
 
 HString h_compiler_check_move_snapshot(void) {
-    return move_snapshot(current_check()->scope);
+    return h_f_sem_move_snapshot_id(checker_program_handle(), checker_scope_handle());
 }
 
 void h_compiler_check_restore_moves(HString bits, bool merge) {
-    restore_moves(current_check()->scope, bits, merge);
+    h_f_sem_restore_moves_id(checker_program_handle(), checker_scope_handle(), bits, merge);
 }
 
 void h_compiler_check_validate_match(int64_t handle, int64_t type) {
-    validate_match_patterns(current_check()->program,
-                            check_record(handle, HANDLE_NODE),
-                            check_record(type, HANDLE_TYPE));
+    (void)check_record(handle, HANDLE_NODE);
+    (void)check_record(type, HANDLE_TYPE);
+    h_f_sem_validate_match_id(checker_program_handle(), handle, type);
 }
 
 int64_t h_compiler_check_enum_case(int64_t handle) {
-    Node *node = check_record(handle, HANDLE_NODE);
-    return type_id(enum_case_expression(current_check()->program, node));
+    (void)check_record(handle, HANDLE_NODE);
+    return h_f_sem_enum_case_id(checker_program_handle(), handle);
 }
 
 int64_t h_compiler_check_binding(int64_t handle) {
-    Node *node = check_record(handle, HANDLE_NODE);
-    record_set_symbol(node, record_get_name(node).data?NULL:lookup(current_check()->scope,NULL,record_get_span(node)));
-    check_owner_access(current_check(), node);
-    if (record_get_symbol(node)) record_set_arena(node, record_get_arena(record_get_symbol(node)));
-    return record_get_symbol(node) ? type_id(record_get_type(record_get_symbol(node))) : 0;
+    (void)check_record(handle, HANDLE_NODE);
+    return h_f_sem_binding(checker_program_handle(), checker_scope_handle(), handle);
 }
 
 /* Compile-time identity, separate from scope depth for sibling arenas. */
@@ -1740,7 +1635,8 @@ void h_compiler_check_bind_provenance(int64_t owner_handle, int64_t source_handl
     if (record_get_symbol(owner)) record_set_arena(record_get_symbol(owner), record_get_arena(source));
 }
 void h_compiler_check_automatic_collection(int64_t handle) {
-    automatic_collection(check_record(handle, HANDLE_NODE));
+    (void)check_record(handle, HANDLE_NODE);
+    h_f_sem_automatic_collection(handle);
 }
 void h_compiler_check_memory_provenance(int64_t node_handle, int64_t arena_handle) {
     Node *node = check_record(node_handle, HANDLE_NODE);
@@ -1748,70 +1644,42 @@ void h_compiler_check_memory_provenance(int64_t node_handle, int64_t arena_handl
     record_set_arena(node, record_get_arena(arena));
 }
 int64_t h_compiler_check_temporary_text(int64_t node_handle) {
-    Node *node = check_record(node_handle, HANDLE_NODE);
-    for (Symbol *symbol = current_check()->scope; symbol; symbol = record_get_next(symbol)) {
-        if (record_get_kind(record_get_type(symbol)) == T_ARENA) {
-            record_set_arena(node, record_get_arena(symbol));
-            return record_get_origin_depth(symbol);
-        }
-    }
-    return 0;
+    (void)check_record(node_handle, HANDLE_NODE);
+    return h_f_sem_temporary_text(checker_program_handle(), checker_scope_handle(), node_handle);
 }
 void h_compiler_check_relocate(int64_t source_handle, int64_t destination_handle) {
-    Node *source = check_record(source_handle, HANDLE_NODE);
-    Node *destination = check_record(destination_handle, HANDLE_NODE);
-    Symbol *from = record_get_symbol(source), *to = record_get_symbol(destination);
-    if (record_get_borrow_source(from)) error(current_check()->program, record_get_span(source), "cannot relocate a borrowed arena");
-    if (from == to || record_get_scope_depth(from) != record_get_scope_depth(to) + 1)
-        error(current_check()->program, record_get_span(source), "relocation destination must be the enclosing arena");
-    for (Symbol *symbol = current_check()->scope; symbol; symbol = record_get_next(symbol)) {
-        if (symbol != from && record_get_arena(symbol) == from) {
-            record_set_arena(symbol, to);
-            record_set_origin_depth(symbol, record_get_origin_depth(to));
-        }
-    }
-    record_set_moved(from, true);
+    (void)check_record(source_handle, HANDLE_NODE);
+    (void)check_record(destination_handle, HANDLE_NODE);
+    h_f_sem_relocate(checker_program_handle(), checker_scope_handle(),
+                     source_handle, destination_handle);
 }
 void h_compiler_check_require_parameter_arena(int64_t node_handle, int64_t parameter_handle,
                                               int64_t arena_argument_handle) {
-    Node *node = check_record(node_handle, HANDLE_NODE);
-    Field *parameter = check_record(parameter_handle, HANDLE_FIELD);
-    Node *arena_argument = check_record(arena_argument_handle, HANDLE_NODE);
-    if (record_get_lifetime(parameter) && record_get_arena(node) != record_get_arena(arena_argument))
-        error(current_check()->program, record_get_span(node), "value is not associated with required arena '%.*s'",
-              (int)record_get_name(record_get_lifetime(parameter)).len, record_get_name(record_get_lifetime(parameter)).data);
+    (void)check_record(node_handle, HANDLE_NODE);
+    (void)check_record(parameter_handle, HANDLE_FIELD);
+    (void)check_record(arena_argument_handle, HANDLE_NODE);
+    h_f_sem_require_parameter_arena(checker_program_handle(), node_handle,
+                                    parameter_handle, arena_argument_handle);
 }
 void h_compiler_check_call_provenance(int64_t call_handle) {
-    Node *call = check_record(call_handle, HANDLE_NODE);
-    if (!record_get_result_lifetime(record_get_function(call))) return;
-    Node *argument = bound_argument(call, record_get_result_lifetime(record_get_function(call)));
-    if (!argument) h_fail("internal error: missing arena argument");
-    record_set_arena(call, record_get_arena(argument));
-    record_set_origin_depth(call, record_get_origin_depth(argument));
+    (void)check_record(call_handle, HANDLE_NODE);
+    h_f_sem_call_provenance(checker_program_handle(), call_handle);
 }
 void h_compiler_check_return_arena(int64_t expression_handle, int64_t function_handle) {
-    Node *expression = check_record(expression_handle, HANDLE_NODE);
-    Function *function = check_record(function_handle, HANDLE_FUNCTION);
-    Symbol *wanted = record_get_result_lifetime(function) ?
-        lookup(record_get_symbols(function), NULL, record_get_name(record_get_result_lifetime(function))) : NULL;
-    if (!wanted || record_get_arena(expression) != record_get_arena(wanted))
-        error(current_check()->program, record_get_span(expression),
-              "returned value is not valid for the declared arena '%.*s'",
-              record_get_result_lifetime(function) ? (int)record_get_name(record_get_result_lifetime(function)).len : 0,
-              record_get_result_lifetime(function) ? record_get_name(record_get_result_lifetime(function)).data : "");
+    (void)check_record(expression_handle, HANDLE_NODE);
+    (void)check_record(function_handle, HANDLE_FUNCTION);
+    h_f_sem_return_arena(checker_program_handle(), expression_handle, function_handle);
 }
 void h_compiler_check_parameter_provenance(int64_t parameter_handle, int64_t arena_handle) {
-    Field *parameter = check_record(parameter_handle, HANDLE_FIELD);
-    Field *arena = check_record(arena_handle, HANDLE_FIELD);
-    Symbol *value = lookup(current_check()->scope, NULL, record_get_name(parameter));
-    Symbol *capability = lookup(current_check()->scope, NULL, record_get_name(arena));
-    if (!value || !capability) h_fail("internal error: missing parameter provenance");
-    record_set_arena(value, record_get_arena(capability));
+    (void)check_record(parameter_handle, HANDLE_FIELD);
+    (void)check_record(arena_handle, HANDLE_FIELD);
+    h_f_sem_parameter_provenance(checker_program_handle(), checker_scope_handle(),
+                                 parameter_handle, arena_handle);
 }
 
 bool h_compiler_check_math_constant(int64_t handle) {
-    Node *node = check_record(handle, HANDLE_NODE);
-    return math_constant_node(current_check()->program, node) != NULL;
+    (void)check_record(handle, HANDLE_NODE);
+    return h_f_sem_math_constant_check_id(checker_program_handle(), handle) != 0;
 }
 
 bool h_compiler_check_mutable(int64_t handle) {
@@ -1820,25 +1688,10 @@ bool h_compiler_check_mutable(int64_t handle) {
 }
 
 int64_t h_compiler_check_target(int64_t handle) {
-    Node *node = check_record(handle, HANDLE_NODE);
-    Program *p = current_check()->program;
-    resolve_text_receiver(current_check(), node);
-    if (record_get_name(node).data) {
-        if (is(record_get_name(node), "math")) {
-            record_set_function(node, qualified_math_function(p,node));
-        } else {
-            Module *module = find_module(p, record_get_name(node));
-            Function *candidate = find_qualified_function(p, module, record_get_span(node));
-            if (candidate) {
-                if (!record_get_public(candidate))
-                    error(p, record_get_span(node), "private member '%.*s'", (int)record_get_span(node).len, record_get_span(node).data);
-                record_set_function(node, candidate);
-            }
-        }
-        if (!record_get_function(node)) error(p, record_get_span(node), "unknown export '%.*s'", (int)record_get_span(node).len, record_get_span(node).data);
-    } else record_set_function(node, unqualified_call(p,node));
-    if (record_get_function(node)) prepare_generic_call(p, node, record_get_function(node));
-    return host_handle(record_get_function(node), HANDLE_FUNCTION);
+    (void)check_record(handle, HANDLE_NODE);
+    int64_t target = h_f_sem_target_id(checker_program_handle(), checker_scope_handle(), handle);
+    if (!target) return 0;
+    return host_handle((void *)(intptr_t)target, HANDLE_FUNCTION);
 }
 
 int64_t h_compiler_check_params(int64_t handle) {
@@ -1867,21 +1720,16 @@ bool h_compiler_check_receiver(int64_t handle) {
 }
 
 void h_compiler_check_resolve_syntax(int64_t handle) {
-    Node *node = check_record(handle, HANDLE_NODE);
-    resolve_text_receiver(current_check(), node);
+    (void)check_record(handle, HANDLE_NODE);
+    h_f_sem_resolve_syntax_id(checker_program_handle(), checker_scope_handle(), handle);
 }
 
 int64_t h_compiler_check_receiver_target(int64_t handle, int64_t type_handle) {
-    Check *ctx = current_check();
-    Program *p = ctx->program;
-    Node *node = check_record(handle, HANDLE_NODE);
-    Type *type = check_record(type_handle, HANDLE_TYPE);
-    const char *operation = receiver_operation(p, record_get_span(node), type);
-    if (!operation) return 0;
-    Function *target = find_function(p, (Span){.data = operation, .len = strlen(operation)});
+    (void)check_record(handle, HANDLE_NODE);
+    (void)check_record(type_handle, HANDLE_TYPE);
+    int64_t target = h_f_sem_receiver_target_id(checker_program_handle(), handle, type_handle);
     if (!target) return 0;
-    record_set_function(node, target);
-    return host_handle(target, HANDLE_FUNCTION);
+    return host_handle((void *)(intptr_t)target, HANDLE_FUNCTION);
 }
 
 HString h_compiler_check_function_name(int64_t handle) {
@@ -1890,15 +1738,9 @@ HString h_compiler_check_function_name(int64_t handle) {
 }
 
 bool h_compiler_check_rewrite_member(int64_t handle, int64_t type_handle) {
-    Program *p = current_check()->program;
-    Node *node = check_record(handle, HANDLE_NODE);
-    Type *type = check_record(type_handle, HANDLE_TYPE);
-    if (!zero_argument_member(record_get_span(node)) || !receiver_operation(p, record_get_span(node), type))
-        return false;
-    record_set_kind(node, N_CALL);
-    record_set_parsing_receiver(node, true);
-    record_set_name(node, (Span){0});
-    return true;
+    (void)check_record(handle, HANDLE_NODE);
+    (void)check_record(type_handle, HANDLE_TYPE);
+    return h_f_sem_rewrite_member_id(checker_program_handle(), handle, type_handle) != 0;
 }
 
 int64_t h_compiler_check_fields(int64_t handle) {
@@ -1982,27 +1824,19 @@ void h_compiler_check_span_error(int64_t handle, HString message) {
 
 bool h_compiler_check_duplicate(int64_t handle, int64_t boundary) {
     Span span = record_get_span(check_record(handle, HANDLE_SPAN));
-    Symbol *end = host_record(boundary, HANDLE_SYMBOL);
-    return lookup(current_check()->scope, end, span) != NULL;
+    if (boundary) (void)host_record(boundary, HANDLE_SYMBOL);
+    return h_f_sem_scope_lookup(checker_scope_handle(), boundary,
+                                h_string(span.data ? span.data : "", span.len)) != 0;
 }
 
 void h_compiler_check_declare(int64_t handle, int64_t type, bool mutable, int64_t owner) {
     Check *ctx = current_check();
-    Span name = record_get_span(check_record(handle, HANDLE_SPAN));
-    Type *binding_type = check_record(type, HANDLE_TYPE);
-    Symbol *symbol = record_new_record(REC_SYMBOL);
-    record_set_name(symbol, name);
-    record_set_type(symbol, binding_type);
-    record_set_mutable(symbol, mutable);
-    record_set_id(symbol, record_bump_symbol_id(ctx->program));
-    record_set_next(symbol, ctx->scope);
-    if (record_get_kind(binding_type) == T_ARENA) record_set_arena(symbol, symbol);
-    ctx->scope = symbol;
-    if (owner) {
-        Node *node = check_record(owner, HANDLE_NODE);
-        if (record_get_kind(node) == N_ARENA && record_get_b(node)) record_set_borrow_source(symbol, record_get_symbol(record_get_b(node)));
-        record_set_symbol(node, symbol);
-    }
+    (void)check_record(handle, HANDLE_SPAN);
+    (void)check_record(type, HANDLE_TYPE);
+    if (owner) (void)check_record(owner, HANDLE_NODE);
+    int64_t symbol = h_f_sem_new_symbol(checker_program_handle(), handle, type,
+                                        mutable, owner, checker_scope_handle());
+    ctx->scope = (Symbol *)(intptr_t)symbol;
 }
 
 bool h_compiler_check_is_var(int64_t handle) {
@@ -3028,6 +2862,7 @@ static void statement(Check *ctx, Node *node) {
 
 #endif
 
+#ifndef HELIO_HOSTED
 static void order_type(Program *p, Type *type, unsigned depth) {
     if (type_has_generic(type)) return;
     if (record_get_kind(type) == T_ENUM) {
@@ -3101,6 +2936,8 @@ static void resolve_lifetimes(Program *p, Function *function) {
 }
 
 #ifndef HELIO_HOSTED
+#endif
+
 static void check_constant(Check *ctx, Node *node) {
     Program *p = ctx->program;
     if (++ctx->expression_depth > 1024) error(p, node->span, "expression nesting exceeds 1024 nodes");
@@ -3148,6 +2985,7 @@ static void check_constant(Check *ctx, Node *node) {
    Demand flows backwards from uses to all definitions of a binding. */
 enum { TEXT_LOCAL = 0, TEXT_RETURNED = 1, TEXT_RETAINED = 2, TEXT_TO_RESULT = 4 };
 
+#ifndef HELIO_HOSTED
 static unsigned native_text_use(const char *name) {
 #ifdef HELIO_HOSTED
     return (unsigned)h_f_native_text_use(h_string(name, strlen(name)));
@@ -3155,6 +2993,7 @@ static unsigned native_text_use(const char *name) {
     if (!strcmp(name, "h_text_slice_checked") || !strcmp(name, "h_text_slice")) return TEXT_RETURNED;
     static const char *const readers[] = {
         "print", "println", "eprint", "eprintln", "h_text_byte_checked", "h_parse_int", "h_parse_float",
+        "h_float_literal_flags",
         "h_buffer_append_text", "h_read_file", "h_write_file", "h_read_file_result",
         "h_write_file_result", "h_file_open_read", "h_file_open_write",
         "h_file_open_append", "h_file_write", "h_stream_open_read",
@@ -3794,7 +3633,17 @@ static void plan_function_storage(Program *program, Function *function, unsigned
     record_set_storage_planned(function, true);
 }
 
+#endif
+
 static void check_with_entry(Program *p, bool require_entry) {
+#ifdef HELIO_HOSTED
+    Check ctx = {0};
+    ctx.program = p;
+    Check *outer = active_check;
+    active_check = &ctx;
+    h_f_sem_check_program(host_handle((void *)p, HANDLE_PROGRAM), require_entry);
+    active_check = outer;
+#else
     record_set_entry(p, find_function(p,(Span){.data="main",.len=4}));
     if (!record_get_entry(p) && require_entry) error(p, whole(p), "missing main function");
 #ifdef HELIO_HOSTED
@@ -3905,6 +3754,7 @@ static void check_with_entry(Program *p, bool require_entry) {
     prove_owned_results(p);
 #ifdef HELIO_HOSTED
     active_check = outer;
+#endif
 #endif
 }
 

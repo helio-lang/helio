@@ -11,7 +11,7 @@ trap 'exit 143' TERM
 cd "$root"
 "${CC:-cc}" -std=c99 -Wall -Wextra -Werror -pedantic -O2 -Iruntime \
     -DHELIO_RUNTIME_SHARED "-DHELIO_ROOT=\"$root\"" \
-    stage0/common.c stage0/check.c stage0/lsp.c stage0/seed_parser.c \
+    stage0/common.c stage0/semantics.c stage0/check.c stage0/lsp.c stage0/seed_parser.c \
     stage0/checker.c stage0/codegen.c stage0/driver.c \
     -o "$work/helio_stage0" -lm
 
@@ -61,4 +61,4 @@ printf '9\n6\ntrue\n' > "$work/math.expected"
 cmp "$work/math.expected" "$work/math.1.stdout"
 echo 'PASS: compiler C, fixture C, diagnostics and native behavior agree across Stages 0–2'
 echo 'PASS: qualified path and math imports agree across hosted Stages 1–2'
-echo 'Hosted C retained: model accessor wrappers, float validation, type layout, ordered C99 traversal, and process/file I/O'
+echo 'Hosted C retained: model accessor bridge adapters, ordered C99 traversal, builtin catalog setup, module/source loading, and process/file I/O'

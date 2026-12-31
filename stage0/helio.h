@@ -47,7 +47,8 @@ extern HelioErrorTrap *h_active_error_trap;
 typedef enum {
     REC_NODE = 0, REC_TYPE = 1, REC_FIELD = 2, REC_FUNCTION = 3, REC_SYMBOL = 4,
     REC_SPAN = 5, REC_SOURCE = 6, REC_MODULE = 7, REC_IMPORT = 8, REC_ORIGIN = 9,
-    REC_PRODUCER = 10, REC_FLOW = 11, REC_ARGUMENT = 12, REC_PROGRAM = 13
+    REC_PRODUCER = 10, REC_FLOW = 11, REC_ARGUMENT = 12, REC_PROGRAM = 13,
+    REC_STORAGE_PLAN = 14
 } RecordKind;
 typedef enum {
     HANDLE_NODE = REC_NODE, HANDLE_TYPE = REC_TYPE, HANDLE_FIELD = REC_FIELD,
@@ -55,7 +56,8 @@ typedef enum {
     HANDLE_SPAN = REC_SPAN, HANDLE_SOURCE = REC_SOURCE, HANDLE_MODULE = REC_MODULE,
     HANDLE_IMPORT = REC_IMPORT, HANDLE_ORIGIN = REC_ORIGIN,
     HANDLE_PRODUCER = REC_PRODUCER, HANDLE_FLOW = REC_FLOW,
-    HANDLE_ARGUMENT = REC_ARGUMENT, HANDLE_PROGRAM = REC_PROGRAM
+    HANDLE_ARGUMENT = REC_ARGUMENT, HANDLE_PROGRAM = REC_PROGRAM,
+    HANDLE_STORAGE_PLAN = REC_STORAGE_PLAN
 } HandleKind;
 
 typedef struct { int rec_tag; } RecHeader;
@@ -364,7 +366,9 @@ enum ModelField {
     MF_PROVENANCE = 120,
     MF_STACK = 121,
     MF_FLAGS = 122,
-    MF_COUNT = 122
+    MF_BORROW_HEAD = 123,
+    MF_BORROW_FRAMES = 124,
+    MF_COUNT = 125
 };
 
 #ifdef HELIO_HOSTED
@@ -412,6 +416,86 @@ HArena *compiler_graph_open(void);
 void compiler_graph_close(HArena *arena);
 bool compiler_graph_active(void);
 HArena *compiler_graph_arena(void);
+
+/* Helio-owned semantic/layout helpers called by hosted C adapters. */
+int64_t h_f_sem_type_array(int64_t program, int64_t element, int64_t length);
+int64_t h_f_sem_type_scoped(int64_t program, int64_t kind, int64_t element);
+int64_t h_f_sem_type_tagged(int64_t program, int64_t element, int64_t failure,
+                            int64_t source, int64_t start, int64_t width,
+                            int64_t line, int64_t column, HString text);
+int64_t h_f_sem_type_named(int64_t program, int64_t source, int64_t start,
+                           int64_t width, int64_t line, int64_t column);
+int64_t h_f_sem_type_module(int64_t program, int64_t source,
+                            int64_t ms, int64_t mw, int64_t ml, int64_t mc,
+                            int64_t ns, int64_t nw, int64_t nl, int64_t nc);
+int64_t h_f_sem_type_find_generic_struct(int64_t program, int64_t source,
+                                         int64_t start, int64_t width,
+                                         int64_t line, int64_t column);
+int64_t h_f_sem_type_declare_generic(int64_t program, int64_t source,
+                                     int64_t start, int64_t width,
+                                     int64_t line, int64_t column);
+int64_t h_f_sem_type_generic_arity(int64_t type);
+int64_t h_f_sem_type_is_scoped(int64_t type);
+int64_t h_f_sem_type_is_move_only(int64_t type);
+int64_t h_f_sem_type_forbids_copy(int64_t type);
+int64_t h_f_sem_type_has_generic(int64_t type);
+int64_t h_f_sem_type_uses_generic(int64_t type, int64_t parameter);
+int64_t h_f_sem_type_generic_value(int64_t type, int64_t depth);
+int64_t h_f_sem_specialize_type_ids(int64_t program, int64_t type,
+                                    int64_t a0, int64_t a1, int64_t a2, int64_t a3,
+                                    int64_t a4, int64_t a5, int64_t a6, int64_t a7);
+int64_t h_f_sem_instantiate_generic_struct_ids(int64_t program, int64_t base,
+                                     int64_t a0, int64_t a1, int64_t a2, int64_t a3,
+                                     int64_t a4, int64_t a5, int64_t a6, int64_t a7,
+                                     int64_t count, int64_t source, int64_t start,
+                                     int64_t width, int64_t line, int64_t column);
+void h_f_sem_finalize_generic_struct_instances(int64_t program, int64_t base);
+int64_t h_f_sem_type_generic_default(int64_t program, int64_t default_type);
+HString h_f_sem_type_name(int64_t type);
+int64_t h_f_sem_find_field(int64_t type, HString name);
+int64_t h_f_sem_type_primitive(int64_t program, int64_t kind);
+int64_t h_f_sem_generic_accepts_ids(int64_t program, int64_t call, int64_t actual, int64_t expected);
+int64_t h_f_sem_call_parameter_type_ids(int64_t program, int64_t call, int64_t parameter);
+int64_t h_f_sem_specialize_call_id(int64_t program, int64_t call);
+int64_t h_f_sem_open_array_accepts(int64_t actual, int64_t expected);
+int64_t h_f_sem_is_specialization_template(int64_t function);
+void h_f_sem_prepare_generic_call_ids(int64_t program, int64_t call, int64_t target);
+void h_f_sem_complete_generic_call_ids(int64_t program, int64_t call, int64_t target);
+void h_f_sem_borrow_begin_id(int64_t program);
+int64_t h_f_sem_borrow_active_id(int64_t program);
+void h_f_sem_borrow_add_id(int64_t program, int64_t node);
+void h_f_sem_borrow_end_id(int64_t program);
+void h_f_sem_check_unborrowed_mutation_id(int64_t program, int64_t node);
+void h_f_sem_mark_moved_id(int64_t program, int64_t node);
+HString h_f_sem_move_snapshot_id(int64_t program, int64_t scope);
+void h_f_sem_restore_moves_id(int64_t program, int64_t scope, HString bits, bool merge);
+void h_f_sem_check_program(int64_t program, bool require_entry);
+void h_f_sem_automatic_collection(int64_t node);
+int64_t h_f_sem_defer_escape(int64_t node, int64_t depth);
+void h_f_sem_finish_value(int64_t program, int64_t node, int64_t type);
+int64_t h_f_sem_binding(int64_t program, int64_t scope, int64_t node);
+int64_t h_f_sem_new_symbol(int64_t program, int64_t span, int64_t type, bool mutable_flag,
+                           int64_t owner, int64_t scope);
+int64_t h_f_sem_scope_lookup(int64_t first, int64_t boundary, HString name);
+int64_t h_f_sem_temporary_text(int64_t program, int64_t scope, int64_t node);
+void h_f_sem_relocate(int64_t program, int64_t scope, int64_t source, int64_t destination);
+void h_f_sem_require_parameter_arena(int64_t program, int64_t node, int64_t parameter,
+                                     int64_t arena_argument);
+void h_f_sem_call_provenance(int64_t program, int64_t call);
+void h_f_sem_return_arena(int64_t program, int64_t expression, int64_t function);
+void h_f_sem_parameter_provenance(int64_t program, int64_t scope, int64_t parameter,
+                                  int64_t arena_field);
+void h_f_sem_set_lifetime(int64_t scope, int64_t depth, int64_t origin);
+int64_t h_f_sem_target_id(int64_t program, int64_t scope, int64_t node);
+int64_t h_f_sem_receiver_target_id(int64_t program, int64_t node, int64_t type);
+int64_t h_f_sem_rewrite_member_id(int64_t program, int64_t node, int64_t type);
+void h_f_sem_resolve_syntax_id(int64_t program, int64_t scope, int64_t node);
+int64_t h_f_sem_math_constant_check_id(int64_t program, int64_t node);
+void h_f_sem_validate_match_id(int64_t program, int64_t match_node, int64_t type);
+int64_t h_f_sem_enum_case_id(int64_t program, int64_t node);
+void h_f_sem_native_declaration_id(int64_t program, int64_t source, int64_t start,
+                                   int64_t width, int64_t line, int64_t column,
+                                   int64_t params, int64_t result);
 #endif
 
 /* C accessors over the Helio-owned model records. */
@@ -701,7 +785,6 @@ Type *instantiate_generic_struct(Program *program, Type *base, Type **arguments,
                                   unsigned count, Span site);
 Type *find_generic_struct(Program *program, Span name);
 void finalize_generic_struct_instances(Program *program, Type *base);
-bool valid_float(Span span);
 void check(Program *program);
 void check_module(Program *program);
 void generate(Program *program, Buffer *output);

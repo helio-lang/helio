@@ -2700,6 +2700,130 @@ const char *node_kind_name(NodeKind kind) {
     };
     return names[kind];
 }
+
+/* Narrow model primitives exposed to Helio semantic code.  These validate
+   handles and forward to the Helio-owned graph; they contain no compiler
+   policy. */
+int64_t h_compiler_model_new(int64_t kind) {
+    void *record = record_new_record(kind);
+    return host_handle(record, (HandleKind)kind);
+}
+
+void h_compiler_model_copy(int64_t dst_kind, int64_t dst, int64_t src_kind, int64_t src) {
+    if (!dst || !src) return;
+    void *d = host_required(dst, (HandleKind)dst_kind);
+    void *s = host_required(src, (HandleKind)src_kind);
+    record_copy(d, s);
+}
+
+int64_t h_compiler_model_get(int64_t record, int64_t kind, int64_t field) {
+    if (!record) return 0;
+    (void)host_required(record, (HandleKind)kind);
+    return h_f_model_field_get(active_graph, active_handles, record, field);
+}
+
+void h_compiler_model_set(int64_t record, int64_t kind, int64_t field, int64_t value) {
+    if (!record) return;
+    (void)host_required(record, (HandleKind)kind);
+    (void)h_f_model_field_set(active_graph, active_handles, record, field, value);
+}
+
+HString h_compiler_model_string_get(int64_t record, int64_t kind, int64_t field) {
+    if (!record) return h_string("", 0);
+    (void)host_required(record, (HandleKind)kind);
+    HString value = record_hstring_field((void *)(intptr_t)record, field);
+    if (!value.data) return h_string("", 0);
+    return value;
+}
+
+void h_compiler_model_string_set(int64_t record, int64_t kind, int64_t field, HString value) {
+    if (!record) return;
+    (void)host_required(record, (HandleKind)kind);
+    record_store_string((void *)(intptr_t)record, field, value);
+}
+
+int64_t h_compiler_model_span_get(int64_t record, int64_t kind, int64_t field, int64_t component) {
+    if (!record) return 0;
+    (void)host_required(record, (HandleKind)kind);
+    if (component < 1 || component > 5) return 0;
+    return h_f_model_span_get_int(active_graph, active_handles, record, field, component);
+}
+
+HString h_compiler_model_span_text(int64_t record, int64_t kind, int64_t field) {
+    if (!record) return h_string("", 0);
+    (void)host_required(record, (HandleKind)kind);
+    HString value = h_f_model_span_text(active_graph, active_handles, active_strings, record, field);
+    if (!value.data) return h_string("", 0);
+    return value;
+}
+
+void h_compiler_model_span_set(int64_t record, int64_t kind, int64_t field,
+                               int64_t source, int64_t start, int64_t width,
+                               int64_t line, int64_t col, HString text) {
+    if (!record) return;
+    (void)host_required(record, (HandleKind)kind);
+    if (!h_f_model_span_set(active_graph, active_handles, record, field, source, start,
+                            width, line, col))
+        h_fail("internal error: cannot store compiler model span");
+    for (;;) {
+        if (!h_f_model_strings_room(active_graph, active_strings)) {
+            record_grow_strings();
+            continue;
+        }
+        if (h_f_model_span_text_set(active_graph, active_handles, active_strings,
+                                    record, field, text)) return;
+        h_fail("internal error: cannot store compiler model span text");
+    }
+}
+
+int64_t h_compiler_model_array_get(int64_t record, int64_t kind, int64_t field,
+                                   int64_t index, int64_t length) {
+    if (!record) return 0;
+    (void)host_required(record, (HandleKind)kind);
+    return h_f_model_array_get(active_graph, active_handles, record, field, index, length);
+}
+
+void h_compiler_model_array_set(int64_t record, int64_t kind, int64_t field,
+                                int64_t index, int64_t length, int64_t value) {
+    if (!record) return;
+    (void)host_required(record, (HandleKind)kind);
+    (void)h_f_model_array_set(active_graph, active_handles, record, field, index, length, value);
+}
+
+void h_compiler_model_error(int64_t program, int64_t source, int64_t start,
+                            int64_t width, int64_t line, int64_t col, HString message) {
+    Program *p = host_required(program, HANDLE_PROGRAM);
+    void *source_ptr = source ? host_required(source, HANDLE_SOURCE) : record_get_input(p);
+    const Source *origin = (const Source *)(intptr_t)source_ptr;
+    HString text = record_get_text(source_ptr);
+    Span span = {0};
+    span.source = origin;
+    span.len = (size_t)width;
+    span.line = (int)line;
+    span.col = (int)col;
+    if (text.data && start >= 0 && (uint64_t)start <= text.len)
+        span.data = text.data + start;
+    error(p, span, "%.*s", (int)message.len, message.data ? message.data : "");
+}
+
+void h_compiler_fail(HString message) {
+    h_fail(format("%.*s", (int)message.len, message.data ? message.data : ""));
+}
+
+void h_compiler_text_report(HString message) {
+#ifdef HELIO_TEXT_REPORT
+    fprintf(stderr, "%.*s\n", (int)message.len, message.data ? message.data : "");
+#else
+    (void)message;
+#endif
+}
+int64_t h_compiler_report_enabled(void) {
+#ifdef HELIO_TEXT_REPORT
+    return 1;
+#else
+    return 0;
+#endif
+}
 #endif
 
 Span function_export_name(const Function *function) {
@@ -2708,6 +2832,7 @@ Span function_export_name(const Function *function) {
     return (Span){name, strlen(name), 0, 0, NULL};
 }
 
+#ifndef HELIO_HOSTED
 bool is_specialization_template(Function *function) {
     if (record_get_generic_params(function)) return true;
     for (Field *param = record_get_params(function); param; param = record_get_next(param)) {
@@ -2716,6 +2841,8 @@ bool is_specialization_template(Function *function) {
     }
     return false;
 }
+
+#endif
 
 int64_t record_bump_type_id(void *record) {
     int64_t value = record_get_type_id(record) + 1;
@@ -2786,12 +2913,6 @@ bool is(Span span, const char *name) {
     return same(span, (Span){.data = name, .len = strlen(name)});
 }
 
-bool valid_float(Span span) {
-    errno = 0;
-    double value = strtod(span.data, NULL);
-    return isfinite(value) && (errno != ERANGE || value != 0);
-}
-
 static Span span_text(const char *data, size_t len) {
     return (Span){data, len, 0, 0, NULL};
 }
@@ -2840,6 +2961,7 @@ void init_program(Program *p) {
     install_builtins(p);
 }
 
+#ifndef HELIO_HOSTED
 Type *named_type(Program *p, Span name) {
     if (record_get_native_decl(p) && is(name, "any")) return primitive(p, T_VOID);
     for (Type *type = record_get_generic_params(p); type; type = record_get_next(type))
@@ -3053,6 +3175,8 @@ Type *instantiate_generic_struct(Program *p, Type *base, Type **arguments,
     return type;
 }
 
+#endif
+
 Module *module_for_source(Program *p, const Source *source) {
     if (source == record_get_input(p)) {
         const char *input_path = record_get_path(record_get_input(p));
@@ -3094,6 +3218,7 @@ bool local_module_import(Program *p, Span name) {
     return false;
 }
 
+#ifndef HELIO_HOSTED
 Type *module_type(Program *p, Span module_name, Span name) {
     Module *module = find_module(p, module_name);
     for (Type *type = record_get_types(p); type; type = record_get_next(type))
@@ -3109,6 +3234,8 @@ Type *module_type(Program *p, Span module_name, Span name) {
     record_set_types(p, type);
     return type;
 }
+
+#endif
 
 Span whole(Program *program) {
     HString text = record_get_text(record_get_input(program));
@@ -3210,6 +3337,7 @@ Type *primitive(Program *program, TypeKind kind) {
     return record_array_get_primitives(program, kind);
 }
 
+#ifndef HELIO_HOSTED
 Type *array_type(Program *program, Type *element, int64_t length) {
     for (Type *type = record_get_types(program); type; type = record_get_next(type))
         if (record_get_kind(type) == T_ARRAY && record_get_element(type) == element && record_get_length(type) == length) return type;
@@ -3274,6 +3402,8 @@ Field *find_field(Type *type, Span name) {
         if (same(record_get_name(field), name)) return field;
     return NULL;
 }
+
+#endif
 
 Function *find_function(Program *program, Span name) {
     for (Function *function = record_get_functions(program); function; function = record_get_next(function))
