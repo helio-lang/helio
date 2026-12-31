@@ -23,8 +23,9 @@ Luna codename.
   instead of storing it in C bridge records.
 - **Hosted stages do not depend on the seed.** Stage 1 and Stage 2 link only
   the shared C99 runtime and documented host/native shim
-  (`runtime/helio_rt.h`, `runtime/helio_math.h`, and OS bindings). They do not
-  link `stage0/` compiler support files.
+  (`runtime/helio_rt.h`, `runtime/helio_math.h`, and narrow internal
+  `runtime/helio_host.h` bindings). They do not link `stage0/` compiler
+  support files.
 - **The seed is minimal.** Stage 0 contains only the bootstrap path needed to
   build the hosted compiler. C retains no independent semantic, lowering,
   editor, or CLI policy. If the seed is reduced to a bootstrap-only language

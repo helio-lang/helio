@@ -17,29 +17,34 @@ diagnostics after normalizing temporary paths. Bootstrap outputs live in a
 temporary directory. The Stage 1 regression suite additionally tests local
 source modules, which the C seed does not implement.
 
-| Pass | Helio implementation in Stages 1 and 2 | C code still linked |
+| Pass | Helio implementation in Stages 1 and 2 | Narrow runtime bindings |
 | --- | --- | --- |
-| Lexer | Tokenization and lexical diagnostics in `compiler/lexer.hlo` | Source file loading and NUL-byte validation |
-| Parser | Declarations, local source module and standard math import syntax, types, statements, precedence-based expressions, and bounded float-literal range validation; model records, graph layout, storage, and accessors in `compiler/model.hlo` and `compiler/parser.hlo` | Module resolution, source loading and span lookup, and the shared bounded decimal conversion primitive in `runtime/helio_rt.h` |
-| Diagnostics | Message, caret and source-line rendering | Span tracking and source-line extraction |
-| Checker | Expression, statement and block traversal, lexical scoping, bindings and mutability, interpolation, call argument binding, defaults, array-specialization decisions, operator checks, function return paths, arena escapes/relocation, explicit slice borrow and conflict flow, and move flow in `compiler/checker.hlo`; type predicates/equality/interning, generic specialization and cloning, aggregate order, move/borrow snapshots, declaration validation, entry discovery, name/receiver/enum/match resolution, and text/collection placement analysis in `compiler/semantics.hlo`; shared context and model record shapes in `compiler/model.hlo` | Thin `compiler_check_*`/`compiler_model_*` bridge adapters over the Helio-owned model graph, builtin catalog installation, and seed-only C implementations retained until SH5 |
-| C99 emission | Ordered AST lowering, declaration and aggregate emission, statement and control flow, temporaries, arena and stream cleanup scopes, calls, interpolation, type spelling, diagnostics, and translation-unit assembly in `compiler/codegen_c.hlo` | Hosted output stream bridge in `stage0/codegen.c`; the C traversal is compiled only into the Stage 0 bootstrap seed |
-| Driver | Command parsing and dispatch | Request-local checking, source overlays, file I/O, native compiler and process invocation, temporary-file management, and LSP stdio transport |
+| Lexer and parser | Tokenization, grammar, bounds, and float-literal range validation in `compiler/lexer.hlo` and `compiler/parser.hlo`; parse state, span lookup, AST construction, and type helpers in `compiler/bridge.hlo`; source loading, overlays, NUL checks, module resolution, and parse order in `compiler/compile.hlo` | Source bytes come from the runtime I/O primitive; model-context marshalling and graph/string/handle primitives live in `runtime/helio_host.h` over Helio-owned `compiler/model.hlo` storage |
+| Diagnostics | Message, caret, source-line rendering, byte-offset extraction, and request recovery delivery in `compiler/diagnostics.hlo` and `compiler/bridge.hlo` | The request-local `setjmp`/`longjmp` guard and host-failure capture in `runtime/helio_host.h` |
+| Checker | Expression, statement, and block traversal in `compiler/checker.hlo`; type predicates/equality/interning, generic specialization and cloning, aggregate order, move/borrow snapshots, declaration validation, entry discovery, name/receiver/enum/match resolution, and text/collection placement analysis in `compiler/semantics.hlo`; checker bridge state and callbacks in `compiler/bridge.hlo`; shared context and model record shapes in `compiler/model.hlo`; program setup and the native intrinsic catalog in `compiler/program.hlo` | Only borrowed model-context accessors and primitive field/span/string/array operations in `runtime/helio_host.h` |
+| C99 emission | Ordered AST lowering, declaration and aggregate emission, statement and control flow, temporaries, arena and stream cleanup scopes, calls, interpolation, type spelling, diagnostics, and translation-unit assembly in `compiler/codegen_c.hlo` | Generated-text stream buffer (`compiler_codegen_*`) in `runtime/helio_host.h`; the C traversal remains only in the Stage 0 bootstrap seed |
+| Driver, check, and LSP | Command parsing and dispatch in `compiler/driver.hlo`; source loading, overlays, request-local checking, `helio check`, temporary files, and compiler-internal `cc` invocation in `compiler/compile.hlo`; JSON-RPC framing, document overlays, position conversion, debounced checking, and diagnostics publication in `compiler/lsp.hlo` | Bounded OS/process/temp/stdio/time functions and the internal error guard in `runtime/helio_host.h` |
 
-The seed's C lexer and parser live in `stage0/seed_parser.c`. Stages 1 and 2
-use the Helio frontend and link the C AST bridge in `stage0/parser.c`.
+Stage 0 is `helio_stage0`: the compact C seed in `stage0/` plus
+`stage0/seed_parser.c`. Stage 1 (`helio`) is produced by compiling the
+concatenated `compiler/*.hlo` bundle with Stage 0. Stage 2 recompiles that same
+bundle with Stage 1. The order of the wildcard bundle is part of the hosted
+build contract. Hosted Stages 1 and 2 compile the generated C as one
+translation unit against `runtime/` only and link no `stage0/` compiler support
+files. Stage 0 retains its C seed implementations for bootstrap parity until
+SH5.
+
 `compiler/model.hlo` is authoritative for the hosted compiler data model: it
 defines record shapes, owns the layout table, variable-width record graph,
-strings, spans, `Program`/`Source` collections, links, and the typed handle
-registry, and exposes generated accessors to C. Hosted C has opaque record
-types, holds only borrowed graph capabilities, and uses those accessors across
-parser/checker/codegen callbacks; records support zero/wrong-kind/invalid/stale
-validation before access. Stage 0 keeps compact C value records only as a
-bootstrap seed, and bootstrap parity checks agreement with Helio storage. The
-bootstrap frontend uses byte-length inspection and borrowed slices from
-`runtime/helio_rt.h`. These are compiler internals. Generated C uses
-the C99 runtime header and includes the math bridge when the source imports
-math.
+strings, spans, `Program`/`Source` collections, links, parser/checker runtime
+state, and the typed handle registry. The narrow internal header
+`runtime/helio_host.h` holds only borrowed graph/string/handle descriptors for
+the active request and calls generated Helio model functions; records support
+zero/wrong-kind/invalid/stale validation before access. The compiler frontend
+uses byte-length inspection and borrowed slices from `runtime/helio_rt.h`.
+These are compiler internals. Generated programs use the C99 runtime header and
+include the math bridge when the source imports math; internal compiler builds
+include `helio_host.h` instead, which itself includes `helio_rt.h`.
 
 Interpolated results copy bytes into [explicit, iteration, function, caller or process storage](reference/concepts/string-interpolation.md).
 Numeric formatting uses local C storage that stays within the generated

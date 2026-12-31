@@ -104,7 +104,7 @@ rather than a second separately built host binary. This keeps one editor-
 independent process, avoids duplicating the hosted frontend link, and still
 lets editors launch it by absolute path or `PATH`; the VS Code setting
 `helio.languageServer.path` selects the `helio` executable and the client
-appends `lsp`. `stage0/lsp.c` contains a bounded private JSON/framing parser
+appends `lsp`. Hosted `compiler/lsp.hlo` contains a bounded private JSON/framing parser (with the Stage 0 seed retaining `stage0/lsp.c` until SH5)
 with an explicit header-size limit and rejects non-finite or unrepresentable
 numeric request IDs with valid JSON-RPC errors; it never parses Helio source
 itself. Protocol output is written only to stdout; diagnostics from tooling go

@@ -2,7 +2,7 @@
 
 ## Hosted frontend
 
-`compiler/lexer.hlo` scans bytes, whitespace/comments, identifiers, numeric and string literals, operators, and interpolation fragments. `compiler/parser.hlo` is a recursive-descent parser with precedence-based expression parsing. It uses the Helio `ParseNode` and `ParseList` value records from `compiler/model.hlo` and converts tokens into calls on the C bridge, which currently creates the AST records declared in `stage0/helio.h`. Float-literal range validation is parser policy over bounded token spans and the runtime `strtod` status flags; it accepts finite nonzero subnormals and rejects overflow, underflow-to-zero, and non-finite results. `stage0/seed_parser.c` applies the same rule directly over the shared runtime primitive.
+`compiler/lexer.hlo` scans bytes, whitespace/comments, identifiers, numeric and string literals, operators, and interpolation fragments. `compiler/parser.hlo` is a recursive-descent parser with precedence-based expression parsing. It uses the Helio `ParseNode` and `ParseList` value records from `compiler/model.hlo`; parse-state and span/type/AST construction helpers live in Helio `compiler/bridge.hlo` over the model graph. Float-literal range validation is parser policy over bounded token spans and the runtime `strtod` status flags; it accepts finite nonzero subnormals and rejects overflow, underflow-to-zero, and non-finite results. `stage0/seed_parser.c` applies the same rule directly over the shared runtime primitive.
 
 The hosted lexer/parser are used by Stages 1 and 2. `stage0/seed_parser.c` implements the seed equivalent needed to build them. Grammar changes must preserve both paths until the seed can build the changed bundle.
 
@@ -24,12 +24,12 @@ Return shapes use the ordinary type parser for each leaf and validate that leave
 
 ## AST and spans
 
-`compiler/model.hlo` owns the authoritative hosted records and layout for `Span`, `Node`, `Type`, `Field`, `Function`, `Symbol`, `CallSlot`, `Scope`, `Module`, `Import`, `Source`, and `Program`, plus graph/string storage, `ParseNode`, `ParseList`, `CheckContext`, and the validated typed handle registry. Hosted parser code constructs and links records through generated model accessors over borrowed graph capabilities; zero required records, wrong kinds, invalid indices, and stale sessions fail before dereference.
+`compiler/model.hlo` owns the authoritative hosted records and layout for `Span`, `Node`, `Type`, `Field`, `Function`, `Symbol`, `CallSlot`, `Scope`, `Module`, `Import`, `Source`, `Program`, and the parser/checker runtime-state record, plus graph/string storage, `ParseNode`, `ParseList`, `CheckContext`, and the validated typed handle registry. Hosted parser code constructs and links records through Helio bridge helpers and narrow model primitives; zero required records, wrong kinds, invalid indices, and stale sessions fail before dereference.
 
 `Span` points to source text and records byte length, line, column, and source. This is why parser and checker errors can consistently render `path:line:column`, the source excerpt, and a caret underline. The parser limits nesting to 256 levels; retain that defensive limit unless all frontend paths and tests are revised.
 
 ## Imports and parse order
 
-`stage0/driver.c` loads file-relative `.hlo` imports, rejects invalid, duplicate, ambiguous, and cyclic module relationships, and parses modules before semantic checking. `import math;` is special: it loads `stdlib/math.hlo` from the build-time checkout root and installs its builtin bridge. Public names and qualification rules are language semantics documented in the reference, not in this file.
+In hosted Stages 1 and 2, `compiler/compile.hlo` loads source bytes and overlays, resolves file-relative `.hlo` imports, rejects invalid, duplicate, ambiguous, and cyclic module relationships, and parses modules before semantic checking. `import math;` is special: it loads `stdlib/math.hlo` from the build-time checkout root and installs its builtin bridge from `compiler/program.hlo`. The Stage 0 seed retains equivalent C code until SH5. Public names and qualification rules are language semantics documented in the reference, not in this file.
 
 When adding syntax, update `stage0/seed_parser.c`, hosted lexer/parser, `tests/suite.sh`, the reference, examples when useful, and `editors/vscode-helio`. Preserve source spans at every constructed node; a parse success with a bad later diagnostic is still a regression.

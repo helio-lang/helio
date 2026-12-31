@@ -7,7 +7,25 @@ snapshot. `v1.0.0` is the planned first stable release, gated on full
 self-hosting, core capabilities, and stability as defined in the
 [v1.0.0 target](ROADMAP.md#v100-target).
 
-## 0.3.8-dev (unreleased; after v0.2.0)
+## 0.3.9-dev (unreleased; after v0.2.0)
+
+- Host services, checking, and LSP in Helio (SH4 complete): source loading and
+  overlays, module resolution and parsing orchestration, request-local check
+  recovery, temporary files, process spawning and compiler-internal `cc`
+  invocation, and stdio LSP transport now live in Helio modules
+  (`compiler/bridge.hlo`, `program.hlo`, `compile.hlo`, and `lsp.hlo`). The
+  native intrinsic catalog and program/model state setup moved into
+  `compiler/program.hlo`; the hosted parser/checker adapters moved into Helio
+  over the model graph. Only narrow internal runtime bindings remain in
+  `runtime/helio_host.h`: borrowed model-context marshalling, the codegen output
+  stream, request-local error/recovery guards, and OS/process/stdio/time
+  primitives. Hosted Stages 1 and 2 now compile a single generated C unit
+  against `runtime/` only and link no `stage0/` compiler support files.
+  Source-overlay, check, import/module, temporary-file cleanup, native compiler
+  invocation, and LSP behavior remain byte- and output-compatible across
+  Stages 0–2; model layout adds a private runtime-state record and `Program`
+  state field for parser/checker state. Stage 0 keeps its compact C seed
+  implementations until SH5.
 
 - C99 emission in Helio (SH3 complete): `compiler/codegen_c.hlo` now performs
   the ordered C99 traversal over the Helio-owned model graph, covering type and

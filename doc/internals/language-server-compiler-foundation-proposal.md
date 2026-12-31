@@ -1,7 +1,9 @@
 # Editor-facing compiler foundation
 
-**Status:** Implemented. The contract below is realized by `stage0/check.c`
-and exposed through `helio check` and the language server; see the
+**Status:** Implemented. In hosted Stages 1 and 2 the contract below is
+realized by `compiler/compile.hlo` over narrow runtime host bindings (the
+Stage 0 seed retains `stage0/check.c` until SH5) and exposed through `helio
+check` and the language server; see the
 [implementation notes](#implementation-notes) for the implemented details.
 
 ## Motivation
@@ -94,15 +96,17 @@ editor debounce if responsiveness is measured and acceptable.
 
 ## Implementation notes
 
-`stage0/check.c` implements the request-local provider and `helio_check`
-result boundary for Stage 0 and hosted stages. Overlays are canonicalized with
-the same realpath-first/local-lexical normalization used for imports, bundled
-`stdlib/` paths ignore overlays, and source snapshots accompany the diagnostic
-result so the server converts byte offsets with the exact checked bytes.
-Frontend `error()` and host `h_fail()` paths longjmp to a per-request trap when
-checking; the parser/checker bridge state is reset and additions to the
-runtime allocation and arena lists are released after each request. Existing
-`build`, `run`, `emit-c`, and their diagnostics keep the old rendered path.
+In hosted Stages 1 and 2, `compiler/compile.hlo` implements the request-local
+provider and structured result boundary; the Stage 0 seed retains
+`stage0/check.c` until SH5. Overlays are canonicalized with the same
+realpath-first/local-lexical normalization used for imports, bundled `stdlib/`
+paths ignore overlays, and source snapshots accompany the diagnostic result so
+the server converts byte offsets with the exact checked bytes. Frontend
+`error()` and host `h_fail()` paths longjmp through the narrow runtime guard in
+`runtime/helio_host.h` to a per-request trap when checking; parser/checker
+state lives in the Helio model graph, and additions to the runtime allocation
+and arena lists are released after each request. Existing `build`, `run`,
+`emit-c`, and their diagnostics keep the old rendered path.
 
 The CLI contract is `helio check <file.hlo>`: success exits `0` silently,
 source errors exit `1` with the shared caret diagnostic on stderr, and host
