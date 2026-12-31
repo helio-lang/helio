@@ -26,14 +26,14 @@ Stage 0 is `helio_stage0`: C support files plus `stage0/seed_parser.c`. Stage 1 
 | Area | Primary source | Boundary / invariant |
 | --- | --- | --- |
 | Seed frontend | `stage0/seed_parser.c` | Only Stage 0 parses directly in C. |
-| Hosted model | `compiler/model.hlo` | Defines Helio value records and constructors for spans, nodes, types, fields, functions, symbols, call slots, scopes, modules, and imports, plus a generic arena-owned record store. `ParseNode`, `ParseList`, and `CheckContext` use this file; authoritative graph storage in Helio remains SH1 work. |
+| Hosted model | `compiler/model.hlo` | Defines Helio value records and constructors for spans, nodes, types, fields, functions, symbols, call slots, scopes, modules, and imports, plus a generic arena-owned record store. `ParseNode`, `ParseList`, and `CheckContext` use this file. Hosted model functions create/release a request graph arena and zero-allocate the C `Program` root, records, and bridge handle entries from it across callbacks; field layout/mutation and traversal still remain C work. |
 | Hosted frontend | `compiler/lexer.hlo`, `compiler/parser.hlo` | Makes token and grammar decisions through the bridge. |
 | Diagnostics | `compiler/diagnostics.hlo`, `stage0/common.c` | Every frontend failure retains a source span and caret diagnostic. |
-| Semantic policy | `compiler/checker.hlo` | Applies language rules; C still owns record allocation, interning, and some layouts. |
+| Semantic policy | `compiler/checker.hlo` | Applies language rules; C still owns record field layout/mutation, interning, and some layouts. |
 | C emission | `compiler/codegen_c.hlo`, `stage0/codegen.c` | Hosted helpers spell selected constructs; C walks ordered ASTs and performs aggregate/control-flow lowering. |
 | CLI and host services | `compiler/driver.hlo`, `stage0/driver.c`, `stage0/check.c`, `stage0/lsp.c` | Helio dispatches commands; C performs filesystem, process, temporary-file, `cc`, request-local checking/overlays, and stdio LSP work. |
 
-The hosted modules intentionally rely on `compiler_*` bridge functions declared in `stage0/helio_host.h`. They are not a stable user API. Hosted handles are typed, generation-tagged integer identities in request-local bridge tables; validation rejects zero required records, wrong kinds, invalid indices, and stale sessions before dereferencing. C records cache their checker handles during this transition, and record storage is still allocated by C pending completion of SH1. Do not change a bridge handle, enum number, or struct layout without updating both C and Helio and proving bootstrap parity.
+The hosted modules intentionally rely on `compiler_*` bridge functions declared in `stage0/helio_host.h`. They are not a stable user API. Hosted handles are typed, generation-tagged integer identities in request-local bridge tables; validation rejects zero required records, wrong kinds, invalid indices, and stale sessions before dereferencing. Record storage, the `Program` root, and handle-table entries are allocated in one Helio-owned request graph arena created and released by `compiler/model.hlo` functions across the frontend/checker callbacks; C holds only a borrowed arena cursor during the request and rejects nested or mismatched graph sessions. C records still cache their checker handles and own field layout, mutation, and traversal pending the rest of SH1. Do not change a bridge handle, enum number, or struct layout without updating both C and Helio and proving bootstrap parity.
 
 ## Change checklist
 

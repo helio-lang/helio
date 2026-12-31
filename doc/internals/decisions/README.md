@@ -49,6 +49,7 @@ These retrospective ADRs record durable decisions evidenced by the repository. T
 | [0042](0042-unprefixed-qualified-builtin-names.md) | Accepted | Remove repeated module names from 16 qualified builtins; supersede the name-preservation clause of 0029. |
 | [0043](0043-direct-array-iteration.md) | Accepted | Add `for value in collection` over fixed arrays, owned arrays, and views with single evaluation, immutable element bindings, and read-only collection borrows. |
 | [0044](0044-compiler-model-records.md) | Accepted; partial; direct-identity clause superseded by [0045](0045-validated-record-handles.md) | Define compiler model value records; Helio-owned authoritative storage remains SH1 work. |
-| [0045](0045-validated-record-handles.md) | Accepted | Use typed, generation-tagged compiler record handles with zero/kind/stale validation while C owns authoritative storage. |
+| [0045](0045-validated-record-handles.md) | Accepted; request-storage clause superseded by [0046](0046-helio-owned-graph-arena.md) | Use typed, generation-tagged compiler record handles with zero/kind/stale validation. |
+| [0046](0046-helio-owned-graph-arena.md) | Accepted | Allocate a persistent Helio-owned graph arena and Program root across compiler callbacks; C still owns record layout, field mutation, and traversal. |
 
 When a decision materially changes, add a new ADR that supersedes the old one; do not rewrite accepted history.

@@ -41,12 +41,29 @@ func main() {
     io.println(module.alias);
     val import_item = empty_import(0, span, 3);
     io.println(import_item.module);
+    val owner = model_arena_create();
+    arena work in owner {
+        val block = model_graph_alloc(work, 17);
+        io.println(block.len);
+        io.println(block[0]);
+    }
+    model_arena_release(model_arena_create());
 }
 PROGRAM
 } > "$work/model.hlo"
-printf '7\ntrue\n4\n2\n2\n2\ntrue\n4\n9\n2\ntrue\n1\nunit\n3\n' > "$work/expected"
+printf '7\ntrue\n4\n2\n2\n2\ntrue\n4\n9\n2\ntrue\n1\nunit\n3\n3\n0\n' > "$work/expected"
 "$compiler" run "$work/model.hlo" > "$work/stdout"
 cmp "$work/expected" "$work/stdout"
+
+# Malformed source still reports a span diagnostic through the Helio-owned
+# compiler graph session and exits non-zero.
+printf 'func main() { val x = ; }\n' > "$work/malformed.hlo"
+if "$compiler" emit-c "$work/malformed.hlo" >"$work/malformed.c" 2>"$work/malformed.err"; then
+    echo 'malformed source unexpectedly compiled' >&2
+    exit 1
+fi
+grep -q 'malformed.hlo:1:23: error: expected expression' "$work/malformed.err"
+grep -q '^ *\^$' "$work/malformed.err"
 
 # Exercise many distinct nodes, types, and symbol references through the
 # validated hosted bridge handle table.

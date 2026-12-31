@@ -37,20 +37,22 @@ runtime/host shim.
       Hosted bridge records use typed, generation-tagged handles backed by
       request-local handle tables; required accessors reject zero IDs before
       dereference, and wrong-kind, invalid, and stale identities fail with an
-      internal diagnostic. C records still cache their checker handles during
-      this transition. Still remaining for SH1: make the Helio records
-      authoritative storage for the AST/type/symbol/field/function/module graph
-      instead of the C allocator in `stage0/helio.h`, move authoritative record
-      construction and mutation into Helio, replace C pointer fields and the C
-      `Program` root with Helio-owned collections, and remove the remaining
-      bridge field/record helpers. This is blocked on language and bootstrap
-      capability, not just mechanical editing: Helio has no module-level
-      mutable state to keep a compiler graph alive across the separate
-      C-to-Helio frontend/checker callbacks, and its bridge ABI accepts only
-      primitive/string values rather than record or pointer values or callbacks
-      that would let C codegen/checker traverse a Helio-owned graph. Completing
-      SH1 therefore requires moving the C graph accessors and dependent
-      checker/codegen passes (SH2-SH4) together with the storage model.
+      internal diagnostic. One Helio-owned graph arena now spans each hosted
+      parse/check/emit or check request across all parser/checker callbacks:
+      Helio model functions create/release the arena and zero-allocate the C
+      `Program` root, compiler records, and handle-table entries from it, while
+      C holds only a borrowed capability and rejects nested or mismatched graph
+      sessions. C records still cache their checker handles during this
+      transition. Still remaining for SH1: make the Helio records
+      authoritative for field layout, construction/mutation, and graph links
+      instead of the C structs in `stage0/helio.h`; replace C pointer fields
+      and the remaining C `Program` fields with Helio-owned collections; move
+      the remaining bridge field/record helpers and dependent checker/codegen
+      traversal together. Helio still lacks module-level mutable state and a
+      record/pointer callback ABI, so C continues to translate handles to C
+      record pointers. Completing SH1 therefore requires moving the C graph
+      accessors and dependent checker/codegen passes (SH2-SH4) together with
+      the field model.
 - [ ] **SH2. Semantic and layout helpers in Helio.** Move float-literal
       validation, type interning and equality, generic specialization and
       cloning, aggregate layout, move/borrow snapshots, declaration validation,

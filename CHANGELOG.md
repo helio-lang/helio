@@ -16,9 +16,13 @@ self-hosting, core capabilities, and stability as defined in the
   `CheckContext` now live there. Hosted bridge records use typed,
   generation-tagged handles backed by request-local tables that reject zero
   required records, wrong kinds, invalid indices, and stale sessions before
-  dereferencing. C still owns authoritative record storage; SH1 remains open
-  because Helio lacks persistent module-level state and a record/pointer
-  callback ABI for C-to-Helio graph access.
+  dereferencing. One Helio-owned graph arena now spans each hosted
+  parse/check/emit or check request across frontend/checker callbacks; Helio
+  model functions create/release it and zero-allocate the C `Program` root,
+  compiler records, and bridge handle entries, while malformed nested or
+  mismatched sessions fail before use. C still owns record field layout,
+  mutation, and traversal; SH1 remains open because Helio lacks module-level
+  state and a record/pointer callback ABI for C-to-Helio graph access.
 
 - Defined the `v1.0.0` release target: full self-hosting in `0.x`, followed by
   core collections, file and process operations, TCP networking, safe threads,

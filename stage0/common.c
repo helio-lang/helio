@@ -16,14 +16,37 @@ static char *duplicate_text(const char *text) {
 }
 
 void *allocate(size_t len) {
+#ifdef HELIO_HOSTED
+    if (compiler_graph_active()) {
+        if ((uint64_t)len > (uint64_t)INT64_MAX - 7)
+            h_fail("internal error: compiler graph allocation too large");
+        HView block = h_f_model_graph_alloc(compiler_graph_arena(), (int64_t)len);
+        if (!block.data) h_fail("internal error: missing compiler graph allocation");
+        return (void *)block.data;
+    }
+#endif
     return memset(h_allocate(len), 0, len);
 }
 
 #ifdef HELIO_HOSTED
-typedef struct {
-    void *record;
-    HandleKind kind;
-} Handle;
+static HArena *active_graph_arena;
+
+static void append_handle(RecordHandles *handles, void *record, HandleKind kind) {
+    if (handles->count >= 0xffffffffu) h_fail("internal error: too many compiler records");
+    if (handles->count == handles->capacity) {
+        if (handles->capacity > SIZE_MAX / 2)
+            h_fail("internal error: compiler record handle table too large");
+        size_t capacity = handles->capacity ? handles->capacity * 2 : 16;
+        if (capacity > SIZE_MAX / sizeof(*handles->entries))
+            h_fail("internal error: compiler record handle table too large");
+        RecordHandleEntry *entries = allocate(capacity * sizeof(*entries));
+        if (handles->count)
+            memcpy(entries, handles->entries, handles->count * sizeof(*entries));
+        handles->entries = entries;
+        handles->capacity = capacity;
+    }
+    handles->entries[handles->count++] = (RecordHandleEntry){record, kind};
+}
 
 static uint32_t next_record_generation;
 
@@ -34,13 +57,30 @@ static void initialize_handles(RecordHandles *handles) {
     handles->generation = ++next_record_generation;
 }
 
+HArena *compiler_graph_open(void) {
+    if (active_graph_arena)
+        h_fail("internal error: nested compiler graph session");
+    HArena *arena = h_f_model_arena_create();
+    if (!arena) h_fail("internal error: missing compiler graph arena");
+    active_graph_arena = arena;
+    return arena;
+}
+
+void compiler_graph_close(HArena *arena) {
+    if (!arena || active_graph_arena != arena)
+        h_fail("internal error: invalid compiler graph session");
+    active_graph_arena = NULL;
+    h_f_model_arena_release(arena);
+}
+
+bool compiler_graph_active(void) { return active_graph_arena != NULL; }
+HArena *compiler_graph_arena(void) { return active_graph_arena; }
+
 int64_t host_handle(RecordHandles *handles, void *record, HandleKind kind) {
     if (!record) return 0;
     initialize_handles(handles);
-    size_t count = handles->entries.len / sizeof(Handle);
-    if (count >= 0xffffffffu) h_fail("internal error: too many compiler records");
-    Handle entry = {record, kind};
-    h_buffer_push(&handles->entries, &entry, sizeof(entry));
+    size_t count = handles->count;
+    append_handle(handles, record, kind);
     uint64_t id = ((uint64_t)handles->generation << 32) | (uint64_t)(count + 1);
     return (int64_t)id;
 }
@@ -52,11 +92,9 @@ void *host_record(const RecordHandles *handles, int64_t id, HandleKind kind) {
     uint64_t raw = (uint64_t)id;
     uint32_t generation = (uint32_t)(raw >> 32);
     uint32_t index = (uint32_t)(raw & 0xffffffffu);
-    size_t count = handles->entries.len / sizeof(Handle);
-    if (generation != handles->generation || index == 0 || (size_t)index > count)
+    if (generation != handles->generation || index == 0 || (size_t)index > handles->count)
         h_fail("internal error: stale or invalid compiler record identity");
-    const Handle *entries = (const Handle *)handles->entries.data;
-    const Handle *entry = &entries[index - 1];
+    const RecordHandleEntry *entry = &handles->entries[index - 1];
     if (entry->kind != kind) h_fail("internal error: wrong compiler record kind");
     return entry->record;
 }

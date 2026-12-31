@@ -247,3 +247,17 @@ func node_store(capacity: int, initial: Node) -> ModelStore[Node] {
 }
 
 func store_first[T](store: ModelStore[T]) -> T { store.items[0]; }
+
+// Hosted compiler graph storage.  The compiler creates one owner arena for a
+// compilation request and keeps it alive across frontend/checker callbacks.
+// Records and the Program root are zeroed in that arena by Helio code.
+func model_arena_create() -> arena_owner { arena.new(); }
+
+// Receiving an arena_owner parameter transfers cleanup to this function's
+// parameter scope, so returning destroys the arena.
+func model_arena_release(owner: arena_owner) { }
+
+func model_graph_alloc(m: arena, bytes: int) -> owned[int] in m {
+    val count = if bytes <= 0 { 1; } else { (bytes + 7) / 8; };
+    array.alloc(m, count, 0);
+}

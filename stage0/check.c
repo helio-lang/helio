@@ -386,21 +386,31 @@ static void parse_math(Program *p) {
 
 HString helio_emit_source(HString path, bool internal) {
     const char *filename = h_path(path);
-    Program program = {0};
-    program.internal = internal;
+#ifdef HELIO_HOSTED
+    HArena *graph = compiler_graph_open();
+    Program *program = allocate(sizeof(*program));
+#else
+    Program storage = {0};
+    Program *program = &storage;
+#endif
+    program->internal = internal;
     bool has_nul = false;
     size_t nul_offset = 0;
-    HString text = load_source_raw(&program, filename, &has_nul, &nul_offset);
-    program.input = (Source){filename, text};
-    init_program(&program);
-    if (has_nul) reject_nul(&program, &program.input, nul_offset);
-    parse(&program, &program.input);
-    parse_modules(&program);
-    parse_math(&program);
-    check(&program);
+    HString text = load_source_raw(program, filename, &has_nul, &nul_offset);
+    program->input = (Source){filename, text};
+    init_program(program);
+    if (has_nul) reject_nul(program, &program->input, nul_offset);
+    parse(program, &program->input);
+    parse_modules(program);
+    parse_math(program);
+    check(program);
     Buffer output = {0};
-    generate(&program, &output);
-    return h_string(output.data, output.len);
+    generate(program, &output);
+    HString result = h_string(output.data, output.len);
+#ifdef HELIO_HOSTED
+    compiler_graph_close(graph);
+#endif
+    return result;
 }
 
 static void release_request_runtime(HAllocation *saved_allocations, HArena *saved_arenas) {
@@ -507,8 +517,13 @@ int helio_check(const char *root_path, const HelioOverlay *overlays, size_t over
     HFailHook saved_hook = h_fail_hook;
     h_fail_hook = check_fail_hook;
 #endif
+#ifdef HELIO_HOSTED
+    HArena *graph = compiler_graph_open();
+    Program *program = allocate(sizeof(*program));
+#else
     Program *program = calloc(1, sizeof(*program));
     if (!program) h_fail("out of memory");
+#endif
     program->overlays = normalized;
     program->overlay_count = overlay_count;
     HelioErrorTrap trap = {0};
@@ -532,14 +547,18 @@ int helio_check(const char *root_path, const HelioOverlay *overlays, size_t over
         result->status = 2;
         if (!result->host_message) result->host_message = copy_text("internal compiler failure");
     }
-    collect_sources(program, result);
+    if (program) collect_sources(program, result);
     h_compiler_reset_parser();
     h_compiler_reset_checker();
     h_active_error_trap = trap.outer;
 #if defined(HELIO_RUNTIME_SHARED) || defined(HELIO_RUNTIME_DEFINE)
     h_fail_hook = saved_hook;
 #endif
+#ifdef HELIO_HOSTED
+    if (graph) compiler_graph_close(graph);
+#else
     free(program);
+#endif
     release_request_runtime(saved_allocations, saved_arenas);
     free_normalized_overlays(normalized, overlay_count);
     return result->status;
