@@ -42,7 +42,7 @@ Expected repository layout:
 
 ## CLI Contract
 - `helio --version` — Print the language and compiler version and codename from `stage0/version.h`. Keep Luna for every release from `0.3.0-dev` through the rest of `0.x.x`; change to Terra at `1.0.0`. Minor, patch, and development version increments within a phase do not change the codename.
-- For each final Helio project commit, increment the patch number in `stage0/version.h` once and keep the `-dev` suffix (for example, `0.3.0-dev` to `0.3.1-dev`). When intentionally advancing the minor version, reset the patch number to zero (for example, `0.3.x-dev` to `0.4.0-dev`); subsequent commits advance to `0.4.1-dev`, `0.4.2-dev`, and so on. Keep the README, CLI version reference, and unreleased changelog heading in sync.
+- Change the version only when a commit implements or changes a Helio feature. For a feature change, increment the patch number in `stage0/version.h` once and keep the `-dev` suffix (for example, `0.3.0-dev` to `0.3.1-dev`). Documentation-only updates, including roadmap and feature-priority changes, do not change the version or patch number. When intentionally advancing the minor version for a feature change, reset the patch number to zero (for example, `0.3.x-dev` to `0.4.0-dev`); subsequent feature changes advance to `0.4.1-dev`, `0.4.2-dev`, and so on. When the version changes, keep the README, CLI version reference, and unreleased changelog heading in sync.
 - `helio build <file.hlo> -o <out>` — Compile `.hlo` to a native binary.
 - `helio run <file.hlo>` — Compile to a temp binary, run it, and clean up.
 - `helio emit-c <file.hlo>` — Print generated C99 to stdout.

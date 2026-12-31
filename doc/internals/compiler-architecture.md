@@ -38,4 +38,4 @@ The hosted modules intentionally rely on `compiler_*` bridge functions declared 
 
 A grammar change generally touches lexer, parser, seed parser, references, syntax highlighting, fixtures, and bootstrap. A semantic rule usually touches checker policy and C bridge helpers, then negative diagnostics. A generated representation change also touches C codegen and `runtime/helio_rt.h`. Keep Stage 0 sufficient to build the hosted bundle; it is a seed, not an alternate product compiler.
 
-Known boundary: the project is partially, not fully, self-hosted. C retains storage, parts of code generation, float validation, type/layout operations, import/file/process services, and bootstrap orchestration. See [bootstrap](bootstrap.md).
+Known boundary: the project is partially, not fully, self-hosted. C retains storage, parts of code generation, float validation, type/layout operations, import/file/process services, and bootstrap orchestration. See [bootstrap](bootstrap.md) and the [self-hosting milestone](../../ROADMAP.md#self-hosting-milestone-in-0x).

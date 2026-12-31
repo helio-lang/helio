@@ -3,9 +3,15 @@
 Helio is pre-1.0. Breaking language and compiler changes may occur between
 releases. The version reported by the compiler comes from
 [stage0/version.h](stage0/version.h); the Git tag identifies the exact release
-snapshot.
+snapshot. `v1.0.0` is the planned first stable release, gated on full
+self-hosting, core capabilities, and stability as defined in the
+[v1.0.0 target](ROADMAP.md#v100-target).
 
 ## 0.3.2-dev (unreleased; after v0.2.0)
+
+- Defined the `v1.0.0` release target: full self-hosting in `0.x`, followed by
+  core collections, file and process operations, TCP networking, safe threads,
+  and language stability. The roadmap and feature checklist track the gates.
 
 - Direct array iteration: `for value in collection` iterates fixed arrays,
   `owned[T]` arrays, and `view[T]` views with an immutable element binding,

@@ -9,6 +9,78 @@ Checked items are implemented on the development branch. See the
 [collection milestones](#phase-5-milestones) and the
 [language and library backlog](#remaining-work-in-priority-order) for future work.
 
+## v1.0.0 target
+
+`v1.0.0` is the first stable release and ships when Helio is fully
+self-hosted, supports the core capabilities for practical native programs,
+and is stable. The complete release gate is in the
+[roadmap](../ROADMAP.md#v100-target). Complete the self-hosting milestone
+earlier in `0.x`, then finish the capability and stability work before 1.0.
+
+### Self-hosting workstream
+
+The hosted compiler still relies on C for compiler storage, layout helpers,
+ordered C99 lowering, request-local checking/LSP transport, and OS services
+([compiler architecture](internals/compiler-architecture.md)). Move that logic
+into Helio and shrink Stage 0 to a minimal bootstrap seed plus the shared C99
+runtime/host shim.
+
+- [ ] **SH1. Compiler data model in Helio.** Implement compiler-owned AST,
+      type, symbol, field, function, call-slot, scope, span, and module records
+      in `compiler/*.hlo` using Helio value, arena, array, and generic
+      facilities. Remove compiler state from C bridge handles.
+- [ ] **SH2. Semantic and layout helpers in Helio.** Move float-literal
+      validation, type interning and equality, generic specialization and
+      cloning, aggregate layout, move/borrow snapshots, declaration validation,
+      entry discovery, and placement analysis into Helio without C semantic
+      helpers.
+- [ ] **SH3. C99 emission in Helio.** Implement ordered AST lowering,
+      declaration and aggregate emission, statement and control-flow lowering,
+      temporaries, cleanup scopes, calls, and translation-unit assembly in
+      Helio. The hosted compiler must not use a C code-generation traversal.
+- [ ] **SH4. Host services, check, and LSP in Helio.** Implement source
+      loading, module resolution, overlays, request-local checking, temporary
+      files, process spawning and `cc` invocation, and stdio LSP transport
+      through Helio code and declared native/runtime bindings. Hosted Stage 1
+      and Stage 2 binaries link no `stage0/` compiler support files.
+- [ ] **SH5. Minimal seed and full bootstrap fixpoint.** Reduce Stage 0 to the
+      bootstrap-only subset needed to build Stage 1. Prove Stage 1 → Stage 2
+      fixpoint with byte-identical compiler C and matching native behavior
+      across the complete hosted suite, including local source modules,
+      `helio check`, and LSP. Bootstrap output must report no retained C
+      compiler logic beyond the runtime/host shim. Supersede ADR 0009 if the
+      seed no longer runs the full language suite.
+
+### v1.0.0 capability workstream
+
+The [core capability gate](../ROADMAP.md#core-capability-gate) requires the
+existing growable arrays and buffers, recoverable whole-file and scoped stream
+I/O, and path operations, plus these unfinished chunks:
+
+- [ ] **S2–S3. Filesystem operations.** Add queries, directory operations,
+      metadata, and recoverable failures for public file APIs.
+- [ ] **PR1. Public process execution.** Launch a child process, pass arguments,
+      collect exit status, and report launch failures through a documented
+      recoverable API. Keep compiler-internal `cc` invocation in SH4 separate
+      from the public contract.
+- [ ] **M1–M3. Typed maps and sets.** Define key equality, hashing, ownership,
+      and iteration, then implement maps and sets using Helio where practical.
+- [ ] **S6. Basic TCP networking.** Provide client and server sockets with
+      explicit ownership, cleanup, and recoverable errors. S7 protocols remain
+      optional for 1.0.
+- [ ] **TH1. Safe threads.** Specify and implement thread spawn and join,
+      checked transfer and safe sharing of values, failure handling, and
+      cleanup. Preserve the existing ownership and lifetime guarantees.
+
+### Stability release gate
+
+The stability side of the target is verified at release time:
+[the stable gate](../ROADMAP.md#stable-gate) requires complete documented
+contracts for the included surface, no known correctness or safety blockers,
+consistent ownership and memory rules, a frozen 1.x compatibility contract,
+and green release-grade verification on the supported host matrix. Optional
+backlog features can ship in `0.x` or `1.x`.
+
 ## Language core
 
 - [x] Signed 64-bit `int`, double-precision `float`, `bool`, byte `string`, and
@@ -214,7 +286,13 @@ stream cleanup already exists and required no new `defer` feature.
 Work iteratively using the suggested order below. Independent chunks can be
 pulled forward when useful. Complexity is an estimate of engineering effort
 and risk on a scale of 1 (small) to 5 (cross-cutting ownership or compiler work).
-For all remaining work, implement in Helio as much as possible. Keep host
+Priority numbers rank unfinished chunks in the current suggested order; completed
+chunks and unscheduled design candidates have no rank. Complete
+[SH1–SH5](#self-hosting-workstream) as a `0.x` milestone, then finish the
+[v1.0.0 capability work](#v100-capability-workstream). Start SH1 with existing
+language facilities, then add simple enums early for compiler kinds. Enums
+help the migration but are not a prerequisite for starting SH1. For all
+remaining work, implement in Helio as much as possible. Keep host
 compiler changes limited to the syntax and runtime support required for
 bootstrapping.
 Dependencies are chunk IDs; a dash means no dependency on another pending chunk.
@@ -223,58 +301,85 @@ Compiler and runtime changes also require bootstrap checks.
 
 ### Iteration tracker
 
-| Done | Chunk | Scope | Complexity | Depends on |
-| --- | --- | --- | --- | --- |
-| [x] | H1 | Context-typed result/option constructors and concise explicit failure fallback | 3/5 | — |
-| [x] | H2 | Explicit `array.slice(source)` full views and checked rejection of implicit owned-to-view call arguments | 4/5 | — |
-| [x] | H3a | Recoverable whole-file I/O with typed errors | 3/5 | — |
-| [x] | H3b | Recoverable scoped streams and guaranteed cleanup | 5/5 | H3a design |
-| [x] | P1 | Exhaustive nested `option`/`result` match patterns with non-overlapping coverage and move/lifetime safety | 3/5 | — |
-| [x] | S0 | Move public builtins into qualified standard libraries and remove global aliases | 4/5 | — |
-| [x] | S0b | Remove repeated module prefixes from qualified builtin names (ADR 0042) | 2/5 | S0 |
-| [x] | T0 | Primitive tuple patterns and multiple returns | 4/5 | — |
-| [x] | T1 | Text leaves in tuple literals and destructuring | 3/5 | — |
-| [x] | T2 | Text return shapes, forwarding and caller storage | 4/5 | T1 |
-| [ ] | T3 | Owned resource leaves and move tracking | 5/5 | — |
-| [ ] | T4 | Resource cleanup, wildcard disposal and parallel reassignment | 5/5 | T3 |
-| [ ] | T5 | Scoped view leaves and escape checks | 5/5 | — |
-| [x] | E0 | Built-in string parsing receiver forms | 2/5 | — |
-| [x] | E1 | Concrete receiver calls with explicit arguments | 3/5 | — |
-| [x] | E2 | Parenthesis-free zero argument calls | 2/5 | E1 |
-| [x] | I1 | Direct iteration over fixed arrays, owned arrays and views | 4/5 | — |
-| [ ] | E3 | User-defined declarations and overload resolution | 4/5 | E1 |
-| [ ] | E4 | Imports, visibility and name conflicts | 4/5 | E3 |
-| [ ] | E5 | Generic receiver extensions | 5/5 | E3 |
-| [ ] | E6 | Mutating and consuming receivers, allocation and lifetime checks | 5/5 | E3 |
-| [ ] | E7 | Chaining and migration of builtins with compatibility checks | 3/5 | E2, E3, E6 |
-| [x] | S1 | Path manipulation | 2/5 | — |
-| [ ] | S2 | Filesystem queries and directory operations | 3/5 | — |
-| [ ] | S3 | File metadata and richer file errors | 3/5 | — |
-| [ ] | S4 | Time, durations and timestamps | 3/5 | — |
-| [ ] | S5 | JSON parsing and serialization | 4/5 | — |
-| [ ] | S6 | TCP sockets and basic networking | 4/5 | — |
-| [ ] | S7 | Higher-level network protocols | 5/5 | S6 |
-| [ ] | M1 | Map key rules, hashing and ownership | 4/5 | — |
-| [ ] | M2 | Typed map implementation | 4/5 | M1 |
-| [ ] | M3 | Typed sets using the map implementation | 3/5 | M2 |
-| [ ] | G1 | Remaining generic constraints and scoped returns/defaults | 5/5 | — |
-| [ ] | A1 | Independently evictable arena-backed entries | 5/5 | — |
-| [ ] | F1 | Function expressions and callable values | 5/5 | — |
-| [ ] | C1 | Foreign declaration and ABI design | 4/5 | — |
-| [ ] | C2 | Checked C bindings and verification | 5/5 | C1 |
+| Done | Priority | Chunk | Scope | Complexity | Depends on |
+| --- | ---: | --- | --- | --- | --- |
+| [x] | — | H1 | Context-typed result/option constructors and concise explicit failure fallback | 3/5 | — |
+| [x] | — | H2 | Explicit `array.slice(source)` full views and checked rejection of implicit owned-to-view call arguments | 4/5 | — |
+| [x] | — | H3a | Recoverable whole-file I/O with typed errors | 3/5 | — |
+| [x] | — | H3b | Recoverable scoped streams and guaranteed cleanup | 5/5 | H3a design |
+| [x] | — | P1 | Exhaustive nested `option`/`result` match patterns with non-overlapping coverage and move/lifetime safety | 3/5 | — |
+| [x] | — | S0 | Move public builtins into qualified standard libraries and remove global aliases | 4/5 | — |
+| [x] | — | S0b | Remove repeated module prefixes from qualified builtin names (ADR 0042) | 2/5 | S0 |
+| [x] | — | T0 | Primitive tuple patterns and multiple returns | 4/5 | — |
+| [x] | — | T1 | Text leaves in tuple literals and destructuring | 3/5 | — |
+| [x] | — | T2 | Text return shapes, forwarding and caller storage | 4/5 | T1 |
+| [ ] | 15 | T3 | Owned resource leaves and move tracking | 5/5 | — |
+| [ ] | 16 | T4 | Resource cleanup, wildcard disposal and parallel reassignment | 5/5 | T3 |
+| [ ] | 17 | T5 | Scoped view leaves and escape checks | 5/5 | — |
+| [x] | — | E0 | Built-in string parsing receiver forms | 2/5 | — |
+| [x] | — | E1 | Concrete receiver calls with explicit arguments | 3/5 | — |
+| [x] | — | E2 | Parenthesis-free zero argument calls | 2/5 | E1 |
+| [x] | — | I1 | Direct iteration over fixed arrays, owned arrays and views | 4/5 | — |
+| [ ] | 19 | E3 | User-defined declarations and overload resolution | 4/5 | E1 |
+| [ ] | 20 | E4 | Imports, visibility and name conflicts | 4/5 | E3 |
+| [ ] | 22 | E5 | Generic receiver extensions | 5/5 | E3 |
+| [ ] | 21 | E6 | Mutating and consuming receivers, allocation and lifetime checks | 5/5 | E3 |
+| [ ] | 23 | E7 | Chaining and migration of builtins with compatibility checks | 3/5 | E2, E3, E6 |
+| [x] | — | S1 | Path manipulation | 2/5 | — |
+| [ ] | 7 | S2 | Filesystem queries and directory operations | 3/5 | — |
+| [ ] | 8 | S3 | File metadata and richer file errors | 3/5 | — |
+| [ ] | 18 | S4 | Time, durations and timestamps | 3/5 | — |
+| [ ] | 24 | S5 | JSON parsing and serialization | 4/5 | — |
+| [ ] | 13 | S6 | TCP sockets and basic networking | 4/5 | — |
+| [ ] | 25 | S7 | Higher-level network protocols | 5/5 | S6 |
+| [ ] | 10 | M1 | Map key rules, hashing and ownership | 4/5 | — |
+| [ ] | 11 | M2 | Typed map implementation | 4/5 | M1 |
+| [ ] | 12 | M3 | Typed sets using the map implementation | 3/5 | M2 |
+| [ ] | 26 | G1 | Remaining generic constraints and scoped returns/defaults | 5/5 | — |
+| [ ] | — | A1 | Independently evictable arena-backed entries | 5/5 | — |
+| [ ] | — | F1 | Function expressions and callable values | 5/5 | — |
+| [ ] | 27 | C1 | Foreign declaration and ABI design | 4/5 | — |
+| [ ] | 28 | C2 | Checked C bindings and verification | 5/5 | C1 |
+| [ ] | 9 | PR1 | Public process execution with arguments, exit status, and recoverable launch errors | 4/5 | — |
+| [ ] | 14 | TH1 | Safe thread spawn, join, ownership transfer, and data sharing | 5/5 | — |
+| [ ] | 1 | SH1 | Move compiler data model into Helio | 5/5 | — |
+| [ ] | 2 | EN1 | Fieldless enums for compiler kinds | 3/5 | — |
+| [ ] | 3 | SH2 | Move semantic and layout helpers into Helio | 5/5 | SH1 |
+| [ ] | 4 | SH3 | Move ordered C99 emission into Helio | 5/5 | SH1 |
+| [ ] | 5 | SH4 | Move host services, check, and LSP into Helio | 5/5 | SH1 |
+| [ ] | 6 | SH5 | Minimize the seed and verify the full hosted fixpoint | 5/5 | SH2, SH3, SH4 |
 
-S0, T0, T1, T2, E0, E1, E2, H1, H2, H3a, H3b, P1, and I1 are complete. The
-sequence resumes with S2, followed by S4, S3, E3, E4, E6, E5, E7, T3, T4,
-T5, M1, M2, M3, S5, S6, S7, G1, C1, C2.
-That earlier sequence favored small independent work and useful foundations
-while scheduling the harder ownership work later. Reorder as needed when a feature needs a
-particular chunk. For S5, evaluate text ownership and collection needs when
+S0, T0, T1, T2, E0, E1, E2, H1, H2, H3a, H3b, P1, and I1 are complete.
+The numbered priorities put the `0.x` self-hosting milestone first, then the
+v1.0.0 core capability gate. SH4 includes
+the narrow OS bindings needed for hosted source and module loading; the broader
+public filesystem API remains S2. PR1 adds the public process API separately.
+SH1 can proceed while EN1 is designed; SH2 and SH3 need its data model. Reorder
+independent chunks when a concrete migration reveals a dependency. For S5,
+evaluate text ownership and collection needs when
 choosing the JSON API. For networking, establish socket ownership and error
 contracts within S6. G1 is deferred until needed by a later milestone.
 Split chunks further if implementation reveals new dependencies.
 A1 and F1 are design candidates without a delivery order yet.
 
 ### Feature milestones
+
+- [ ] **EN1. Fieldless enums.** Define named, distinct types with a finite set
+  of named cases for token, node, type, and other compiler kinds. Specify case
+  access, equality, exhaustive handling, and C99 representation before
+  implementation. Preserve Stage 0 and hosted bootstrap parity. Payload-bearing
+  variants remain a separate design question.
+
+- [ ] **PR1. Public process execution.** Define a checked API to launch a
+  program with arguments, obtain its exit status, and report launch failures.
+  Specify the initial input/output handling and child cleanup contract before
+  implementation; keep compiler-internal `cc` invocation separate.
+
+- [ ] **TH1. Safe threads.** Define spawn and join, ownership transfer to and
+  from a thread, and at least one safe mechanism for shared data. Specify
+  which values can cross thread boundaries, how failures are reported, and
+  how resources are cleaned up. Verify concurrent programs and rejection of
+  unsafe transfers across Stage 0 and the hosted compiler.
 
 - [x] **I1. Direct array iteration.** Support `for value in collection` for
   fixed arrays, owned arrays and views. Bind elements immutably, evaluate the
@@ -499,9 +604,10 @@ A1 and F1 are design candidates without a delivery order yet.
   whose memory safety cannot be verified. Keep C99 portability and avoid
   introducing external dependencies into the core compiler or runtime.
 - [ ] **Expanded standard library.** Incrementally supplement existing
-  math, text, and file I/O with filesystem operations, time, networking, and
-  serialization. Prefer Helio implementations where practical, use thin host
-  bridges where needed, and preserve structured recoverable errors.
+  math, text, and file I/O with filesystem operations, process execution,
+  networking, safe threads, time, and serialization. Prefer Helio
+  implementations where practical, use thin host bridges where needed, and
+  preserve structured recoverable errors.
 
 ### Extensions
 Extensions are ordinary functions associated with a receiver type, providing
@@ -604,8 +710,9 @@ Constructors, process I/O, and arena relocation need separate design decisions.
       syntax highlighting, and README capability matrix.
 
 
-Keep the language small: classes, inheritance, concurrency, asynchronous
-programming, and metaprogramming are not part of this prioritized backlog.
+Keep the language small: classes, inheritance, asynchronous programming, and
+metaprogramming are not part of this prioritized backlog. Safe threads are
+tracked in TH1; broader concurrency models remain open.
 
 See the canonical [language reference](reference/README.md),
 [cookbook](cookbook/README.md), and [example index](examples/README.md)

@@ -5,6 +5,95 @@ programming for people building real command-line programs. The [feature checkli
 tracks implementation status and priorities. The [release notes](CHANGELOG.md)
 distinguish development builds from tagged releases.
 
+## v1.0.0 target
+
+Helio reaches `v1.0.0` when it is **fully self-hosted**, has the **core
+capabilities for practical native programs**, and is **stable**. Finish the
+self-hosting milestone during `0.x` so the hosted compiler can be used to
+build out the language and libraries before the stable release. All three
+gates must pass before `v1.0.0`, the first Terra release; `0.x` retains the
+Luna codename.
+
+### Self-hosting milestone in 0.x
+
+- **Compiler logic lives in Helio.** Lexing, parsing, diagnostics, semantic
+  checking, type and layout rules, C99 lowering, CLI dispatch, check mode, and
+  editor integration are implemented in `compiler/*.hlo`. The hosted compiler
+  owns its AST, type, symbol, scope, call, borrow, move, and module state
+  instead of storing it in C bridge records.
+- **Hosted stages do not depend on the seed.** Stage 1 and Stage 2 link only
+  the shared C99 runtime and documented host/native shim
+  (`runtime/helio_rt.h`, `runtime/helio_math.h`, and OS bindings). They do not
+  link `stage0/` compiler support files.
+- **The seed is minimal.** Stage 0 contains only the bootstrap path needed to
+  build the hosted compiler. C retains no independent semantic, lowering,
+  editor, or CLI policy. If the seed is reduced to a bootstrap-only language
+  subset, the replacement parity contract supersedes ADR 0009 before release.
+- **Bootstrap is a verified fixpoint.** Stage 1 builds Stage 2 with
+  byte-identical compiler C and matching diagnostics and native behavior. The
+  hosted verification covers the complete regression suite, including local
+  source modules, `check`, and the language server. Bootstrap output reports
+  no retained C compiler logic beyond the documented runtime/host shim.
+
+The migration work and checkboxes are tracked under
+[self-hosting workstream](doc/features.md#self-hosting-workstream).
+
+### Core capability gate
+
+The `v1.0.0` standard library and language must support representative
+multi-file command-line programs that use the following capabilities. The
+[feature checklist](doc/features.md#v100-capability-workstream) tracks the
+remaining work.
+
+- **Collections.** Growable arrays and buffers, typed maps and sets, with
+  documented key equality, hashing, ownership, and iteration rules.
+- **Files and processes.** Recoverable whole-file and streaming I/O, path and
+  directory operations, file queries and metadata, and public process
+  execution with recoverable failures.
+- **Networking.** TCP client and server sockets with explicit resource
+  ownership, cleanup, and recoverable errors.
+- **Threads.** Spawn and join threads with checked ownership transfer and a
+  defined way to share data safely. Document and test thread failure and
+  cleanup behavior. Design these rules before implementation so existing
+  ownership guarantees remain sound.
+
+These are minimum capabilities, not a promise to complete every feature in
+the backlog. Higher-level network protocols, general C interoperability,
+full extension declarations, and asynchronous programming can follow in
+`1.x`.
+
+### Stable gate
+
+- **Supported contracts are complete.** Every language feature, standard-library
+  API, diagnostic contract, and CLI command available at `v1.0.0` is
+  implemented to its documented reference contract, taught in the Helio Book,
+  and covered by positive and negative regression tests. No half-finished or
+  placeholder syntax remains reachable; unsupported constructs fail before C
+  generation with span diagnostics.
+- **There are no known correctness blockers.** No open miscompilation,
+  memory-safety violation, unsound move/escape acceptance, crash on malformed
+  input, or divergence between hosted compiler stages remains in the supported
+  surface. Generated C stays warning-free under strict C99 flags.
+- **Ownership and memory rules are complete for supported values.** Cleanup,
+  move, borrowing, slice/view, tuple-leaf, and escape rules are implemented
+  consistently across all supported value forms, with automatic storage and
+  explicit arenas preserving their documented contracts.
+- **The release is frozen with semver.** Language, standard library, CLI, and
+  documented diagnostic behavior are frozen at `v1.0.0`. Breaking changes then
+  require a new major version; compatible features and deprecations follow
+  minor releases. The release updates the version and codename to `1.0.0`
+  (`Terra`), publishes migration notes from `0.x`, and removes the pre-1.0
+  warning from the README.
+- **Verification is release-grade.** `make test`, `make docs-check`, and
+  `make bootstrap-check` pass, the full hosted suite (including local modules,
+  check-only mode, and LSP) passes on the fixpoint compiler, and CI is green
+  on the documented supported host and C-compiler matrix.
+
+As the release approaches, the core capability and stability gates take
+priority over optional backlog features. The exact APIs may evolve during
+`0.x`, but each required capability must have a documented and tested
+contract before `v1.0.0`.
+
 ## Memory management
 
 The development branch implements [automatic text storage](doc/reference/concepts/string-interpolation.md#automatic-text-storage)

@@ -179,7 +179,10 @@ and [benchmark methodology](benchmarks/README.md).
 
 Helio is experimental, pre-1.0 software. **Do not use it in production.**
 Breaking changes and compiler bugs are expected; the project has not been
-security audited.
+security audited. The `v1.0.0` target is a self-hosted, stable language with
+core collections, file and process operations, TCP networking, and safe
+threads. See the [roadmap target](ROADMAP.md#v100-target) and
+[feature checklist](doc/features.md#v100-capability-workstream).
 
 The current compiler reports `Helio 0.3.2-dev (Luna)`; the latest release is `v0.2.0`.
 See the [release notes](CHANGELOG.md) for changes since that tag. CI targets
