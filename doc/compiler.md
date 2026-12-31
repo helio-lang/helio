@@ -8,7 +8,7 @@ representations, maintenance rules, and architectural history, see the
 Use `make helio_stage0` to build just the C seed. `make test` and the benchmark
 runner use Stage 1 by default.
 
-`./helio bootstrap-check` builds a fresh C seed. It concatenates the six
+`./helio bootstrap-check` builds a fresh C seed. It concatenates the
 `compiler/*.hlo` modules into one compilation unit, builds Stage 1 with Stage
 0, and builds Stage 2 with Stage 1. All stages run the shared tests against fixed
 expected stdout, exit statuses, and diagnostics. The script compares emitted C
@@ -20,18 +20,27 @@ source modules, which the C seed does not implement.
 | Pass | Helio implementation in Stages 1 and 2 | C code still linked |
 | --- | --- | --- |
 | Lexer | Tokenization and lexical diagnostics in `compiler/lexer.hlo` | Source file loading and NUL-byte validation |
-| Parser | Declarations, local source module and standard math import syntax, types, statements, and precedence-based expressions in `compiler/parser.hlo` | AST storage and construction helpers, module resolution, source loading and span lookup, and floating-point literal validation |
+| Parser | Declarations, local source module and standard math import syntax, types, statements, precedence-based expressions, and value records and constructors in `compiler/model.hlo` and `compiler/parser.hlo` | Authoritative AST/type/field/function storage and C bridge record construction, module resolution, source loading and span lookup, and floating-point literal validation |
 | Diagnostics | Message, caret and source-line rendering | Span tracking and source-line extraction |
-| Checker | Expression, statement and block traversal, lexical scoping, bindings and mutability, interpolation, call argument binding, defaults, array-specialization decisions, operator checks, function return paths, arena escapes/relocation, explicit slice borrow and conflict flow, and move flow in `compiler/checker.hlo` | Typed AST, call-slot and symbol storage, concrete array-specialization cloning and interning, move snapshots, hosted borrow frames, entry lookup, type interning, declaration validation, aggregate layout and text lifetime analysis |
+| Checker | Expression, statement and block traversal, lexical scoping, bindings and mutability, interpolation, call argument binding, defaults, array-specialization decisions, operator checks, function return paths, arena escapes/relocation, explicit slice borrow and conflict flow, and move flow in `compiler/checker.hlo`; shared context and model record shapes in `compiler/model.hlo` | C-owned typed record storage, concrete array-specialization cloning and interning, move snapshots, hosted borrow frames, entry lookup, type interning, declaration validation, aggregate layout and text lifetime analysis |
 | C99 emission | Type spelling, interpolation formatting and assembly, arena, relocation, and slice call spelling, binary expressions, and translation-unit assembly | Ordered AST lowering, including control flow, arena teardown, temporaries, and aggregate layout |
 | Driver | Command parsing and dispatch | Request-local checking, source overlays, file I/O, native compiler and process invocation, temporary-file management, and LSP stdio transport |
 
 The seed's C lexer and parser live in `stage0/seed_parser.c`. Stages 1 and 2
-use the Helio frontend and link the C AST bridge in `stage0/parser.c`. The
-bootstrap frontend uses byte-length inspection and borrowed slices from
-`runtime/helio_rt.h`. The parser and checker use typed handles to access C
-records. These are compiler internals. Generated C uses the C99 runtime
-header and includes the math bridge when the source imports math.
+use the Helio frontend and link the C AST bridge in `stage0/parser.c`.
+`compiler/model.hlo` declares the Helio value records and constructors for the
+compiler data model and currently owns the frontend `ParseNode`, `ParseList`,
+and `CheckContext` values; C still allocates and stores the authoritative AST,
+type, field, function, symbol, and module graph. The bootstrap frontend uses
+byte-length inspection and borrowed slices from `runtime/helio_rt.h`. The
+parser and checker pass typed, generation-tagged integer handles through
+request-local bridge tables that reject zero required records, wrong kinds,
+invalid indices, and stale sessions before dereferencing; C records cache their
+checker handles during this transition. These are compiler internals. Full
+Helio-owned graph storage is blocked until Helio can keep a mutable compiler
+graph across C-to-Helio callbacks and exchange record or pointer values through
+the bridge instead of only primitive/string values. Generated C uses the C99
+runtime header and includes the math bridge when the source imports math.
 
 Interpolated results copy bytes into [explicit, iteration, function, caller or process storage](reference/concepts/string-interpolation.md).
 Numeric formatting uses local C storage that stays within the generated

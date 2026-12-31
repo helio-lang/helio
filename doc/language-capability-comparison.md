@@ -9,6 +9,7 @@ but is not implemented; **Partial** means a more restricted facility exists.
 | Capability | Helio | C99 | Go | Rust | Zig | Odin |
 | --- | --- | --- | --- | --- | --- | --- |
 | Native compilation | Yes (via C99) | Yes | Yes | Yes | Yes | Yes |
+| Self-hosted compiler | Partial (lexer, parser, checker policy, and CLI dispatch in Helio; `compiler/model.hlo` declares records/constructors and hosted bridge handles are validated typed identities, while C still owns authoritative record storage, lowering, and host services) | Varies | Yes | Yes | Yes | Yes |
 | Static typing | Yes | Yes | Yes | Yes | Yes | Yes |
 | Integer limit constants | Yes (`int.min_value`, `int.max_value`) | Yes (limits macros) | Yes (math constants) | Yes (`i64::MIN`, `i64::MAX`) | Yes (`std.math`) | Yes (`core:math`) |
 | Floating-point limit constants | Yes (`float.min_value`, `float.max_value`) | Yes (`float.h`) | Yes (`math` constants) | Yes (`f64::MIN`, `f64::MAX`) | Yes (`std.math`) | Yes (floating-point constants) |

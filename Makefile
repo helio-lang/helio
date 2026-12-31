@@ -28,6 +28,7 @@ build:
 test: helio docs-check
 	CC="$(CC)" sh tests/placement.sh
 	CC="$(CC)" sh tests/suite.sh ./helio
+	sh tests/model.sh ./helio
 	sh tests/book-projects.sh
 	sh tests/book-diagnostics.sh
 

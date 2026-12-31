@@ -222,8 +222,16 @@ static inline bool is_specialization_template(Function *function) {
 
 #ifdef HELIO_HOSTED
 typedef enum { HANDLE_NODE, HANDLE_TYPE, HANDLE_FIELD, HANDLE_FUNCTION, HANDLE_SYMBOL, HANDLE_SPAN } HandleKind;
-int64_t host_handle(HBuffer *handles, void *record, HandleKind kind);
-void *host_record(const HBuffer *handles, int64_t id, HandleKind kind);
+/* Typed, generation-tagged identities for C-backed compiler records.  The
+   generation rejects identities from an earlier parser/checker session; the
+   kind rejects an identity used through the wrong bridge accessor. */
+typedef struct {
+    HBuffer entries;
+    uint32_t generation;
+} RecordHandles;
+int64_t host_handle(RecordHandles *handles, void *record, HandleKind kind);
+void *host_record(const RecordHandles *handles, int64_t id, HandleKind kind);
+void *host_required(const RecordHandles *handles, int64_t id, HandleKind kind);
 const char *node_kind_name(NodeKind kind);
 #endif
 
@@ -246,7 +254,7 @@ typedef struct {
     const HelioOverlay *overlays;
     size_t overlay_count;
 #ifdef HELIO_HOSTED
-    HBuffer check_handles;
+    RecordHandles check_handles;
 #endif
 } Program;
 

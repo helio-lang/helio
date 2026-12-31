@@ -2,7 +2,7 @@
 
 The canonical contracts are the [type reference](../reference/types/README.md). Internally, `Type` in `stage0/helio.h` has a `TypeKind`, unique id, source name, element/failure links, fixed array length, struct fields, declaration state, module owner, and scoped/owned payload flags. `primitive()` initializes `void`, `int`, `float`, `bool`, and `string`; helpers construct arrays, scoped handle types, and tagged `option`/`result` types.
 
-`Field` represents struct fields and function parameters, including a default AST, parameter index, and (for scoped returns) lifetime relation. `Function` has result, parameter list/count, and optional template/specialization relationship. These C records are the authority for identity and layout; hosted checker code compares them through bridge handles and type-name/kind helpers.
+`Field` represents struct fields and function parameters, including a default AST, parameter index, and (for scoped returns) lifetime relation. `Function` has result, parameter list/count, and optional template/specialization relationship. These C records remain the authority for identity and layout; hosted checker code compares them through validated, typed, generation-tagged handles and type-name/kind helpers. `compiler/model.hlo` now declares corresponding Helio value records and constructors as the SH1 migration target, but the C storage has not yet been replaced because Helio cannot yet retain and expose a mutable record graph across the C-to-Helio bridge.
 
 Generic type parameters carry optional concrete defaults. A call stores explicit
 and inferred type arguments before specialization; the complete tuple is part

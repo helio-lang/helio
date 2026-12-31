@@ -9,6 +9,17 @@ self-hosting, core capabilities, and stability as defined in the
 
 ## 0.3.2-dev (unreleased; after v0.2.0)
 
+- Compiler model work (SH1 partial): added `compiler/model.hlo` with Helio
+  value records for spans, nodes, types, fields, functions, symbols, call
+  slots, scopes, modules, and imports, plus Helio construction helpers and a
+  generic arena-owned record store; `ParseNode`, `ParseList`, and
+  `CheckContext` now live there. Hosted bridge records use typed,
+  generation-tagged handles backed by request-local tables that reject zero
+  required records, wrong kinds, invalid indices, and stale sessions before
+  dereferencing. C still owns authoritative record storage; SH1 remains open
+  because Helio lacks persistent module-level state and a record/pointer
+  callback ABI for C-to-Helio graph access.
+
 - Defined the `v1.0.0` release target: full self-hosting in `0.x`, followed by
   core collections, file and process operations, TCP networking, safe threads,
   and language stability. The roadmap and feature checklist track the gates.

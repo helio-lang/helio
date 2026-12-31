@@ -29,6 +29,28 @@ runtime/host shim.
       type, symbol, field, function, call-slot, scope, span, and module records
       in `compiler/*.hlo` using Helio value, arena, array, and generic
       facilities. Remove compiler state from C bridge handles.
+
+      Partial progress: `compiler/model.hlo` defines the Helio value records
+      for spans, nodes, types, fields, functions, symbols, call slots, scopes,
+      modules, and imports, with Helio constructors, a generic arena-owned
+      `ModelStore[T]`, and `ParseNode`, `ParseList`, and `CheckContext` values.
+      Hosted bridge records use typed, generation-tagged handles backed by
+      request-local handle tables; required accessors reject zero IDs before
+      dereference, and wrong-kind, invalid, and stale identities fail with an
+      internal diagnostic. C records still cache their checker handles during
+      this transition. Still remaining for SH1: make the Helio records
+      authoritative storage for the AST/type/symbol/field/function/module graph
+      instead of the C allocator in `stage0/helio.h`, move authoritative record
+      construction and mutation into Helio, replace C pointer fields and the C
+      `Program` root with Helio-owned collections, and remove the remaining
+      bridge field/record helpers. This is blocked on language and bootstrap
+      capability, not just mechanical editing: Helio has no module-level
+      mutable state to keep a compiler graph alive across the separate
+      C-to-Helio frontend/checker callbacks, and its bridge ABI accepts only
+      primitive/string values rather than record or pointer values or callbacks
+      that would let C codegen/checker traverse a Helio-owned graph. Completing
+      SH1 therefore requires moving the C graph accessors and dependent
+      checker/codegen passes (SH2-SH4) together with the storage model.
 - [ ] **SH2. Semantic and layout helpers in Helio.** Move float-literal
       validation, type interning and equality, generic specialization and
       cloning, aggregate layout, move/borrow snapshots, declaration validation,

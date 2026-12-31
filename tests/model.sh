@@ -1,0 +1,86 @@
+#!/bin/sh
+set -eu
+
+root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+compiler=${1:-"$root/helio"}
+work=$(mktemp -d "${TMPDIR:-/tmp}/helio-model.XXXXXX")
+trap 'rm -rf -- "$work"' EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+
+# Compile the actual Helio model records and helpers with a small driver.
+grep -v '^import ' "$root/compiler/model.hlo" > "$work/model-body.hlo"
+{
+    printf 'import arena;\nimport array;\nimport io;\n'
+    cat "$work/model-body.hlo"
+    cat <<'PROGRAM'
+func main() {
+    val span = span_make(0, 4, 3, 1, 5);
+    io.println(span_end(span));
+    io.println(span_contains(span, 6));
+    val node = empty_node(2, span);
+    io.println(node.span.start);
+    val store = node_store(2, node);
+    io.println(store.count);
+    io.println(store.items[1].kind);
+    io.println(store_first(store).kind);
+    val sym = empty_symbol(span, 0, true, 7, 0);
+    io.println(sym.mutable_flag);
+    val slot = empty_call_slot(1, 2, 3, 4);
+    io.println(slot.argument);
+    val ty = empty_type(2, 9, span);
+    io.println(ty.id);
+    val field = empty_field(span, 2);
+    io.println(field.type);
+    val function = empty_function(span, 1, true);
+    io.println(function.public_function);
+    val scope = empty_scope(0, 1);
+    io.println(scope.depth);
+    val source = empty_source_file("unit.hlo", "");
+    val module = empty_module(source, "unit.hlo", "unit");
+    io.println(module.alias);
+    val import_item = empty_import(0, span, 3);
+    io.println(import_item.module);
+}
+PROGRAM
+} > "$work/model.hlo"
+printf '7\ntrue\n4\n2\n2\n2\ntrue\n4\n9\n2\ntrue\n1\nunit\n3\n' > "$work/expected"
+"$compiler" run "$work/model.hlo" > "$work/stdout"
+cmp "$work/expected" "$work/stdout"
+
+# Exercise many distinct nodes, types, and symbol references through the
+# validated hosted bridge handle table.
+{
+    printf 'import io;\n'
+    i=0
+    while [ "$i" -lt 300 ]; do
+        printf 'struct T%d { value: int }\nfunc f%d(x: int) -> int { x + %d; }\n' "$i" "$i" "$i"
+        i=$((i + 1))
+    done
+    printf 'func main() -> int { var total = 0;\n'
+    i=0
+    while [ "$i" -lt 300 ]; do
+        printf 'total += f%d(%d);\n' "$i" "$i"
+        i=$((i + 1))
+    done
+    printf 'io.println(total); return 0; }\n'
+} > "$work/wide.hlo"
+expected=$((299 * 300))
+"$compiler" run "$work/wide.hlo" > "$work/wide.stdout"
+printf '%s\n' "$expected" > "$work/wide.expected"
+cmp "$work/wide.expected" "$work/wide.stdout"
+
+# Validate the typed C bridge handle table with zero, wrong-kind, invalid and
+# stale identities without dereferencing untrusted pointer values.
+cc=${CC:-cc}
+"$cc" -std=c99 -Wall -Wextra -Werror -pedantic \
+    -DHELIO_HOSTED -DHELIO_RUNTIME_DEFINE -DHELIO_ROOT="\"$root\"" \
+    -Iruntime -Istage0 -c "$root/tests/handles.c" -o "$work/handles.o"
+"$cc" -std=c99 -Wall -Wextra -Werror -pedantic \
+    -DHELIO_HOSTED -DHELIO_RUNTIME_SHARED -DHELIO_ROOT="\"$root\"" \
+    -Iruntime -Istage0 -c "$root/stage0/common.c" -o "$work/common.o"
+"$cc" -std=c99 -Wall -Wextra -Werror -pedantic \
+    "$work/handles.o" "$work/common.o" -o "$work/handles" -lm
+"$work/handles"
+
+printf 'ok - compiler model records and validated bridge handles\n'

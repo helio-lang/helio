@@ -1,12 +1,4 @@
-struct CheckContext {
-    result: int;
-    function: int;
-    in_loop: bool;
-    scope_depth: int;
-    loop_depth: int;
-    stream_depth: int;
-    loop_stream_depth: int;
-}
+// CheckContext is the value record from compiler/model.hlo.
 
 // TypeKind ABI shared with stage0/helio.h.
 func numeric_type(kind: int) -> bool {

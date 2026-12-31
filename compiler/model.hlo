@@ -1,0 +1,249 @@
+import arena;
+import array;
+// Compiler data model records.  These are the Helio-owned descriptions for
+// frontend and checker state; numeric fields reference other records or
+// source spans rather than C pointers.
+struct Span { source: int, start: int, width: int, line: int, column: int }
+
+struct Node {
+    kind: int,
+    span: Span,
+    a: int,
+    b: int,
+    c: int,
+    next: int,
+    parent: int,
+    type: int,
+    annotation: int,
+    generic_arguments: [int; 8],
+    symbol: int,
+    function: int,
+    arguments: int,
+    parameter: int,
+    name: Span,
+    op: int,
+    origin_depth: int,
+    arena_id: int,
+    collection_form: int,
+    origin_sources: int,
+    origin_uses: int,
+    origin_loop_depth: int,
+    origin_binding: bool,
+    storage_placement: int,
+    storage_iteration: int,
+    copy_element: bool,
+    store_element: bool,
+    needs_storage_arena: bool,
+    copy_result: bool,
+    deferred_escape: bool,
+    mutable_flag: bool,
+    stops: bool,
+    parsing_receiver: bool
+}
+
+struct Type {
+    kind: int,
+    id: int,
+    name: Span,
+    element: int,
+    failure: int,
+    length: int,
+    fields: int,
+    owner_field: int,
+    generic_params: int,
+    template: int,
+    default_type: int,
+    type_args: [int; 8],
+    type_arg_count: int,
+    next: int,
+    order: int,
+    declared: bool,
+    scoped_payload: bool,
+    owned_payload: bool,
+    contains_text: bool,
+    contains_resource: bool,
+    public_type: bool,
+    module: int
+}
+
+struct Field {
+    text_use: int,
+    name: Span,
+    type: int,
+    next: int,
+    default_value: int,
+    param_index: int,
+    lifetime_name: Span,
+    lifetime: int
+}
+
+struct Function {
+    name: Span,
+    needs_storage_arena: bool,
+    result_arena: bool,
+    fresh_result: bool,
+    fresh_proven: bool,
+    return_sources: int,
+    planning_storage: bool,
+    storage_planned: bool,
+    result: int,
+    generic_params: int,
+    generic_arguments: [int; 8],
+    params: int,
+    param_count: int,
+    symbols: int,
+    body: int,
+    native_name: string,
+    public_name: string,
+    builtin_module: string,
+    math_private: bool,
+    public_function: bool,
+    module: int,
+    result_lifetime_name: Span,
+    result_lifetime: int,
+    template: int,
+    specialization_id: int,
+    next: int
+}
+
+struct Symbol {
+    origin_sources: int,
+    origin_uses: int,
+    origin_loop_depth: int,
+    origin_binding: bool,
+    text_flags: int,
+    text_depth: int,
+    name: Span,
+    type: int,
+    mutable_flag: bool,
+    id: int,
+    next: int,
+    scope_depth: int,
+    origin_depth: int,
+    arena_id: int,
+    moved: bool,
+    stream_scoped: bool,
+    borrow_count: int,
+    borrow_source: int
+}
+
+struct CallSlot { node: int, parameter_index: int, parameter: int, argument: int, next: int }
+
+struct Scope { parent: int, first_symbol: int, last_symbol: int, depth: int, origin_depth: int, owner: int }
+
+struct SourceFile { path: string, text: string }
+
+struct Import { owner: int, path: Span, module: int, next: int }
+
+struct Module { source: SourceFile, path: string, alias: string, state: int, next: int, imports: int }
+
+// A generic arena-owned record store.  Records are allocated in one lexically
+// borrowed owner arena and addressed by index through a Helio owned array.
+struct ModelStore[T] {
+    owner: arena_owner,
+    items: owned[T] in owner,
+    count: int
+}
+
+struct ParseNode { id: int, kind: string, start: int, width: int, has_else: bool, module_start: int, module_width: int }
+struct ParseList { first: int, last: int }
+
+struct CheckContext {
+    result: int,
+    function: int,
+    in_loop: bool,
+    scope_depth: int,
+    loop_depth: int,
+    stream_depth: int,
+    loop_stream_depth: int
+}
+
+func span_end(span: Span) -> int { span.start + span.width; }
+
+func span_contains(span: Span, offset: int) -> bool {
+    offset >= span.start && offset < span.start + span.width;
+}
+
+func span_make(source: int, start: int, width: int, line: int, column: int) -> Span {
+    Span { source: source, start: start, width: width, line: line, column: column };
+}
+
+func empty_node(kind: int, span: Span) -> Node {
+    Node { kind: kind, span: span, a: 0, b: 0, c: 0, next: 0, parent: 0,
+        type: 0, annotation: 0, generic_arguments: [0, 0, 0, 0, 0, 0, 0, 0],
+        symbol: 0, function: 0, arguments: 0, parameter: 0,
+        name: Span { source: span.source, start: span.start, width: 0, line: span.line, column: span.column },
+        op: 0, origin_depth: 0, arena_id: 0, collection_form: 0,
+        origin_sources: 0, origin_uses: 0, origin_loop_depth: 0, origin_binding: false,
+        storage_placement: 0, storage_iteration: 0, copy_element: false,
+        store_element: false, needs_storage_arena: false, copy_result: false,
+        deferred_escape: false, mutable_flag: false, stops: false, parsing_receiver: false };
+}
+
+func empty_symbol(name: Span, type: int, mutable_flag: bool, id: int, next: int) -> Symbol {
+    Symbol { origin_sources: 0, origin_uses: 0, origin_loop_depth: 0, origin_binding: false,
+        text_flags: 0, text_depth: 0, name: name, type: type, mutable_flag: mutable_flag,
+        id: id, next: next, scope_depth: 0, origin_depth: 0, arena_id: 0,
+        moved: false, stream_scoped: false, borrow_count: 0, borrow_source: 0 };
+}
+
+func empty_call_slot(node: int, parameter_index: int, parameter: int, argument: int) -> CallSlot {
+    CallSlot { node: node, parameter_index: parameter_index, parameter: parameter,
+        argument: argument, next: 0 };
+}
+
+func empty_type(kind: int, id: int, name: Span) -> Type {
+    Type { kind: kind, id: id, name: name, element: 0, failure: 0, length: 0,
+        fields: 0, owner_field: 0, generic_params: 0, template: 0, default_type: 0,
+        type_args: [0, 0, 0, 0, 0, 0, 0, 0], type_arg_count: 0, next: 0, order: 0,
+        declared: false, scoped_payload: false, owned_payload: false,
+        contains_text: false, contains_resource: false, public_type: false, module: 0 };
+}
+
+func empty_field(name: Span, type: int) -> Field {
+    Field { text_use: 0, name: name, type: type, next: 0, default_value: 0,
+        param_index: 0,
+        lifetime_name: Span { source: name.source, start: name.start, width: 0,
+            line: name.line, column: name.column },
+        lifetime: 0 };
+}
+
+func empty_function(name: Span, result: int, public_function: bool) -> Function {
+    Function { name: name, needs_storage_arena: false, result_arena: false,
+        fresh_result: false, fresh_proven: false, return_sources: 0,
+        planning_storage: false, storage_planned: false, result: result,
+        generic_params: 0, generic_arguments: [0, 0, 0, 0, 0, 0, 0, 0],
+        params: 0, param_count: 0, symbols: 0, body: 0, native_name: "",
+        public_name: "", builtin_module: "", math_private: false,
+        public_function: public_function, module: 0,
+        result_lifetime_name: Span { source: name.source, start: name.start,
+            width: 0, line: name.line, column: name.column },
+        result_lifetime: 0, template: 0, specialization_id: 0, next: 0 };
+}
+
+func empty_scope(parent: int, depth: int) -> Scope {
+    Scope { parent: parent, first_symbol: 0, last_symbol: 0, depth: depth,
+        origin_depth: 0, owner: 0 };
+}
+
+func empty_source_file(path: string, text: string) -> SourceFile {
+    SourceFile { path: path, text: text };
+}
+
+func empty_import(owner: int, path: Span, module: int) -> Import {
+    Import { owner: owner, path: path, module: module, next: 0 };
+}
+
+func empty_module(source: SourceFile, path: string, alias: string) -> Module {
+    Module { source: source, path: path, alias: alias, state: 0, next: 0, imports: 0 };
+}
+
+func node_store(capacity: int, initial: Node) -> ModelStore[Node] {
+    val owner = arena.new();
+    arena work in owner {
+        val items = array.alloc(work, capacity, initial);
+        return ModelStore[Node] { owner: owner, items: items, count: capacity };
+    }
+}
+
+func store_first[T](store: ModelStore[T]) -> T { store.items[0]; }

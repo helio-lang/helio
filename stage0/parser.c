@@ -5,7 +5,8 @@
 typedef struct {
     Program *program;
     const Source *source;
-    HBuffer line_starts, handles;
+    HBuffer line_starts;
+    RecordHandles handles;
     Function **function_tail;
     int64_t slots[4];
 } ParseBridge;

@@ -1229,7 +1229,7 @@ static Check *current_check(void) {
     return active_check;
 }
 
-static HBuffer *check_handles(void) { return &current_check()->program->check_handles; }
+static RecordHandles *check_handles(void) { return &current_check()->program->check_handles; }
 
 static int64_t node_id(Node *node) {
     if (!node) return 0;
@@ -1250,8 +1250,7 @@ static int64_t field_id(Field *field) {
 }
 
 static void *check_record(int64_t handle, HandleKind kind) {
-    if (!handle) h_fail("internal error: missing checker record");
-    return host_record(check_handles(), handle, kind);
+    return host_required(check_handles(), handle, kind);
 }
 
 static bool open_array(Type *type) { return type && type->kind == T_ARRAY && type->length == 0; }

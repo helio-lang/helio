@@ -25,21 +25,45 @@ typedef struct {
     HandleKind kind;
 } Handle;
 
-int64_t host_handle(HBuffer *handles, void *record, HandleKind kind) {
-    if (!record) return 0;
-    Handle entry = {record, kind};
-    h_buffer_push(handles, &entry, sizeof(entry));
-    return (int64_t)(handles->len / sizeof(entry));
+static uint32_t next_record_generation;
+
+static void initialize_handles(RecordHandles *handles) {
+    if (handles->generation) return;
+    if (next_record_generation >= 0x7fffffffu)
+        h_fail("internal error: compiler record generation exhausted");
+    handles->generation = ++next_record_generation;
 }
 
-void *host_record(const HBuffer *handles, int64_t id, HandleKind kind) {
+int64_t host_handle(RecordHandles *handles, void *record, HandleKind kind) {
+    if (!record) return 0;
+    initialize_handles(handles);
+    size_t count = handles->entries.len / sizeof(Handle);
+    if (count >= 0xffffffffu) h_fail("internal error: too many compiler records");
+    Handle entry = {record, kind};
+    h_buffer_push(&handles->entries, &entry, sizeof(entry));
+    uint64_t id = ((uint64_t)handles->generation << 32) | (uint64_t)(count + 1);
+    return (int64_t)id;
+}
+
+void *host_record(const RecordHandles *handles, int64_t id, HandleKind kind) {
     if (id == 0) return NULL;
-    size_t count = handles->len / sizeof(Handle);
-    if (id < 0 || (uint64_t)id > count) h_fail("internal error: invalid compiler handle");
-    const Handle *entries = (const Handle *)handles->data;
-    const Handle *entry = &entries[id - 1];
-    if (entry->kind != kind) h_fail("internal error: wrong compiler handle type");
+    if (id < 0 || !handles || !handles->generation)
+        h_fail("internal error: stale or invalid compiler record identity");
+    uint64_t raw = (uint64_t)id;
+    uint32_t generation = (uint32_t)(raw >> 32);
+    uint32_t index = (uint32_t)(raw & 0xffffffffu);
+    size_t count = handles->entries.len / sizeof(Handle);
+    if (generation != handles->generation || index == 0 || (size_t)index > count)
+        h_fail("internal error: stale or invalid compiler record identity");
+    const Handle *entries = (const Handle *)handles->entries.data;
+    const Handle *entry = &entries[index - 1];
+    if (entry->kind != kind) h_fail("internal error: wrong compiler record kind");
     return entry->record;
+}
+
+void *host_required(const RecordHandles *handles, int64_t id, HandleKind kind) {
+    if (!id) h_fail("internal error: missing compiler record");
+    return host_record(handles, id, kind);
 }
 
 const char *node_kind_name(NodeKind kind) {

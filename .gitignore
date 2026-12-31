@@ -24,6 +24,7 @@ emit_*.c
 /doc/examples/**/*.c
 tests/**/*.c
 !/tests/lsp_client.c
+!/tests/handles.c
 !runtime/*.h
 !runtime/*.c
 !stage0/**/*.c

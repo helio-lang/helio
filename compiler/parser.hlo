@@ -1,7 +1,6 @@
 // The bridge owns the C AST and four integer slots for the current token and depth.
 // Helio decides when to scan or consume a token and how to construct the tree.
-struct ParseNode { id: int, kind: string, start: int, width: int, has_else: bool, module_start: int, module_width: int }
-struct ParseList { first: int, last: int }
+// ParseNode and ParseList are value records from compiler/model.hlo.
 
 func parse_set_token(token: LexToken) {
     compiler_parse_set(0, token.kind);
