@@ -4,6 +4,7 @@
 #include "helio_rt.h"
 
 #include <setjmp.h>
+#include <stdint.h>
 
 typedef struct {
     const char *path;
@@ -36,16 +37,42 @@ typedef struct {
 typedef struct HelioErrorTrap {
     jmp_buf env;
     struct HelioErrorTrap *outer;
-    HelioCheckResult *result;
-    int kind;
+    HelioCheckResult *trap_result;
+    int trap_kind;
+    int trap_padding;
 } HelioErrorTrap;
 
 extern HelioErrorTrap *h_active_error_trap;
 
-typedef struct {
-    const char *path;
-    HString text;
-} Source;
+typedef enum {
+    REC_NODE = 0, REC_TYPE = 1, REC_FIELD = 2, REC_FUNCTION = 3, REC_SYMBOL = 4,
+    REC_SPAN = 5, REC_SOURCE = 6, REC_MODULE = 7, REC_IMPORT = 8, REC_ORIGIN = 9,
+    REC_PRODUCER = 10, REC_FLOW = 11, REC_ARGUMENT = 12, REC_PROGRAM = 13
+} RecordKind;
+typedef enum {
+    HANDLE_NODE = REC_NODE, HANDLE_TYPE = REC_TYPE, HANDLE_FIELD = REC_FIELD,
+    HANDLE_FUNCTION = REC_FUNCTION, HANDLE_SYMBOL = REC_SYMBOL,
+    HANDLE_SPAN = REC_SPAN, HANDLE_SOURCE = REC_SOURCE, HANDLE_MODULE = REC_MODULE,
+    HANDLE_IMPORT = REC_IMPORT, HANDLE_ORIGIN = REC_ORIGIN,
+    HANDLE_PRODUCER = REC_PRODUCER, HANDLE_FLOW = REC_FLOW,
+    HANDLE_ARGUMENT = REC_ARGUMENT, HANDLE_PROGRAM = REC_PROGRAM
+} HandleKind;
+
+typedef struct { int rec_tag; } RecHeader;
+
+typedef struct Node Node;
+typedef struct Type Type;
+typedef struct Field Field;
+typedef struct Function Function;
+typedef struct Symbol Symbol;
+typedef struct Module Module;
+typedef struct Import Import;
+typedef struct Source Source;
+typedef struct Origin Origin;
+typedef struct Producer Producer;
+typedef struct Flow Flow;
+typedef struct Argument Argument;
+typedef struct Program Program;
 
 typedef struct {
     const char *data;
@@ -53,6 +80,13 @@ typedef struct {
     int line, col;
     const Source *source;
 } Span;
+
+typedef struct {
+    const char *data;
+    size_t len;
+    int line, col;
+    const Source *source;
+} SpanView;
 
 enum {
     END = 256, ID, INTEGER, REAL, STRING,
@@ -66,14 +100,32 @@ typedef struct { int kind; Span span; } Token;
 typedef enum {
     T_VOID, T_INT, T_FLOAT, T_BOOL, T_STRING, T_ARRAY, T_STRUCT, T_ARENA, T_OWNED, T_VIEW, T_OPTION, T_RESULT, T_OWNER, T_GENERIC, T_TUPLE, T_STREAM
 } TypeKind;
-typedef struct Type Type;
-typedef struct Field Field;
-typedef struct Node Node;
-typedef struct Module Module;
-typedef struct Import Import;
-struct Module { Source source; char *path; char *alias; int state; Module *next; };
-struct Import { const Source *owner; Span path; Module *module; Import *next; };
+typedef enum {
+    N_BLOCK, N_BIND, N_EXPR, N_IF_STMT, N_LOOP, N_RANGE, N_BREAK, N_CONTINUE, N_RETURN,
+    N_INT, N_REAL, N_STRING, N_BOOL, N_NAME, N_CALL, N_IF_EXPR,
+    N_UNARY, N_BINARY, N_ASSIGN, N_INDEX, N_FIELD, N_ARRAY, N_STRUCT, N_INIT,
+    N_TEXT, N_INTERPOLATION, N_NAMED_ARG, N_ARENA, N_TAG, N_MATCH_EXPR, N_MATCH_STMT, N_ARM, N_TRY,
+    N_TUPLE, N_DESTRUCT, N_STREAM, N_PATTERN, N_FOREACH
+} NodeKind;
+/* Allocation policy is separate from checked source-level provenance. */
+typedef enum { STORAGE_PROCESS, STORAGE_EXPLICIT, STORAGE_FUNCTION, STORAGE_ITERATION, STORAGE_RESULT } StoragePlacement;
+typedef struct {
+    unsigned flags;
+    unsigned depth; /* 0 is the function, 1 is its outermost loop. */
+} TextDemand;
+typedef enum { COLLECTION_NONE, COLLECTION_EXPLICIT, COLLECTION_AUTOMATIC, COLLECTION_FRESH_CALL } CollectionForm;
+
+#ifndef HELIO_HOSTED
+struct Source { int rec_tag; char *path; HString text; };
+struct Origin { Producer *sources; Flow *uses; unsigned loop_depth; bool binding; };
+struct Producer { int rec_tag; Node *source; Producer *next; };
+struct Flow { int rec_tag; Origin *target; Flow *next; };
+struct Argument { int rec_tag; int arg_index; Node *arg_value; Argument *next; };
+typedef struct { int rec_tag; Span span; } SpanRecord;
+struct Module { int rec_tag; Source *source; char *path; char *alias; int state; Module *next; Import *imports; };
+struct Import { int rec_tag; Source *owner; Span path; Module *module; Import *next; };
 struct Type {
+    int rec_tag;
     TypeKind kind;
     unsigned id;
     Span name;
@@ -89,52 +141,20 @@ struct Type {
     bool declared, scoped_payload, owned_payload, contains_text, contains_resource;
     bool public;
     Module *module;
-#ifdef HELIO_HOSTED
-    int64_t check_handle;
-#endif
 };
 struct Field {
+    int rec_tag;
     unsigned text_use;
     Span name;
     Type *type;
     Field *next;
     Node *default_value;
     size_t param_index;
-    /* Arena parameter or owner field associated with this handle. */
     Span lifetime_name;
     Field *lifetime;
-#ifdef HELIO_HOSTED
-    int64_t check_handle;
-#endif
 };
-
-typedef enum {
-    N_BLOCK, N_BIND, N_EXPR, N_IF_STMT, N_LOOP, N_RANGE, N_BREAK, N_CONTINUE, N_RETURN,
-    N_INT, N_REAL, N_STRING, N_BOOL, N_NAME, N_CALL, N_IF_EXPR,
-    N_UNARY, N_BINARY, N_ASSIGN, N_INDEX, N_FIELD, N_ARRAY, N_STRUCT, N_INIT,
-    N_TEXT, N_INTERPOLATION, N_NAMED_ARG, N_ARENA, N_TAG, N_MATCH_EXPR, N_MATCH_STMT, N_ARM, N_TRY,
-    N_TUPLE, N_DESTRUCT, N_STREAM, N_PATTERN, N_FOREACH
-} NodeKind;
-typedef struct Symbol Symbol;
-typedef struct Function Function;
-/* Allocation policy is separate from checked source-level provenance. */
-typedef enum { STORAGE_PROCESS, STORAGE_EXPLICIT, STORAGE_FUNCTION, STORAGE_ITERATION, STORAGE_RESULT } StoragePlacement;
-typedef struct {
-    unsigned flags;
-    unsigned depth; /* 0 is the function, 1 is its outermost loop. */
-} TextDemand;
-typedef enum { COLLECTION_NONE, COLLECTION_EXPLICIT, COLLECTION_AUTOMATIC, COLLECTION_FRESH_CALL } CollectionForm;
-typedef struct Producer {
-    Node *source;
-    struct Producer *next;
-} Producer;
-typedef struct {
-    Producer *sources;
-    struct Flow *uses;
-    unsigned loop_depth;
-    bool binding;
-} Origin;
 struct Node {
+    int rec_tag;
     NodeKind kind;
     Span span;
     Node *a, *b, *c, *next, *parent;
@@ -142,7 +162,7 @@ struct Node {
     Type *generic_arguments[8];
     Symbol *symbol;
     Function *function;
-    Node **arguments;
+    Argument *arguments;
     Field *parameter;
     Span name;
     int op;
@@ -154,11 +174,9 @@ struct Node {
     Node *storage_iteration;
     bool copy_element, store_element, needs_storage_arena, copy_result, deferred_escape;
     bool mutable, stops, parsing_receiver;
-#ifdef HELIO_HOSTED
-    int64_t check_handle;
-#endif
 };
 struct Symbol {
+    int rec_tag;
     Origin origin;
     TextDemand text_use;
     Span name;
@@ -172,11 +190,9 @@ struct Symbol {
     bool stream_scoped;
     unsigned borrow_count;
     Symbol *borrow_source;
-#ifdef HELIO_HOSTED
-    int64_t check_handle;
-#endif
 };
 struct Function {
+    int rec_tag;
     Span name;
     bool needs_storage_arena, result_arena;
     bool fresh_result, fresh_proven;
@@ -189,64 +205,207 @@ struct Function {
     size_t param_count;
     Symbol *symbols;
     Node *body;
-    const char *native;
-    /* Registry identity is internal; public_name is the module export name. */
-    const char *public_name;
-    const char *builtin_module;
+    char *native;
+    char *public_name;
+    char *builtin_module;
     bool math_private;
     bool public;
     Module *module;
-    /* The parameter named by a scoped result's `in` clause. */
     Span result_lifetime_name;
     Field *result_lifetime;
-    /* A template has one or more `[T]` parameters.  Its concrete copies are
-       produced by the checker before C emission. */
     Function *template;
     unsigned specialization_id;
     Function *next;
 };
+struct Program {
+    int rec_tag;
+    Source *input, *math;
+    Module *modules;
+    Import *imports;
+    Span math_import;
+    const Source *parsing;
+    const char *cursor;
+    int line, col;
+    Token current, previous;
+    Type *primitives[5], *arena_type, *owner_type, *buffer_type, *types;
+    Type *io_error_type, *stream_type;
+    Function *functions, *entry;
+    Type *generic_params;
+    unsigned type_id, symbol_id, temp_id;
+    int order, depth;
+    bool internal, native_decl;
+};
+#endif
 
 typedef HBuffer Buffer;
 
-static inline Span function_export_name(const Function *function) {
-    if (!function->public_name) return function->name;
-    return (Span){.data = function->public_name, .len = strlen(function->public_name)};
-}
-
-static inline bool is_specialization_template(Function *function) {
-    if (function->generic_params) return true;
-    for (Field *param = function->params; param; param = param->next)
-        if (param->type->kind == T_ARRAY && param->type->length == 0) return true;
-    return false;
-}
+Span function_export_name(const Function *function);
+bool is_specialization_template(Function *function);
+enum ModelField {
+    MF_KIND = 1,
+    MF_SPAN = 2,
+    MF_A = 3,
+    MF_B = 4,
+    MF_C = 5,
+    MF_NEXT = 6,
+    MF_PARENT = 7,
+    MF_TYPE = 8,
+    MF_ANNOTATION = 9,
+    MF_GENERIC_ARGUMENTS = 10,
+    MF_SYMBOL = 11,
+    MF_FUNCTION = 12,
+    MF_ARGUMENTS = 13,
+    MF_PARAMETER = 14,
+    MF_NAME = 15,
+    MF_OP = 16,
+    MF_ORIGIN_DEPTH = 17,
+    MF_ORIGIN = 18,
+    MF_ARENA = 19,
+    MF_COLLECTION_FORM = 20,
+    MF_PLACEMENT = 21,
+    MF_STORAGE_ITERATION = 22,
+    MF_COPY_ELEMENT = 23,
+    MF_STORE_ELEMENT = 24,
+    MF_NEEDS_STORAGE_ARENA = 25,
+    MF_COPY_RESULT = 26,
+    MF_DEFERRED_ESCAPE = 27,
+    MF_MUTABLE = 28,
+    MF_STOPS = 29,
+    MF_PARSING_RECEIVER = 30,
+    MF_ID = 31,
+    MF_ELEMENT = 32,
+    MF_FAILURE = 33,
+    MF_LENGTH = 34,
+    MF_FIELDS = 35,
+    MF_OWNER_FIELD = 36,
+    MF_GENERIC_PARAMS = 37,
+    MF_TEMPLATE = 38,
+    MF_DEFAULT_TYPE = 39,
+    MF_TYPE_ARGS = 40,
+    MF_TYPE_ARG_COUNT = 41,
+    MF_ORDER = 42,
+    MF_DECLARED = 43,
+    MF_SCOPED_PAYLOAD = 44,
+    MF_OWNED_PAYLOAD = 45,
+    MF_CONTAINS_TEXT = 46,
+    MF_CONTAINS_RESOURCE = 47,
+    MF_PUBLIC = 48,
+    MF_MODULE = 49,
+    MF_TEXT_FLAGS = 50,
+    MF_TEXT_DEPTH = 51,
+    MF_DEFAULT_VALUE = 52,
+    MF_PARAM_INDEX = 53,
+    MF_LIFETIME_NAME = 54,
+    MF_LIFETIME = 55,
+    MF_RESULT_ARENA = 56,
+    MF_FRESH_RESULT = 57,
+    MF_FRESH_PROVEN = 58,
+    MF_RETURN_SOURCES = 59,
+    MF_PLANNING_STORAGE = 60,
+    MF_STORAGE_PLANNED = 61,
+    MF_RESULT = 62,
+    MF_PARAMS = 63,
+    MF_PARAM_COUNT = 64,
+    MF_SYMBOLS = 65,
+    MF_BODY = 66,
+    MF_NATIVE = 67,
+    MF_PUBLIC_NAME = 68,
+    MF_BUILTIN_MODULE = 69,
+    MF_MATH_PRIVATE = 70,
+    MF_RESULT_LIFETIME_NAME = 71,
+    MF_RESULT_LIFETIME = 72,
+    MF_SPECIALIZATION_ID = 73,
+    MF_SCOPE_DEPTH = 74,
+    MF_MOVED = 75,
+    MF_STREAM_SCOPED = 76,
+    MF_BORROW_COUNT = 77,
+    MF_BORROW_SOURCE = 78,
+    MF_SOURCES = 79,
+    MF_USES = 80,
+    MF_LOOP_DEPTH = 81,
+    MF_BINDING = 82,
+    MF_SOURCE = 83,
+    MF_TARGET = 84,
+    MF_ARG_INDEX = 85,
+    MF_ARG_VALUE = 86,
+    MF_PATH = 87,
+    MF_ALIAS = 88,
+    MF_STATE = 89,
+    MF_IMPORTS = 90,
+    MF_OWNER = 91,
+    MF_IMPORT_PATH = 92,
+    MF_TEXT = 93,
+    MF_INPUT = 94,
+    MF_MATH = 95,
+    MF_MODULES = 96,
+    MF_TYPES = 97,
+    MF_FUNCTIONS = 98,
+    MF_ENTRY = 99,
+    MF_PRIMITIVES = 100,
+    MF_ARENA_TYPE = 101,
+    MF_OWNER_TYPE = 102,
+    MF_BUFFER_TYPE = 103,
+    MF_IO_ERROR_TYPE = 104,
+    MF_STREAM_TYPE = 105,
+    MF_TYPE_ID = 106,
+    MF_SYMBOL_ID = 107,
+    MF_TEMP_ID = 108,
+    MF_INTERNAL = 109,
+    MF_NATIVE_DECL = 110,
+    MF_MATH_IMPORT = 111,
+    MF_DEPTH = 112,
+    MF_MODIFIERS = 113,
+    MF_TARGET_LIST = 114,
+    MF_STORAGE_TYPE = 115,
+    MF_STORAGE_DEPTH = 116,
+    MF_RETURN_ARENA = 117,
+    MF_FUNCTION_FLAGS = 118,
+    MF_STORAGE_PLAN = 119,
+    MF_PROVENANCE = 120,
+    MF_STACK = 121,
+    MF_FLAGS = 122,
+    MF_COUNT = 122
+};
 
 #ifdef HELIO_HOSTED
-typedef enum { HANDLE_NODE, HANDLE_TYPE, HANDLE_FIELD, HANDLE_FUNCTION, HANDLE_SYMBOL, HANDLE_SPAN } HandleKind;
-typedef struct {
-    void *record;
-    HandleKind kind;
-} RecordHandleEntry;
-/* Typed, generation-tagged identities for compiler records.  The generation
-   rejects identities from an earlier parser/checker session; the kind rejects
-   an identity used through the wrong bridge accessor.  Entries live in the
-   request's Helio-owned compiler graph arena. */
-typedef struct {
-    RecordHandleEntry *entries;
-    size_t count;
-    size_t capacity;
-    uint32_t generation;
-} RecordHandles;
-int64_t host_handle(RecordHandles *handles, void *record, HandleKind kind);
-void *host_record(const RecordHandles *handles, int64_t id, HandleKind kind);
-void *host_required(const RecordHandles *handles, int64_t id, HandleKind kind);
+int64_t host_handle(void *record, HandleKind kind);
+void *host_record(int64_t id, HandleKind kind);
+void *host_required(int64_t id, HandleKind kind);
 const char *node_kind_name(NodeKind kind);
-
 /* Generated by compiler/model.hlo in the hosted compiler binary.  The graph
-   arena is created, released, and used for allocation by Helio code; C holds
-   only a borrowed capability while a compilation request is active. */
+   arena, record storage, string table, and handle registry live in Helio; C
+   holds only borrowed capabilities while a compilation request is active. */
 HView h_f_model_graph_alloc(HArena *arena, int64_t bytes);
 HArena *h_f_model_arena_create(void);
 void h_f_model_arena_release(HArena *owner);
+HView h_f_model_handles_create(HArena *arena, int64_t generation);
+HView h_f_model_handles_grow(HArena *arena, HView old, int64_t capacity);
+int64_t h_f_model_handles_capacity(HView table);
+int64_t h_f_model_handles_count(HView table);
+int64_t h_f_model_handles_register(HView table, int64_t kind, int64_t record);
+int64_t h_f_model_handles_lookup(HView table, int64_t token, int64_t kind);
+int64_t h_f_model_handles_record(HView table, int64_t token);
+HView h_f_model_graph_create(HArena *m);
+HView h_f_model_graph_grow(HArena *m, HView old);
+int64_t h_f_model_record_new(HView g, HView h, int64_t kind);
+int64_t h_f_model_field_get(HView g, HView h, int64_t token, int64_t field);
+int64_t h_f_model_field_set(HView g, HView h, int64_t token, int64_t field, int64_t value);
+HView h_f_model_strings_create(HArena *m);
+HView h_f_model_strings_grow(HArena *m, HView old);
+bool h_f_model_strings_room(HView g, HView strings);
+HString h_f_model_string_get(HView g, HView h, HView strings, int64_t token, int64_t field);
+int64_t h_f_model_field_string_set(HView g, HView h, HView strings, int64_t token, int64_t field, HString value);
+int64_t h_f_model_field_string_index(HView g, HView h, int64_t token, int64_t field);
+HString h_f_model_span_text(HView g, HView h, HView strings, int64_t token, int64_t field);
+int64_t h_f_model_span_text_set(HView g, HView h, HView strings, int64_t token, int64_t field, HString value);
+int64_t h_f_model_span_get_int(HView g, HView h, int64_t token, int64_t field, int64_t component);
+int64_t h_f_model_span_set(HView g, HView h, int64_t token, int64_t field, int64_t source,
+                           int64_t start, int64_t width, int64_t line, int64_t column);
+int64_t h_f_model_array_get(HView g, HView h, int64_t token, int64_t field, int64_t index, int64_t length);
+int64_t h_f_model_array_set(HView g, HView h, int64_t token, int64_t field, int64_t index, int64_t length, int64_t value);
+int64_t h_f_model_argument_lookup(HView g, HView h, int64_t call, int64_t index);
+int64_t h_f_model_argument_insert(HView g, HView h, int64_t call, int64_t index, int64_t value, int64_t token);
+int64_t h_f_model_record_copy(HView g, HView h, int64_t dst, int64_t src);
 
 /* Request-local C cursor over the borrowed Helio graph capability. */
 HArena *compiler_graph_open(void);
@@ -255,28 +414,247 @@ bool compiler_graph_active(void);
 HArena *compiler_graph_arena(void);
 #endif
 
-typedef struct {
-    Source input, math;
-    Module *modules;
-    Import *imports;
-    Span math_import;
-    const Source *parsing;
-    const char *cursor;
-    int line, col;
-    Token current, previous;
-    Type primitives[5], arena_type, owner_type, *buffer_type, *types;
-    Type *io_error_type, *stream_type;
-    Function *functions, *entry;
-    Type *generic_params;
-    unsigned type_id, symbol_id, temp_id;
-    int order, depth;
-    bool internal, native_decl;
-    const HelioOverlay *overlays;
-    size_t overlay_count;
-#ifdef HELIO_HOSTED
-    RecordHandles check_handles;
-#endif
-} Program;
+/* C accessors over the Helio-owned model records. */
+int64_t record_get_kind(const void *record);
+void record_set_kind(void *record, int64_t value);
+Span record_get_span(const void *record);
+void record_set_span(void *record, Span value);
+void * record_get_a(const void *record);
+void record_set_a(void *record, const void * value);
+void * record_get_b(const void *record);
+void record_set_b(void *record, const void * value);
+void * record_get_c(const void *record);
+void record_set_c(void *record, const void * value);
+void * record_get_next(const void *record);
+void record_set_next(void *record, const void * value);
+void * record_get_parent(const void *record);
+void record_set_parent(void *record, const void * value);
+void * record_get_type(const void *record);
+void record_set_type(void *record, const void * value);
+void * record_get_annotation(const void *record);
+void record_set_annotation(void *record, const void * value);
+Type *record_array_get_generic_arguments(const void *record, int64_t index);
+void record_array_set_generic_arguments(void *record, int64_t index, Type *value);
+void * record_get_symbol(const void *record);
+void record_set_symbol(void *record, const void * value);
+void * record_get_function(const void *record);
+void record_set_function(void *record, const void * value);
+void * record_get_arguments(const void *record);
+void record_set_arguments(void *record, const void * value);
+void * record_get_parameter(const void *record);
+void record_set_parameter(void *record, const void * value);
+Span record_get_name(const void *record);
+void record_set_name(void *record, Span value);
+int64_t record_get_op(const void *record);
+void record_set_op(void *record, int64_t value);
+int64_t record_get_origin_depth(const void *record);
+void record_set_origin_depth(void *record, int64_t value);
+void * record_get_arena(const void *record);
+void record_set_arena(void *record, const void * value);
+int64_t record_get_collection_form(const void *record);
+void record_set_collection_form(void *record, int64_t value);
+int64_t record_get_placement(const void *record);
+void record_set_placement(void *record, int64_t value);
+void * record_get_storage_iteration(const void *record);
+void record_set_storage_iteration(void *record, const void * value);
+bool record_get_copy_element(const void *record);
+void record_set_copy_element(void *record, bool value);
+bool record_get_store_element(const void *record);
+void record_set_store_element(void *record, bool value);
+bool record_get_needs_storage_arena(const void *record);
+void record_set_needs_storage_arena(void *record, bool value);
+bool record_get_copy_result(const void *record);
+void record_set_copy_result(void *record, bool value);
+bool record_get_deferred_escape(const void *record);
+void record_set_deferred_escape(void *record, bool value);
+bool record_get_mutable(const void *record);
+void record_set_mutable(void *record, bool value);
+bool record_get_stops(const void *record);
+void record_set_stops(void *record, bool value);
+bool record_get_parsing_receiver(const void *record);
+void record_set_parsing_receiver(void *record, bool value);
+int64_t record_get_id(const void *record);
+void record_set_id(void *record, int64_t value);
+void * record_get_element(const void *record);
+void record_set_element(void *record, const void * value);
+void * record_get_failure(const void *record);
+void record_set_failure(void *record, const void * value);
+int64_t record_get_length(const void *record);
+void record_set_length(void *record, int64_t value);
+void * record_get_fields(const void *record);
+void record_set_fields(void *record, const void * value);
+void * record_get_owner_field(const void *record);
+void record_set_owner_field(void *record, const void * value);
+void * record_get_generic_params(const void *record);
+void record_set_generic_params(void *record, const void * value);
+void * record_get_template(const void *record);
+void record_set_template(void *record, const void * value);
+void * record_get_default_type(const void *record);
+void record_set_default_type(void *record, const void * value);
+Type *record_array_get_type_args(const void *record, int64_t index);
+void record_array_set_type_args(void *record, int64_t index, Type *value);
+int64_t record_get_type_arg_count(const void *record);
+void record_set_type_arg_count(void *record, int64_t value);
+int64_t record_get_order(const void *record);
+void record_set_order(void *record, int64_t value);
+bool record_get_declared(const void *record);
+void record_set_declared(void *record, bool value);
+bool record_get_scoped_payload(const void *record);
+void record_set_scoped_payload(void *record, bool value);
+bool record_get_owned_payload(const void *record);
+void record_set_owned_payload(void *record, bool value);
+bool record_get_contains_text(const void *record);
+void record_set_contains_text(void *record, bool value);
+bool record_get_contains_resource(const void *record);
+void record_set_contains_resource(void *record, bool value);
+bool record_get_public(const void *record);
+void record_set_public(void *record, bool value);
+void * record_get_module(const void *record);
+void record_set_module(void *record, const void * value);
+int64_t record_get_text_flags(const void *record);
+void record_set_text_flags(void *record, int64_t value);
+int64_t record_get_text_depth(const void *record);
+void record_set_text_depth(void *record, int64_t value);
+void * record_get_default_value(const void *record);
+void record_set_default_value(void *record, const void * value);
+int64_t record_get_param_index(const void *record);
+void record_set_param_index(void *record, int64_t value);
+Span record_get_lifetime_name(const void *record);
+void record_set_lifetime_name(void *record, Span value);
+void * record_get_lifetime(const void *record);
+void record_set_lifetime(void *record, const void * value);
+bool record_get_result_arena(const void *record);
+void record_set_result_arena(void *record, bool value);
+bool record_get_fresh_result(const void *record);
+void record_set_fresh_result(void *record, bool value);
+bool record_get_fresh_proven(const void *record);
+void record_set_fresh_proven(void *record, bool value);
+void * record_get_return_sources(const void *record);
+void record_set_return_sources(void *record, const void * value);
+bool record_get_planning_storage(const void *record);
+void record_set_planning_storage(void *record, bool value);
+bool record_get_storage_planned(const void *record);
+void record_set_storage_planned(void *record, bool value);
+void * record_get_result(const void *record);
+void record_set_result(void *record, const void * value);
+void * record_get_params(const void *record);
+void record_set_params(void *record, const void * value);
+int64_t record_get_param_count(const void *record);
+void record_set_param_count(void *record, int64_t value);
+void * record_get_symbols(const void *record);
+void record_set_symbols(void *record, const void * value);
+void * record_get_body(const void *record);
+void record_set_body(void *record, const void * value);
+char * record_get_native(const void *record);
+void record_set_native(void *record, const char * value);
+char * record_get_public_name(const void *record);
+void record_set_public_name(void *record, const char * value);
+char * record_get_builtin_module(const void *record);
+void record_set_builtin_module(void *record, const char * value);
+bool record_get_math_private(const void *record);
+void record_set_math_private(void *record, bool value);
+Span record_get_result_lifetime_name(const void *record);
+void record_set_result_lifetime_name(void *record, Span value);
+void * record_get_result_lifetime(const void *record);
+void record_set_result_lifetime(void *record, const void * value);
+int64_t record_get_specialization_id(const void *record);
+void record_set_specialization_id(void *record, int64_t value);
+int64_t record_get_scope_depth(const void *record);
+void record_set_scope_depth(void *record, int64_t value);
+bool record_get_moved(const void *record);
+void record_set_moved(void *record, bool value);
+bool record_get_stream_scoped(const void *record);
+void record_set_stream_scoped(void *record, bool value);
+int64_t record_get_borrow_count(const void *record);
+void record_set_borrow_count(void *record, int64_t value);
+void * record_get_borrow_source(const void *record);
+void record_set_borrow_source(void *record, const void * value);
+void * record_get_sources(const void *record);
+void record_set_sources(void *record, const void * value);
+void * record_get_uses(const void *record);
+void record_set_uses(void *record, const void * value);
+int64_t record_get_loop_depth(const void *record);
+void record_set_loop_depth(void *record, int64_t value);
+bool record_get_binding(const void *record);
+void record_set_binding(void *record, bool value);
+void * record_get_source(const void *record);
+void record_set_source(void *record, const void * value);
+void * record_get_target(const void *record);
+void record_set_target(void *record, const void * value);
+int64_t record_get_arg_index(const void *record);
+void record_set_arg_index(void *record, int64_t value);
+void * record_get_arg_value(const void *record);
+void record_set_arg_value(void *record, const void * value);
+char * record_get_path(const void *record);
+void record_set_path(void *record, const char * value);
+char * record_get_alias(const void *record);
+void record_set_alias(void *record, const char * value);
+int64_t record_get_state(const void *record);
+void record_set_state(void *record, int64_t value);
+void * record_get_imports(const void *record);
+void record_set_imports(void *record, const void * value);
+void * record_get_owner(const void *record);
+void record_set_owner(void *record, const void * value);
+Span record_get_import_path(const void *record);
+void record_set_import_path(void *record, Span value);
+HString record_get_text(const void *record);
+void record_set_text(void *record, HString value);
+void * record_get_input(const void *record);
+void record_set_input(void *record, const void * value);
+void * record_get_math(const void *record);
+void record_set_math(void *record, const void * value);
+void * record_get_modules(const void *record);
+void record_set_modules(void *record, const void * value);
+void * record_get_types(const void *record);
+void record_set_types(void *record, const void * value);
+void * record_get_functions(const void *record);
+void record_set_functions(void *record, const void * value);
+void * record_get_entry(const void *record);
+void record_set_entry(void *record, const void * value);
+Type *record_array_get_primitives(const void *record, int64_t index);
+void record_array_set_primitives(void *record, int64_t index, Type *value);
+void * record_get_arena_type(const void *record);
+void record_set_arena_type(void *record, const void * value);
+void * record_get_owner_type(const void *record);
+void record_set_owner_type(void *record, const void * value);
+void * record_get_buffer_type(const void *record);
+void record_set_buffer_type(void *record, const void * value);
+void * record_get_io_error_type(const void *record);
+void record_set_io_error_type(void *record, const void * value);
+void * record_get_stream_type(const void *record);
+void record_set_stream_type(void *record, const void * value);
+int64_t record_get_type_id(const void *record);
+void record_set_type_id(void *record, int64_t value);
+int64_t record_get_symbol_id(const void *record);
+void record_set_symbol_id(void *record, int64_t value);
+int64_t record_get_temp_id(const void *record);
+void record_set_temp_id(void *record, int64_t value);
+bool record_get_internal(const void *record);
+void record_set_internal(void *record, bool value);
+bool record_get_native_decl(const void *record);
+void record_set_native_decl(void *record, bool value);
+Span record_get_math_import(const void *record);
+void record_set_math_import(void *record, Span value);
+int64_t record_get_depth(const void *record);
+void record_set_depth(void *record, int64_t value);
+
+Origin *record_get_origin(const void *record);
+void record_set_origin(void *record, const void *value);
+TextDemand record_get_text_use(void *record);
+void record_set_text_use(void *record, TextDemand value);
+void *record_arguments_get(void *call, int64_t index);
+void record_arguments_set(void *call, int64_t index, void *value);
+void *record_new_record(int64_t kind);
+void *record_new_source(const char *path, HString text);
+void record_copy(void *dst, void *src);
+Span record_get_import_path_span(void *record);
+void record_set_import_path_span(void *record, Span value);
+int64_t record_bump_type_id(void *record);
+int64_t record_bump_symbol_id(void *record);
+int64_t record_bump_temp_id(void *record);
+int64_t record_bump_order(void *record);
+int64_t record_bump_param_count(void *record);
+void record_add_borrow_count(void *record, int64_t delta);
 
 void *allocate(size_t len);
 char *format(const char *pattern, ...);

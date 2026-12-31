@@ -5,6 +5,8 @@ import array;
 // source spans rather than C pointers.
 struct Span { source: int, start: int, width: int, line: int, column: int }
 
+struct Origin { sources: int, uses: int, loop_depth: int, binding: bool }
+
 struct Node {
     kind: int,
     span: Span,
@@ -23,20 +25,17 @@ struct Node {
     name: Span,
     op: int,
     origin_depth: int,
+    origin: int,
     arena_id: int,
     collection_form: int,
-    origin_sources: int,
-    origin_uses: int,
-    origin_loop_depth: int,
-    origin_binding: bool,
-    storage_placement: int,
+    placement: int,
     storage_iteration: int,
     copy_element: bool,
     store_element: bool,
     needs_storage_arena: bool,
     copy_result: bool,
     deferred_escape: bool,
-    mutable_flag: bool,
+    mutable: bool,
     stops: bool,
     parsing_receiver: bool
 }
@@ -62,12 +61,13 @@ struct Type {
     owned_payload: bool,
     contains_text: bool,
     contains_resource: bool,
-    public_type: bool,
+    public: bool,
     module: int
 }
 
 struct Field {
-    text_use: int,
+    text_flags: int,
+    text_depth: int,
     name: Span,
     type: int,
     next: int,
@@ -93,11 +93,11 @@ struct Function {
     param_count: int,
     symbols: int,
     body: int,
-    native_name: string,
+    native: string,
     public_name: string,
     builtin_module: string,
     math_private: bool,
-    public_function: bool,
+    public: bool,
     module: int,
     result_lifetime_name: Span,
     result_lifetime: int,
@@ -107,15 +107,12 @@ struct Function {
 }
 
 struct Symbol {
-    origin_sources: int,
-    origin_uses: int,
-    origin_loop_depth: int,
-    origin_binding: bool,
+    origin: int,
     text_flags: int,
     text_depth: int,
     name: Span,
     type: int,
-    mutable_flag: bool,
+    mutable: bool,
     id: int,
     next: int,
     scope_depth: int,
@@ -127,6 +124,10 @@ struct Symbol {
     borrow_source: int
 }
 
+struct Producer { source: int, next: int }
+struct Flow { target: int, next: int }
+struct Argument { arg_index: int, arg_value: int, next: int }
+
 struct CallSlot { node: int, parameter_index: int, parameter: int, argument: int, next: int }
 
 struct Scope { parent: int, first_symbol: int, last_symbol: int, depth: int, origin_depth: int, owner: int }
@@ -135,7 +136,32 @@ struct SourceFile { path: string, text: string }
 
 struct Import { owner: int, path: Span, module: int, next: int }
 
-struct Module { source: SourceFile, path: string, alias: string, state: int, next: int, imports: int }
+struct Module { source: int, path: string, alias: string, state: int, next: int, imports: int }
+
+struct Program {
+    input: int,
+    math: int,
+    modules: int,
+    imports: int,
+    math_import: Span,
+    types: int,
+    functions: int,
+    entry: int,
+    generic_params: int,
+    primitives: [int; 5],
+    arena_type: int,
+    owner_type: int,
+    buffer_type: int,
+    io_error_type: int,
+    stream_type: int,
+    type_id: int,
+    symbol_id: int,
+    temp_id: int,
+    order: int,
+    depth: int,
+    internal: bool,
+    native_decl: bool
+}
 
 // A generic arena-owned record store.  Records are allocated in one lexically
 // borrowed owner arena and addressed by index through a Helio owned array.
@@ -173,18 +199,20 @@ func empty_node(kind: int, span: Span) -> Node {
         type: 0, annotation: 0, generic_arguments: [0, 0, 0, 0, 0, 0, 0, 0],
         symbol: 0, function: 0, arguments: 0, parameter: 0,
         name: Span { source: span.source, start: span.start, width: 0, line: span.line, column: span.column },
-        op: 0, origin_depth: 0, arena_id: 0, collection_form: 0,
-        origin_sources: 0, origin_uses: 0, origin_loop_depth: 0, origin_binding: false,
-        storage_placement: 0, storage_iteration: 0, copy_element: false,
+        op: 0, origin_depth: 0, origin: 0, arena_id: 0, collection_form: 0,
+        placement: 0, storage_iteration: 0, copy_element: false,
         store_element: false, needs_storage_arena: false, copy_result: false,
-        deferred_escape: false, mutable_flag: false, stops: false, parsing_receiver: false };
+        deferred_escape: false, mutable: false, stops: false, parsing_receiver: false };
+}
+
+func empty_origin() -> Origin {
+    Origin { sources: 0, uses: 0, loop_depth: 0, binding: false };
 }
 
 func empty_symbol(name: Span, type: int, mutable_flag: bool, id: int, next: int) -> Symbol {
-    Symbol { origin_sources: 0, origin_uses: 0, origin_loop_depth: 0, origin_binding: false,
-        text_flags: 0, text_depth: 0, name: name, type: type, mutable_flag: mutable_flag,
-        id: id, next: next, scope_depth: 0, origin_depth: 0, arena_id: 0,
-        moved: false, stream_scoped: false, borrow_count: 0, borrow_source: 0 };
+    Symbol { origin: 0, text_flags: 0, text_depth: 0, name: name, type: type,
+        mutable: mutable_flag, id: id, next: next, scope_depth: 0, origin_depth: 0,
+        arena_id: 0, moved: false, stream_scoped: false, borrow_count: 0, borrow_source: 0 };
 }
 
 func empty_call_slot(node: int, parameter_index: int, parameter: int, argument: int) -> CallSlot {
@@ -197,12 +225,12 @@ func empty_type(kind: int, id: int, name: Span) -> Type {
         fields: 0, owner_field: 0, generic_params: 0, template: 0, default_type: 0,
         type_args: [0, 0, 0, 0, 0, 0, 0, 0], type_arg_count: 0, next: 0, order: 0,
         declared: false, scoped_payload: false, owned_payload: false,
-        contains_text: false, contains_resource: false, public_type: false, module: 0 };
+        contains_text: false, contains_resource: false, public: false, module: 0 };
 }
 
 func empty_field(name: Span, type: int) -> Field {
-    Field { text_use: 0, name: name, type: type, next: 0, default_value: 0,
-        param_index: 0,
+    Field { text_flags: 0, text_depth: 0, name: name, type: type, next: 0,
+        default_value: 0, param_index: 0,
         lifetime_name: Span { source: name.source, start: name.start, width: 0,
             line: name.line, column: name.column },
         lifetime: 0 };
@@ -213,9 +241,9 @@ func empty_function(name: Span, result: int, public_function: bool) -> Function 
         fresh_result: false, fresh_proven: false, return_sources: 0,
         planning_storage: false, storage_planned: false, result: result,
         generic_params: 0, generic_arguments: [0, 0, 0, 0, 0, 0, 0, 0],
-        params: 0, param_count: 0, symbols: 0, body: 0, native_name: "",
+        params: 0, param_count: 0, symbols: 0, body: 0, native: "",
         public_name: "", builtin_module: "", math_private: false,
-        public_function: public_function, module: 0,
+        public: public_function, module: 0,
         result_lifetime_name: Span { source: name.source, start: name.start,
             width: 0, line: name.line, column: name.column },
         result_lifetime: 0, template: 0, specialization_id: 0, next: 0 };
@@ -234,8 +262,18 @@ func empty_import(owner: int, path: Span, module: int) -> Import {
     Import { owner: owner, path: path, module: module, next: 0 };
 }
 
-func empty_module(source: SourceFile, path: string, alias: string) -> Module {
+func empty_module(source: int, path: string, alias: string) -> Module {
     Module { source: source, path: path, alias: alias, state: 0, next: 0, imports: 0 };
+}
+
+func empty_program() -> Program {
+    Program { input: 0, math: 0, modules: 0, imports: 0,
+        math_import: Span { source: 0, start: 0, width: 0, line: 0, column: 0 },
+        types: 0, functions: 0, entry: 0, generic_params: 0,
+        primitives: [0, 0, 0, 0, 0], arena_type: 0, owner_type: 0,
+        buffer_type: 0, io_error_type: 0, stream_type: 0,
+        type_id: 0, symbol_id: 0, temp_id: 0, order: 0, depth: 0,
+        internal: false, native_decl: false };
 }
 
 func node_store(capacity: int, initial: Node) -> ModelStore[Node] {
@@ -250,7 +288,7 @@ func store_first[T](store: ModelStore[T]) -> T { store.items[0]; }
 
 // Hosted compiler graph storage.  The compiler creates one owner arena for a
 // compilation request and keeps it alive across frontend/checker callbacks.
-// Records and the Program root are zeroed in that arena by Helio code.
+// Records and the Program root are allocated in this arena by Helio code.
 func model_arena_create() -> arena_owner { arena.new(); }
 
 // Receiving an arena_owner parameter transfers cleanup to this function's
@@ -260,4 +298,550 @@ func model_arena_release(owner: arena_owner) { }
 func model_graph_alloc(m: arena, bytes: int) -> owned[int] in m {
     val count = if bytes <= 0 { 1; } else { (bytes + 7) / 8; };
     array.alloc(m, count, 0);
+}
+
+// Request-local handle table owned by Helio.  The layout is private to this
+// module: a four-slot header (generation, count, capacity, hash capacity),
+// fixed-stride entries (kind, record bits, reserved), and an open-addressed
+// lookup index that keeps repeated handle requests stable without C caches.
+func model_handles_hash(kind: int, record: int, slots: int) -> int {
+    if slots <= 0 { return 0; }
+    val mixed = record / 8 + kind * 131;
+    mixed % slots;
+}
+
+func model_handles_create(m: arena, generation: int) -> owned[int] in m {
+    val capacity = 16;
+    val slots = capacity * 2;
+    val table = array.alloc(m, 4 + capacity * 3 + slots, 0);
+    var out = table;
+    out[0] = generation;
+    out[1] = 0;
+    out[2] = capacity;
+    out[3] = slots;
+    out;
+}
+
+func model_handles_capacity(table: owned[int]) -> int {
+    if table.len < 4 { return 0; }
+    table[2];
+}
+
+func model_handles_count(table: owned[int]) -> int {
+    if table.len < 4 { return 0; }
+    table[1];
+}
+
+func model_handles_grow(m: arena, old: owned[int], capacity: int) -> owned[int] in m {
+    val wanted = if capacity < 16 { 16; } else { capacity; };
+    val slots = wanted * 2;
+    val fresh = array.alloc(m, 4 + wanted * 3 + slots, 0);
+    var out = fresh;
+    out[0] = old[0];
+    out[1] = old[1];
+    out[2] = wanted;
+    out[3] = slots;
+    val count = old[1];
+    for i in 0..count {
+        val source = 4 + i * 3;
+        val record = old[source + 1];
+        val kind = old[source];
+        out[source] = kind;
+        out[source + 1] = record;
+        var slot = model_handles_hash(kind, record, slots);
+        for true {
+            val at = 4 + wanted * 3 + slot;
+            if out[at] == 0 {
+                out[at] = i + 1;
+                break;
+            }
+            slot = (slot + 1) % slots;
+        }
+    }
+    out;
+}
+
+func model_handles_register(table: owned[int], kind: int, record: int) -> int {
+    if table.len < 4 { return 0; }
+    var out = table;
+    val generation = out[0];
+    val count = out[1];
+    val capacity = out[2];
+    val slots = out[3];
+    if generation <= 0 || slots <= 0 { return 0; }
+    var slot = model_handles_hash(kind, record, slots);
+    for true {
+        val at = 4 + capacity * 3 + slot;
+        val tag = out[at];
+        if tag == 0 { break; }
+        val index = tag - 1;
+        val base = 4 + index * 3;
+        if out[base] == kind && out[base + 1] == record {
+            return generation * 4294967296 + index + 1;
+        }
+        slot = (slot + 1) % slots;
+    }
+    if count >= capacity { return 0; }
+    val base = 4 + count * 3;
+    out[base] = kind;
+    out[base + 1] = record;
+    out[1] = count + 1;
+    val place = 4 + capacity * 3 + slot;
+    out[place] = count + 1;
+    generation * 4294967296 + count + 1;
+}
+
+// Returns record bits, -1 for a stale/invalid identity, or -2 for a kind mismatch.
+func model_handles_lookup(table: owned[int], token: int, kind: int) -> int {
+    if table.len < 4 || token <= 0 { return -1; }
+    val generation = table[0];
+    val count = table[1];
+    val capacity = table[2];
+    val encoded_generation = token / 4294967296;
+    val index = token % 4294967296 - 1;
+    if encoded_generation != generation || index < 0 || index >= count || index >= capacity {
+        return -1;
+    }
+    val base = 4 + index * 3;
+    if table[base] != kind { return -2; }
+    table[base + 1];
+}
+
+func model_handles_record(table: view[int], token: int) -> int {
+    if table.len < 4 || token <= 0 { return 0; }
+    val generation = table[0];
+    val count = table[1];
+    val capacity = table[2];
+    val encoded_generation = token / 4294967296;
+    val index = token % 4294967296 - 1;
+    if encoded_generation != generation || index < 0 || index >= count || index >= capacity {
+        return 0;
+    }
+    table[4 + index * 3 + 1];
+}
+
+// Authoritative graph record layout.  Every record is a variable-width row in
+// a Helio owned int array.  The layout table maps (record kind, field key) to
+// a row slot; slot zero stores the kind and zero entries are invalid fields.
+func model_layout_base() -> int { 8; }
+func model_layout_width() -> int { 128; }
+func model_layout_kinds() -> int { 14; }
+func model_layout_cell(kind: int, field: int) -> int {
+    model_layout_base() + kind * model_layout_width() + field;
+}
+func model_graph_data_start() -> int {
+    model_layout_base() + model_layout_kinds() * model_layout_width();
+}
+
+func model_graph_create(m: arena) -> owned[int] in m {
+    val initial = model_graph_data_start() + 4096;
+    val graph = array.alloc(m, initial, 0);
+    var out = graph;
+    out[0] = model_graph_data_start();
+    out[1] = 0;
+    // NODE stride 48
+    out[model_layout_cell(0, 0)] = 48;
+    out[model_layout_cell(0, 1)] = 1; // kind
+    out[model_layout_cell(0, 2)] = 2; // span
+    out[model_layout_cell(0, 3)] = 8; // a
+    out[model_layout_cell(0, 4)] = 9; // b
+    out[model_layout_cell(0, 5)] = 10; // c
+    out[model_layout_cell(0, 6)] = 11; // next
+    out[model_layout_cell(0, 7)] = 12; // parent
+    out[model_layout_cell(0, 8)] = 13; // type
+    out[model_layout_cell(0, 9)] = 14; // annotation
+    out[model_layout_cell(0, 10)] = 15; // generic_arguments
+    out[model_layout_cell(0, 11)] = 23; // symbol
+    out[model_layout_cell(0, 12)] = 24; // function
+    out[model_layout_cell(0, 13)] = 25; // arguments
+    out[model_layout_cell(0, 14)] = 26; // parameter
+    out[model_layout_cell(0, 15)] = 27; // name
+    out[model_layout_cell(0, 16)] = 33; // op
+    out[model_layout_cell(0, 17)] = 34; // origin_depth
+    out[model_layout_cell(0, 18)] = 35; // origin
+    out[model_layout_cell(0, 19)] = 36; // arena
+    out[model_layout_cell(0, 20)] = 37; // collection_form
+    out[model_layout_cell(0, 21)] = 38; // placement
+    out[model_layout_cell(0, 22)] = 39; // storage_iteration
+    out[model_layout_cell(0, 23)] = 40; // copy_element
+    out[model_layout_cell(0, 24)] = 41; // store_element
+    out[model_layout_cell(0, 25)] = 42; // needs_storage_arena
+    out[model_layout_cell(0, 26)] = 43; // copy_result
+    out[model_layout_cell(0, 27)] = 44; // deferred_escape
+    out[model_layout_cell(0, 28)] = 45; // mutable
+    out[model_layout_cell(0, 29)] = 46; // stops
+    out[model_layout_cell(0, 30)] = 47; // parsing_receiver
+    // TYPE stride 35
+    out[model_layout_cell(1, 0)] = 35;
+    out[model_layout_cell(1, 1)] = 1; // kind
+    out[model_layout_cell(1, 31)] = 2; // id
+    out[model_layout_cell(1, 15)] = 3; // name
+    out[model_layout_cell(1, 32)] = 9; // element
+    out[model_layout_cell(1, 33)] = 10; // failure
+    out[model_layout_cell(1, 34)] = 11; // length
+    out[model_layout_cell(1, 35)] = 12; // fields
+    out[model_layout_cell(1, 36)] = 13; // owner_field
+    out[model_layout_cell(1, 37)] = 14; // generic_params
+    out[model_layout_cell(1, 38)] = 15; // template
+    out[model_layout_cell(1, 39)] = 16; // default_type
+    out[model_layout_cell(1, 40)] = 17; // type_args
+    out[model_layout_cell(1, 41)] = 25; // type_arg_count
+    out[model_layout_cell(1, 6)] = 26; // next
+    out[model_layout_cell(1, 42)] = 27; // order
+    out[model_layout_cell(1, 43)] = 28; // declared
+    out[model_layout_cell(1, 44)] = 29; // scoped_payload
+    out[model_layout_cell(1, 45)] = 30; // owned_payload
+    out[model_layout_cell(1, 46)] = 31; // contains_text
+    out[model_layout_cell(1, 47)] = 32; // contains_resource
+    out[model_layout_cell(1, 48)] = 33; // public
+    out[model_layout_cell(1, 49)] = 34; // module
+    // FIELD stride 20
+    out[model_layout_cell(2, 0)] = 20;
+    out[model_layout_cell(2, 50)] = 1; // text_flags
+    out[model_layout_cell(2, 51)] = 2; // text_depth
+    out[model_layout_cell(2, 15)] = 3; // name
+    out[model_layout_cell(2, 8)] = 9; // type
+    out[model_layout_cell(2, 6)] = 10; // next
+    out[model_layout_cell(2, 52)] = 11; // default_value
+    out[model_layout_cell(2, 53)] = 12; // param_index
+    out[model_layout_cell(2, 54)] = 13; // lifetime_name
+    out[model_layout_cell(2, 55)] = 19; // lifetime
+    // FUNCTION stride 44
+    out[model_layout_cell(3, 0)] = 44;
+    out[model_layout_cell(3, 15)] = 1; // name
+    out[model_layout_cell(3, 25)] = 7; // needs_storage_arena
+    out[model_layout_cell(3, 56)] = 8; // result_arena
+    out[model_layout_cell(3, 57)] = 9; // fresh_result
+    out[model_layout_cell(3, 58)] = 10; // fresh_proven
+    out[model_layout_cell(3, 59)] = 11; // return_sources
+    out[model_layout_cell(3, 60)] = 12; // planning_storage
+    out[model_layout_cell(3, 61)] = 13; // storage_planned
+    out[model_layout_cell(3, 62)] = 14; // result
+    out[model_layout_cell(3, 37)] = 15; // generic_params
+    out[model_layout_cell(3, 10)] = 16; // generic_arguments
+    out[model_layout_cell(3, 63)] = 24; // params
+    out[model_layout_cell(3, 64)] = 25; // param_count
+    out[model_layout_cell(3, 65)] = 26; // symbols
+    out[model_layout_cell(3, 66)] = 27; // body
+    out[model_layout_cell(3, 67)] = 28; // native
+    out[model_layout_cell(3, 68)] = 29; // public_name
+    out[model_layout_cell(3, 69)] = 30; // builtin_module
+    out[model_layout_cell(3, 70)] = 31; // math_private
+    out[model_layout_cell(3, 48)] = 32; // public
+    out[model_layout_cell(3, 49)] = 33; // module
+    out[model_layout_cell(3, 71)] = 34; // result_lifetime_name
+    out[model_layout_cell(3, 72)] = 40; // result_lifetime
+    out[model_layout_cell(3, 38)] = 41; // template
+    out[model_layout_cell(3, 73)] = 42; // specialization_id
+    out[model_layout_cell(3, 6)] = 43; // next
+    // SYMBOL stride 21
+    out[model_layout_cell(4, 0)] = 21;
+    out[model_layout_cell(4, 18)] = 1; // origin
+    out[model_layout_cell(4, 50)] = 2; // text_flags
+    out[model_layout_cell(4, 51)] = 3; // text_depth
+    out[model_layout_cell(4, 15)] = 4; // name
+    out[model_layout_cell(4, 8)] = 10; // type
+    out[model_layout_cell(4, 28)] = 11; // mutable
+    out[model_layout_cell(4, 31)] = 12; // id
+    out[model_layout_cell(4, 6)] = 13; // next
+    out[model_layout_cell(4, 74)] = 14; // scope_depth
+    out[model_layout_cell(4, 17)] = 15; // origin_depth
+    out[model_layout_cell(4, 19)] = 16; // arena
+    out[model_layout_cell(4, 75)] = 17; // moved
+    out[model_layout_cell(4, 76)] = 18; // stream_scoped
+    out[model_layout_cell(4, 77)] = 19; // borrow_count
+    out[model_layout_cell(4, 78)] = 20; // borrow_source
+    // SPAN stride 7
+    out[model_layout_cell(5, 0)] = 7;
+    out[model_layout_cell(5, 2)] = 1; // span
+    // SOURCE stride 3
+    out[model_layout_cell(6, 0)] = 3;
+    out[model_layout_cell(6, 87)] = 1; // path
+    out[model_layout_cell(6, 93)] = 2; // text
+    // MODULE stride 7
+    out[model_layout_cell(7, 0)] = 7;
+    out[model_layout_cell(7, 83)] = 1; // source
+    out[model_layout_cell(7, 87)] = 2; // path
+    out[model_layout_cell(7, 88)] = 3; // alias
+    out[model_layout_cell(7, 89)] = 4; // state
+    out[model_layout_cell(7, 6)] = 5; // next
+    out[model_layout_cell(7, 90)] = 6; // imports
+    // IMPORT stride 10
+    out[model_layout_cell(8, 0)] = 10;
+    out[model_layout_cell(8, 91)] = 1; // owner
+    out[model_layout_cell(8, 92)] = 2; // import_path
+    out[model_layout_cell(8, 49)] = 8; // module
+    out[model_layout_cell(8, 6)] = 9; // next
+    // ORIGIN stride 5
+    out[model_layout_cell(9, 0)] = 5;
+    out[model_layout_cell(9, 79)] = 1; // sources
+    out[model_layout_cell(9, 80)] = 2; // uses
+    out[model_layout_cell(9, 81)] = 3; // loop_depth
+    out[model_layout_cell(9, 82)] = 4; // binding
+    // PRODUCER stride 3
+    out[model_layout_cell(10, 0)] = 3;
+    out[model_layout_cell(10, 83)] = 1; // source
+    out[model_layout_cell(10, 6)] = 2; // next
+    // FLOW stride 3
+    out[model_layout_cell(11, 0)] = 3;
+    out[model_layout_cell(11, 84)] = 1; // target
+    out[model_layout_cell(11, 6)] = 2; // next
+    // ARGUMENT stride 4
+    out[model_layout_cell(12, 0)] = 4;
+    out[model_layout_cell(12, 85)] = 1; // arg_index
+    out[model_layout_cell(12, 86)] = 2; // arg_value
+    out[model_layout_cell(12, 6)] = 3; // next
+    // PROGRAM stride 32
+    out[model_layout_cell(13, 0)] = 32;
+    out[model_layout_cell(13, 94)] = 1; // input
+    out[model_layout_cell(13, 95)] = 2; // math
+    out[model_layout_cell(13, 96)] = 3; // modules
+    out[model_layout_cell(13, 90)] = 4; // imports
+    out[model_layout_cell(13, 111)] = 5; // math_import
+    out[model_layout_cell(13, 97)] = 11; // types
+    out[model_layout_cell(13, 98)] = 12; // functions
+    out[model_layout_cell(13, 99)] = 13; // entry
+    out[model_layout_cell(13, 37)] = 14; // generic_params
+    out[model_layout_cell(13, 100)] = 15; // primitives
+    out[model_layout_cell(13, 101)] = 20; // arena_type
+    out[model_layout_cell(13, 102)] = 21; // owner_type
+    out[model_layout_cell(13, 103)] = 22; // buffer_type
+    out[model_layout_cell(13, 104)] = 23; // io_error_type
+    out[model_layout_cell(13, 105)] = 24; // stream_type
+    out[model_layout_cell(13, 106)] = 25; // type_id
+    out[model_layout_cell(13, 107)] = 26; // symbol_id
+    out[model_layout_cell(13, 108)] = 27; // temp_id
+    out[model_layout_cell(13, 42)] = 28; // order
+    out[model_layout_cell(13, 112)] = 29; // depth
+    out[model_layout_cell(13, 109)] = 30; // internal
+    out[model_layout_cell(13, 110)] = 31; // native_decl
+
+    out;
+}
+
+func model_graph_grow(m: arena, old: owned[int]) -> owned[int] in m {
+    val size = if old.len < model_graph_data_start() { model_graph_data_start() + 4096; }
+               else { old.len * 2; };
+    val fresh = array.alloc(m, size, 0);
+    var out = fresh;
+    val used = old[0];
+    val limit = if used < model_layout_base() { 0; } else { used; };
+    for i in 0..limit {
+        out[i] = old[i];
+    }
+    out;
+}
+
+func model_record_new(g: owned[int], h: owned[int], kind: int) -> int {
+    if kind < 0 || kind >= model_layout_kinds() { return 0; }
+    if g.len < model_graph_data_start() || h.len < 4 { return 0; }
+    val stride = g[model_layout_cell(kind, 0)];
+    if stride <= 0 { return 0; }
+    val used = g[0];
+    if used < model_graph_data_start() || used + stride > g.len { return 0; }
+    if h[1] >= h[2] { return 0; }
+    var out = g;
+    out[0] = used + stride;
+    out[used] = kind;
+    for i in 1..stride {
+        out[used + i] = 0;
+    }
+    model_handles_register(h, kind, used);
+}
+
+func model_field_offset(g: view[int], h: view[int], token: int, field: int) -> int {
+    if g.len < model_graph_data_start() { return -1; }
+    val record = model_handles_record(h, token);
+    if record <= 0 || record >= g[0] { return -1; }
+    val kind = g[record];
+    if kind < 0 || kind >= model_layout_kinds() { return -1; }
+    val slot = g[model_layout_cell(kind, field)];
+    if slot <= 0 { return -1; }
+    record + slot;
+}
+
+func model_field_get(g: view[int], h: view[int], token: int, field: int) -> int {
+    val at = model_field_offset(g, h, token, field);
+    if at < 0 || at >= g.len { return 0; }
+    g[at];
+}
+
+func model_field_set(g: owned[int], h: view[int], token: int, field: int, value: int) -> int {
+    val at = model_field_offset(array.slice(g), h, token, field);
+    if at < 0 || at >= g.len { return 0; }
+    var out = g;
+    out[at] = value;
+    1;
+}
+
+func model_strings_create(m: arena) -> owned[string] in m {
+    array.alloc(m, 1024, "");
+}
+
+func model_strings_grow(m: arena, old: owned[string]) -> owned[string] in m {
+    val size = if old.len < 1024 { 1024; } else { old.len * 2; };
+    val fresh = array.alloc(m, size, "");
+    var out = fresh;
+    for i in 0..old.len {
+        out[i] = old[i];
+    }
+    out;
+}
+
+func model_strings_room(g: owned[int], strings: owned[string]) -> bool {
+    if g.len < 4 || strings.len == 0 { return false; }
+    g[1] < strings.len;
+}
+
+func model_string_get(g: view[int], h: view[int], strings: view[string], token: int, field: int) -> string {
+    val at = model_field_offset(g, h, token, field);
+    if at < 0 || at >= g.len || strings.len == 0 { return ""; }
+    val index = g[at];
+    if index <= 0 || index > strings.len { return ""; }
+    strings[index - 1];
+}
+
+func model_string_at_get(g: view[int], strings: view[string], at: int) -> string {
+    if at <= 0 || at >= g.len || strings.len == 0 { return ""; }
+    val index = g[at];
+    if index <= 0 || index > strings.len { return ""; }
+    strings[index - 1];
+}
+
+func model_string_at_set(g: owned[int], strings: owned[string], at: int, value: string) -> int {
+    if at <= 0 || at >= g.len || strings.len == 0 { return 0; }
+    val count = g[1];
+    if count < 0 || count >= strings.len { return 0; }
+    var slots = strings;
+    slots[count] = value;
+    var out = g;
+    out[1] = count + 1;
+    out[at] = count + 1;
+    1;
+}
+
+func model_field_string_set(g: owned[int], h: view[int], strings: owned[string], token: int, field: int, value: string) -> int {
+    val at = model_field_offset(array.slice(g), h, token, field);
+    if at < 0 { return 0; }
+    model_string_at_set(g, strings, at, value);
+}
+
+func model_span_text(g: view[int], h: view[int], strings: view[string], token: int, field: int) -> string {
+    val at = model_field_offset(g, h, token, field);
+    if at < 0 { return ""; }
+    model_string_at_get(g, strings, at);
+}
+
+func model_span_text_set(g: owned[int], h: view[int], strings: owned[string], token: int, field: int, value: string) -> int {
+    val at = model_field_offset(array.slice(g), h, token, field);
+    if at < 0 { return 0; }
+    model_string_at_set(g, strings, at, value);
+}
+
+func model_span_offset(g: view[int], h: view[int], token: int, field: int) -> int {
+    model_field_offset(g, h, token, field);
+}
+
+func model_span_get_int(g: view[int], h: view[int], token: int, field: int, component: int) -> int {
+    val at = model_span_offset(g, h, token, field);
+    if at < 0 || component < 1 || component > 5 || at + component >= g.len { return 0; }
+    g[at + component];
+}
+
+func model_span_set(g: owned[int], h: view[int], token: int, field: int,
+                     source: int, start: int, width: int, line: int, column: int) -> int {
+    val at = model_span_offset(array.slice(g), h, token, field);
+    if at < 0 || at + 5 >= g.len { return 0; }
+    var out = g;
+    out[at + 1] = source;
+    out[at + 2] = start;
+    out[at + 3] = width;
+    out[at + 4] = line;
+    out[at + 5] = column;
+    1;
+}
+
+func model_array_get(g: view[int], h: view[int], token: int, field: int, index: int, length: int) -> int {
+    if index < 0 || index >= length { return 0; }
+    val at = model_field_offset(g, h, token, field);
+    if at < 0 || at + index >= g.len { return 0; }
+    g[at + index];
+}
+
+func model_array_set(g: owned[int], h: view[int], token: int, field: int, index: int,
+                      length: int, value: int) -> int {
+    if index < 0 || index >= length { return 0; }
+    val at = model_field_offset(array.slice(g), h, token, field);
+    if at < 0 || at + index >= g.len { return 0; }
+    var out = g;
+    out[at + index] = value;
+    1;
+}
+
+func model_arguments_get(g: view[int], h: view[int], call: int, index: int) -> int {
+    var item = model_field_get(g, h, call, 13);
+    for item != 0 {
+        val at = model_field_offset(g, h, item, 85);
+        if at < 0 { break; }
+        val slot_index = g[at];
+        if slot_index == index {
+            val value_at = model_field_offset(g, h, item, 86);
+            if value_at < 0 { return 0; }
+            return g[value_at];
+        }
+        val next_at = model_field_offset(g, h, item, 6);
+        if next_at < 0 { break; }
+        item = g[next_at];
+    }
+    0;
+}
+
+func model_argument_lookup(g: view[int], h: view[int], call: int, index: int) -> int {
+    var item = model_field_get(g, h, call, 13);
+    for item != 0 {
+        val at = model_field_offset(g, h, item, 85);
+        if at < 0 { break; }
+        if g[at] == index { return item; }
+        val next_at = model_field_offset(g, h, item, 6);
+        if next_at < 0 { break; }
+        item = g[next_at];
+    }
+    0;
+}
+
+func model_argument_insert(g: owned[int], h: view[int], call: int, index: int, value: int, token: int) -> int {
+    if token <= 0 { return 1; }
+    val base = model_field_offset(array.slice(g), h, token, 85);
+    val next_at = model_field_offset(array.slice(g), h, token, 6);
+    val call_args = model_field_offset(array.slice(g), h, call, 13);
+    if base < 0 || next_at < 0 || call_args < 0 { return 0; }
+    val head = g[call_args];
+    var out = g;
+    out[base] = index;
+    out[base + 1] = value;
+    out[next_at] = head;
+    out[call_args] = token;
+    1;
+}
+
+func model_record_copy(g: owned[int], h: view[int], dst: int, src: int) -> int {
+    val d = model_handles_record(h, dst);
+    val s = model_handles_record(h, src);
+    if d <= 0 || s <= 0 || d >= g.len || s >= g.len { return 0; }
+    val dk = g[d];
+    val sk = g[s];
+    if dk != sk { return 0; }
+    val stride = g[model_layout_cell(dk, 0)];
+    if stride <= 0 || d + stride > g.len || s + stride > g.len { return 0; }
+    var out = g;
+    for i in 1..stride {
+        out[d + i] = out[s + i];
+    }
+    1;
+}
+
+func model_field_string_index(g: view[int], h: view[int], token: int, field: int) -> int {
+    val at = model_field_offset(g, h, token, field);
+    if at < 0 || at >= g.len { return 0; }
+    g[at];
 }

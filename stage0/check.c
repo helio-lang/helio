@@ -43,11 +43,11 @@ static void check_fail_hook(const char *message) {
         fprintf(stderr, "%s\n", message);
         exit(1);
     }
-    HelioCheckResult *result = trap->result;
+    HelioCheckResult *result = trap->trap_result;
     free(result->host_message);
     result->host_message = copy_text(message);
     result->status = 2;
-    trap->kind = 2;
+    trap->trap_kind = 2;
     longjmp(trap->env, 2);
 }
 
@@ -124,14 +124,18 @@ static bool is_bundled_path(const char *path) {
     return strncmp(path, prefix, strlen(prefix)) == 0;
 }
 
+static const HelioOverlay *active_overlays;
+static size_t active_overlay_count;
+
 static const HelioOverlay *find_overlay(Program *program, const char *path) {
-    if (!program || !program->overlay_count || is_bundled_path(path)) return NULL;
+    (void)program;
+    if (!active_overlay_count || is_bundled_path(path)) return NULL;
     char *canonical = helio_canonical_path(path);
     if (!canonical) return NULL;
     const HelioOverlay *found = NULL;
-    for (size_t i = 0; i < program->overlay_count; i++) {
-        if (strcmp(program->overlays[i].path, canonical) == 0) {
-            found = &program->overlays[i];
+    for (size_t i = 0; i < active_overlay_count; i++) {
+        if (strcmp(active_overlays[i].path, canonical) == 0) {
+            found = &active_overlays[i];
             break;
         }
     }
@@ -186,16 +190,17 @@ static HString load_source_raw(Program *program, const char *path, bool *has_nul
 }
 
 static void reject_nul(Program *program, const Source *source, size_t offset) {
+    HString text = record_get_text(source);
     int line = 1, column = 1;
     for (size_t i = 0; i < offset; i++) {
-        if (source->text.data[i] == '\n') {
+        if (text.data[i] == '\n') {
             line++;
             column = 1;
         } else {
             column++;
         }
     }
-    Span span = {.data = source->text.data + offset, .len = 0,
+    Span span = {.data = text.data + offset, .len = 0,
                  .line = line, .col = column, .source = source};
     error(program, span, "NUL byte in source");
 }
@@ -210,7 +215,7 @@ static bool valid_module_alias(const char *name) {
 }
 
 static char *module_path(Program *p, Import *entry) {
-    Span path = entry->path;
+    Span path = record_get_import_path(entry);
     if (is(path, "arena") || is(path, "array") || is(path, "buffer") || is(path, "text"))
         return format("%s/%.*s.hlo", HELIO_ROOT "/stdlib", (int)path.len, path.data);
     if (is(path, "path")) return format("%s", HELIO_ROOT "/stdlib/path.hlo");
@@ -225,7 +230,7 @@ static char *module_path(Program *p, Import *entry) {
           (len >= 3 && relative[0] == '.' && relative[1] == '.' && relative[2] == '/')) ||
         len < 5 || strcmp(relative + len - 4, ".hlo") != 0)
         error(p, path, "module import must be a relative .hlo path");
-    const char *owner = entry->owner->path;
+    const char *owner = record_get_path(record_get_owner(entry));
     const char *slash = strrchr(owner, '/');
     char *joined = slash ? format("%.*s/%s", (int)(slash - owner), owner, relative) : relative;
     char resolved[PATH_MAX];
@@ -246,74 +251,76 @@ static char *module_path(Program *p, Import *entry) {
 
 static Module *load_module(Program *p, Import *entry) {
     char *path = module_path(p, entry);
-    Module *owner = module_for_source(p, entry->owner);
-    for (Import *other = p->imports; other; other = other->next)
-        if (other != entry && other->owner == entry->owner && other->module &&
-            strcmp(other->module->path, path) == 0)
-            error(p, entry->path, "duplicate import");
-    for (Module *module = p->modules; module; module = module->next)
-        if (strcmp(module->path, path) == 0) return module;
+    Module *owner = module_for_source(p, record_get_owner(entry));
+    Span entry_path = record_get_import_path(entry);
+    for (Import *other = record_get_imports(p); other; other = record_get_next(other))
+        if (other != entry && record_get_owner(other) == record_get_owner(entry) && record_get_module(other) &&
+            strcmp(record_get_path(record_get_module(other)), path) == 0)
+            error(p, entry_path, "duplicate import");
+    for (Module *module = record_get_modules(p); module; module = record_get_next(module))
+        if (strcmp(record_get_path(module), path) == 0) return module;
     const char *base = strrchr(path, '/');
     base = base ? base + 1 : path;
     size_t alias_len = strlen(base) - 4;
     char *alias = allocate(alias_len + 1);
     memcpy(alias, base, alias_len);
-    if (!valid_module_alias(alias)) error(p, entry->path, "invalid module basename");
-    if (strcmp(alias, "math") == 0 && p->math_import.data)
-        error(p, entry->path, "ambiguous module name 'math'");
-    for (Module *module = p->modules; module; module = module->next) {
-        if (module_for_source(p, &p->input) == module) continue;
-        if (strcmp(module->alias, alias) == 0)
-            error(p, entry->path, "ambiguous module name '%s'", alias);
+    if (!valid_module_alias(alias)) error(p, entry_path, "invalid module basename");
+    if (strcmp(alias, "math") == 0 && record_get_math_import(p).data)
+        error(p, entry_path, "ambiguous module name 'math'");
+    for (Module *module = record_get_modules(p); module; module = record_get_next(module)) {
+        if (module_for_source(p, record_get_input(p)) == module) continue;
+        if (strcmp(record_get_alias(module), alias) == 0)
+            error(p, entry_path, "ambiguous module name '%s'", alias);
     }
     bool has_nul = false;
     size_t nul_offset = 0;
     HString text = load_source_raw(p, path, &has_nul, &nul_offset);
-    Module *module = allocate(sizeof(*module));
-    module->path = path;
-    module->alias = alias;
-    module->source = (Source){path, text};
-    module->next = p->modules;
-    p->modules = module;
-    if (p->io_error_type && strcmp(path, HELIO_ROOT "/stdlib/io.hlo") == 0) {
-        Type *error = p->io_error_type;
-        error->module = module;
-        error->declared = false;
-        error->public = false;
-        error->fields = NULL;
-        Type *stream = p->stream_type;
-        stream->module = module;
-        stream->declared = true;
-        stream->public = true;
+    Module *module = record_new_record(REC_MODULE);
+    record_set_path(module, path);
+    record_set_alias(module, alias);
+    record_set_source(module, record_new_source(path, text));
+    record_set_next(module, record_get_modules(p));
+    record_set_modules(p, module);
+    if (record_get_io_error_type(p) && strcmp(path, HELIO_ROOT "/stdlib/io.hlo") == 0) {
+        Type *error = record_get_io_error_type(p);
+        record_set_module(error, module);
+        record_set_declared(error, false);
+        record_set_public(error, false);
+        record_set_fields(error, NULL);
+        Type *stream = record_get_stream_type(p);
+        record_set_module(stream, module);
+        record_set_declared(stream, true);
+        record_set_public(stream, true);
     }
     (void)owner;
-    if (has_nul) reject_nul(p, &module->source, nul_offset);
+    if (has_nul) reject_nul(p, record_get_source(module), nul_offset);
     return module;
 }
 
 void load_import_module(Program *p, Import *entry) {
-    entry->module = load_module(p, entry);
+    record_set_module(entry, load_module(p,entry));
 }
 
 void native_begin(Program *p, Span name) {
     Module *module = module_for_source(p, name.source);
-    if (!module || (strcmp(module->path, HELIO_ROOT "/stdlib/io.hlo") != 0 &&
-                    strcmp(module->path, HELIO_ROOT "/stdlib/process.hlo") != 0 &&
-                    strcmp(module->path, HELIO_ROOT "/stdlib/arena.hlo") != 0 &&
-                    strcmp(module->path, HELIO_ROOT "/stdlib/array.hlo") != 0 &&
-                    strcmp(module->path, HELIO_ROOT "/stdlib/buffer.hlo") != 0 &&
-                    strcmp(module->path, HELIO_ROOT "/stdlib/text.hlo") != 0))
+    const char *module_file = module ? record_get_path(module) : NULL;
+    if (!module || (strcmp(module_file, HELIO_ROOT "/stdlib/io.hlo") != 0 &&
+                    strcmp(module_file, HELIO_ROOT "/stdlib/process.hlo") != 0 &&
+                    strcmp(module_file, HELIO_ROOT "/stdlib/arena.hlo") != 0 &&
+                    strcmp(module_file, HELIO_ROOT "/stdlib/array.hlo") != 0 &&
+                    strcmp(module_file, HELIO_ROOT "/stdlib/buffer.hlo") != 0 &&
+                    strcmp(module_file, HELIO_ROOT "/stdlib/text.hlo") != 0))
         error(p, name, "native declarations are restricted to bundled libraries");
-    p->native_decl = true;
+    record_set_native_decl(p, true);
 }
 
 static Function *find_builtin_declaration(Program *p, Module *module, Span name) {
     Function *fallback = NULL;
-    for (Function *candidate = p->functions; candidate; candidate = candidate->next) {
-        if (!candidate->native || candidate->math_private || candidate->module ||
+    for (Function *candidate = record_get_functions(p); candidate; candidate = record_get_next(candidate)) {
+        if (!record_get_native(candidate) || record_get_math_private(candidate) || record_get_module(candidate) ||
             !same(function_export_name(candidate), name)) continue;
-        if (candidate->builtin_module) {
-            if (strcmp(candidate->builtin_module, module->alias) == 0) return candidate;
+        if (record_get_builtin_module(candidate)) {
+            if (strcmp(record_get_builtin_module(candidate), record_get_alias(module)) == 0) return candidate;
         } else if (!fallback) {
             fallback = candidate;
         }
@@ -324,83 +331,86 @@ static Function *find_builtin_declaration(Program *p, Module *module, Span name)
 void native_declaration(Program *p, Span name, Field *params, Type *result) {
     Module *module = module_for_source(p, name.source);
     Function *function = find_builtin_declaration(p, module, name);
-    if (!function || !function->native || function->math_private || function->module)
+    if (!function || !record_get_native(function) || record_get_math_private(function) || record_get_module(function))
         error(p, name, "unknown or duplicate native binding '%.*s'", (int)name.len, name.data);
-    Field *actual = params, *expected = function->params;
+    Field *actual = params, *expected = record_get_params(function);
     while (actual && expected) {
-        if (actual->type != expected->type || actual->default_value)
-            error(p, actual->name, "native signature does not match builtin '%.*s'", (int)name.len, name.data);
-        actual = actual->next;
-        expected = expected->next;
+        if (record_get_type(actual) != record_get_type(expected) || record_get_default_value(actual))
+            error(p, record_get_name(actual), "native signature does not match builtin '%.*s'", (int)name.len, name.data);
+        actual = record_get_next(actual);
+        expected = record_get_next(expected);
     }
-    if (actual || expected || result != function->result)
+    if (actual || expected || result != record_get_result(function))
         error(p, name, "native signature does not match builtin '%.*s'", (int)name.len, name.data);
-    function->module = module;
-    function->public = true;
-    p->native_decl = false;
+    record_set_module(function, module);
+    record_set_public(function, true);
+    record_set_native_decl(p, false);
 }
 
 static void visit_imports(Program *p, Module *module) {
-    if (module->state == 1) return;
-    module->state = 1;
-    for (Import *entry = p->imports; entry; entry = entry->next)
-        if (entry->module && module_for_source(p, entry->owner) == module) {
-            if (entry->module->state == 1) error(p, entry->path, "import cycle detected");
-            visit_imports(p, entry->module);
+    if (record_get_state(module) == 1) return;
+    record_set_state(module, 1);
+    for (Import *entry = record_get_imports(p); entry; entry = record_get_next(entry))
+        if (record_get_module(entry) && module_for_source(p, record_get_owner(entry)) == module) {
+            if (record_get_state(record_get_module(entry)) == 1) error(p, record_get_import_path(entry), "import cycle detected");
+            visit_imports(p, record_get_module(entry));
         }
-    module->state = 2;
+    record_set_state(module, 2);
 }
 
 static void parse_modules(Program *p) {
-    Module *root = module_for_source(p, &p->input);
-    root->state = -1;
+    Module *root = module_for_source(p, record_get_input(p));
+    record_set_state(root, -1);
     for (;;) {
         Import *next = NULL;
-        for (Import *entry = p->imports; entry; entry = entry->next)
-            if (entry->module && entry->module->state == 0) {
+        for (Import *entry = record_get_imports(p); entry; entry = record_get_next(entry))
+            if (record_get_module(entry) && record_get_state(record_get_module(entry)) == 0) {
                 next = entry;
                 break;
             }
         if (!next) break;
-        Module *module = next->module;
-        module->state = -1;
-        parse(p, &module->source);
+        Module *module = record_get_module(next);
+        record_set_state(module, -1);
+        parse(p, record_get_source(module));
     }
-    root->state = 0;
-    for (Module *module = p->modules; module; module = module->next)
-        if (module->state == -1) module->state = 0;
+    record_set_state(root, 0);
+    for (Module *module = record_get_modules(p); module; module = record_get_next(module))
+        if (record_get_state(module) == -1) record_set_state(module, 0);
     visit_imports(p, root);
 }
 
 static void parse_math(Program *p) {
-    if (!p->math_import.data) return;
+    if (!record_get_math_import(p).data) return;
     const char *math_path = HELIO_ROOT "/stdlib/math.hlo";
     bool has_nul = false;
     size_t nul_offset = 0;
     HString text = load_source_raw(p, math_path, &has_nul, &nul_offset);
-    p->math = (Source){math_path, text};
+    Source *source = record_new_source(math_path, text);
+    record_set_math(p, source);
     install_math_builtins(p);
-    if (has_nul) reject_nul(p, &p->math, nul_offset);
-    parse(p, &p->math);
+    if (has_nul) reject_nul(p, source, nul_offset);
+    parse(p, source);
 }
 
 HString helio_emit_source(HString path, bool internal) {
     const char *filename = h_path(path);
+    active_overlays = NULL;
+    active_overlay_count = 0;
 #ifdef HELIO_HOSTED
     HArena *graph = compiler_graph_open();
-    Program *program = allocate(sizeof(*program));
+    Program *program = record_new_record(REC_PROGRAM);
 #else
-    Program storage = {0};
-    Program *program = &storage;
+    Program *program = record_new_record(REC_PROGRAM);
 #endif
-    program->internal = internal;
+    record_set_internal(program, internal);
     bool has_nul = false;
     size_t nul_offset = 0;
     HString text = load_source_raw(program, filename, &has_nul, &nul_offset);
-    program->input = (Source){filename, text};
+    Source *input = record_new_source(filename, text);
+    record_set_input(program, input);
     init_program(program);
-    if (has_nul) reject_nul(program, &program->input, nul_offset);
-    parse(program, &program->input);
+    if (has_nul) reject_nul(program, input, nul_offset);
+    parse(program, input);
     parse_modules(program);
     parse_math(program);
     check(program);
@@ -440,13 +450,17 @@ static void append_snapshot(HelioCheckResult *result, const char *path,
 }
 
 static void collect_sources(Program *program, HelioCheckResult *result) {
-    for (Module *module = program->modules; module; module = module->next)
-        if (module->source.path)
-            append_snapshot(result, module->source.path, module->source.text.data,
-                            module->source.text.len);
-    if (program->math.text.data)
-        append_snapshot(result, program->math.path, program->math.text.data,
-                        program->math.text.len);
+    for (Module *module = record_get_modules(program); module; module = record_get_next(module)) {
+        const Source *source = record_get_source(module);
+        const char *path = record_get_path(source);
+        HString text = record_get_text(source);
+        if (path) append_snapshot(result, path, text.data, text.len);
+    }
+    const Source *math = record_get_math(program);
+    if (math) {
+        HString text = record_get_text(math);
+        if (text.data) append_snapshot(result, record_get_path(math), text.data, text.len);
+    }
 }
 
 static void free_normalized_overlays(HelioOverlay *overlays, size_t count) {
@@ -519,15 +533,15 @@ int helio_check(const char *root_path, const HelioOverlay *overlays, size_t over
 #endif
 #ifdef HELIO_HOSTED
     HArena *graph = compiler_graph_open();
-    Program *program = allocate(sizeof(*program));
 #else
-    Program *program = calloc(1, sizeof(*program));
-    if (!program) h_fail("out of memory");
+    HArena *graph = NULL;
 #endif
-    program->overlays = normalized;
-    program->overlay_count = overlay_count;
+    (void)graph;
+    active_overlays = normalized;
+    active_overlay_count = overlay_count;
+    Program *program = record_new_record(REC_PROGRAM);
     HelioErrorTrap trap = {0};
-    trap.result = result;
+    trap.trap_result = result;
     trap.outer = h_active_error_trap;
     h_active_error_trap = &trap;
     int jumped = setjmp(trap.env);
@@ -535,10 +549,11 @@ int helio_check(const char *root_path, const HelioOverlay *overlays, size_t over
         bool has_nul = false;
         size_t nul_offset = 0;
         HString text = load_source_raw(program, root_path, &has_nul, &nul_offset);
-        program->input = (Source){root_path, text};
+        Source *input = record_new_source(root_path, text);
+        record_set_input(program, input);
         init_program(program);
-        if (has_nul) reject_nul(program, &program->input, nul_offset);
-        parse(program, &program->input);
+        if (has_nul) reject_nul(program, input, nul_offset);
+        parse(program, input);
         parse_modules(program);
         parse_math(program);
         check(program);
@@ -556,9 +571,9 @@ int helio_check(const char *root_path, const HelioOverlay *overlays, size_t over
 #endif
 #ifdef HELIO_HOSTED
     if (graph) compiler_graph_close(graph);
-#else
-    free(program);
 #endif
+    active_overlays = NULL;
+    active_overlay_count = 0;
     release_request_runtime(saved_allocations, saved_arenas);
     free_normalized_overlays(normalized, overlay_count);
     return result->status;

@@ -159,13 +159,13 @@ static Type *return_type(Program *p) {
     }
     enter(p);
     Span opener = expect(p, '(');
-    Type *shape = allocate(sizeof(*shape));
+    Type *shape = record_new_record(REC_TYPE);
     shape->kind = T_TUPLE; shape->name = opener;
     Field **tail = &shape->fields;
     unsigned count = 0;
     do {
         Type *part = return_type(p);
-        Field *field = allocate(sizeof(*field));
+        Field *field = record_new_record(REC_FIELD);
         field->type = part;
         *tail = field; tail = &field->next;
         count++;
@@ -258,8 +258,9 @@ static Type *parse_type(Program *p) {
 }
 
 static Node *node(NodeKind kind, Span span) {
-    Node *result = allocate(sizeof(*result));
-    *result = (Node){.kind = kind, .span = span};
+    Node *result = record_new_record(REC_NODE);
+    record_set_kind(result, kind);
+    record_set_span(result, span);
     return result;
 }
 
@@ -896,8 +897,9 @@ static Field *fields(Program *p, int closing, bool structure) {
             error(p, name, "%s cannot be void", structure ? "field" : "parameter");
         if (structure && type->kind == T_ARRAY && type->length == 0)
             error(p, name, "length-independent arrays are only allowed in function parameters");
-        Field *field = allocate(sizeof(*field));
-        *field = (Field){.name = name, .type = type};
+        Field *field = record_new_record(REC_FIELD);
+        record_set_name(field, name);
+        record_set_type(field, type);
         if (structure && accept(p, IN)) field->lifetime_name = expect(p, ID);
         if (!structure && accept(p, '=')) {
             if (p->native_decl) error(p, name, "native parameters cannot have defaults");
@@ -963,7 +965,7 @@ void parse(Program *p, const Source *source) {
             Span name = expect(p, ID);
             if (native) native_begin(p, name);
             else require_new_function(p, name);
-            Function *function = allocate(sizeof(*function));
+            Function *function = record_new_record(REC_FUNCTION);
             function->name = name;
             if (native && at(p, '[')) error(p, p->current.span, "native declarations cannot be generic");
             if (accept(p, '[')) {

@@ -19,40 +19,28 @@ earlier in `0.x`, then finish the capability and stability work before 1.0.
 
 ### Self-hosting workstream
 
-The hosted compiler still relies on C for compiler storage, layout helpers,
+The hosted compiler still relies on C for some semantic and layout helpers,
 ordered C99 lowering, request-local checking/LSP transport, and OS services
 ([compiler architecture](internals/compiler-architecture.md)). Move that logic
 into Helio and shrink Stage 0 to a minimal bootstrap seed plus the shared C99
 runtime/host shim.
 
-- [ ] **SH1. Compiler data model in Helio.** Implement compiler-owned AST,
+- [x] **SH1. Compiler data model in Helio.** Implement compiler-owned AST,
       type, symbol, field, function, call-slot, scope, span, and module records
       in `compiler/*.hlo` using Helio value, arena, array, and generic
       facilities. Remove compiler state from C bridge handles.
 
-      Partial progress: `compiler/model.hlo` defines the Helio value records
-      for spans, nodes, types, fields, functions, symbols, call slots, scopes,
-      modules, and imports, with Helio constructors, a generic arena-owned
-      `ModelStore[T]`, and `ParseNode`, `ParseList`, and `CheckContext` values.
-      Hosted bridge records use typed, generation-tagged handles backed by
-      request-local handle tables; required accessors reject zero IDs before
-      dereference, and wrong-kind, invalid, and stale identities fail with an
-      internal diagnostic. One Helio-owned graph arena now spans each hosted
-      parse/check/emit or check request across all parser/checker callbacks:
-      Helio model functions create/release the arena and zero-allocate the C
-      `Program` root, compiler records, and handle-table entries from it, while
-      C holds only a borrowed capability and rejects nested or mismatched graph
-      sessions. C records still cache their checker handles during this
-      transition. Still remaining for SH1: make the Helio records
-      authoritative for field layout, construction/mutation, and graph links
-      instead of the C structs in `stage0/helio.h`; replace C pointer fields
-      and the remaining C `Program` fields with Helio-owned collections; move
-      the remaining bridge field/record helpers and dependent checker/codegen
-      traversal together. Helio still lacks module-level mutable state and a
-      record/pointer callback ABI, so C continues to translate handles to C
-      record pointers. Completing SH1 therefore requires moving the C graph
-      accessors and dependent checker/codegen passes (SH2-SH4) together with
-      the field model.
+      `compiler/model.hlo` owns the hosted compiler data model: variable-width
+      records in a Helio-owned graph array, an authoritative layout table for
+      record kinds and fields, string and span storage, `Program` and `Source`
+      collections, links, argument slots, record copying, graph/string growth,
+      and the generation-tagged handle registry. Hosted C has opaque record
+      types and calls generated model accessors using borrowed graph
+      capabilities; bridge, parser, checker, diagnostics, and codegen traversal
+      use those accessors with zero/wrong-kind/invalid/stale validation before
+      access. Stage 0 keeps compact C value records only as a bootstrap seed;
+      Stages 1–2 use the Helio-owned graph and match Stage 0 on bootstrap
+      parity. See [ADR 0048](internals/decisions/0048-authoritative-helio-compiler-records.md).
 - [ ] **SH2. Semantic and layout helpers in Helio.** Move float-literal
       validation, type interning and equality, generic specialization and
       cloning, aggregate layout, move/borrow snapshots, declaration validation,
@@ -313,10 +301,11 @@ and risk on a scale of 1 (small) to 5 (cross-cutting ownership or compiler work)
 Priority numbers rank unfinished chunks in the current suggested order; completed
 chunks and unscheduled design candidates have no rank. Complete
 [SH1–SH5](#self-hosting-workstream) as a `0.x` milestone, then finish the
-[v1.0.0 capability work](#v100-capability-workstream). Start SH1 with existing
-language facilities, then add simple enums early for compiler kinds. Enums
-help the migration but are not a prerequisite for starting SH1. For all
-remaining work, implement in Helio as much as possible. Keep host
+[v1.0.0 capability work](#v100-capability-workstream). SH1 already established
+the Helio-owned compiler data model using existing language facilities; simple
+enums for compiler kinds remain a helpful optional follow-up, not a
+prerequisite for SH1. For all remaining work, implement in Helio as much as
+possible. Keep host
 compiler changes limited to the syntax and runtime support required for
 bootstrapping.
 Dependencies are chunk IDs; a dash means no dependency on another pending chunk.
@@ -366,19 +355,20 @@ Compiler and runtime changes also require bootstrap checks.
 | [ ] | 28 | C2 | Checked C bindings and verification | 5/5 | C1 |
 | [ ] | 9 | PR1 | Public process execution with arguments, exit status, and recoverable launch errors | 4/5 | — |
 | [ ] | 14 | TH1 | Safe thread spawn, join, ownership transfer, and data sharing | 5/5 | — |
-| [ ] | 1 | SH1 | Move compiler data model into Helio | 5/5 | — |
+| [x] | — | SH1 | Move compiler data model into Helio | 5/5 | — |
 | [ ] | 2 | EN1 | Fieldless enums for compiler kinds | 3/5 | — |
 | [ ] | 3 | SH2 | Move semantic and layout helpers into Helio | 5/5 | SH1 |
 | [ ] | 4 | SH3 | Move ordered C99 emission into Helio | 5/5 | SH1 |
 | [ ] | 5 | SH4 | Move host services, check, and LSP into Helio | 5/5 | SH1 |
 | [ ] | 6 | SH5 | Minimize the seed and verify the full hosted fixpoint | 5/5 | SH2, SH3, SH4 |
 
-S0, T0, T1, T2, E0, E1, E2, H1, H2, H3a, H3b, P1, and I1 are complete.
+SH1, S0, T0, T1, T2, E0, E1, E2, H1, H2, H3a, H3b, P1, and I1 are
+complete.
 The numbered priorities put the `0.x` self-hosting milestone first, then the
 v1.0.0 core capability gate. SH4 includes
 the narrow OS bindings needed for hosted source and module loading; the broader
 public filesystem API remains S2. PR1 adds the public process API separately.
-SH1 can proceed while EN1 is designed; SH2 and SH3 need its data model. Reorder
+SH1 is complete; SH2 and SH3 build on its Helio-owned data model. Reorder
 independent chunks when a concrete migration reveals a dependency. For S5,
 evaluate text ownership and collection needs when
 choosing the JSON API. For networking, establish socket ownership and error

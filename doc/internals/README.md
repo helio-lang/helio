@@ -5,7 +5,7 @@ This section is for compiler contributors. The [language reference](../reference
 ## Map
 
 - [Architecture](compiler-architecture.md): pipeline, stages, and ownership boundaries.
-- [Lexer and parser](lexer-and-parser.md): hosted frontend and C AST bridge.
+- [Lexer and parser](lexer-and-parser.md): hosted frontend and Helio-owned model accessor bridge.
 - [Semantic analysis](semantic-analysis.md) and [type system](type-system.md): checking policy and representations.
 - [Memory model](memory-model.md), [C99 code generation](c99-code-generation.md), and [runtime](runtime.md): generated-program implementation.
 - [Automatic text implementation](automatic-memory-plan.md) and [Phase 5 collection plan](automatic-collections-plan.md) cover the implementation sequence and test gates.

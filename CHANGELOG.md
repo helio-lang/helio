@@ -7,22 +7,19 @@ snapshot. `v1.0.0` is the planned first stable release, gated on full
 self-hosting, core capabilities, and stability as defined in the
 [v1.0.0 target](ROADMAP.md#v100-target).
 
-## 0.3.2-dev (unreleased; after v0.2.0)
+## 0.3.3-dev (unreleased; after v0.2.0)
 
-- Compiler model work (SH1 partial): added `compiler/model.hlo` with Helio
-  value records for spans, nodes, types, fields, functions, symbols, call
-  slots, scopes, modules, and imports, plus Helio construction helpers and a
-  generic arena-owned record store; `ParseNode`, `ParseList`, and
-  `CheckContext` now live there. Hosted bridge records use typed,
-  generation-tagged handles backed by request-local tables that reject zero
-  required records, wrong kinds, invalid indices, and stale sessions before
-  dereferencing. One Helio-owned graph arena now spans each hosted
-  parse/check/emit or check request across frontend/checker callbacks; Helio
-  model functions create/release it and zero-allocate the C `Program` root,
-  compiler records, and bridge handle entries, while malformed nested or
-  mismatched sessions fail before use. C still owns record field layout,
-  mutation, and traversal; SH1 remains open because Helio lacks module-level
-  state and a record/pointer callback ABI for C-to-Helio graph access.
+- Compiler model work (SH1 complete): `compiler/model.hlo` now owns the
+  hosted compiler record graph, authoritative variable-width layout table,
+  field/span/string storage, links, record construction/mutation/copying,
+  argument slots, `Program`/`Source` collections, and typed handle registry.
+  Hosted C has opaque records and reaches Helio storage through generated
+  accessors using borrowed graph capabilities; zero required records, wrong
+  kinds, invalid indices, and stale sessions fail before access. Stage 0 keeps
+  compact C value records only as its bootstrap seed. Model tests cover layout,
+  fields, spans, strings, arrays, copies, graph/table growth, and malformed
+  sessions; SH2–SH5 track the remaining C helpers, lowering, host services, and
+  seed reduction.
 
 - Defined the `v1.0.0` release target: full self-hosting in `0.x`, followed by
   core collections, file and process operations, TCP networking, safe threads,

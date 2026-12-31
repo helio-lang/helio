@@ -1,8 +1,9 @@
 # ADR 0045: Validated compiler record handles and the SH1 storage blocker
 
 **Status:** Accepted; supersedes the direct pointer-identity clause of
-[ADR 0044](0044-compiler-model-records.md); the request-storage clause is
-superseded by [ADR 0046](0046-helio-owned-graph-arena.md)
+[ADR 0044](0044-compiler-model-records.md); request-storage is superseded by
+[ADR 0046](0046-helio-owned-graph-arena.md); handle-table ownership and
+validation are superseded by [ADR 0047](0047-helio-owned-handle-registry.md)
 
 ## Context
 

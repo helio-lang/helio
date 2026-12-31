@@ -61,4 +61,4 @@ printf '9\n6\ntrue\n' > "$work/math.expected"
 cmp "$work/math.expected" "$work/math.1.stdout"
 echo 'PASS: compiler C, fixture C, diagnostics and native behavior agree across Stages 0–2'
 echo 'PASS: qualified path and math imports agree across hosted Stages 1–2'
-echo 'Hosted C retained: AST/span/symbol layouts and mutation, float validation, type layout, ordered C99 traversal, and process/file I/O'
+echo 'Hosted C retained: model accessor wrappers, float validation, type layout, ordered C99 traversal, and process/file I/O'

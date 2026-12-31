@@ -2,22 +2,22 @@
 #include "helio.h"
 
 static Function *find_qualified_function(Program *p, Module *module, Span name) {
-    for (Function *candidate = p->functions; candidate; candidate = candidate->next)
-        if (candidate->module == module && same(function_export_name(candidate), name))
+    for (Function *candidate = record_get_functions(p); candidate; candidate = record_get_next(candidate))
+        if (record_get_module(candidate) == module && same(function_export_name(candidate), name))
             return candidate;
     return NULL;
 }
 
 static Function *qualified_math_function(Program *p, Node *node) {
-    if (!has_math_import(p, node->name.source)) error(p, node->name, "unknown module 'math'");
+    if (!has_math_import(p, record_get_name(node).source)) error(p, record_get_name(node), "unknown module 'math'");
     static const char *const native[] = {
         "sqrt", "floor", "ceil", "round", "sin", "cos", "pow", "fabs", "to_int", "to_float"
     };
-    for (Function *candidate = p->functions; candidate; candidate = candidate->next) {
-        if (!same(candidate->name, node->span)) continue;
-        if (candidate->name.source == &p->math) return candidate;
+    for (Function *candidate = record_get_functions(p); candidate; candidate = record_get_next(candidate)) {
+        if (!same(record_get_name(candidate), record_get_span(node))) continue;
+        if (record_get_math(p) && record_get_name(candidate).source == record_get_math(p)) return candidate;
         for (size_t i = 0; i < sizeof(native) / sizeof(*native); i++)
-            if (is(candidate->name, native[i]) && candidate->native) return candidate;
+            if (is(record_get_name(candidate), native[i]) && record_get_native(candidate)) return candidate;
     }
     return NULL;
 }
@@ -44,7 +44,7 @@ static bool zero_argument_member(Span member) {
 }
 
 static bool is_buffer_handle(Program *p, Type *type) {
-    return type && type->kind == T_OWNED && type->element == p->buffer_type;
+    return type && record_get_kind(type) == T_OWNED && record_get_element(type) == record_get_buffer_type(p);
 }
 
 // Resolve the built-in receiver operation for a member name and receiver type.
@@ -68,7 +68,7 @@ static const char *receiver_operation(Program *p, Span member, Type *type) {
     if (is(member, "to_int")) return "to_int";
     if (is(member, "to_float")) return "to_float";
     if (is(member, "abs"))
-        return type && type->kind == T_FLOAT ? "compiler_member_fabs" : "compiler_member_abs_int";
+        return type && record_get_kind(type) == T_FLOAT ? "compiler_member_fabs" : "compiler_member_abs_int";
     if (is(member, "isqrt")) return "compiler_member_isqrt";
     if (is(member, "sqrt")) return "compiler_member_sqrt";
     if (is(member, "floor")) return "compiler_member_floor";
@@ -80,63 +80,67 @@ static const char *receiver_operation(Program *p, Span member, Type *type) {
 }
 
 static Function *unqualified_call(Program *p, Node *node) {
-    const char *receiver = node->parsing_receiver ? receiver_function_name(node->span) : NULL;
+    const char *receiver = record_get_parsing_receiver(node) ? receiver_function_name(record_get_span(node)) : NULL;
     Function *target = receiver ?
         find_function(p, (Span){.data = receiver, .len = strlen(receiver)}) :
-        find_function(p, node->span);
+        find_function(p, record_get_span(node));
     if (!target) return NULL;
-    if (node->span.source == &p->math) return target;
-    if (target->native && receiver) return target;
-    if (target->native && strncmp(target->native, "h_compiler_", 11) != 0 &&
-        !(p->internal && node->span.len >= 9 && strncmp(node->span.data, "compiler_", 9) == 0))
+    if (record_get_math(p) && record_get_span(node).source == record_get_math(p)) return target;
+    if (record_get_native(target) && receiver) return target;
+    if (record_get_native(target) && strncmp(record_get_native(target), "h_compiler_", 11) != 0 &&
+        !(record_get_internal(p) && record_get_span(node).len >= 9 && strncmp(record_get_span(node).data, "compiler_", 9) == 0))
         return NULL;
-    if (target->name.source == &p->math) return NULL;
+    if (record_get_math(p) && record_get_name(target).source == record_get_math(p)) return NULL;
     return target;
 }
 
 static bool generic_function_accepts(Type *actual, Type *parameter, Function *target) {
     if (generic_value_type(actual, 0)) return true;
-    return (actual->kind == T_OWNED || actual->kind == T_VIEW) &&
-           !type_uses_generic(target->result, parameter);
+    return (record_get_kind(actual) == T_OWNED || record_get_kind(actual) == T_VIEW) &&
+           !type_uses_generic(record_get_result(target), parameter);
 }
 
 static void prepare_generic_call(Program *p, Node *call, Function *target) {
     unsigned arity = 0;
-    for (Type *param = target->generic_params; param; param = param->next) arity++;
-    if ((unsigned)call->op > arity)
-        error(p, call->span, "wrong number of function type arguments: expected at most %u, got %d",
-              arity, call->op);
-    for (Type *param = target->generic_params; param && param->id < (unsigned)call->op; param = param->next)
-        if (!generic_function_accepts(call->generic_arguments[param->id], param, target))
-            error(p, call->span, "generic type argument cannot escape its arena");
+    for (Type *param = record_get_generic_params(target); param; param = record_get_next(param)) arity++;
+    if ((unsigned)record_get_op(call) > arity)
+        error(p, record_get_span(call), "wrong number of function type arguments: expected at most %u, got %d",
+              arity, record_get_op(call));
+    for (Type *param = record_get_generic_params(target); param && record_get_id(param) < (unsigned)record_get_op(call); param = record_get_next(param))
+        if (!generic_function_accepts(record_array_get_generic_arguments(call, record_get_id(param)), param, target))
+            error(p, record_get_span(call), "generic type argument cannot escape its arena");
 }
 
 static void complete_generic_call(Program *p, Node *call, Function *target) {
-    for (Type *param = target->generic_params; param; param = param->next) {
-        Type **slot = &call->generic_arguments[param->id];
-        if (!*slot) *slot = param->default_type;
-        if (!*slot)
-            error(p, call->span, "cannot infer type argument '%.*s'", (int)param->name.len, param->name.data);
-        if (!generic_function_accepts(*slot, param, target))
-            error(p, call->span, "generic type argument cannot escape its arena");
+    for (Type *param = record_get_generic_params(target); param; param = record_get_next(param)) {
+        int64_t id = record_get_id(param);
+        Type *slot = record_array_get_generic_arguments(call, id);
+        if (!slot) {
+            slot = record_get_default_type(param);
+            record_array_set_generic_arguments(call, id, slot);
+        }
+        if (!slot)
+            error(p, record_get_span(call), "cannot infer type argument '%.*s'", (int)record_get_name(param).len, record_get_name(param).data);
+        if (!generic_function_accepts(slot, param, target))
+            error(p, record_get_span(call), "generic type argument cannot escape its arena");
     }
 }
 
 static bool parameter_generics_bound(Type *type, Type **arguments) {
-    if (type->kind == T_GENERIC) {
-        Type *argument = type->id < 8 ? arguments[type->id] : NULL;
+    if (record_get_kind(type) == T_GENERIC) {
+        Type *argument = record_get_id(type) < 8 ? arguments[record_get_id(type)] : NULL;
         return argument != NULL && !type_has_generic(argument);
     }
-    if (type->generic_params) return false;
-    if (type->template) {
-        for (unsigned i = 0; i < type->type_arg_count; i++)
-            if (!parameter_generics_bound(type->type_args[i], arguments)) return false;
+    if (record_get_generic_params(type)) return false;
+    if (record_get_template(type)) {
+        for (unsigned i = 0; i < record_get_type_arg_count(type); i++)
+            if (!parameter_generics_bound(record_array_get_type_args(type, i), arguments)) return false;
         return true;
     }
-    if (type->kind == T_ARRAY || type->kind == T_OPTION || type->kind == T_RESULT ||
-        type->kind == T_OWNED || type->kind == T_VIEW)
-        return parameter_generics_bound(type->element, arguments) &&
-               (!type->failure || parameter_generics_bound(type->failure, arguments));
+    if (record_get_kind(type) == T_ARRAY || record_get_kind(type) == T_OPTION || record_get_kind(type) == T_RESULT ||
+        record_get_kind(type) == T_OWNED || record_get_kind(type) == T_VIEW)
+        return parameter_generics_bound(record_get_element(type), arguments) &&
+               (!record_get_failure(type) || parameter_generics_bound(record_get_failure(type), arguments));
     return true;
 }
 
@@ -144,11 +148,11 @@ static bool parameter_generics_bound(Type *type, Type **arguments) {
 // arguments already fixed on this call (explicit or inferred from earlier
 // arguments) when every generic placeholder in the parameter is bound.
 static Type *call_parameter_type(Program *p, Node *call, Type *parameter) {
-    if (!type_has_generic(parameter) || !call->function || !call->function->generic_params)
+    if (!type_has_generic(parameter) || !record_get_function(call) || !record_get_generic_params(record_get_function(call)))
         return parameter;
     Type *arguments[8] = {0};
-    for (Type *param = call->function->generic_params; param; param = param->next)
-        if (param->id < 8) arguments[param->id] = call->generic_arguments[param->id];
+    for (Type *param = record_get_generic_params(record_get_function(call)); param; param = record_get_next(param))
+        if (record_get_id(param) < 8) arguments[record_get_id(param)] = record_array_get_generic_arguments(call, record_get_id(param));
     if (!parameter_generics_bound(parameter, arguments)) return parameter;
     return specialize_type(p, parameter, arguments);
 }
@@ -165,13 +169,13 @@ static bool owned_view_argument(Program *p, Type *actual, Type *expected) {
 #endif
 
 typedef struct Borrow {
-    Symbol *symbol;
-    struct Borrow *next;
+    Symbol *b_symbol;
+    struct Borrow *b_next;
 } Borrow;
 
 typedef struct BorrowFrame {
-    Borrow *saved;
-    struct BorrowFrame *outer;
+    Borrow *bf_saved;
+    struct BorrowFrame *bf_outer;
 } BorrowFrame;
 
 typedef struct {
@@ -198,45 +202,45 @@ static void begin_borrows(Check *ctx) {
 
 static void borrow_expression(Check *ctx, Node *node) {
     if (!ctx->borrow_frames || !node) return;
-    if (node->kind == N_CALL && node->function && node->function->native &&
-        is(node->function->name, "array.slice") && node->a) {
-        borrow_expression(ctx, node->a);
+    if (record_get_kind(node) == N_CALL && record_get_function(node) && record_get_native(record_get_function(node)) &&
+        is(record_get_name(record_get_function(node)), "array.slice") && record_get_a(node)) {
+        borrow_expression(ctx, record_get_a(node));
         return;
     }
-    if (node->kind != N_NAME || !node->symbol ||
-        (node->symbol->type->kind != T_OWNED && node->symbol->type->kind != T_ARRAY)) return;
+    if (record_get_kind(node) != N_NAME || !record_get_symbol(node) ||
+        (record_get_kind(record_get_type(record_get_symbol(node))) != T_OWNED && record_get_kind(record_get_type(record_get_symbol(node))) != T_ARRAY)) return;
     Borrow *borrow = allocate(sizeof(*borrow));
-    *borrow = (Borrow){node->symbol, ctx->borrows};
+    *borrow = (Borrow){record_get_symbol(node), ctx->borrows};
     ctx->borrows = borrow;
-    node->symbol->borrow_count++;
+    record_add_borrow_count(record_get_symbol(node), 1);
 }
 
 static void end_borrows(Check *ctx) {
     BorrowFrame *frame = ctx->borrow_frames;
     if (!frame) h_fail("internal error: missing borrow frame");
-    for (Borrow *borrow = ctx->borrows; borrow; borrow = borrow->next) {
-        if (!borrow->symbol->borrow_count) h_fail("internal error: invalid borrow count");
-        borrow->symbol->borrow_count--;
+    for (Borrow *borrow = ctx->borrows; borrow; borrow = borrow->b_next) {
+        if (!record_get_borrow_count(borrow->b_symbol)) h_fail("internal error: invalid borrow count");
+        record_add_borrow_count(borrow->b_symbol, -1);
     }
-    ctx->borrows = frame->saved;
-    ctx->borrow_frames = frame->outer;
+    ctx->borrows = frame->bf_saved;
+    ctx->borrow_frames = frame->bf_outer;
 }
 
 static void check_unborrowed_mutation(Program *p, Symbol *symbol, Span span) {
-    if (symbol && symbol->borrow_count)
-        error(p, span, symbol->type->kind == T_OWNED ?
+    if (symbol && record_get_borrow_count(symbol))
+        error(p, span, record_get_kind(record_get_type(symbol)) == T_OWNED ?
               "cannot mutate an owned array while it is borrowed" :
               "cannot mutate an array while it is borrowed");
 }
 
 static void check_unborrowed_move(Program *p, Symbol *symbol, Span span) {
-    if (symbol && symbol->borrow_count)
+    if (symbol && record_get_borrow_count(symbol))
         error(p, span, "cannot move an owned handle while it is borrowed");
 }
 
 static int argument_count(Node *node) {
     int count = 0;
-    for (Node *arg = node; arg; arg = arg->next) count++;
+    for (Node *arg = node; arg; arg = record_get_next(arg)) count++;
     return count;
 }
 
@@ -254,18 +258,18 @@ static bool module_receiver_shape(Span module, Span member, Node *arguments) {
 // For `text.byte` and `text.slice`, the module arity keeps qualified calls
 // usable when a local binding named `text` exists.
 static void resolve_module_receiver(Check *ctx, Node *node) {
-    if (!node->name.data || !module_receiver_shape(node->name, node->span, node->a) ||
-        local_module_import(ctx->program, node->name)) return;
-    for (Symbol *symbol = ctx->scope; symbol; symbol = symbol->next) {
-        if (!same(symbol->name, node->name)) continue;
-        Node *receiver = allocate(sizeof(*receiver));
-        receiver->kind = N_NAME;
-        receiver->span = node->name;
-        receiver->parent = node;
-        receiver->next = node->a;
-        node->a = receiver;
-        node->name = (Span){0};
-        node->parsing_receiver = true;
+    if (!record_get_name(node).data || !module_receiver_shape(record_get_name(node), record_get_span(node), record_get_a(node)) ||
+        local_module_import(ctx->program, record_get_name(node))) return;
+    for (Symbol *symbol = ctx->scope; symbol; symbol = record_get_next(symbol)) {
+        if (!same(record_get_name(symbol), record_get_name(node))) continue;
+        Node *receiver = record_new_record(REC_NODE);
+        record_set_kind(receiver, N_NAME);
+        record_set_span(receiver, record_get_name(node));
+        record_set_parent(receiver, node);
+        record_set_next(receiver, record_get_a(node));
+        record_set_a(node, receiver);
+        record_set_name(node, (Span){0});
+        record_set_parsing_receiver(node, true);
         return;
     }
 }
@@ -275,206 +279,213 @@ static void resolve_module_receiver(Check *ctx, Node *node) {
 // qualified library call.
 static void resolve_text_receiver(Check *ctx, Node *node) {
     resolve_module_receiver(ctx, node);
-    if (!node->name.data || node->a || !zero_argument_member(node->span)) return;
-    for (Symbol *symbol = ctx->scope; symbol; symbol = symbol->next) {
-        if (!same(symbol->name, node->name)) continue;
-        Node *receiver = allocate(sizeof(*receiver));
-        receiver->kind = N_NAME;
-        receiver->span = node->name;
-        receiver->parent = node;
-        node->a = receiver;
-        node->name = (Span){0};
-        node->parsing_receiver = true;
+    if (!record_get_name(node).data || record_get_a(node) || !zero_argument_member(record_get_span(node))) return;
+    for (Symbol *symbol = ctx->scope; symbol; symbol = record_get_next(symbol)) {
+        if (!same(record_get_name(symbol), record_get_name(node))) continue;
+        Node *receiver = record_new_record(REC_NODE);
+        record_set_kind(receiver, N_NAME);
+        record_set_span(receiver, record_get_name(node));
+        record_set_parent(receiver, node);
+        record_set_a(node, receiver);
+        record_set_name(node, (Span){0});
+        record_set_parsing_receiver(node, true);
         return;
     }
 }
 
 static void automatic_collection(Node *node) {
-    node->collection_form = COLLECTION_AUTOMATIC;
-    node->origin_depth = 1; // Private storage has no lexical capability.
+    record_set_collection_form(node, COLLECTION_AUTOMATIC);
+    record_set_origin_depth(node, 1); // Private storage has no lexical capability.
 }
 
 // Mutable bindings carry a conservative depth until all definitions are known.
 static bool defer_escape(Node *node, int64_t depth) {
-    if (depth < 1 || node->arena || !node->type || !type_is_scoped(node->type)) return false;
-    node->deferred_escape = true;
+    if (depth < 1 || record_get_arena(node) || !record_get_type(node) || !type_is_scoped(record_get_type(node))) return false;
+    record_set_deferred_escape(node, true);
     return true;
 }
 
 // Resolve owner fields before checking any uses, including forward references.
 static void resolve_owner_fields(Program *p) {
-    for (Type *t = p->types; t; t = t->next) {
-        for (Field *f = t->fields; f; f = f->next) {
-            if (f->type->kind != T_OWNER) continue;
-            if (t->owner_field) error(p, f->name, "struct can have only one arena owner");
-            t->owner_field = f;
+    for (Type *t = record_get_types(p); t; t = record_get_next(t)) {
+        for (Field *f = record_get_fields(t); f; f = record_get_next(f)) {
+            if (record_get_kind(record_get_type(f)) != T_OWNER) continue;
+            if (record_get_owner_field(t)) error(p, record_get_name(f), "struct can have only one arena owner");
+            record_set_owner_field(t, f);
         }
     }
-    for (Type *t = p->types; t; t = t->next) {
-        if ((t->element && t->element->owner_field) || (t->failure && t->failure->owner_field))
-            error(p, t->name.data ? t->name : t->element->name, "owner struct cannot be a container element");
-        for (Field *f = t->fields; f; f = f->next) {
-            if (f->type->owner_field) error(p, f->name, "owner structs cannot be nested");
-            if (!f->lifetime_name.data) {
-                if (f->type->kind == T_STREAM)
-                    error(p, f->name, "field cannot be a stream handle");
-                if (type_is_scoped(f->type)) error(p, f->name, "field cannot be a scoped value");
+    for (Type *t = record_get_types(p); t; t = record_get_next(t)) {
+        if ((record_get_element(t) && record_get_owner_field(record_get_element(t))) || (record_get_failure(t) && record_get_owner_field(record_get_failure(t))))
+            error(p, record_get_name(t).data ? record_get_name(t) : record_get_name(record_get_element(t)), "owner struct cannot be a container element");
+        for (Field *f = record_get_fields(t); f; f = record_get_next(f)) {
+            if (record_get_owner_field(record_get_type(f))) error(p, record_get_name(f), "owner structs cannot be nested");
+            if (!record_get_lifetime_name(f).data) {
+                if (record_get_kind(record_get_type(f)) == T_STREAM)
+                    error(p, record_get_name(f), "field cannot be a stream handle");
+                if (type_is_scoped(record_get_type(f))) error(p, record_get_name(f), "field cannot be a scoped value");
                 continue;
             }
-            if (f->type->kind != T_OWNED && f->type->kind != T_VIEW &&
-                !(t->generic_params && f->type->kind == T_GENERIC))
-                error(p, f->name, "only owned and view fields may use an in clause");
-            if (!t->owner_field || !same(f->lifetime_name, t->owner_field->name))
-                error(p, f->lifetime_name, "field association must name an arena_owner field");
-            f->lifetime = t->owner_field;
+            if (record_get_kind(record_get_type(f)) != T_OWNED && record_get_kind(record_get_type(f)) != T_VIEW &&
+                !(record_get_generic_params(t) && record_get_kind(record_get_type(f)) == T_GENERIC))
+                error(p, record_get_name(f), "only owned and view fields may use an in clause");
+            if (!record_get_owner_field(t) || !same(record_get_lifetime_name(f), record_get_name(record_get_owner_field(t))))
+                error(p, record_get_lifetime_name(f), "field association must name an arena_owner field");
+            record_set_lifetime(f, record_get_owner_field(t));
         }
     }
 }
 
 static void link_parents(Node *node, Node *parent) {
-    for (; node; node = node->next) {
-        node->parent = parent;
-        link_parents(node->a, node);
-        link_parents(node->b, node);
-        link_parents(node->c, node);
+    for (; node; node = record_get_next(node)) {
+        record_set_parent(node, parent);
+        link_parents(record_get_a(node), node);
+        link_parents(record_get_b(node), node);
+        link_parents(record_get_c(node), node);
     }
 }
 
 // The direct return consumes the owner and ends the borrow atomically.
 static bool returning_owner(Node *name) {
-    Node *init = name->parent;
-    if (!init || init->kind != N_INIT) return false;
-    Node *literal = init->parent;
-    return literal && literal->kind == N_STRUCT && literal->annotation->owner_field &&
-           same(init->span, literal->annotation->owner_field->name) &&
-           literal->parent && literal->parent->kind == N_RETURN;
+    Node *init = record_get_parent(name);
+    if (!init || record_get_kind(init) != N_INIT) return false;
+    Node *literal = record_get_parent(init);
+    return literal && record_get_kind(literal) == N_STRUCT && record_get_owner_field(record_get_annotation(literal)) &&
+           same(record_get_span(init), record_get_name(record_get_owner_field(record_get_annotation(literal)))) &&
+           record_get_parent(literal) && record_get_kind(record_get_parent(literal)) == N_RETURN;
 }
 
 static void check_owner_literal(Program *p, Node *node, Type *type) {
     Node *owner = NULL;
-    for (Node *item = node->a; item; item = item->next)
-        if (same(item->span, type->owner_field->name)) owner = item->a;
-    for (Node *item = node->a; item; item = item->next) {
-        Field *field = find_field(type, item->span);
-        Node *value = item->a;
-        if (field->lifetime) {
-            if (!owner || owner->kind != N_NAME || !value->arena ||
-                value->arena->borrow_source != owner->symbol)
-                error(p, value->span, "field does not belong to the supplied arena owner");
-        } else if (value->origin_depth) {
-            error(p, value->span, "scoped value would escape its arena");
+    for (Node *item = record_get_a(node); item; item = record_get_next(item))
+        if (same(record_get_span(item), record_get_name(record_get_owner_field(type)))) owner = record_get_a(item);
+    for (Node *item = record_get_a(node); item; item = record_get_next(item)) {
+        Field *field = find_field(type, record_get_span(item));
+        Node *value = record_get_a(item);
+        if (record_get_lifetime(field)) {
+            if (!owner || record_get_kind(owner) != N_NAME || !record_get_arena(value) ||
+                record_get_borrow_source(record_get_arena(value)) != record_get_symbol(owner))
+                error(p, record_get_span(value), "field does not belong to the supplied arena owner");
+        } else if (record_get_origin_depth(value)) {
+            error(p, record_get_span(value), "scoped value would escape its arena");
         }
     }
 }
 
 static void check_owner_projection(Program *p, Node *field, Type *type) {
-    if (field->a->kind != N_NAME)
-        error(p, field->span, "bind the owner struct before accessing its fields");
-    if (type->kind == T_OWNER)
-        error(p, field->span, "cannot extract an arena owner from its struct");
+    if (record_get_kind(record_get_a(field)) != N_NAME)
+        error(p, record_get_span(field), "bind the owner struct before accessing its fields");
+    if (record_get_kind(type) == T_OWNER)
+        error(p, record_get_span(field), "cannot extract an arena owner from its struct");
     if (!type_is_scoped(type)) return;
-    Node *use = field->parent;
-    if (use && use->a == field) {
-        if (use->kind == N_INDEX) return;
-        if (use->kind == N_FIELD && is(use->span, "len") && type->element != p->buffer_type) return;
+    Node *use = record_get_parent(field);
+    if (use && record_get_a(use) == field) {
+        if (record_get_kind(use) == N_INDEX) return;
+        if (record_get_kind(use) == N_FIELD && is(record_get_span(use), "len") && record_get_element(type) != record_get_buffer_type(p)) return;
         const char *operation = NULL;
-        if (use->kind == N_CALL && use->function && use->function->native) {
-            if (is(use->function->name, "array.capacity")) operation = "array.capacity";
-            else if (is(use->function->name, "buffer.len")) operation = "buffer.len";
-            else if (is(use->function->name, "buffer.capacity")) operation = "buffer.capacity";
-            else if (is(use->function->name, "buffer.string")) operation = "buffer.string";
-        } else if ((use->kind == N_FIELD && zero_argument_member(use->span)) ||
-                   (use->kind == N_CALL && use->parsing_receiver)) {
-            operation = receiver_operation(p, use->span, type);
+        if (record_get_kind(use) == N_CALL && record_get_function(use) && record_get_native(record_get_function(use))) {
+            if (is(record_get_name(record_get_function(use)), "array.capacity")) operation = "array.capacity";
+            else if (is(record_get_name(record_get_function(use)), "buffer.len")) operation = "buffer.len";
+            else if (is(record_get_name(record_get_function(use)), "buffer.capacity")) operation = "buffer.capacity";
+            else if (is(record_get_name(record_get_function(use)), "buffer.string")) operation = "buffer.string";
+        } else if ((record_get_kind(use) == N_FIELD && zero_argument_member(record_get_span(use))) ||
+                   (record_get_kind(use) == N_CALL && record_get_parsing_receiver(use))) {
+            operation = receiver_operation(p, record_get_span(use), type);
         }
         if (operation && (strcmp(operation, "array.capacity") == 0 ||
                           strcmp(operation, "buffer.len") == 0 ||
                           strcmp(operation, "buffer.capacity") == 0 ||
                           strcmp(operation, "buffer.string") == 0)) return;
     }
-    error(p, field->span, "cannot extract an arena-backed field from its owner struct");
+    error(p, record_get_span(field), "cannot extract an arena-backed field from its owner struct");
 }
 
 static void finish_value(Program *p, Node *node, Type *type) {
-    if (type->kind == T_TUPLE && node->kind == N_CALL &&
-        (!node->parent || !((node->parent->kind == N_DESTRUCT && node->parent->b == node) ||
-                             (node->parent->kind == N_RETURN && node->parent->a == node))))
-        error(p, node->span, "multiple return call requires destructuring or return");
-    if (node->kind == N_CALL && node->function->fresh_result) {
-        node->collection_form = COLLECTION_FRESH_CALL;
-        node->origin_depth = 1;
+    if (record_get_kind(type) == T_TUPLE && record_get_kind(node) == N_CALL &&
+        (!record_get_parent(node) || !((record_get_kind(record_get_parent(node)) == N_DESTRUCT && record_get_b(record_get_parent(node)) == node) ||
+                             (record_get_kind(record_get_parent(node)) == N_RETURN && record_get_a(record_get_parent(node)) == node))))
+        error(p, record_get_span(node), "multiple return call requires destructuring or return");
+    if (record_get_kind(node) == N_CALL && record_get_fresh_result(record_get_function(node))) {
+        record_set_collection_form(node, COLLECTION_FRESH_CALL);
+        record_set_origin_depth(node, 1);
     }
-    node->type = type;
-    if (node->kind == N_STRUCT && type->owner_field) check_owner_literal(p, node, type);
-    if (node->kind == N_FIELD && node->a->type->owner_field)
+    record_set_type(node, type);
+    if (record_get_kind(node) == N_STRUCT && record_get_owner_field(type)) check_owner_literal(p, node, type);
+    if (record_get_kind(node) == N_FIELD && record_get_owner_field(record_get_type(record_get_a(node))))
         check_owner_projection(p, node, type);
-    if (node->kind == N_ASSIGN) {
-        Node *root = node->a;
-        while (root->kind == N_INDEX || root->kind == N_FIELD) root = root->a;
-        if (root->type->owner_field && root != node->a)
-            error(p, node->span, "replace the whole owner struct instead of a field");
+    if (record_get_kind(node) == N_ASSIGN) {
+        Node *root = record_get_a(node);
+        while (record_get_kind(root) == N_INDEX || record_get_kind(root) == N_FIELD) root = record_get_a(root);
+        if (record_get_owner_field(record_get_type(root)) && root != record_get_a(node))
+            error(p, record_get_span(node), "replace the whole owner struct instead of a field");
         // A mutable handle may have different origins on different paths.
-        if (root == node->a && type_is_scoped(root->type) && root->symbol->arena != node->b->arena)
-            root->symbol->arena = NULL;
+        if (root == record_get_a(node) && type_is_scoped(record_get_type(root)) && record_get_arena(record_get_symbol(root)) != record_get_arena(record_get_b(node)))
+            record_set_arena(record_get_symbol(root), NULL);
     }
     // Index evaluation runs after the handle was read. It must not transfer
     // or replace the struct that keeps that storage alive.
-    if (node->kind == N_NAME && type->owner_field &&
-        (!node->parent || node->parent->kind != N_FIELD)) {
-        for (Node *child = node; child->parent; child = child->parent) {
-            Node *index = child->parent;
-            if (index->kind == N_INDEX && index->b == child && index->a->kind == N_FIELD &&
-                index->a->a->symbol == node->symbol)
-                error(p, node->span, "cannot move an owner struct during indexing");
+    if (record_get_kind(node) == N_NAME && record_get_owner_field(type) &&
+        (!record_get_parent(node) || record_get_kind(record_get_parent(node)) != N_FIELD)) {
+        for (Node *child = node; record_get_parent(child); child = record_get_parent(child)) {
+            Node *index = record_get_parent(child);
+            if (record_get_kind(index) == N_INDEX && record_get_b(index) == child && record_get_kind(record_get_a(index)) == N_FIELD &&
+                record_get_symbol(record_get_a(record_get_a(index))) == record_get_symbol(node))
+                error(p, record_get_span(node), "cannot move an owner struct during indexing");
         }
     }
 }
 
 
 static void check_owner_access(Check *ctx, Node *node) {
-    if (!node->symbol || node->symbol->type->kind != T_OWNER) return;
-    for (Symbol *s = ctx->scope; s; s = s->next)
-        if (s->borrow_source == node->symbol && !returning_owner(node))
-            error(ctx->program, node->span, "arena owner is borrowed");
+    if (!record_get_symbol(node) || record_get_kind(record_get_type(record_get_symbol(node))) != T_OWNER) return;
+    for (Symbol *s = ctx->scope; s; s = record_get_next(s))
+        if (record_get_borrow_source(s) == record_get_symbol(node) && !returning_owner(node))
+            error(ctx->program, record_get_span(node), "arena owner is borrowed");
 }
 
 typedef struct {
-    const char *name, *native;
-    TypeKind result;
-    unsigned argc;
-    TypeKind args[7];
-    bool internal;
+    const char *b_name, *b_native;
+    TypeKind b_result;
+    unsigned b_argc;
+    TypeKind b_args[7];
+    bool b_internal;
 } Builtin;
 
+static Field *append_param(Field *last, Type *type) {
+    Field *param = record_new_record(REC_FIELD);
+    if (last) record_set_next(last, param);
+    record_set_type(param, type);
+    return param;
+}
+
 static void install_builtin(Program *p, const Builtin *builtin, bool math_private) {
-    Function *function = allocate(sizeof(*function));
-    *function = (Function){
-        .name = {.data = builtin->name, .len = strlen(builtin->name)},
-        .result = primitive(p, builtin->result), .native = builtin->native,
-        .math_private = math_private, .next = p->functions
-    };
-    p->functions = function;
-    Field **tail = &function->params;
-    for (unsigned arg = 0; arg < builtin->argc; arg++) {
-        *tail = allocate(sizeof(**tail));
-        (*tail)->type = primitive(p, builtin->args[arg]);
-        tail = &(*tail)->next;
+    Function *function = record_new_record(REC_FUNCTION);
+    record_set_name(function, (Span){(char *)builtin->b_name, strlen(builtin->b_name), 0, 0, NULL});
+    record_set_result(function, primitive(p, builtin->b_result));
+    record_set_native(function, builtin->b_native);
+    record_set_math_private(function, math_private);
+    record_set_next(function, record_get_functions(p));
+    record_set_functions(p, function);
+    Field *last = NULL;
+    for (unsigned arg = 0; arg < builtin->b_argc; arg++) {
+        Field *param = append_param(last, primitive(p, builtin->b_args[arg]));
+        if (!last) record_set_params(function, param);
+        last = param;
     }
 }
 
 static void install_typed_builtin(Program *p, const char *name, const char *native,
                                   Type *result, unsigned argc, Type **args) {
-    Function *function = allocate(sizeof(*function));
-    *function = (Function){
-        .name = {.data = name, .len = strlen(name)}, .result = result, .native = native,
-        .next = p->functions
-    };
-    p->functions = function;
-    Field **tail = &function->params;
+    Function *function = record_new_record(REC_FUNCTION);
+    record_set_name(function, (Span){(char *)name, strlen(name), 0, 0, NULL});
+    record_set_result(function, result);
+    record_set_native(function, native);
+    record_set_next(function, record_get_functions(p));
+    record_set_functions(p, function);
+    Field *last = NULL;
     for (unsigned arg = 0; arg < argc; arg++) {
-        *tail = allocate(sizeof(**tail));
-        (*tail)->type = args[arg];
-        tail = &(*tail)->next;
+        Field *param = append_param(last, args[arg]);
+        if (!last) record_set_params(function, param);
+        last = param;
     }
 }
 
@@ -482,16 +493,16 @@ static void install_exported_builtin(Program *p, const char *module, const char 
                                      const char *public_name, const char *native,
                                      Type *result, unsigned argc, Type **args) {
     install_typed_builtin(p, name, native, result, argc, args);
-    p->functions->public_name = public_name;
-    p->functions->builtin_module = module;
+    record_set_public_name(record_get_functions(p), public_name);
+    record_set_builtin_module(record_get_functions(p), module);
 }
 
 static void mark_exported_builtin(Program *p, const char *name, const char *public_name,
                                   const char *module) {
-    for (Function *function = p->functions; function; function = function->next)
-        if (function->native && is(function->name, name)) {
-            function->public_name = public_name;
-            function->builtin_module = module;
+    for (Function *function = record_get_functions(p); function; function = record_get_next(function))
+        if (record_get_native(function) && is(record_get_name(function), name)) {
+            record_set_public_name(function, public_name);
+            record_set_builtin_module(function, module);
             return;
         }
     h_fail(format("internal error: missing builtin '%s'", name));
@@ -509,7 +520,7 @@ void install_math_builtins(Program *p) {
         {"fabs", "fabs", T_FLOAT, 1, {T_FLOAT}, false}
     };
     for (size_t i = 0; i < sizeof(math) / sizeof(math[0]); i++) {
-        Span name = {.data = math[i].name, .len = strlen(math[i].name), .source = &p->math};
+        Span name = {.data = math[i].b_name, .len = strlen(math[i].b_name), .source = record_get_math(p)};
         require_new_function(p, name);
         install_builtin(p, &math[i], false);
     }
@@ -701,7 +712,7 @@ void install_builtins(Program *p) {
     };
     for (size_t i = 0; i < sizeof(builtins) / sizeof(builtins[0]); i++) {
         const Builtin *builtin = &builtins[i];
-        if (builtin->internal && !p->internal) continue;
+        if (builtin->b_internal && !record_get_internal(p)) continue;
         install_builtin(p, builtin, false);
     }
     mark_exported_builtin(p, "array.push", "push", "array");
@@ -712,30 +723,41 @@ void install_builtins(Program *p) {
     mark_exported_builtin(p, "arena.relocate", "relocate", "arena");
     Type *integer = primitive(p, T_INT);
     Type *string = primitive(p, T_STRING);
-    Type *arena = &p->arena_type;
-    Type *io_error = allocate(sizeof(*io_error));
-    Field *io_operation = allocate(sizeof(*io_operation));
-    Field *io_kind = allocate(sizeof(*io_kind));
-    Field *io_message = allocate(sizeof(*io_message));
-    *io_operation = (Field){.name = {"operation", 9}, .type = string};
-    *io_kind = (Field){.name = {"kind", 4}, .type = string};
-    *io_message = (Field){.name = {"message", 7}, .type = string};
-    io_operation->next = io_kind;
-    io_kind->next = io_message;
-    *io_error = (Type){.kind = T_STRUCT, .id = ++p->type_id,
-                       .name = {"IoError", 7}, .fields = io_operation,
-                       .declared = true, .public = true, .next = p->types};
-    p->types = io_error;
-    p->io_error_type = io_error;
-    Type *stream = allocate(sizeof(*stream));
-    *stream = (Type){.kind = T_STREAM, .id = ++p->type_id,
-                     .name = {"Stream", 6}, .declared = true, .public = true,
-                     .next = p->types};
-    p->types = stream;
-    p->stream_type = stream;
-    install_exported_builtin(p, "arena", "arena.new", "new", "h_arena_init", &p->owner_type, 0, NULL);
-    install_exported_builtin(p, "arena", "arena.destroy", "destroy", "h_arena_destroy", primitive(p, T_VOID), 1, (Type *[]){&p->owner_type});
-    Type *owned_buffer = scoped_type(p, T_OWNED, p->buffer_type);
+    Type *arena = record_get_arena_type(p);
+    (void)arena;
+    Field *io_operation = record_new_record(REC_FIELD);
+    Field *io_kind = record_new_record(REC_FIELD);
+    Field *io_message = record_new_record(REC_FIELD);
+    record_set_name(io_operation, (Span){(char *)"operation", 9, 0, 0, NULL});
+    record_set_type(io_operation, string);
+    record_set_name(io_kind, (Span){(char *)"kind", 4, 0, 0, NULL});
+    record_set_type(io_kind, string);
+    record_set_name(io_message, (Span){(char *)"message", 7, 0, 0, NULL});
+    record_set_type(io_message, string);
+    record_set_next(io_operation, io_kind);
+    record_set_next(io_kind, io_message);
+    Type *io_error = record_new_record(REC_TYPE);
+    record_set_kind(io_error, T_STRUCT);
+    record_set_id(io_error, record_bump_type_id(p));
+    record_set_name(io_error, (Span){(char *)"IoError", 7, 0, 0, NULL});
+    record_set_fields(io_error, io_operation);
+    record_set_declared(io_error, true);
+    record_set_public(io_error, true);
+    record_set_next(io_error, record_get_types(p));
+    record_set_types(p, io_error);
+    record_set_io_error_type(p, io_error);
+    Type *stream = record_new_record(REC_TYPE);
+    record_set_kind(stream, T_STREAM);
+    record_set_id(stream, record_bump_type_id(p));
+    record_set_name(stream, (Span){(char *)"Stream", 6, 0, 0, NULL});
+    record_set_declared(stream, true);
+    record_set_public(stream, true);
+    record_set_next(stream, record_get_types(p));
+    record_set_types(p, stream);
+    record_set_stream_type(p, stream);
+    install_exported_builtin(p, "arena", "arena.new", "new", "h_arena_init", record_get_owner_type(p), 0, NULL);
+    install_exported_builtin(p, "arena", "arena.destroy", "destroy", "h_arena_destroy", primitive(p, T_VOID), 1, (Type *[]){record_get_owner_type(p)});
+    Type *owned_buffer = scoped_type(p, T_OWNED, record_get_buffer_type(p));
     Type *floating = primitive(p, T_FLOAT);
     Type *option_int = tagged_type(p, integer, NULL, (Span){.data = "text.byte", .len = 9});
     Type *option_string = tagged_type(p, string, NULL, (Span){.data = "text.slice", .len = 10});
@@ -779,9 +801,9 @@ void install_builtins(Program *p) {
     Type *buffer_push_args[] = {owned_buffer, integer};
     Type *buffer_append_args[] = {owned_buffer, string};
     install_exported_builtin(p, "buffer", "buffer.new", "new", "h_buffer_new", owned_buffer, 1, buffer_new_args);
-    p->functions->result_lifetime = p->functions->params;
+    record_set_result_lifetime(record_get_functions(p), record_get_params(record_get_functions(p)));
     install_exported_builtin(p, "buffer", "buffer.with_capacity", "with_capacity", "h_buffer_with_capacity", owned_buffer, 2, buffer_capacity_args);
-    p->functions->result_lifetime = p->functions->params;
+    record_set_result_lifetime(record_get_functions(p), record_get_params(record_get_functions(p)));
     install_exported_builtin(p, "buffer", "buffer.len", "len", "h_buffer_len", integer, 1, buffer_args);
     install_exported_builtin(p, "buffer", "buffer.capacity", "capacity", "h_buffer_capacity", integer, 1, buffer_args);
     install_exported_builtin(p, "buffer", "buffer.clear", "clear", "h_buffer_clear", primitive(p, T_VOID), 1, buffer_args);
@@ -794,150 +816,150 @@ void install_builtins(Program *p) {
 // The source argument list stays intact for evaluation. This table maps
 // signature slots to explicit expressions or already checked defaults.
 static Node *bound_argument(Node *call, Field *parameter) {
-    return call->arguments ? call->arguments[parameter->param_index] : NULL;
+    return record_arguments_get(call, record_get_param_index(parameter));
 }
 
 static void bind_argument(Node *call, Field *parameter, Node *argument) {
-    if (!call->arguments)
-        call->arguments = allocate(call->function->param_count * sizeof(*call->arguments));
     if (argument) {
-        argument->parameter = parameter;
-        call->arguments[parameter->param_index] = argument->kind == N_NAMED_ARG ? argument->a : argument;
+        record_set_parameter(argument, parameter);
+        record_arguments_set(call, record_get_param_index(parameter),
+            record_get_kind(argument) == N_NAMED_ARG ? record_get_a(argument) : argument);
     } else {
-        call->arguments[parameter->param_index] = parameter->default_value;
+        record_arguments_set(call, record_get_param_index(parameter), record_get_default_value(parameter));
     }
 }
 
 static const char *type_name(Type *type) {
-    if (type->kind == T_TUPLE) {
+    if (record_get_kind(type) == T_TUPLE) {
         Buffer name = {0};
         append(&name, "(");
-        for (Field *part = type->fields; part; part = part->next)
-            append(&name, "%s%s", part == type->fields ? "" : ", ", type_name(part->type));
+        for (Field *part = record_get_fields(type); part; part = record_get_next(part))
+            append(&name, "%s%s", part == record_get_fields(type) ? "" : ", ", type_name(record_get_type(part)));
         append(&name, ")");
         return name.data;
     }
-    if (type->kind == T_GENERIC) return format("%.*s", (int)type->name.len, type->name.data);
-    if (type->template) {
+    if (record_get_kind(type) == T_GENERIC) return format("%.*s", (int)record_get_name(type).len, record_get_name(type).data);
+    if (record_get_template(type)) {
         Buffer name = {0};
-        append(&name, "%.*s[", (int)type->name.len, type->name.data);
-        for (unsigned i = 0; i < type->type_arg_count; i++)
-            append(&name, "%s%s", i ? ", " : "", type_name(type->type_args[i]));
+        append(&name, "%.*s[", (int)record_get_name(type).len, record_get_name(type).data);
+        for (unsigned i = 0; i < record_get_type_arg_count(type); i++)
+            append(&name, "%s%s", i ? ", " : "", type_name(record_array_get_type_args(type, i)));
         append(&name, "]");
         return name.data;
     }
-    if (type->kind == T_ARRAY)
-        return format("[%s; %" PRId64 "]", type_name(type->element), type->length);
-    if (type->kind == T_OWNED || type->kind == T_VIEW)
-        return format("%s[%s]", type->kind == T_OWNED ? "owned" : "view", type_name(type->element));
-    if (type->kind == T_OPTION) return format("option[%s]", type_name(type->element));
-    if (type->kind == T_RESULT) return format("result[%s, %s]", type_name(type->element), type_name(type->failure));
-    return format("%.*s", (int)type->name.len, type->name.data);
+    if (record_get_kind(type) == T_ARRAY)
+        return format("[%s; %" PRId64 "]", type_name(record_get_element(type)), record_get_length(type));
+    if (record_get_kind(type) == T_OWNED || record_get_kind(type) == T_VIEW)
+        return format("%s[%s]", record_get_kind(type) == T_OWNED ? "owned" : "view", type_name(record_get_element(type)));
+    if (record_get_kind(type) == T_OPTION) return format("option[%s]", type_name(record_get_element(type)));
+    if (record_get_kind(type) == T_RESULT) return format("result[%s, %s]", type_name(record_get_element(type)), type_name(record_get_failure(type)));
+    return format("%.*s", (int)record_get_name(type).len, record_get_name(type).data);
 }
 
 static void reject_bare_generic_struct(Program *p, Type *type, Span site, unsigned depth) {
     if (!type || depth > 64) return;
-    if (type->kind == T_STRUCT && type->module &&
-        module_for_source(p, site.source) != type->module &&
-        !(type->template ? type->template->public : type->public))
-        error(p, site, "private member '%.*s'", (int)type->name.len, type->name.data);
-    if (type->kind == T_STRUCT && type->generic_params && !type->template)
+    if (record_get_kind(type) == T_STRUCT && record_get_module(type) &&
+        module_for_source(p, site.source) != record_get_module(type) &&
+        !(record_get_template(type) ? record_get_public(record_get_template(type)) : record_get_public(type)))
+        error(p, site, "private member '%.*s'", (int)record_get_name(type).len, record_get_name(type).data);
+    if (record_get_kind(type) == T_STRUCT && record_get_generic_params(type) && !record_get_template(type))
         error(p, site, "generic struct requires type arguments");
-    if (type->kind == T_ARRAY || type->kind == T_OPTION || type->kind == T_RESULT) {
-        reject_bare_generic_struct(p, type->element, site, depth + 1);
-        reject_bare_generic_struct(p, type->failure, site, depth + 1);
+    if (record_get_kind(type) == T_ARRAY || record_get_kind(type) == T_OPTION || record_get_kind(type) == T_RESULT) {
+        reject_bare_generic_struct(p, record_get_element(type), site, depth + 1);
+        reject_bare_generic_struct(p, record_get_failure(type), site, depth + 1);
     }
-    if (type->template)
-        for (unsigned i = 0; i < type->type_arg_count; i++)
-            reject_bare_generic_struct(p, type->type_args[i], site, depth + 1);
+    if (record_get_template(type))
+        for (unsigned i = 0; i < record_get_type_arg_count(type); i++)
+            reject_bare_generic_struct(p, record_array_get_type_args(type, i), site, depth + 1);
 }
 
 static void reject_bare_generic_annotations(Program *p, Node *node) {
     if (!node) return;
-    reject_bare_generic_struct(p, node->annotation, node->span, 0);
-    reject_bare_generic_annotations(p, node->a);
-    reject_bare_generic_annotations(p, node->b);
-    reject_bare_generic_annotations(p, node->c);
-    reject_bare_generic_annotations(p, node->next);
+    reject_bare_generic_struct(p, record_get_annotation(node), record_get_span(node), 0);
+    reject_bare_generic_annotations(p, record_get_a(node));
+    reject_bare_generic_annotations(p, record_get_b(node));
+    reject_bare_generic_annotations(p, record_get_c(node));
+    reject_bare_generic_annotations(p, record_get_next(node));
 }
 
 // Move snapshots only contain the visible move-only bindings, innermost first.
 static HString move_snapshot(Symbol *scope) {
     size_t count = 0;
-    for (Symbol *symbol = scope; symbol; symbol = symbol->next)
-        if (type_is_move_only(symbol->type)) count++;
+    for (Symbol *symbol = scope; symbol; symbol = record_get_next(symbol))
+        if (type_is_move_only(record_get_type(symbol))) count++;
     if (!count) return h_string("", 0);
     char *bits = h_allocate(count);
     size_t i = 0;
-    for (Symbol *symbol = scope; symbol; symbol = symbol->next)
-        if (type_is_move_only(symbol->type)) bits[i++] = symbol->moved;
+    for (Symbol *symbol = scope; symbol; symbol = record_get_next(symbol))
+        if (type_is_move_only(record_get_type(symbol))) bits[i++] = record_get_moved(symbol);
     return h_string(bits, count);
 }
 
 static void restore_moves(Symbol *scope, HString bits, bool merge) {
     if (!bits.len) return;
     size_t i = 0;
-    for (Symbol *symbol = scope; symbol; symbol = symbol->next)
-        if (type_is_move_only(symbol->type))
-            symbol->moved = bits.data[i++] || (merge && symbol->moved);
+    for (Symbol *symbol = scope; symbol; symbol = record_get_next(symbol))
+        if (type_is_move_only(record_get_type(symbol)))
+            record_set_moved(symbol, bits.data[i++]||(merge&&record_get_moved(symbol)));
 }
 
 static Node *pattern_child_node(Node *node) {
-    return node->kind == N_ARM ? node->b : node->a;
+    return record_get_kind(node) == N_ARM ? record_get_b(node) : record_get_a(node);
 }
 
 static bool pattern_first_variant(Node *node) {
-    return is(node->span, "some") || is(node->span, "ok");
+    return is(record_get_span(node), "some") || is(record_get_span(node), "ok");
 }
 
 static Type *tag_payload(Program *p, Node *node, Type *type) {
-    if (type->kind == T_OPTION) {
-        if (is(node->span, "some")) return type->element;
-        if (is(node->span, "none")) return NULL;
+    if (record_get_kind(type) == T_OPTION) {
+        if (is(record_get_span(node), "some")) return record_get_element(type);
+        if (is(record_get_span(node), "none")) return NULL;
     }
-    if (type->kind == T_RESULT) {
-        if (is(node->span, "ok")) return type->element;
-        if (is(node->span, "err")) return type->failure;
+    if (record_get_kind(type) == T_RESULT) {
+        if (is(record_get_span(node), "ok")) return record_get_element(type);
+        if (is(record_get_span(node), "err")) return record_get_failure(type);
     }
-    error(p, node->span, "invalid variant '%.*s' for %s",
-          (int)node->span.len, node->span.data, type_name(type));
+    error(p, record_get_span(node), "invalid variant '%.*s' for %s",
+          (int)record_get_span(node).len, record_get_span(node).data, type_name(type));
     return NULL;
 }
 
 static const char *variant_spelling(Type *type, bool first) {
-    if (type->kind == T_OPTION) return first ? "some" : "none";
+    if (record_get_kind(type) == T_OPTION) return first ? "some" : "none";
     return first ? "ok" : "err";
 }
 
 static Type *variant_payload(Type *type, bool first) {
-    if (type->kind == T_OPTION) return first ? type->element : NULL;
-    return first ? type->element : type->failure;
+    if (record_get_kind(type) == T_OPTION) return first ? record_get_element(type) : NULL;
+    return first ? record_get_element(type) : record_get_failure(type);
 }
 
 static void check_pattern_variant(Program *p, Node *node, Type *type) {
     Type *payload = tag_payload(p, node, type);
     Node *child = pattern_child_node(node);
-    bool binding = node->name.data != NULL;
+    bool binding = record_get_name(node).data != NULL;
     // A bare `none` payload is a binding named none for non-option payloads,
     // but the nested `none` variant when the payload itself is an option.
-    if (payload && payload->kind == T_OPTION && binding && !child && is(node->name, "none")) {
-        Node *nested = allocate(sizeof(*nested));
-        *nested = (Node){.kind = N_PATTERN, .span = node->name};
-        if (node->kind == N_ARM) node->b = nested;
-        else node->a = nested;
-        node->name = (Span){0};
+    if (payload && record_get_kind(payload) == T_OPTION && binding && !child && is(record_get_name(node), "none")) {
+        Node *nested = record_new_record(REC_NODE);
+        record_set_kind(nested, N_PATTERN);
+        record_set_span(nested, record_get_name(node));
+        if (record_get_kind(node) == N_ARM) record_set_b(node, nested);
+        else record_set_a(node, nested);
+        record_set_name(node, (Span){0});
         child = nested;
         binding = false;
     }
     if (!payload) {
         if (binding || child)
-            error(p, node->span, "pattern does not accept a payload binding");
-        node->type = NULL;
+            error(p, record_get_span(node), "pattern does not accept a payload binding");
+        record_set_type(node, NULL);
         return;
     }
     if (!binding && !child)
-        error(p, node->span, "pattern requires a payload binding");
-    node->type = payload;
+        error(p, record_get_span(node), "pattern requires a payload binding");
+    record_set_type(node, payload);
     if (child) check_pattern_variant(p, child, payload);
 }
 
@@ -951,9 +973,9 @@ static Node *pattern_overlap(Node *a, Node *b, Type *type) {
 }
 
 typedef struct PatternRef {
-    Node *node;
-    Node *owner;
-    struct PatternRef *next;
+    Node *pr_node;
+    Node *pr_owner;
+    struct PatternRef *pr_next;
 } PatternRef;
 
 static PatternRef *pattern_ref(Node *node, Node *owner) {
@@ -967,15 +989,15 @@ static char *missing_nested_pattern(Program *p, Type *type, PatternRef *refs, No
         bool first = pass == 0;
         bool present = false, covers = false;
         PatternRef *children = NULL, **tail = &children;
-        for (PatternRef *ref = refs; ref; ref = ref->next) {
-            if (pattern_first_variant(ref->node) != first) continue;
+        for (PatternRef *ref = refs; ref; ref = ref->pr_next) {
+            if (pattern_first_variant(ref->pr_node) != first) continue;
             present = true;
-            Node *child = pattern_child_node(ref->node);
+            Node *child = pattern_child_node(ref->pr_node);
             if (!child) covers = true;
-            else { *tail = pattern_ref(child, ref->owner); tail = &(*tail)->next; }
+            else { *tail = pattern_ref(child, ref->pr_owner); tail = &(*tail)->pr_next; }
         }
         if (!present) {
-            if (span && !*span && refs) *span = refs->node;
+            if (span && !*span && refs) *span = refs->pr_node;
             return format("%s", variant_spelling(type, first));
         }
         Type *payload = variant_payload(type, first);
@@ -983,7 +1005,7 @@ static char *missing_nested_pattern(Program *p, Type *type, PatternRef *refs, No
         Node *inner_span = NULL;
         char *inner = missing_nested_pattern(p, payload, children, &inner_span);
         if (inner) {
-            if (span) *span = inner_span ? inner_span : (refs ? refs->node : NULL);
+            if (span) *span = inner_span ? inner_span : (refs ? refs->pr_node : NULL);
             return format("%s(%s)", variant_spelling(type, first), inner);
         }
     }
@@ -991,42 +1013,42 @@ static char *missing_nested_pattern(Program *p, Type *type, PatternRef *refs, No
 }
 
 static void validate_match_patterns(Program *p, Node *match, Type *type) {
-    for (Node *arm = match->b; arm; arm = arm->next)
+    for (Node *arm = record_get_b(match); arm; arm = record_get_next(arm))
         check_pattern_variant(p, arm, type);
-    for (Node *a = match->b; a; a = a->next)
-        for (Node *b = a->next; b; b = b->next) {
+    for (Node *a = record_get_b(match); a; a = record_get_next(a))
+        for (Node *b = record_get_next(a); b; b = record_get_next(b)) {
             Node *conflict = pattern_overlap(a, b, type);
             if (!conflict) continue;
             bool duplicate = !pattern_child_node(a) && !pattern_child_node(b);
-            if (duplicate) error(p, b->span, "duplicate match case");
-            error(p, conflict->span, "overlapping match pattern");
+            if (duplicate) error(p, record_get_span(b), "duplicate match case");
+            error(p, record_get_span(conflict), "overlapping match pattern");
         }
     bool has_first = false, has_second = false;
-    for (Node *arm = match->b; arm; arm = arm->next) {
+    for (Node *arm = record_get_b(match); arm; arm = record_get_next(arm)) {
         if (pattern_first_variant(arm)) has_first = true;
         else has_second = true;
     }
     if (!has_first || !has_second)
-        error(p, match->span, "match requires both %s cases",
-              type->kind == T_OPTION ? "some and none" : "ok and err");
+        error(p, record_get_span(match), "match requires both %s cases",
+              record_get_kind(type) == T_OPTION ? "some and none" : "ok and err");
     for (int pass = 0; pass < 2; pass++) {
         bool first = pass == 0;
         Type *payload = variant_payload(type, first);
         if (!payload) continue;
         PatternRef *children = NULL, **tail = &children;
         bool present = false, covers = false;
-        for (Node *arm = match->b; arm; arm = arm->next) {
+        for (Node *arm = record_get_b(match); arm; arm = record_get_next(arm)) {
             if (pattern_first_variant(arm) != first) continue;
             present = true;
             Node *child = pattern_child_node(arm);
             if (!child) covers = true;
-            else { *tail = pattern_ref(child, arm); tail = &(*tail)->next; }
+            else { *tail = pattern_ref(child, arm); tail = &(*tail)->pr_next; }
         }
         if (!present || covers) continue;
         Node *span = NULL;
         char *missing = missing_nested_pattern(p, payload, children, &span);
         if (missing)
-            error(p, span ? span->span : match->span,
+            error(p, span ? record_get_span(span) : record_get_span(match),
                   "match pattern is not exhaustive: missing %s(%s)",
                   variant_spelling(type, first), missing);
     }
@@ -1087,10 +1109,13 @@ static Symbol *bind(Check *ctx, Span name, Type *type, bool mutable) {
     const char *reason = rule("duplicate", type, NULL, duplicate);
     if (*reason) error(ctx->program, name, "%s", reason);
     if (type->kind == T_VOID) error(ctx->program, name, "binding cannot have type void");
-    Symbol *symbol = allocate(sizeof(*symbol));
-    *symbol = (Symbol){.name = name, .type = type, .mutable = mutable,
-                       .id = ++ctx->program->symbol_id, .next = ctx->scope,
-                       .scope_depth = ctx->scope_depth};
+    Symbol *symbol = record_new_record(REC_SYMBOL);
+    record_set_name(symbol, name);
+    record_set_type(symbol, type);
+    record_set_mutable(symbol, mutable);
+    record_set_id(symbol, record_bump_symbol_id(ctx->program));
+    record_set_next(symbol, ctx->scope);
+    record_set_scope_depth(symbol, ctx->scope_depth);
     if (type->kind == T_ARENA) symbol->arena = symbol;
     ctx->scope = symbol;
     return symbol;
@@ -1214,11 +1239,11 @@ int64_t h_f_scope_index(HString names, HString wanted);
 static Symbol *lookup(Symbol *first, Symbol *end, Span name) {
     if (first == end) return NULL;
     Buffer snapshot = {0};
-    for (Symbol *symbol = first; symbol != end; symbol = symbol->next)
-        append(&snapshot, "%.*s\n", (int)symbol->name.len, symbol->name.data);
+    for (Symbol *symbol = first; symbol != end; symbol = record_get_next(symbol))
+        append(&snapshot, "%.*s\n", (int)record_get_name(symbol).len, record_get_name(symbol).data);
     int64_t index = h_f_scope_index(h_string(snapshot.data, snapshot.len), h_string(name.data, name.len));
     if (index < 0) return NULL;
-    for (Symbol *symbol = first; symbol != end; symbol = symbol->next)
+    for (Symbol *symbol = first; symbol != end; symbol = record_get_next(symbol))
         if (index-- == 0) return symbol;
     h_fail("internal error: invalid scope index");
     return NULL;
@@ -1229,66 +1254,65 @@ static Check *current_check(void) {
     return active_check;
 }
 
-static RecordHandles *check_handles(void) { return &current_check()->program->check_handles; }
-
 static int64_t node_id(Node *node) {
     if (!node) return 0;
-    if (!node->check_handle) node->check_handle = host_handle(check_handles(), node, HANDLE_NODE);
-    return node->check_handle;
+    return host_handle(node, HANDLE_NODE);
 }
 
 static int64_t type_id(Type *type) {
     if (!type) return 0;
-    if (!type->check_handle) type->check_handle = host_handle(check_handles(), type, HANDLE_TYPE);
-    return type->check_handle;
+    return host_handle(type, HANDLE_TYPE);
 }
 
 static int64_t field_id(Field *field) {
     if (!field) return 0;
-    if (!field->check_handle) field->check_handle = host_handle(check_handles(), field, HANDLE_FIELD);
-    return field->check_handle;
+    return host_handle(field, HANDLE_FIELD);
 }
 
 static void *check_record(int64_t handle, HandleKind kind) {
-    return host_required(check_handles(), handle, kind);
+    return host_required(handle, kind);
 }
 
-static bool open_array(Type *type) { return type && type->kind == T_ARRAY && type->length == 0; }
+static bool open_array(Type *type) { return type && record_get_kind(type) == T_ARRAY && record_get_length(type) == 0; }
 
 
 static bool generic_accepts_inner(Program *p, Node *call, Type *actual, Type *expected) {
-    if (expected->kind == T_GENERIC) {
-        Type **slot = &call->generic_arguments[expected->id];
-        if (!generic_function_accepts(actual, expected, call->function))
-            error(p, call->span, "generic type argument cannot escape its arena");
-        if (!*slot) *slot = actual;
-        return *slot == actual;
+    if (record_get_kind(expected) == T_GENERIC) {
+        int64_t id = record_get_id(expected);
+        Type *slot = record_array_get_generic_arguments(call, id);
+        if (!generic_function_accepts(actual, expected, record_get_function(call)))
+            error(p, record_get_span(call), "generic type argument cannot escape its arena");
+        if (!slot) {
+            slot = actual;
+            record_array_set_generic_arguments(call, id, slot);
+        }
+        return slot == actual;
     }
-    if (expected->kind == T_VIEW || expected->kind == T_OWNED) {
-        if (actual->kind != expected->kind) return false;
-        if (!type_has_generic(expected->element)) return actual->element == expected->element;
-        return generic_accepts_inner(p, call, actual->element, expected->element);
+    if (record_get_kind(expected) == T_VIEW || record_get_kind(expected) == T_OWNED) {
+        if (record_get_kind(actual) != record_get_kind(expected)) return false;
+        if (!type_has_generic(record_get_element(expected))) return record_get_element(actual) == record_get_element(expected);
+        return generic_accepts_inner(p, call, record_get_element(actual), record_get_element(expected));
     }
     if (!type_has_generic(expected)) return false;
-    if (actual->kind != expected->kind ||
-        (expected->kind == T_ARRAY && expected->length != 0 && actual->length != expected->length)) return false;
-    if (expected->kind == T_ARRAY || expected->kind == T_OPTION || expected->kind == T_RESULT) {
-        bool element = type_has_generic(expected->element) ?
-            generic_accepts_inner(p, call, actual->element, expected->element) :
-            actual->element == expected->element;
+    if (record_get_kind(actual) != record_get_kind(expected) ||
+        (record_get_kind(expected) == T_ARRAY && record_get_length(expected) != 0 && record_get_length(actual) != record_get_length(expected))) return false;
+    if (record_get_kind(expected) == T_ARRAY || record_get_kind(expected) == T_OPTION || record_get_kind(expected) == T_RESULT) {
+        bool element = type_has_generic(record_get_element(expected)) ?
+            generic_accepts_inner(p, call, record_get_element(actual), record_get_element(expected)) :
+            record_get_element(actual) == record_get_element(expected);
         if (!element) return false;
-        if (expected->failure)
-            return type_has_generic(expected->failure) ?
-                generic_accepts_inner(p, call, actual->failure, expected->failure) :
-                actual->failure == expected->failure;
+        if (record_get_failure(expected))
+            return type_has_generic(record_get_failure(expected)) ?
+                generic_accepts_inner(p, call, record_get_failure(actual), record_get_failure(expected)) :
+                record_get_failure(actual) == record_get_failure(expected);
         return true;
     }
-    if (expected->template) {
-        if (actual->template != expected->template) return false;
-        for (unsigned i = 0; i < expected->type_arg_count; i++)
-            if (type_has_generic(expected->type_args[i]) ?
-                !generic_accepts_inner(p, call, actual->type_args[i], expected->type_args[i]) :
-                actual->type_args[i] != expected->type_args[i]) return false;
+    if (record_get_template(expected)) {
+        if (record_get_template(actual) != record_get_template(expected)) return false;
+        for (unsigned i = 0; i < record_get_type_arg_count(expected); i++)
+            if (type_has_generic(record_array_get_type_args(expected, i)) ?
+                !generic_accepts_inner(p, call, record_array_get_type_args(actual, i), record_array_get_type_args(expected, i)) :
+                record_array_get_type_args(actual, i) != record_array_get_type_args(expected, i)) return false;
         return true;
     }
     return false;
@@ -1300,15 +1324,15 @@ static bool generic_accepts(Program *p, Node *call, Type *actual, Type *expected
 
 static void replace_generic_annotations(Program *p, Node *node, Type **arguments) {
     if (!node) return;
-    if (node->annotation && type_has_generic(node->annotation))
-        node->annotation = specialize_type(p, node->annotation, arguments);
+    if (record_get_annotation(node) && type_has_generic(record_get_annotation(node)))
+        record_set_annotation(node, specialize_type(p,record_get_annotation(node),arguments));
     for (unsigned i = 0; i < 8; i++)
-        if (node->generic_arguments[i] && type_has_generic(node->generic_arguments[i]))
-            node->generic_arguments[i] = specialize_type(p, node->generic_arguments[i], arguments);
-    replace_generic_annotations(p, node->a, arguments);
-    replace_generic_annotations(p, node->b, arguments);
-    replace_generic_annotations(p, node->c, arguments);
-    replace_generic_annotations(p, node->next, arguments);
+        if (record_array_get_generic_arguments(node, i) && type_has_generic(record_array_get_generic_arguments(node, i)))
+            record_array_set_generic_arguments(node, i, specialize_type(p,record_array_get_generic_arguments(node, i),arguments));
+    replace_generic_annotations(p, record_get_a(node), arguments);
+    replace_generic_annotations(p, record_get_b(node), arguments);
+    replace_generic_annotations(p, record_get_c(node), arguments);
+    replace_generic_annotations(p, record_get_next(node), arguments);
 }
 
 bool h_compiler_check_generic_accepts(int64_t call_id, int64_t actual_id, int64_t expected_id) {
@@ -1320,7 +1344,7 @@ bool h_compiler_check_generic_accepts(int64_t call_id, int64_t actual_id, int64_
 int64_t h_compiler_check_parameter_type(int64_t call_id, int64_t parameter_id) {
     Node *call = check_record(call_id, HANDLE_NODE);
     Field *parameter = check_record(parameter_id, HANDLE_FIELD);
-    return type_id(call_parameter_type(current_check()->program, call, parameter->type));
+    return type_id(call_parameter_type(current_check()->program, call, record_get_type(parameter)));
 }
 
 void h_compiler_check_borrow_begin(void) {
@@ -1341,127 +1365,131 @@ void h_compiler_check_borrow_end(void) {
 
 void h_compiler_check_mutating(int64_t node_id) {
     Node *node = check_record(node_id, HANDLE_NODE);
-    check_unborrowed_mutation(current_check()->program, node->symbol, node->span);
+    check_unborrowed_mutation(current_check()->program, record_get_symbol(node), record_get_span(node));
 }
 
 static Node *copy_node(Node *node) {
     if (!node) return NULL;
-    Node *copy = allocate(sizeof(*copy));
-    *copy = *node;
-    copy->a = copy_node(node->a); copy->b = copy_node(node->b);
-    copy->c = copy_node(node->c); copy->next = copy_node(node->next);
-    copy->type = NULL; copy->symbol = NULL; copy->function = NULL;
-    copy->arguments = NULL; copy->parameter = NULL; copy->arena = NULL;
-    copy->origin_depth = 0; copy->stops = false; copy->check_handle = 0;
+    Node *copy = record_new_record(REC_NODE);
+    record_copy(copy, node);
+    record_set_a(copy, copy_node(record_get_a(node))); record_set_b(copy, copy_node(record_get_b(node)));
+    record_set_c(copy, copy_node(record_get_c(node))); record_set_next(copy, copy_node(record_get_next(node)));
+    record_set_type(copy, NULL); record_set_symbol(copy, NULL); record_set_function(copy, NULL);
+    record_set_arguments(copy, NULL); record_set_parameter(copy, NULL); record_set_arena(copy, NULL);
+    record_set_origin_depth(copy, 0); record_set_stops(copy, false);
     return copy;
 }
 
 static Field *copy_params(Field *field, Node *call) {
-    Field *first = NULL, **tail = &first;
-    for (; field; field = field->next) {
-        Field *copy = allocate(sizeof(*copy));
-        *copy = *field;
-        copy->next = NULL; copy->check_handle = 0; copy->param_index = 0;
-        if (open_array(field->type)) {
-            Node *argument = call->arguments[field->param_index];
-            Node *expression = argument && argument->kind == N_NAMED_ARG ? argument->a : argument;
-            if (!expression || expression->type->kind != T_ARRAY || expression->type->length == 0 ||
-                expression->type->element !=
-                    specialize_type(current_check()->program, field->type->element,
-                                    call->generic_arguments))
-                error(current_check()->program, expression ? expression->span : call->span,
-                      "type mismatch: expected %s, got %s", type_name(field->type),
-                      expression ? type_name(expression->type) : "missing argument");
-            copy->type = expression->type;
-        } else if (type_has_generic(field->type)) {
-            copy->type = specialize_type(current_check()->program, field->type,
-                                         call->generic_arguments);
+    Field *first = NULL, *last = NULL;
+    for (; field; field = record_get_next(field)) {
+        Field *copy = record_new_record(REC_FIELD);
+        record_copy(copy, field);
+        record_set_next(copy, NULL); record_set_param_index(copy, 0);
+        Type *call_args[8] = {0};
+        for (int i = 0; i < 8; i++) call_args[i] = record_array_get_generic_arguments(call, i);
+        if (open_array(record_get_type(field))) {
+            Node *argument = record_arguments_get(call, record_get_param_index(field));
+            Node *expression = argument && record_get_kind(argument) == N_NAMED_ARG ? record_get_a(argument) : argument;
+            if (!expression || record_get_kind(record_get_type(expression)) != T_ARRAY || record_get_length(record_get_type(expression)) == 0 ||
+                record_get_element(record_get_type(expression)) !=
+                    specialize_type(current_check()->program, record_get_element(record_get_type(field)), call_args))
+                error(current_check()->program, expression ? record_get_span(expression) : record_get_span(call),
+                      "type mismatch: expected %s, got %s", type_name(record_get_type(field)),
+                      expression ? type_name(record_get_type(expression)) : "missing argument");
+            record_set_type(copy, record_get_type(expression));
+        } else if (type_has_generic(record_get_type(field))) {
+            record_set_type(copy, specialize_type(current_check()->program,
+                record_get_type(field), call_args));
         }
-        *tail = copy; tail = &copy->next;
+        if (last) record_set_next(last, copy); else first = copy;
+        last = copy;
     }
     return first;
 }
 
 static bool same_concrete_signature(Function *function, Function *base, Field *params, Node *call) {
-    if (function->template != base) return false;
-    for (Type *param = base->generic_params; param; param = param->next)
-        if (function->generic_arguments[param->id] != call->generic_arguments[param->id]) return false;
-    Field *left = function->params;
-    for (Field *right = params; left && right; left = left->next, right = right->next)
-        if (left->type != right->type) return false;
+    if (record_get_template(function) != base) return false;
+    for (Type *param = record_get_generic_params(base); param; param = record_get_next(param))
+        if (record_array_get_generic_arguments(function, record_get_id(param)) != record_array_get_generic_arguments(call, record_get_id(param))) return false;
+    Field *left = record_get_params(function);
+    for (Field *right = params; left && right; left = record_get_next(left), right = record_get_next(right))
+        if (record_get_type(left) != record_get_type(right)) return false;
     return !left;
 }
 
 bool h_compiler_check_open_array_accepts(int64_t actual_id, int64_t expected_id) {
     Type *actual = check_record(actual_id, HANDLE_TYPE);
     Type *expected = check_record(expected_id, HANDLE_TYPE);
-    return open_array(expected) && actual->kind == T_ARRAY && actual->length > 0 &&
-           actual->element == expected->element;
+    return open_array(expected) && record_get_kind(actual) == T_ARRAY && record_get_length(actual) > 0 &&
+           record_get_element(actual) == record_get_element(expected);
 }
 
 int64_t h_compiler_check_specialize_call(int64_t call_id) {
     Node *call = check_record(call_id, HANDLE_NODE);
-    Function *base = call->function;
+    Function *base = record_get_function(call);
     complete_generic_call(current_check()->program, call, base);
     bool needs = false;
-    for (Field *field = base->params; field; field = field->next) if (open_array(field->type)) needs = true;
-    if (base->generic_params) needs = true;
-    if (!needs) return host_handle(check_handles(), base, HANDLE_FUNCTION);
-    Field *params = copy_params(base->params, call);
+    for (Field *field = record_get_params(base); field; field = record_get_next(field)) if (open_array(record_get_type(field))) needs = true;
+    if (record_get_generic_params(base)) needs = true;
+    if (!needs) return host_handle(base, HANDLE_FUNCTION);
+    Field *params = copy_params(record_get_params(base), call);
     Program *p = current_check()->program;
-    for (Function *candidate = p->functions; candidate; candidate = candidate->next) {
+    for (Function *candidate = record_get_functions(p); candidate; candidate = record_get_next(candidate)) {
         if (same_concrete_signature(candidate, base, params, call)) {
-            call->function = candidate;
-            return host_handle(check_handles(), candidate, HANDLE_FUNCTION);
+            record_set_function(call, candidate);
+            return host_handle(candidate, HANDLE_FUNCTION);
         }
     }
     unsigned count = 0;
-    for (Function *candidate = p->functions; candidate; candidate = candidate->next)
-        if (candidate->template == base) count++;
-    if (count >= 128) error(p, call->span, "specialization limit exceeded (128 per function)");
-    Function *special = allocate(sizeof(*special));
-    *special = *base;
-    for (Type *param = base->generic_params; param; param = param->next)
-        special->generic_arguments[param->id] = call->generic_arguments[param->id];
-    special->params = params; special->body = copy_node(base->body); special->symbols = NULL;
-    special->generic_params = NULL;
-    if (type_has_generic(base->result))
-        special->result = specialize_type(p, base->result, call->generic_arguments);
-    replace_generic_annotations(p, special->body, call->generic_arguments);
-    special->template = base; special->specialization_id = count + 1; special->next = NULL;
-    Function **tail = &p->functions;
-    while (*tail) tail = &(*tail)->next;
-    *tail = special;
-    call->function = special;
-    return host_handle(check_handles(), special, HANDLE_FUNCTION);
+    for (Function *candidate = record_get_functions(p); candidate; candidate = record_get_next(candidate))
+        if (record_get_template(candidate) == base) count++;
+    if (count >= 128) error(p, record_get_span(call), "specialization limit exceeded (128 per function)");
+    Function *special = record_new_record(REC_FUNCTION);
+    record_copy(special, base);
+    for (Type *param = record_get_generic_params(base); param; param = record_get_next(param))
+        record_array_set_generic_arguments(special, record_get_id(param), record_array_get_generic_arguments(call, record_get_id(param)));
+    record_set_params(special, params); record_set_body(special, copy_node(record_get_body(base))); record_set_symbols(special, NULL);
+    record_set_generic_params(special, NULL);
+    Type *call_args[8] = {0};
+    for (int i = 0; i < 8; i++) call_args[i] = record_array_get_generic_arguments(call, i);
+    if (type_has_generic(record_get_result(base)))
+        record_set_result(special, specialize_type(p, record_get_result(base), call_args));
+    replace_generic_annotations(p, record_get_body(special), call_args);
+    record_set_template(special, base); record_set_specialization_id(special, count+1); record_set_next(special, NULL);
+    Function *last = NULL;
+    for (Function *item = record_get_functions(p); item; item = record_get_next(item)) last = item;
+    if (last) record_set_next(last, special); else record_set_functions(p, special);
+    record_set_function(call, special);
+    return host_handle(special, HANDLE_FUNCTION);
 }
 
 HString h_compiler_check_kind(int64_t handle) {
     Node *node = check_record(handle, HANDLE_NODE);
-    const char *name = node_kind_name(node->kind);
+    const char *name = node_kind_name(record_get_kind(node));
     return h_string(name, strlen(name));
 }
 
 int64_t h_compiler_check_child(int64_t handle, int64_t index) {
     Node *node = check_record(handle, HANDLE_NODE);
-    Node *children[] = {node->a, node->b, node->c, node->next};
+    Node *children[] = {record_get_a(node), record_get_b(node), record_get_c(node), record_get_next(node)};
     return node_id(children[h_index(index, 4, "internal error: invalid checker child index")]);
 }
 
 HString h_compiler_check_text(int64_t handle) {
     Node *node = check_record(handle, HANDLE_NODE);
-    return h_string(node->span.data, node->span.len);
+    return h_string(record_get_span(node).data, record_get_span(node).len);
 }
 
 HString h_compiler_check_op(int64_t handle) {
     Node *node = check_record(handle, HANDLE_NODE);
-    const char *op = spelling(node->op);
+    const char *op = spelling(record_get_op(node));
     return h_string(op, strlen(op));
 }
 
 void h_compiler_check_error(int64_t handle, HString message) {
     Node *node = check_record(handle, HANDLE_NODE);
-    error(current_check()->program, node->span, "%.*s", (int)message.len, message.data);
+    error(current_check()->program, record_get_span(node), "%.*s", (int)message.len, message.data);
 }
 
 int64_t h_compiler_check_depth(bool enter) {
@@ -1476,7 +1504,7 @@ int64_t h_compiler_check_primitive(int64_t kind) {
 
 int64_t h_compiler_check_type(int64_t handle, bool annotation) {
     Node *node = check_record(handle, HANDLE_NODE);
-    return type_id(annotation ? node->annotation : node->type);
+    return type_id(annotation ? record_get_annotation(node) : record_get_type(node));
 }
 
 void h_compiler_check_set_type(int64_t handle, int64_t type) {
@@ -1486,17 +1514,17 @@ void h_compiler_check_set_type(int64_t handle, int64_t type) {
 
 void h_compiler_check_context_tag(int64_t handle, int64_t type) {
     Node *node = check_record(handle, HANDLE_NODE);
-    node->kind = N_TAG;
-    node->annotation = check_record(type, HANDLE_TYPE);
-    node->function = NULL;
-    node->name = (Span){0};
-    node->arguments = NULL;
-    node->parameter = NULL;
+    record_set_kind(node, N_TAG);
+    record_set_annotation(node, check_record(type,HANDLE_TYPE));
+    record_set_function(node, NULL);
+    record_set_name(node, (Span){0});
+    record_set_arguments(node, NULL);
+    record_set_parameter(node, NULL);
 }
 
 int64_t h_compiler_check_type_kind(int64_t handle) {
     Type *type = check_record(handle, HANDLE_TYPE);
-    return type->kind;
+    return record_get_kind(type);
 }
 
 HString h_compiler_check_type_name(int64_t handle) {
@@ -1506,12 +1534,12 @@ HString h_compiler_check_type_name(int64_t handle) {
 
 int64_t h_compiler_check_element(int64_t handle) {
     Type *type = check_record(handle, HANDLE_TYPE);
-    return type_id(type->element);
+    return type_id(record_get_element(type));
 }
 
 int64_t h_compiler_check_failure(int64_t handle) {
     Type *type = check_record(handle, HANDLE_TYPE);
-    return type_id(type->failure);
+    return type_id(record_get_failure(type));
 }
 
 bool h_compiler_check_is_scoped(int64_t handle) {
@@ -1525,13 +1553,13 @@ bool h_compiler_check_is_move_only(int64_t handle) {
 int64_t h_compiler_check_array(int64_t handle, int64_t element, int64_t length) {
     Node *node = check_record(handle, HANDLE_NODE);
     Type *type = array_type(current_check()->program, check_record(element, HANDLE_TYPE), length);
-    if (!type->name.data) type->name = node->span;
+    if (!record_get_name(type).data) record_set_name(type, record_get_span(node));
     return type_id(type);
 }
 
 int64_t h_compiler_check_scoped_type(int64_t kind, int64_t element) {
     return type_id(scoped_type(current_check()->program, (TypeKind)kind,
-                               host_record(check_handles(), element, HANDLE_TYPE)));
+                               host_record(element, HANDLE_TYPE)));
 }
 
 bool h_compiler_check_defer_escape(int64_t handle, int64_t depth) {
@@ -1539,34 +1567,34 @@ bool h_compiler_check_defer_escape(int64_t handle, int64_t depth) {
 }
 int64_t h_compiler_check_origin(int64_t handle) {
     Node *node = check_record(handle, HANDLE_NODE);
-    return node->origin_depth;
+    return record_get_origin_depth(node);
 }
 
 void h_compiler_check_set_origin(int64_t handle, int64_t depth) {
     Node *node = check_record(handle, HANDLE_NODE);
-    node->origin_depth = depth;
+    record_set_origin_depth(node, depth);
 }
 
 int64_t h_compiler_check_binding_depth(int64_t handle, bool origin) {
     Node *node = check_record(handle, HANDLE_NODE);
-    return origin ? node->symbol->origin_depth : node->symbol->scope_depth;
+    return origin ? record_get_origin_depth(record_get_symbol(node)) : record_get_scope_depth(record_get_symbol(node));
 }
 
 void h_compiler_check_lifetime(int64_t depth, int64_t origin) {
     Symbol *symbol = current_check()->scope;
-    symbol->scope_depth = depth;
-    symbol->origin_depth = origin;
+    record_set_scope_depth(symbol, depth);
+    record_set_origin_depth(symbol, origin);
 }
 
 bool h_compiler_check_moved(int64_t handle) {
     Node *node = check_record(handle, HANDLE_NODE);
-    return node->symbol->moved;
+    return record_get_moved(record_get_symbol(node));
 }
 
 void h_compiler_check_mark_moved(int64_t handle) {
     Node *node = check_record(handle, HANDLE_NODE);
-    check_unborrowed_move(current_check()->program, node->symbol, node->span);
-    node->symbol->moved = true;
+    check_unborrowed_move(current_check()->program, record_get_symbol(node), record_get_span(node));
+    record_set_moved(record_get_symbol(node), true);
 }
 
 HString h_compiler_check_move_snapshot(void) {
@@ -1585,22 +1613,22 @@ void h_compiler_check_validate_match(int64_t handle, int64_t type) {
 
 int64_t h_compiler_check_binding(int64_t handle) {
     Node *node = check_record(handle, HANDLE_NODE);
-    node->symbol = node->name.data ? NULL : lookup(current_check()->scope, NULL, node->span);
+    record_set_symbol(node, record_get_name(node).data?NULL:lookup(current_check()->scope,NULL,record_get_span(node)));
     check_owner_access(current_check(), node);
-    if (node->symbol) node->arena = node->symbol->arena;
-    return node->symbol ? type_id(node->symbol->type) : 0;
+    if (record_get_symbol(node)) record_set_arena(node, record_get_arena(record_get_symbol(node)));
+    return record_get_symbol(node) ? type_id(record_get_type(record_get_symbol(node))) : 0;
 }
 
 /* Compile-time identity, separate from scope depth for sibling arenas. */
 void h_compiler_check_set_provenance(int64_t node_handle, int64_t source_handle) {
     Node *node = check_record(node_handle, HANDLE_NODE);
     Node *source = check_record(source_handle, HANDLE_NODE);
-    node->arena = source->arena;
+    record_set_arena(node, record_get_arena(source));
 }
 void h_compiler_check_bind_provenance(int64_t owner_handle, int64_t source_handle) {
     Node *owner = check_record(owner_handle, HANDLE_NODE);
     Node *source = check_record(source_handle, HANDLE_NODE);
-    if (owner->symbol) owner->symbol->arena = source->arena;
+    if (record_get_symbol(owner)) record_set_arena(record_get_symbol(owner), record_get_arena(source));
 }
 void h_compiler_check_automatic_collection(int64_t handle) {
     automatic_collection(check_record(handle, HANDLE_NODE));
@@ -1608,14 +1636,14 @@ void h_compiler_check_automatic_collection(int64_t handle) {
 void h_compiler_check_memory_provenance(int64_t node_handle, int64_t arena_handle) {
     Node *node = check_record(node_handle, HANDLE_NODE);
     Node *arena = check_record(arena_handle, HANDLE_NODE);
-    node->arena = arena->arena;
+    record_set_arena(node, record_get_arena(arena));
 }
 int64_t h_compiler_check_temporary_text(int64_t node_handle) {
     Node *node = check_record(node_handle, HANDLE_NODE);
-    for (Symbol *symbol = current_check()->scope; symbol; symbol = symbol->next) {
-        if (symbol->type->kind == T_ARENA) {
-            node->arena = symbol->arena;
-            return symbol->origin_depth;
+    for (Symbol *symbol = current_check()->scope; symbol; symbol = record_get_next(symbol)) {
+        if (record_get_kind(record_get_type(symbol)) == T_ARENA) {
+            record_set_arena(node, record_get_arena(symbol));
+            return record_get_origin_depth(symbol);
         }
     }
     return 0;
@@ -1623,53 +1651,53 @@ int64_t h_compiler_check_temporary_text(int64_t node_handle) {
 void h_compiler_check_relocate(int64_t source_handle, int64_t destination_handle) {
     Node *source = check_record(source_handle, HANDLE_NODE);
     Node *destination = check_record(destination_handle, HANDLE_NODE);
-    Symbol *from = source->symbol, *to = destination->symbol;
-    if (from->borrow_source) error(current_check()->program, source->span, "cannot relocate a borrowed arena");
-    if (from == to || from->scope_depth != to->scope_depth + 1)
-        error(current_check()->program, source->span, "relocation destination must be the enclosing arena");
-    for (Symbol *symbol = current_check()->scope; symbol; symbol = symbol->next) {
-        if (symbol != from && symbol->arena == from) {
-            symbol->arena = to;
-            symbol->origin_depth = to->origin_depth;
+    Symbol *from = record_get_symbol(source), *to = record_get_symbol(destination);
+    if (record_get_borrow_source(from)) error(current_check()->program, record_get_span(source), "cannot relocate a borrowed arena");
+    if (from == to || record_get_scope_depth(from) != record_get_scope_depth(to) + 1)
+        error(current_check()->program, record_get_span(source), "relocation destination must be the enclosing arena");
+    for (Symbol *symbol = current_check()->scope; symbol; symbol = record_get_next(symbol)) {
+        if (symbol != from && record_get_arena(symbol) == from) {
+            record_set_arena(symbol, to);
+            record_set_origin_depth(symbol, record_get_origin_depth(to));
         }
     }
-    from->moved = true;
+    record_set_moved(from, true);
 }
 void h_compiler_check_require_parameter_arena(int64_t node_handle, int64_t parameter_handle,
                                               int64_t arena_argument_handle) {
     Node *node = check_record(node_handle, HANDLE_NODE);
     Field *parameter = check_record(parameter_handle, HANDLE_FIELD);
     Node *arena_argument = check_record(arena_argument_handle, HANDLE_NODE);
-    if (parameter->lifetime && node->arena != arena_argument->arena)
-        error(current_check()->program, node->span, "value is not associated with required arena '%.*s'",
-              (int)parameter->lifetime->name.len, parameter->lifetime->name.data);
+    if (record_get_lifetime(parameter) && record_get_arena(node) != record_get_arena(arena_argument))
+        error(current_check()->program, record_get_span(node), "value is not associated with required arena '%.*s'",
+              (int)record_get_name(record_get_lifetime(parameter)).len, record_get_name(record_get_lifetime(parameter)).data);
 }
 void h_compiler_check_call_provenance(int64_t call_handle) {
     Node *call = check_record(call_handle, HANDLE_NODE);
-    if (!call->function->result_lifetime) return;
-    Node *argument = bound_argument(call, call->function->result_lifetime);
+    if (!record_get_result_lifetime(record_get_function(call))) return;
+    Node *argument = bound_argument(call, record_get_result_lifetime(record_get_function(call)));
     if (!argument) h_fail("internal error: missing arena argument");
-    call->arena = argument->arena;
-    call->origin_depth = argument->origin_depth;
+    record_set_arena(call, record_get_arena(argument));
+    record_set_origin_depth(call, record_get_origin_depth(argument));
 }
 void h_compiler_check_return_arena(int64_t expression_handle, int64_t function_handle) {
     Node *expression = check_record(expression_handle, HANDLE_NODE);
     Function *function = check_record(function_handle, HANDLE_FUNCTION);
-    Symbol *wanted = function->result_lifetime ?
-        lookup(function->symbols, NULL, function->result_lifetime->name) : NULL;
-    if (!wanted || expression->arena != wanted->arena)
-        error(current_check()->program, expression->span,
+    Symbol *wanted = record_get_result_lifetime(function) ?
+        lookup(record_get_symbols(function), NULL, record_get_name(record_get_result_lifetime(function))) : NULL;
+    if (!wanted || record_get_arena(expression) != record_get_arena(wanted))
+        error(current_check()->program, record_get_span(expression),
               "returned value is not valid for the declared arena '%.*s'",
-              function->result_lifetime ? (int)function->result_lifetime->name.len : 0,
-              function->result_lifetime ? function->result_lifetime->name.data : "");
+              record_get_result_lifetime(function) ? (int)record_get_name(record_get_result_lifetime(function)).len : 0,
+              record_get_result_lifetime(function) ? record_get_name(record_get_result_lifetime(function)).data : "");
 }
 void h_compiler_check_parameter_provenance(int64_t parameter_handle, int64_t arena_handle) {
     Field *parameter = check_record(parameter_handle, HANDLE_FIELD);
     Field *arena = check_record(arena_handle, HANDLE_FIELD);
-    Symbol *value = lookup(current_check()->scope, NULL, parameter->name);
-    Symbol *capability = lookup(current_check()->scope, NULL, arena->name);
+    Symbol *value = lookup(current_check()->scope, NULL, record_get_name(parameter));
+    Symbol *capability = lookup(current_check()->scope, NULL, record_get_name(arena));
     if (!value || !capability) h_fail("internal error: missing parameter provenance");
-    value->arena = capability->arena;
+    record_set_arena(value, record_get_arena(capability));
 }
 
 bool h_compiler_check_math_constant(int64_t handle) {
@@ -1679,54 +1707,54 @@ bool h_compiler_check_math_constant(int64_t handle) {
 
 bool h_compiler_check_mutable(int64_t handle) {
     Node *node = check_record(handle, HANDLE_NODE);
-    return node->symbol && node->symbol->mutable;
+    return record_get_symbol(node) && record_get_mutable(record_get_symbol(node));
 }
 
 int64_t h_compiler_check_target(int64_t handle) {
     Node *node = check_record(handle, HANDLE_NODE);
     Program *p = current_check()->program;
     resolve_text_receiver(current_check(), node);
-    if (node->name.data) {
-        if (is(node->name, "math")) {
-            node->function = qualified_math_function(p, node);
+    if (record_get_name(node).data) {
+        if (is(record_get_name(node), "math")) {
+            record_set_function(node, qualified_math_function(p,node));
         } else {
-            Module *module = find_module(p, node->name);
-            Function *candidate = find_qualified_function(p, module, node->span);
+            Module *module = find_module(p, record_get_name(node));
+            Function *candidate = find_qualified_function(p, module, record_get_span(node));
             if (candidate) {
-                if (!candidate->public)
-                    error(p, node->span, "private member '%.*s'", (int)node->span.len, node->span.data);
-                node->function = candidate;
+                if (!record_get_public(candidate))
+                    error(p, record_get_span(node), "private member '%.*s'", (int)record_get_span(node).len, record_get_span(node).data);
+                record_set_function(node, candidate);
             }
         }
-        if (!node->function) error(p, node->span, "unknown export '%.*s'", (int)node->span.len, node->span.data);
-    } else node->function = unqualified_call(p, node);
-    if (node->function) prepare_generic_call(p, node, node->function);
-    return host_handle(check_handles(), node->function, HANDLE_FUNCTION);
+        if (!record_get_function(node)) error(p, record_get_span(node), "unknown export '%.*s'", (int)record_get_span(node).len, record_get_span(node).data);
+    } else record_set_function(node, unqualified_call(p,node));
+    if (record_get_function(node)) prepare_generic_call(p, node, record_get_function(node));
+    return host_handle(record_get_function(node), HANDLE_FUNCTION);
 }
 
 int64_t h_compiler_check_params(int64_t handle) {
     Function *function = check_record(handle, HANDLE_FUNCTION);
-    return field_id(function->params);
+    return field_id(record_get_params(function));
 }
 
 int64_t h_compiler_check_result(int64_t handle) {
     Function *function = check_record(handle, HANDLE_FUNCTION);
-    return type_id(function->result);
+    return type_id(record_get_result(function));
 }
 
 int64_t h_compiler_check_result_lifetime(int64_t handle) {
     Function *function = check_record(handle, HANDLE_FUNCTION);
-    return field_id(function->result_lifetime);
+    return field_id(record_get_result_lifetime(function));
 }
 
 bool h_compiler_check_native(int64_t handle) {
     Function *function = check_record(handle, HANDLE_FUNCTION);
-    return function->native != NULL;
+    return record_get_native(function) != NULL;
 }
 
 bool h_compiler_check_receiver(int64_t handle) {
     Node *node = check_record(handle, HANDLE_NODE);
-    return node->parsing_receiver;
+    return record_get_parsing_receiver(node);
 }
 
 void h_compiler_check_resolve_syntax(int64_t handle) {
@@ -1739,59 +1767,59 @@ int64_t h_compiler_check_receiver_target(int64_t handle, int64_t type_handle) {
     Program *p = ctx->program;
     Node *node = check_record(handle, HANDLE_NODE);
     Type *type = check_record(type_handle, HANDLE_TYPE);
-    const char *operation = receiver_operation(p, node->span, type);
+    const char *operation = receiver_operation(p, record_get_span(node), type);
     if (!operation) return 0;
     Function *target = find_function(p, (Span){.data = operation, .len = strlen(operation)});
     if (!target) return 0;
-    node->function = target;
-    return host_handle(check_handles(), target, HANDLE_FUNCTION);
+    record_set_function(node, target);
+    return host_handle(target, HANDLE_FUNCTION);
 }
 
 HString h_compiler_check_function_name(int64_t handle) {
     Function *function = check_record(handle, HANDLE_FUNCTION);
-    return h_string(function->name.data, function->name.len);
+    return h_string(record_get_name(function).data, record_get_name(function).len);
 }
 
 bool h_compiler_check_rewrite_member(int64_t handle, int64_t type_handle) {
     Program *p = current_check()->program;
     Node *node = check_record(handle, HANDLE_NODE);
     Type *type = check_record(type_handle, HANDLE_TYPE);
-    if (!zero_argument_member(node->span) || !receiver_operation(p, node->span, type))
+    if (!zero_argument_member(record_get_span(node)) || !receiver_operation(p, record_get_span(node), type))
         return false;
-    node->kind = N_CALL;
-    node->parsing_receiver = true;
-    node->name = (Span){0};
+    record_set_kind(node, N_CALL);
+    record_set_parsing_receiver(node, true);
+    record_set_name(node, (Span){0});
     return true;
 }
 
 int64_t h_compiler_check_fields(int64_t handle) {
     Type *type = check_record(handle, HANDLE_TYPE);
-    return field_id(type->fields);
+    return field_id(record_get_fields(type));
 }
 
 int64_t h_compiler_check_field_next(int64_t handle) {
     Field *field = check_record(handle, HANDLE_FIELD);
-    return field_id(field->next);
+    return field_id(record_get_next(field));
 }
 
 int64_t h_compiler_check_field_type(int64_t handle) {
     Field *field = check_record(handle, HANDLE_FIELD);
-    return type_id(field->type);
+    return type_id(record_get_type(field));
 }
 
 HString h_compiler_check_field_name(int64_t handle) {
     Field *field = check_record(handle, HANDLE_FIELD);
-    return h_string(field->name.data ? field->name.data : "", field->name.len);
+    return h_string(record_get_name(field).data ? record_get_name(field).data : "", record_get_name(field).len);
 }
 
 int64_t h_compiler_check_field_lifetime(int64_t handle) {
     Field *field = check_record(handle, HANDLE_FIELD);
-    return field_id(field->lifetime);
+    return field_id(record_get_lifetime(field));
 }
 
 int64_t h_compiler_check_default(int64_t handle) {
     Field *field = check_record(handle, HANDLE_FIELD);
-    return node_id(field->default_value);
+    return node_id(record_get_default_value(field));
 }
 
 int64_t h_compiler_check_argument(int64_t call, int64_t parameter) {
@@ -1800,124 +1828,129 @@ int64_t h_compiler_check_argument(int64_t call, int64_t parameter) {
 
 void h_compiler_check_bind_argument(int64_t call, int64_t parameter, int64_t argument) {
     bind_argument(check_record(call, HANDLE_NODE), check_record(parameter, HANDLE_FIELD),
-                  host_record(check_handles(), argument, HANDLE_NODE));
+                  host_record(argument, HANDLE_NODE));
 }
 
 int64_t h_compiler_check_scope(void) {
     Symbol *scope = current_check()->scope;
     if (!scope) return 0;
-    if (!scope->check_handle)
-        scope->check_handle = host_handle(check_handles(), scope, HANDLE_SYMBOL);
-    return scope->check_handle;
+    return host_handle(scope, HANDLE_SYMBOL);
 }
 
 void h_compiler_check_restore_scope(int64_t scope) {
-    current_check()->scope = host_record(check_handles(), scope, HANDLE_SYMBOL);
+    current_check()->scope = host_record(scope, HANDLE_SYMBOL);
+}
+
+static int64_t span_record(Span span) {
+    void *record = record_new_record(REC_SPAN);
+    record_set_span(record, span);
+    return host_handle(record, HANDLE_SPAN);
 }
 
 int64_t h_compiler_check_bind_span(int64_t handle) {
     Node *node = check_record(handle, HANDLE_NODE);
-    if ((node->kind == N_ARM || node->kind == N_PATTERN) && !node->name.data) return 0;
-    Span *binding = node->kind == N_RANGE || node->kind == N_FOREACH ||
-                    node->kind == N_ARM || node->kind == N_PATTERN ?
-        &node->name : &node->span;
-    return host_handle(check_handles(), binding, HANDLE_SPAN);
+    if ((record_get_kind(node) == N_ARM || record_get_kind(node) == N_PATTERN) && !record_get_name(node).data) return 0;
+    Span binding = record_get_kind(node) == N_RANGE || record_get_kind(node) == N_FOREACH ||
+                   record_get_kind(node) == N_ARM || record_get_kind(node) == N_PATTERN ?
+        record_get_name(node) : record_get_span(node);
+    return span_record(binding);
 }
 
 int64_t h_compiler_check_param_span(int64_t handle) {
     Field *parameter = check_record(handle, HANDLE_FIELD);
-    return host_handle(check_handles(), &parameter->name, HANDLE_SPAN);
+    return span_record(record_get_name(parameter));
 }
 
 int64_t h_compiler_check_function_span(int64_t handle) {
     Function *function = check_record(handle, HANDLE_FUNCTION);
-    return host_handle(check_handles(), &function->name, HANDLE_SPAN);
+    return span_record(record_get_name(function));
 }
 
 void h_compiler_check_span_error(int64_t handle, HString message) {
-    Span *span = check_record(handle, HANDLE_SPAN);
-    error(current_check()->program, *span, "%.*s", (int)message.len, message.data);
+    Span span = record_get_span(check_record(handle, HANDLE_SPAN));
+    error(current_check()->program, span, "%.*s", (int)message.len, message.data);
 }
 
 bool h_compiler_check_duplicate(int64_t handle, int64_t boundary) {
-    Span *span = check_record(handle, HANDLE_SPAN);
-    Symbol *end = host_record(check_handles(), boundary, HANDLE_SYMBOL);
-    return lookup(current_check()->scope, end, *span) != NULL;
+    Span span = record_get_span(check_record(handle, HANDLE_SPAN));
+    Symbol *end = host_record(boundary, HANDLE_SYMBOL);
+    return lookup(current_check()->scope, end, span) != NULL;
 }
 
 void h_compiler_check_declare(int64_t handle, int64_t type, bool mutable, int64_t owner) {
     Check *ctx = current_check();
-    Span *name = check_record(handle, HANDLE_SPAN);
+    Span name = record_get_span(check_record(handle, HANDLE_SPAN));
     Type *binding_type = check_record(type, HANDLE_TYPE);
-    Symbol *symbol = allocate(sizeof(*symbol));
-    *symbol = (Symbol){
-        .name = *name, .type = binding_type, .mutable = mutable,
-        .id = ++ctx->program->symbol_id, .next = ctx->scope
-    };
-    if (binding_type->kind == T_ARENA) symbol->arena = symbol;
+    Symbol *symbol = record_new_record(REC_SYMBOL);
+    record_set_name(symbol, name);
+    record_set_type(symbol, binding_type);
+    record_set_mutable(symbol, mutable);
+    record_set_id(symbol, record_bump_symbol_id(ctx->program));
+    record_set_next(symbol, ctx->scope);
+    if (record_get_kind(binding_type) == T_ARENA) record_set_arena(symbol, symbol);
     ctx->scope = symbol;
     if (owner) {
         Node *node = check_record(owner, HANDLE_NODE);
-        if (node->kind == N_ARENA && node->b) symbol->borrow_source = node->b->symbol;
-        node->symbol = symbol;
+        if (record_get_kind(node) == N_ARENA && record_get_b(node)) record_set_borrow_source(symbol, record_get_symbol(record_get_b(node)));
+        record_set_symbol(node, symbol);
     }
 }
 
 bool h_compiler_check_is_var(int64_t handle) {
     Node *node = check_record(handle, HANDLE_NODE);
-    return node->mutable;
+    return record_get_mutable(node);
 }
 
 void h_compiler_check_discard_branch(int64_t handle) {
     Node *node = check_record(handle, HANDLE_NODE);
-    node->kind = node->kind == N_MATCH_EXPR ? N_MATCH_STMT : N_IF_STMT;
+    record_set_kind(node, record_get_kind(node)==N_MATCH_EXPR?N_MATCH_STMT:N_IF_STMT);
 }
 
 int64_t h_compiler_check_body(int64_t handle) {
     Function *function = check_record(handle, HANDLE_FUNCTION);
-    return node_id(function->body);
+    return node_id(record_get_body(function));
 }
 
 void h_compiler_check_save_params(int64_t handle) {
     Function *function = check_record(handle, HANDLE_FUNCTION);
-    function->symbols = current_check()->scope;
+    record_set_symbols(function, current_check()->scope);
 }
 
 bool h_compiler_check_stops(int64_t handle) {
     Node *node = check_record(handle, HANDLE_NODE);
-    return node->stops;
+    return record_get_stops(node);
 }
 
 void h_compiler_check_set_stops(int64_t handle, bool stops) {
     Node *node = check_record(handle, HANDLE_NODE);
-    node->stops = stops;
+    record_set_stops(node, stops);
 }
 
 int64_t h_compiler_check_stream_type(void) {
-    return type_id(current_check()->program->stream_type);
+    return type_id(record_get_stream_type(current_check()->program));
 }
 
 int64_t h_compiler_check_stream_result(int64_t handle) {
     Node *node = check_record(handle, HANDLE_NODE);
     Program *p = current_check()->program;
-    return type_id(tagged_type(p, primitive(p, T_BOOL), p->io_error_type, node->span));
+    return type_id(tagged_type(p, primitive(p, T_BOOL), record_get_io_error_type(p), record_get_span(node)));
 }
 
 void h_compiler_check_mark_stream(int64_t handle) {
     Node *node = check_record(handle, HANDLE_NODE);
-    if (!node->symbol) h_fail("internal error: missing stream binding");
-    node->symbol->stream_scoped = true;
+    if (!record_get_symbol(node)) h_fail("internal error: missing stream binding");
+    record_set_stream_scoped(record_get_symbol(node), true);
 }
 
 bool h_compiler_check_is_scoped_stream(int64_t handle) {
     Node *node = check_record(handle, HANDLE_NODE);
-    return node->kind == N_NAME && node->symbol && node->symbol->stream_scoped;
+    return record_get_kind(node) == N_NAME && record_get_symbol(node) && record_get_stream_scoped(record_get_symbol(node));
 }
 
 bool h_compiler_check_function_stream_error(int64_t handle) {
     Function *function = check_record(handle, HANDLE_FUNCTION);
     Program *p = current_check()->program;
-    return function->result->kind == T_RESULT && function->result->failure == p->io_error_type;
+    return record_get_kind(record_get_result(function)) == T_RESULT && record_get_failure(record_get_result(function)) == record_get_io_error_type(p);
 }
 
 #endif
@@ -1983,8 +2016,8 @@ static void seed_replace_generic_annotations(Program *p, Node *node, Type **argu
 
 static Node *seed_copy_node(Node *node) {
     if (!node) return NULL;
-    Node *copy = allocate(sizeof(*copy));
-    *copy = *node;
+    Node *copy = record_new_record(REC_NODE);
+    record_copy(copy, node);
     copy->a = seed_copy_node(node->a); copy->b = seed_copy_node(node->b);
     copy->c = seed_copy_node(node->c); copy->next = seed_copy_node(node->next);
     copy->type = NULL; copy->symbol = NULL; copy->function = NULL;
@@ -1996,9 +2029,9 @@ static Node *seed_copy_node(Node *node) {
 static Field *seed_copy_params(Program *program, Field *field, Node *call) {
     Field *first = NULL, **tail = &first;
     for (; field; field = field->next) {
-        Field *copy = allocate(sizeof(*copy)); *copy = *field; copy->next = NULL; copy->param_index = 0;
+        Field *copy = record_new_record(REC_FIELD); record_copy(copy, field); copy->next = NULL; copy->param_index = 0;
         if (seed_open_array(field->type)) {
-            Node *argument = call->arguments[field->param_index];
+            Node *argument = record_arguments_get(call, field->param_index);
             Node *expression = argument && argument->kind == N_NAMED_ARG ? argument->a : argument;
             if (!expression || expression->type->kind != T_ARRAY || expression->type->length == 0 ||
                 expression->type->element !=
@@ -2035,7 +2068,7 @@ static Function *seed_specialize(Check *ctx, Node *call, Function *base) {
     for (Function *candidate = ctx->program->functions; candidate; candidate = candidate->next)
         if (candidate->template == base) count++;
     if (count >= 128) error(ctx->program, call->span, "specialization limit exceeded (128 per function)");
-    Function *copy = allocate(sizeof(*copy)); *copy = *base;
+    Function *copy = record_new_record(REC_FUNCTION); record_copy(copy, base);
     for (Type *param = base->generic_params; param; param = param->next)
         copy->generic_arguments[param->id] = call->generic_arguments[param->id];
     copy->params = params; copy->body = seed_copy_node(base->body); copy->symbols = NULL;
@@ -2445,14 +2478,14 @@ static Type *call(Check *ctx, Node *node, Type *expected, Type *prechecked_recei
             error(p, argument->span, "value is not associated with required arena '%.*s'",
                   (int)parameter->lifetime->name.len, parameter->lifetime->name.data);
     }
-    if (callee_is(target, "buffer.push") && node->arguments[1] &&
-        node->arguments[1]->kind == N_INT) {
+    Node *push_arg = record_arguments_get(node, 1);
+    if (callee_is(target, "buffer.push") && push_arg && push_arg->kind == N_INT) {
         errno = 0;
         char *end = NULL;
-        intmax_t byte = strtoimax(node->arguments[1]->span.data, &end, 10);
-        if (errno == ERANGE || end != node->arguments[1]->span.data + node->arguments[1]->span.len ||
+        intmax_t byte = strtoimax(push_arg->span.data, &end, 10);
+        if (errno == ERANGE || end != push_arg->span.data + push_arg->span.len ||
             byte < 0 || byte > 255)
-            error(p, node->arguments[1]->span, "buffer byte must be in 0..255");
+            error(p, push_arg->span, "buffer byte must be in 0..255");
     }
     target = seed_specialize(ctx, node, target);
     node->function = target;
@@ -2462,8 +2495,9 @@ static Type *call(Check *ctx, Node *node, Type *expected, Type *prechecked_recei
         node->origin_depth = arena->origin_depth;
     }
     if (callee_is(target, "text.slice")) {
-        node->arena = node->arguments[0]->arena;
-        node->origin_depth = node->arguments[0]->origin_depth;
+        Node *slice_arg = record_arguments_get(node, 0);
+        node->arena = slice_arg->arena;
+        node->origin_depth = slice_arg->origin_depth;
     }
     return target->result;
 }
@@ -2772,7 +2806,7 @@ static void statement(Check *ctx, Node *node) {
         inner.boundary = inner.scope;
         if (node->b && value(ctx, node->b)->kind != T_OWNER)
             error(p, node->b->span, "expected arena_owner");
-        node->symbol = bind(&inner, node->span, &p->arena_type, false);
+        node->symbol = bind(&inner, node->span, record_get_arena_type(p), false);
         if (node->b) node->symbol->borrow_source = node->b->symbol;
         node->symbol->origin_depth = inner.scope_depth;
         block_type(&inner, node->a, true, false);
@@ -2877,65 +2911,70 @@ static void statement(Check *ctx, Node *node) {
 
 static void order_type(Program *p, Type *type, unsigned depth) {
     if (type_has_generic(type)) return;
-    bool tagged = type->kind == T_OPTION || type->kind == T_RESULT;
-    if ((!tagged && type->kind != T_ARRAY && type->kind != T_STRUCT) || type->order > 0) return;
-    if (type->order < 0) error(p, type->name, "recursive value type");
-    if (depth > 256) error(p, type->name, "aggregate nesting exceeds 256 levels");
-    type->order = -1;
-    if (type->kind == T_ARRAY || tagged) {
-        order_type(p, type->element, depth + 1);
-        if (type->failure) order_type(p, type->failure, depth + 1);
+    bool tagged = record_get_kind(type) == T_OPTION || record_get_kind(type) == T_RESULT;
+    if ((!tagged && record_get_kind(type) != T_ARRAY && record_get_kind(type) != T_STRUCT) || record_get_order(type) > 0) return;
+    if (record_get_order(type) < 0) error(p, record_get_name(type), "recursive value type");
+    if (depth > 256) error(p, record_get_name(type), "aggregate nesting exceeds 256 levels");
+    record_set_order(type, -1);
+    if (record_get_kind(type) == T_ARRAY || tagged) {
+        order_type(p, record_get_element(type), depth + 1);
+        if (record_get_failure(type)) order_type(p, record_get_failure(type), depth + 1);
     }
-    else for (Field *field = type->fields; field; field = field->next) order_type(p, field->type, depth + 1);
-    Type *payloads[] = {type->element, type->failure};
+    else for (Field *field = record_get_fields(type); field; field = record_get_next(field)) order_type(p, record_get_type(field), depth + 1);
+    Type *payloads[] = {record_get_element(type), record_get_failure(type)};
     for (unsigned i = 0; i < 2; i++) {
         Type *part = payloads[i];
         if (!part) continue;
-        type->contains_text |= part->contains_text;
-        type->contains_resource |= type_forbids_copy(part) || part->contains_resource;
+        record_set_contains_text(type, record_get_contains_text(type) || record_get_contains_text(part));
+        record_set_contains_resource(type, record_get_contains_resource(type) ||
+            type_forbids_copy(part) || record_get_contains_resource(part));
     }
-    for (Field *field = type->fields; field; field = field->next) {
-        type->contains_text |= field->type->contains_text;
-        type->contains_resource |= type_forbids_copy(field->type) || field->type->contains_resource;
+    for (Field *field = record_get_fields(type); field; field = record_get_next(field)) {
+        Type *field_type = record_get_type(field);
+        record_set_contains_text(type, record_get_contains_text(type) || record_get_contains_text(field_type));
+        record_set_contains_resource(type, record_get_contains_resource(type) ||
+            type_forbids_copy(field_type) || record_get_contains_resource(field_type));
     }
-    type->order = ++p->order;
+    record_set_order(type, record_bump_order(p));
 }
 
 static void tuple_shape_text(Type *shape) {
-    if (!shape || shape->kind != T_TUPLE) return;
-    shape->contains_text = false;
-    for (Field *part = shape->fields; part; part = part->next) {
-        if (part->type->kind == T_TUPLE) tuple_shape_text(part->type);
-        if (part->type->contains_text || part->type->kind == T_STRING)
-            shape->contains_text = true;
+    if (!shape || record_get_kind(shape) != T_TUPLE) return;
+    record_set_contains_text(shape, false);
+    for (Field *part = record_get_fields(shape); part; part = record_get_next(part)) {
+        if (record_get_kind(record_get_type(part)) == T_TUPLE) tuple_shape_text(record_get_type(part));
+        if (record_get_contains_text(record_get_type(part)) || record_get_kind(record_get_type(part)) == T_STRING)
+            record_set_contains_text(shape, true);
     }
 }
 
 static void resolve_lifetimes(Program *p, Function *function) {
-    if (type_is_scoped(function->result) && type_has_generic(function->result))
-        error(p, function->name, "cannot return a scoped value");
-    for (Field *field = function->params; field; field = field->next) {
-        if (!field->lifetime_name.data) continue;
-        for (Field *candidate = function->params; candidate; candidate = candidate->next)
-            if (same(candidate->name, field->lifetime_name)) field->lifetime = candidate;
-        if (!field->lifetime || field->lifetime->type->kind != T_ARENA)
-            error(p, field->lifetime_name, "lifetime association must name an arena parameter");
-        if (!type_is_scoped(field->type))
-            error(p, field->name, "only arena-backed parameters may use an in clause");
+    if (type_is_scoped(record_get_result(function)) && type_has_generic(record_get_result(function)))
+        error(p, record_get_name(function), "cannot return a scoped value");
+    for (Field *field = record_get_params(function); field; field = record_get_next(field)) {
+        if (!record_get_lifetime_name(field).data) continue;
+        for (Field *candidate = record_get_params(function); candidate; candidate = record_get_next(candidate))
+            if (same(record_get_name(candidate), record_get_lifetime_name(field))) record_set_lifetime(field, candidate);
+        if (!record_get_lifetime(field) || record_get_kind(record_get_type(record_get_lifetime(field))) != T_ARENA)
+            error(p, record_get_lifetime_name(field), "lifetime association must name an arena parameter");
+        if (!type_is_scoped(record_get_type(field)))
+            error(p, record_get_name(field), "only arena-backed parameters may use an in clause");
     }
-    if (!function->result_lifetime_name.data) {
-        function->fresh_result = !p->internal && function->body &&
-            function->result->kind == T_OWNED && !type_has_generic(function->result);
-        if (type_is_scoped(function->result) && !function->result_lifetime && !function->fresh_result)
-            error(p, function->name, "cannot return a scoped value");
+    if (!record_get_result_lifetime_name(function).data) {
+        bool fresh = !record_get_internal(p) && record_get_body(function) &&
+            record_get_kind(record_get_result(function)) == T_OWNED &&
+            !type_has_generic(record_get_result(function));
+        record_set_fresh_result(function, fresh);
+        if (type_is_scoped(record_get_result(function)) && !record_get_result_lifetime(function) && !record_get_fresh_result(function))
+            error(p, record_get_name(function), "cannot return a scoped value");
         return;
     }
-    for (Field *candidate = function->params; candidate; candidate = candidate->next)
-        if (same(candidate->name, function->result_lifetime_name)) function->result_lifetime = candidate;
-    if (!function->result_lifetime || function->result_lifetime->type->kind != T_ARENA)
-        error(p, function->result_lifetime_name, "return lifetime must name an arena parameter");
-    if (!type_is_scoped(function->result) && function->result->kind != T_STRING)
-        error(p, function->name, "only arena-backed or temporary string return types may use an in clause");
+    for (Field *candidate = record_get_params(function); candidate; candidate = record_get_next(candidate))
+        if (same(record_get_name(candidate), record_get_result_lifetime_name(function))) record_set_result_lifetime(function, candidate);
+    if (!record_get_result_lifetime(function) || record_get_kind(record_get_type(record_get_result_lifetime(function))) != T_ARENA)
+        error(p, record_get_result_lifetime_name(function), "return lifetime must name an arena parameter");
+    if (!type_is_scoped(record_get_result(function)) && record_get_kind(record_get_result(function)) != T_STRING)
+        error(p, record_get_name(function), "only arena-backed or temporary string return types may use an in clause");
 }
 
 #ifndef HELIO_HOSTED
@@ -3003,7 +3042,7 @@ static unsigned native_text_use(const char *name) {
 }
 
 typedef struct {
-    Function *function;
+    Function *plan_fn;
     unsigned depth;
     bool first, changed, fallback, reporting;
     struct Pending *work;
@@ -3013,19 +3052,19 @@ typedef struct {
 static void plan_function_storage(Program *program, Function *function, unsigned depth);
 
 static TextDemand argument_use(StoragePlan *plan, Function *callee, Node *arg, TextDemand result, TextDemand local) {
-    Node *value = arg->kind == N_NAMED_ARG ? arg->a : arg;
-    if (!value->type) return (TextDemand){TEXT_RETAINED, 0};
-    if (!value->type->contains_text) return local;
+    Node *value = record_get_kind(arg) == N_NAMED_ARG ? record_get_a(arg) : arg;
+    if (!record_get_type(value)) return (TextDemand){TEXT_RETAINED, 0};
+    if (!record_get_contains_text(record_get_type(value))) return local;
     unsigned use;
-    if (callee->native) use = native_text_use(callee->native);
+    if (record_get_native(callee)) use = native_text_use(record_get_native(callee));
     else {
         // Recursion and unusually deep call chains keep the safe lifetime.
-        if (!callee->body || callee->planning_storage || plan->depth >= 32 || !arg->parameter)
+        if (!record_get_body(callee) || record_get_planning_storage(callee) || plan->depth >= 32 || !record_get_parameter(arg))
             return (TextDemand){TEXT_RETAINED, 0};
         plan_function_storage(plan->program, callee, plan->depth + 1);
-        Field *param = callee->params;
-        while (param && param->param_index != arg->parameter->param_index) param = param->next;
-        use = param ? param->text_use : TEXT_RETAINED;
+        Field *param = record_get_params(callee);
+        while (param && record_get_param_index(param) != record_get_param_index(record_get_parameter(arg))) param = record_get_next(param);
+        use = param ? record_get_text_flags(param) : TEXT_RETAINED;
     }
     TextDemand demand = (use & TEXT_RETURNED) ? result : local;
     demand.flags |= use & TEXT_RETAINED;
@@ -3039,101 +3078,98 @@ typedef struct StorageLoop {
 } StorageLoop;
 // Keep producer identity independent of lexical capability checks. Edges
 // describe possible definitions, including back edges and pre-move aliases.
-typedef struct Flow {
-    Origin *target;
-    struct Flow *next;
-} Flow;
-
 typedef struct Pending {
-    Origin *origin;
-    Node *source;
-    struct Pending *next;
+    Origin *p_origin;
+    Node *p_source;
+    struct Pending *p_next;
 } Pending;
 
 static void add_source(Pending **work, Origin *origin, Node *source) {
-    for (Producer *p = origin->sources; p; p = p->next)
-        if (p->source == source) return;
-    Producer *p = allocate(sizeof(*p));
-    *p = (Producer){source, origin->sources};
-    origin->sources = p;
+    for (Producer *p = record_get_sources(origin); p; p = record_get_next(p))
+        if (record_get_source(p) == source) return;
+    Producer *p = record_new_record(REC_PRODUCER);
+    record_set_source(p, source);
+    record_set_next(p, record_get_sources(origin));
+    record_set_sources(origin, p);
     Pending *item = allocate(sizeof(*item));
     *item = (Pending){origin, source, *work};
     *work = item;
 }
 
 static void flows(Origin *from, Origin *to) {
-    Flow *edge = allocate(sizeof(*edge));
-    *edge = (Flow){to, from->uses};
-    from->uses = edge;
+    Flow *edge = record_new_record(REC_FLOW);
+    record_set_target(edge, to);
+    record_set_next(edge, record_get_uses(from));
+    record_set_uses(from, edge);
 }
 
 static void bind_origin(Node *value, Symbol *symbol, unsigned depth) {
-    if (!symbol || !type_is_scoped(symbol->type)) return;
-    symbol->origin.binding = true;
-    symbol->origin.loop_depth = depth;
-    flows(&value->origin, &symbol->origin);
+    if (!symbol || !type_is_scoped(record_get_type(symbol))) return;
+    record_set_binding(record_get_origin(symbol), true);
+    record_set_loop_depth(record_get_origin(symbol), depth);
+    flows(record_get_origin(value), record_get_origin(symbol));
 }
 
 static bool automatic_source(Node *node) {
-    return node->collection_form == COLLECTION_AUTOMATIC || node->collection_form == COLLECTION_FRESH_CALL;
+    return record_get_collection_form(node) == COLLECTION_AUTOMATIC || record_get_collection_form(node) == COLLECTION_FRESH_CALL;
 }
 
 static void collection_flow(Node *node, Pending **work, unsigned depth) {
-    Node *a = node->a, *b = node->b;
-    if (node->kind == N_BIND) {
-        bind_origin(a, node->symbol, depth);
+    Node *a = record_get_a(node), *b = record_get_b(node);
+    if (record_get_kind(node) == N_BIND) {
+        bind_origin(a, record_get_symbol(node), depth);
         return;
     }
-    if (node->kind == N_ASSIGN && a->kind == N_NAME && type_is_scoped(a->type))
-        flows(&b->origin, &a->symbol->origin);
-    if (node->kind == N_MATCH_EXPR || node->kind == N_MATCH_STMT)
-        for (Node *arm = b; arm; arm = arm->next) {
+    if (record_get_kind(node) == N_ASSIGN && record_get_kind(a) == N_NAME && type_is_scoped(record_get_type(a)))
+        flows(record_get_origin(b), record_get_origin(record_get_symbol(a)));
+    if (record_get_kind(node) == N_MATCH_EXPR || record_get_kind(node) == N_MATCH_STMT)
+        for (Node *arm = b; arm; arm = record_get_next(arm)) {
             for (Node *pattern = arm; pattern; pattern = pattern_child_node(pattern))
-                if (pattern->symbol) bind_origin(a, pattern->symbol, depth);
+                if (record_get_symbol(pattern)) bind_origin(a, record_get_symbol(pattern), depth);
         }
-    if (!node->type || !type_is_scoped(node->type)) return;
-    Origin *out = &node->origin;
-    switch (node->kind) {
+    if (!record_get_type(node) || !type_is_scoped(record_get_type(node))) return;
+    Origin *out = record_get_origin(node);
+    switch (record_get_kind(node)) {
     case N_CALL: {
-        const char *name = node->function->native;
+        const char *name = record_get_native(record_get_function(node));
         if (name && !strcmp(name, "h_view_slice")) {
-            flows(&a->origin, out);
+            flows(record_get_origin(a), out);
             break;
         }
         if (name && (!strcmp(name, "h_arena_fill") || !strcmp(name, "h_buffer_new") ||
                           !strcmp(name, "h_buffer_with_capacity"))) {
-            out->loop_depth = depth;
-            if (node->collection_form != COLLECTION_AUTOMATIC) {
-                node->collection_form = COLLECTION_EXPLICIT;
-                node->placement = STORAGE_EXPLICIT;
+            record_set_loop_depth(out, depth);
+            if (record_get_collection_form(node) != COLLECTION_AUTOMATIC) {
+                record_set_collection_form(node, COLLECTION_EXPLICIT);
+                record_set_placement(node, STORAGE_EXPLICIT);
             }
-        } else if (node->collection_form == COLLECTION_FRESH_CALL) {
-            out->loop_depth = depth;
+        } else if (record_get_collection_form(node) == COLLECTION_FRESH_CALL) {
+            record_set_loop_depth(out, depth);
         }
         // Include explicit result contracts so mixed joins cannot appear automatic.
         add_source(work, out, node);
         break;
     }
     case N_NAME:
-        if (node->symbol && node->symbol->origin.binding) flows(&node->symbol->origin, out);
+        if (record_get_symbol(node) && record_get_binding(record_get_origin(record_get_symbol(node)))) flows(record_get_origin(record_get_symbol(node)), out);
         else add_source(work, out, node); // Incoming handle.
         break;
     case N_IF_EXPR:
-        flows(&node->c->origin, out);
-        flows(&b->origin, out);
+        flows(record_get_origin(record_get_c(node)), out);
+        flows(record_get_origin(b), out);
         break;
     case N_MATCH_EXPR:
-        for (Node *arm = b; arm; arm = arm->next) {
-            flows(&arm->a->origin, out);
+        for (Node *arm = b; arm; arm = record_get_next(arm)) {
+            flows(record_get_origin(record_get_a(arm)), out);
         }
         break;
     case N_ASSIGN: case N_BLOCK:
-        if (b && !node->stops) flows(&b->origin, out);
+        if (b && !record_get_stops(node)) flows(record_get_origin(b), out);
         break;
     case N_TRY: case N_TAG: case N_NAMED_ARG:
-        if (node->kind == N_TAG && a && !type_is_scoped(a->type) && a->type->contains_text)
+        if (record_get_kind(node) == N_TAG && a && !type_is_scoped(record_get_type(a)) && record_get_contains_text(record_get_type(a)))
             add_source(work, out, node); // An alternate payload can carry lexical text.
-        if (a) flows(&a->origin, out);
+        if (a) flows(record_get_origin(a), out);
         break;
     default: add_source(work, out, node); break;
     }
@@ -3142,13 +3178,13 @@ static void collection_flow(Node *node, Pending **work, unsigned depth) {
 static void propagate_sources(Pending *work) {
     while (work) {
         Pending *item = work;
-        work = item->next;
+        work = item->p_next;
         // Each binding constrains every reaching allocation, even after a move.
-        if (item->origin->binding && automatic_source(item->source) &&
-            item->origin->loop_depth < item->source->origin.loop_depth)
-            item->source->origin.loop_depth = item->origin->loop_depth;
-        for (Flow *edge = item->origin->uses; edge; edge = edge->next)
-            add_source(&work, edge->target, item->source);
+        if (record_get_binding(item->p_origin) && automatic_source(item->p_source) &&
+            record_get_loop_depth(item->p_origin) < record_get_loop_depth(record_get_origin(item->p_source)))
+            record_set_loop_depth(record_get_origin(item->p_source), record_get_loop_depth(item->p_origin));
+        for (Flow *edge = record_get_uses(item->p_origin); edge; edge = record_get_next(edge))
+            add_source(&work, record_get_target(edge), item->p_source);
     }
 }
 
@@ -3156,33 +3192,34 @@ static void propagate_sources(Pending *work) {
 // Use the same return edges as C emission, including fallback returns. A
 // producer can feed several exits, but needs only one caller destination.
 static void record_owned_return(Program *program, Function *function, Node *value) {
-    if (!value || value->stops) return;
-    if (!value->origin.sources)
-        error(program, value->span, "cannot prove a fresh owned result");
-    for (Producer *p = value->origin.sources; p; p = p->next) {
-        Node *source = p->source;
+    if (!value || record_get_stops(value)) return;
+    if (!record_get_sources(record_get_origin(value)))
+        error(program, record_get_span(value), "cannot prove a fresh owned result");
+    for (Producer *p = record_get_sources(record_get_origin(value)); p; p = record_get_next(p)) {
+        Node *source = record_get_source(p);
         if (!automatic_source(source))
-            error(program, value->span, "owned result must come from a fresh automatic allocation");
-        if (source->placement == STORAGE_RESULT) continue;
-        source->placement = STORAGE_RESULT;
-        Producer *entry = allocate(sizeof(*entry));
-        *entry = (Producer){source, function->return_sources};
-        function->return_sources = entry;
+            error(program, record_get_span(value), "owned result must come from a fresh automatic allocation");
+        if (record_get_placement(source) == STORAGE_RESULT) continue;
+        record_set_placement(source, STORAGE_RESULT);
+        Producer *entry = record_new_record(REC_PRODUCER);
+        record_set_source(entry, source);
+        record_set_next(entry, record_get_return_sources(function));
+        record_set_return_sources(function, entry);
     }
 }
 
 static void collect_owned_returns(Program *program, Function *function, Node *node) {
     if (!node) return;
-    if (node->kind == N_RETURN) record_owned_return(program, function, node->a);
-    if (node->kind == N_TRY && node->b) record_owned_return(program, function, node->b);
-    for (Node *child = node->a; child; child = child->next) {
+    if (record_get_kind(node) == N_RETURN) record_owned_return(program, function, record_get_a(node));
+    if (record_get_kind(node) == N_TRY && record_get_b(node)) record_owned_return(program, function, record_get_b(node));
+    for (Node *child = record_get_a(node); child; child = record_get_next(child)) {
         collect_owned_returns(program, function, child);
-        if (node->kind == N_BLOCK && child->stops) return;
+        if (record_get_kind(node) == N_BLOCK && record_get_stops(child)) return;
     }
-    for (Node *child = node->b; child; child = child->next)
+    for (Node *child = record_get_b(node); child; child = record_get_next(child))
         collect_owned_returns(program, function, child);
-    collect_owned_returns(program, function, node->c);
-    if (node == function->body) record_owned_return(program, function, node->b);
+    collect_owned_returns(program, function, record_get_c(node));
+    if (node == record_get_body(function)) record_owned_return(program, function, record_get_b(node));
 }
 
 // A union of definitions alone can include an overwritten initializer.
@@ -3190,42 +3227,42 @@ static void collect_owned_returns(Program *program, Function *function, Node *no
 // call. The return value describes fallthrough. Early exits set *returned.
 static bool fresh_path(Node *node, bool *returned) {
     if (!node) return true;
-    for (Node *item = node->a; item; item = item->next)
+    for (Node *item = record_get_a(node); item; item = record_get_next(item))
         if (!fresh_path(item, returned)) return false;
-    switch (node->kind) {
+    switch (record_get_kind(node)) {
     case N_CALL:
-        return !node->function->fresh_result || node->function->fresh_proven;
+        return !record_get_fresh_result(record_get_function(node)) || record_get_fresh_proven(record_get_function(node));
     case N_RETURN:
         *returned = true;
         return false;
     case N_BREAK: case N_CONTINUE:
         return false;
     case N_IF_EXPR: case N_IF_STMT: {
-        bool yes = fresh_path(node->b, returned);
-        return fresh_path(node->c, returned) || yes;
+        bool yes = fresh_path(record_get_b(node), returned);
+        return fresh_path(record_get_c(node), returned) || yes;
     }
     case N_MATCH_EXPR: case N_MATCH_STMT: {
         bool continues = false;
-        for (Node *arm = node->b; arm; arm = arm->next)
-            continues |= fresh_path(arm->a, returned);
+        for (Node *arm = record_get_b(node); arm; arm = record_get_next(arm))
+            continues |= fresh_path(record_get_a(arm), returned);
         return continues;
     }
     case N_TRY:
-        if (node->b && fresh_path(node->b, returned)) *returned = true;
+        if (record_get_b(node) && fresh_path(record_get_b(node), returned)) *returned = true;
         return true;
     case N_LOOP: case N_RANGE: case N_FOREACH:
-        if (!fresh_path(node->b, returned)) return false;
-        fresh_path(node->c, returned);
+        if (!fresh_path(record_get_b(node), returned)) return false;
+        fresh_path(record_get_c(node), returned);
         return true; // The body may execute zero times.
     case N_BINARY:
-        if (node->op == AND || node->op == OR) {
-            fresh_path(node->b, returned);
+        if (record_get_op(node) == AND || record_get_op(node) == OR) {
+            fresh_path(record_get_b(node), returned);
             return true;
         }
         break;
     default: break;
     }
-    return fresh_path(node->b, returned) && fresh_path(node->c, returned);
+    return fresh_path(record_get_b(node), returned) && fresh_path(record_get_c(node), returned);
 }
 
 // Every edge has already been checked for admissible provenance. Require
@@ -3234,22 +3271,22 @@ static void prove_owned_results(Program *program) {
     bool changed;
     do {
         changed = false;
-        for (Function *f = program->functions; f; f = f->next) {
-            if (!f->fresh_result || f->fresh_proven || is_specialization_template(f)) continue;
+        for (Function *f = record_get_functions(program); f; f = record_get_next(f)) {
+            if (!record_get_fresh_result(f) || record_get_fresh_proven(f) || is_specialization_template(f)) continue;
             bool returned = false;
-            if (!fresh_path(f->body, &returned) && !returned) continue;
-            for (Producer *p = f->return_sources; p; p = p->next) {
-                Node *source = p->source;
-                if (source->collection_form == COLLECTION_AUTOMATIC || source->function->fresh_proven) {
-                    f->fresh_proven = changed = true;
+            if (!fresh_path(record_get_body(f), &returned) && !returned) continue;
+            for (Producer *p = record_get_return_sources(f); p; p = record_get_next(p)) {
+                Node *source = record_get_source(p);
+                if (record_get_collection_form(source) == COLLECTION_AUTOMATIC || record_get_fresh_proven(record_get_function(source))) {
+                    record_set_fresh_proven(f, changed=true);
                     break;
                 }
             }
         }
     } while (changed);
-    for (Function *f = program->functions; f; f = f->next)
-        if (f->fresh_result && !f->fresh_proven && !is_specialization_template(f))
-            error(program, f->name, "owned result has no concrete fresh allocation");
+    for (Function *f = record_get_functions(program); f; f = record_get_next(f))
+        if (record_get_fresh_result(f) && !record_get_fresh_proven(f) && !is_specialization_template(f))
+            error(program, record_get_name(f), "owned result has no concrete fresh allocation");
 }
 
 static TextDemand join_text(TextDemand a, TextDemand b) {
@@ -3259,12 +3296,12 @@ static TextDemand join_text(TextDemand a, TextDemand b) {
 static void place_local(StoragePlan *plan, Node *node, unsigned depth, StorageLoop *loop) {
     if (depth) {
         while (loop->depth > depth) loop = loop->outer;
-        node->placement = STORAGE_ITERATION;
-        node->storage_iteration = loop->node;
-        loop->node->needs_storage_arena = true;
+        record_set_placement(node, STORAGE_ITERATION);
+        record_set_storage_iteration(node, loop->node);
+        record_set_needs_storage_arena(loop->node, true);
     } else {
-        node->placement = STORAGE_FUNCTION;
-        plan->function->needs_storage_arena = true;
+        record_set_placement(node, STORAGE_FUNCTION);
+        record_set_needs_storage_arena(plan->plan_fn, true);
     }
 }
 
@@ -3272,19 +3309,19 @@ static void demand_text(StoragePlan *plan, Node *node, TextDemand use, StorageLo
 
 static void demand_tuple_targets(StoragePlan *plan, Node *pattern, Node *rhs, bool declare,
                                  TextDemand local, StorageLoop *loop) {
-    Node *target = pattern->a, *source = rhs->a;
-    for (; target && source; target = target->next, source = source->next) {
-        if (target->kind == N_TUPLE) {
+    Node *target = record_get_a(pattern), *source = record_get_a(rhs);
+    for (; target && source; target = record_get_next(target), source = record_get_next(source)) {
+        if (record_get_kind(target) == N_TUPLE) {
             demand_tuple_targets(plan, target, source, declare, local, loop);
             continue;
         }
-        if (is(target->span, "_")) {
+        if (is(record_get_span(target), "_")) {
             demand_text(plan, source, local, loop);
         } else if (declare) {
-            if (plan->first) target->symbol->text_use = local;
-            demand_text(plan, source, target->symbol->text_use, loop);
+            if (plan->first) record_set_text_use(record_get_symbol(target), local);
+            demand_text(plan, source, record_get_text_use(record_get_symbol(target)), loop);
         } else {
-            TextDemand use = join_text(local, target->symbol->text_use);
+            TextDemand use = join_text(local, record_get_text_use(record_get_symbol(target)));
             demand_text(plan, target, local, loop);
             demand_text(plan, source, use, loop);
         }
@@ -3297,21 +3334,21 @@ static void demand_tuple_targets(StoragePlan *plan, Node *pattern, Node *rhs, bo
 static void demand_tuple_call_targets(StoragePlan *plan, Node *pattern, Type *shape,
                                       bool declare, TextDemand local, StorageLoop *loop,
                                       TextDemand *combined) {
-    Node *target = pattern->a;
-    Field *part = shape->fields;
-    for (; target && part; target = target->next, part = part->next) {
-        if (part->type->kind == T_TUPLE) {
-            demand_tuple_call_targets(plan, target, part->type, declare, local, loop, combined);
+    Node *target = record_get_a(pattern);
+    Field *part = record_get_fields(shape);
+    for (; target && part; target = record_get_next(target), part = record_get_next(part)) {
+        if (record_get_kind(record_get_type(part)) == T_TUPLE) {
+            demand_tuple_call_targets(plan, target, record_get_type(part), declare, local, loop, combined);
             continue;
         }
-        if (!part->type->contains_text) continue;
+        if (!record_get_contains_text(record_get_type(part))) continue;
         TextDemand use = local;
-        if (!is(target->span, "_")) {
+        if (!is(record_get_span(target), "_")) {
             if (declare) {
-                if (plan->first) target->symbol->text_use = local;
-                use = target->symbol->text_use;
+                if (plan->first) record_set_text_use(record_get_symbol(target), local);
+                use = record_get_text_use(record_get_symbol(target));
             } else {
-                use = join_text(local, target->symbol->text_use);
+                use = join_text(local, record_get_text_use(record_get_symbol(target)));
                 demand_text(plan, target, local, loop);
             }
         }
@@ -3320,36 +3357,36 @@ static void demand_tuple_call_targets(StoragePlan *plan, Node *pattern, Type *sh
 }
 
 static void demand_tuple_return(StoragePlan *plan, Node *group, TextDemand use, StorageLoop *loop) {
-    for (Node *item = group->a; item; item = item->next) {
-        if (item->kind == N_TUPLE) demand_tuple_return(plan, item, use, loop);
+    for (Node *item = record_get_a(group); item; item = record_get_next(item)) {
+        if (record_get_kind(item) == N_TUPLE) demand_tuple_return(plan, item, use, loop);
         else demand_text(plan, item, use, loop);
     }
 }
 
 static void place_text(StoragePlan *plan, Node *node, TextDemand use, StorageLoop *loop, bool explicit_arena) {
-    if (explicit_arena) node->placement = STORAGE_EXPLICIT;
-    else if (use.flags == TEXT_TO_RESULT && !plan->fallback) node->placement = STORAGE_RESULT;
-    else if (use.flags || plan->fallback) node->placement = STORAGE_PROCESS;
+    if (explicit_arena) record_set_placement(node, STORAGE_EXPLICIT);
+    else if (use.flags == TEXT_TO_RESULT && !plan->fallback) record_set_placement(node, STORAGE_RESULT);
+    else if (use.flags || plan->fallback) record_set_placement(node, STORAGE_PROCESS);
     else place_local(plan, node, use.depth, loop);
 #ifdef HELIO_TEXT_REPORT
     if (plan->reporting) {
-        const char *lifetime = node->placement == STORAGE_FUNCTION ? "function" :
-            node->placement == STORAGE_ITERATION ? "iteration" :
-            node->placement == STORAGE_RESULT ? "result" :
-            node->placement == STORAGE_EXPLICIT ? "explicit" : "process";
+        const char *lifetime = record_get_placement(node) == STORAGE_FUNCTION ? "function" :
+            record_get_placement(node) == STORAGE_ITERATION ? "iteration" :
+            record_get_placement(node) == STORAGE_RESULT ? "result" :
+            record_get_placement(node) == STORAGE_EXPLICIT ? "explicit" : "process";
         const char *reason = explicit_arena ? "lexical arena" :
-            node->placement == STORAGE_RESULT ? "caller destination" :
-            node->placement != STORAGE_PROCESS ? "local use" : plan->fallback ? "analysis limit" :
+            record_get_placement(node) == STORAGE_RESULT ? "caller destination" :
+            record_get_placement(node) != STORAGE_PROCESS ? "local use" : plan->fallback ? "analysis limit" :
             (use.flags & TEXT_RETAINED) ? "retained or unknown" : "returned";
-        fprintf(stderr, "%.*s:%d:%d %s text (%s)\n", (int)plan->function->name.len,
-                plan->function->name.data, node->span.line, node->span.col, lifetime, reason);
+        fprintf(stderr, "%.*s:%d:%d %s text (%s)\n", (int)record_get_name(plan->plan_fn).len,
+                record_get_name(plan->plan_fn).data, record_get_span(node).line, record_get_span(node).col, lifetime, reason);
     }
 #endif
 }
 
 static bool produces_text(Node *call) {
-    const char *name = call->function->native;
-    return call->function->result_arena ||
+    const char *name = record_get_native(record_get_function(call));
+    return record_get_result_arena(record_get_function(call)) ||
         (name && (!strcmp(name, "h_buffer_string") || !strcmp(name, "h_read_file") ||
                   !strcmp(name, "h_read_line") || !strcmp(name, "h_file_read_line") ||
                   !strcmp(name, "h_read_file_result") || !strcmp(name, "h_write_file_result") ||
@@ -3359,17 +3396,17 @@ static bool produces_text(Node *call) {
 }
 
 static bool automatic_owner(Node *owner) {
-    if (!owner->origin.sources) return false;
-    for (Producer *p = owner->origin.sources; p; p = p->next)
-        if (!automatic_source(p->source)) return false;
+    if (!record_get_sources(record_get_origin(owner))) return false;
+    for (Producer *p = record_get_sources(record_get_origin(owner)); p; p = record_get_next(p))
+        if (!automatic_source(record_get_source(p))) return false;
     return true;
 }
 
 static Node *indexed_owner(Node *target) {
-    while (target->kind == N_FIELD || target->kind == N_INDEX) {
-        if (target->kind == N_INDEX && target->a->type->kind == T_OWNED)
-            return target->a;
-        target = target->a;
+    while (record_get_kind(target) == N_FIELD || record_get_kind(target) == N_INDEX) {
+        if (record_get_kind(target) == N_INDEX && record_get_kind(record_get_type(record_get_a(target))) == T_OWNED)
+            return record_get_a(target);
+        target = record_get_a(target);
     }
     return NULL;
 }
@@ -3377,109 +3414,110 @@ static Node *indexed_owner(Node *target) {
 static void demand_text(StoragePlan *plan, Node *node, TextDemand use, StorageLoop *loop) {
     if (!node) return;
     if (plan->first) collection_flow(node, &plan->work, loop ? loop->depth : 0);
-    if (node->deferred_escape) {
+    if (record_get_deferred_escape(node)) {
         if (plan->first) plan->changed = true;
         else {
-            Producer *p = node->origin.sources;
-            if (!p) error(plan->program, node->span, "scoped value would escape its arena");
-            for (; p; p = p->next)
-                if (!automatic_source(p->source))
-                    error(plan->program, node->span, "scoped value would escape its arena");
+            Producer *p = record_get_sources(record_get_origin(node));
+            if (!p) error(plan->program, record_get_span(node), "scoped value would escape its arena");
+            for (; p; p = record_get_next(p))
+                if (!automatic_source(record_get_source(p)))
+                    error(plan->program, record_get_span(node), "scoped value would escape its arena");
         }
     }
     if (automatic_source(node)) {
         if (plan->first) plan->changed = true;
-        else if (node->placement != STORAGE_RESULT) place_local(plan, node, plan->fallback ? 0 : node->origin.loop_depth, loop);
+        else if (record_get_placement(node) != STORAGE_RESULT) place_local(plan, node, plan->fallback ? 0 : record_get_loop_depth(record_get_origin(node)), loop);
     }
 #ifdef HELIO_TEXT_REPORT
     if (plan->reporting) {
-        Span fn = plan->function->name;
+        Span fn = record_get_name(plan->plan_fn);
         if (automatic_source(node))
             fprintf(stderr, "%.*s:%d:%d %s collection (omitted arena)\n",
-                    (int)fn.len, fn.data, node->span.line, node->span.col,
-                    node->placement == STORAGE_RESULT ? "result" : node->placement == STORAGE_ITERATION ? "iteration" : "function");
-        if (node->collection_form == COLLECTION_EXPLICIT)
+                    (int)fn.len, fn.data, record_get_span(node).line, record_get_span(node).col,
+                    record_get_placement(node) == STORAGE_RESULT ? "result" : record_get_placement(node) == STORAGE_ITERATION ? "iteration" : "function");
+        if (record_get_collection_form(node) == COLLECTION_EXPLICIT)
             fprintf(stderr, "%.*s:%d:%d explicit collection (arena argument)\n",
-                    (int)fn.len, fn.data, node->span.line, node->span.col);
-        if (node->kind == N_BIND) {
-            for (Producer *p = node->symbol->origin.sources; p; p = p->next)
+                    (int)fn.len, fn.data, record_get_span(node).line, record_get_span(node).col);
+        if (record_get_kind(node) == N_BIND) {
+            for (Producer *p = record_get_sources(record_get_origin(record_get_symbol(node))); p; p = record_get_next(p))
                 fprintf(stderr, "%.*s:%d:%d binding %.*s (producer %d:%d)\n",
-                        (int)fn.len, fn.data, node->span.line, node->span.col,
-                        (int)node->symbol->name.len, node->symbol->name.data,
-                        p->source->span.line, p->source->span.col);
+                        (int)fn.len, fn.data, record_get_span(node).line, record_get_span(node).col,
+                        (int)record_get_name(record_get_symbol(node)).len, record_get_name(record_get_symbol(node)).data,
+                        record_get_span(record_get_source(p)).line, record_get_span(record_get_source(p)).col);
         }
     }
 #endif
     TextDemand local = {TEXT_LOCAL, loop ? loop->depth : 0};
-    TextDemand returned = {plan->function->result_arena ? TEXT_TO_RESULT : TEXT_RETURNED, 0};
-    Node *a = node->a, *b = node->b;
-    if (node->type && node->type->contains_text &&
-        ((node->kind == N_INDEX && a->type->kind != T_ARRAY) ||
-         (node->kind == N_CALL && node->function->native && is(node->function->name, "array.pop")))) {
-        node->copy_element = true;
+    TextDemand returned = {record_get_result_arena(plan->plan_fn) ? TEXT_TO_RESULT : TEXT_RETURNED, 0};
+    Node *a = record_get_a(node), *b = record_get_b(node);
+    if (record_get_type(node) && record_get_contains_text(record_get_type(node)) &&
+        ((record_get_kind(node) == N_INDEX && record_get_kind(record_get_type(a)) != T_ARRAY) ||
+         (record_get_kind(node) == N_CALL && record_get_native(record_get_function(node)) && is(record_get_name(record_get_function(node)), "array.pop")))) {
+        record_set_copy_element(node, true);
         place_text(plan, node, use, loop, false);
         use = local;
     }
     // Constructors propagate the destination to their leaves. Stop at an
     // alias and copy its value before teardown, without changing the lifetime
     // demanded by other uses of the same source (including retaining stores).
-    if (use.flags == TEXT_TO_RESULT && node->type && node->type->contains_text &&
-        (node->kind == N_NAME || node->kind == N_FIELD || node->kind == N_INDEX ||
-         node->kind == N_ASSIGN || node->kind == N_TRY ||
-         (node->kind == N_CALL && !produces_text(node)))) {
-        node->copy_result = true;
+    if (use.flags == TEXT_TO_RESULT && record_get_type(node) && record_get_contains_text(record_get_type(node)) &&
+        (record_get_kind(node) == N_NAME || record_get_kind(node) == N_FIELD || record_get_kind(node) == N_INDEX ||
+         record_get_kind(node) == N_ASSIGN || record_get_kind(node) == N_TRY ||
+         (record_get_kind(node) == N_CALL && !produces_text(node)))) {
+        record_set_copy_result(node, true);
         use = local;
     }
-    switch (node->kind) {
+    switch (record_get_kind(node)) {
     case N_DESTRUCT:
-        if (b->kind == N_TUPLE)
-            demand_tuple_targets(plan, a, b, node->op != '=', local, loop);
-        else if (b->type && b->type->kind == T_TUPLE) {
+        if (record_get_kind(b) == N_TUPLE)
+            demand_tuple_targets(plan, a, b, record_get_op(node) != '=', local, loop);
+        else if (record_get_type(b) && record_get_kind(record_get_type(b)) == T_TUPLE) {
             TextDemand use = local;
-            demand_tuple_call_targets(plan, a, b->type, node->op != '=', local, loop, &use);
+            demand_tuple_call_targets(plan, a, record_get_type(b), record_get_op(node) != '=', local, loop, &use);
             demand_text(plan, b, use, loop);
         } else demand_text(plan, b, local, loop);
         break;
     case N_TUPLE:
-        for (Node *item = a; item; item = item->next) demand_text(plan, item, local, loop);
+        for (Node *item = a; item; item = record_get_next(item)) demand_text(plan, item, local, loop);
         break;
     case N_BLOCK:
-        for (Node *item = a; item; item = item->next) demand_text(plan, item, local, loop);
+        for (Node *item = a; item; item = record_get_next(item)) demand_text(plan, item, local, loop);
         demand_text(plan, b, use, loop);
         break;
     case N_RETURN:
-        if (a && a->kind == N_TUPLE) demand_tuple_return(plan, a, returned, loop);
+        if (a && record_get_kind(a) == N_TUPLE) demand_tuple_return(plan, a, returned, loop);
         else demand_text(plan, a, returned, loop);
         break;
     case N_BIND:
-        if (plan->first) node->symbol->text_use = local;
-        demand_text(plan, a, node->symbol->text_use, loop);
+        if (plan->first) record_set_text_use(record_get_symbol(node), local);
+        demand_text(plan, a, record_get_text_use(record_get_symbol(node)), loop);
         break;
     case N_NAME:
-        if (node->symbol && node->symbol->type->contains_text) {
-            TextDemand *old = &node->symbol->text_use;
-            TextDemand merged = join_text(*old, use);
-            if (old->flags != merged.flags || old->depth != merged.depth) {
-                *old = merged;
+        if (record_get_symbol(node) && record_get_contains_text(record_get_type(record_get_symbol(node)))) {
+            Symbol *symbol = record_get_symbol(node);
+            TextDemand old = record_get_text_use(symbol);
+            TextDemand merged = join_text(old, use);
+            if (old.flags != merged.flags || old.depth != merged.depth) {
+                record_set_text_use(symbol, merged);
                 plan->changed = true;
             }
         }
         break;
     case N_ASSIGN: {
         Node *owner = indexed_owner(a);
-        node->store_element = owner && b->type->contains_text && automatic_owner(owner);
+        record_set_store_element(node, owner&&record_get_contains_text(record_get_type(b))&&automatic_owner(owner));
         // A projected store may write through a caller-owned handle.
         if (plan->first && owner) plan->changed = true;
-        if (a->kind == N_NAME) use = join_text(use, a->symbol->text_use);
-        else if (!node->store_element && !(plan->first && owner)) use.flags |= TEXT_RETAINED;
+        if (record_get_kind(a) == N_NAME) use = join_text(use, record_get_text_use(record_get_symbol(a)));
+        else if (!record_get_store_element(node) && !(plan->first && owner)) use.flags |= TEXT_RETAINED;
         demand_text(plan, a, local, loop);
-        if (node->op == ADD_EQ && node->type->kind == T_STRING) {
+        if (record_get_op(node) == ADD_EQ && record_get_kind(record_get_type(node)) == T_STRING) {
             // += allocates in the emitter and carries no temporary_text provenance.
             bool explicit_arena = false;
-            for (Node *scope = node->parent; scope; scope = scope->parent)
-                if (scope->kind == N_ARENA) explicit_arena = true;
-            for (Field *p = plan->function->params; p; p = p->next)
-                if (p->type->kind == T_ARENA) explicit_arena = true;
+            for (Node *scope = record_get_parent(node); scope; scope = record_get_parent(scope))
+                if (record_get_kind(scope) == N_ARENA) explicit_arena = true;
+            for (Field *p = record_get_params(plan->plan_fn); p; p = record_get_next(p))
+                if (record_get_kind(record_get_type(p)) == T_ARENA) explicit_arena = true;
             place_text(plan, node, use, loop, explicit_arena);
             use = local; // concatenation copies both inputs
         }
@@ -3489,16 +3527,16 @@ static void demand_text(StoragePlan *plan, Node *node, TextDemand use, StorageLo
     case N_IF_STMT: case N_IF_EXPR:
         demand_text(plan, a, local, loop);
         demand_text(plan, b, use, loop);
-        demand_text(plan, node->c, use, loop);
+        demand_text(plan, record_get_c(node), use, loop);
         break;
     case N_MATCH_STMT: case N_MATCH_EXPR: {
         TextDemand subject = local;
-        for (Node *arm = b; arm; arm = arm->next) {
+        for (Node *arm = b; arm; arm = record_get_next(arm)) {
             for (Node *pattern = arm; pattern; pattern = pattern_child_node(pattern))
-                if (plan->first && pattern->symbol) pattern->symbol->text_use = local;
-            demand_text(plan, arm->a, use, loop);
+                if (plan->first && record_get_symbol(pattern)) record_set_text_use(record_get_symbol(pattern), local);
+            demand_text(plan, record_get_a(arm), use, loop);
             for (Node *pattern = arm; pattern; pattern = pattern_child_node(pattern))
-                if (pattern->symbol) subject = join_text(subject, pattern->symbol->text_use);
+                if (record_get_symbol(pattern)) subject = join_text(subject, record_get_text_use(record_get_symbol(pattern)));
         }
         demand_text(plan, a, subject, loop);
         break;
@@ -3506,85 +3544,85 @@ static void demand_text(StoragePlan *plan, Node *node, TextDemand use, StorageLo
     case N_TRY:
         // Propagation is an implicit return. A scoped error needs the same
         // explicit destination proof as an ordinary scoped return.
-        if (!b && a->type->failure && type_is_scoped(a->type->failure)) {
+        if (!b && record_get_failure(record_get_type(a)) && type_is_scoped(record_get_failure(record_get_type(a)))) {
             if (plan->first) plan->changed = true;
             else {
-                Field *lifetime = plan->function->result_lifetime;
-                Symbol *dst = lifetime ? lookup(plan->function->symbols, NULL, lifetime->name) : NULL;
-                for (Producer *p = a->origin.sources; p; p = p->next) {
-                    Node *source = p->source;
-                    if (!dst || source->arena != dst->arena)
-                        error(plan->program, node->span, "cannot propagate scoped storage from %d:%d outside its arena",
-                              source->span.line, source->span.col);
+                Field *lifetime = record_get_result_lifetime(plan->plan_fn);
+                Symbol *dst = lifetime ? lookup(record_get_symbols(plan->plan_fn), NULL, record_get_name(lifetime)) : NULL;
+                for (Producer *p = record_get_sources(record_get_origin(a)); p; p = record_get_next(p)) {
+                    Node *source = record_get_source(p);
+                    if (!dst || record_get_arena(source) != record_get_arena(dst))
+                        error(plan->program, record_get_span(node), "cannot propagate scoped storage from %d:%d outside its arena",
+                              record_get_span(source).line, record_get_span(source).col);
                 }
             }
         }
-        if (!b && !plan->function->result_arena && a->type->failure && a->type->failure->contains_text)
+        if (!b && !record_get_result_arena(plan->plan_fn) && record_get_failure(record_get_type(a)) && record_get_contains_text(record_get_failure(record_get_type(a))))
             use.flags |= TEXT_RETURNED;
         demand_text(plan, a, use, loop);
         demand_text(plan, b, returned, loop);
         break;
     case N_FIELD: case N_INDEX:
-        demand_text(plan, a, node->type->contains_text ? use : local, loop);
+        demand_text(plan, a, record_get_contains_text(record_get_type(node)) ? use : local, loop);
         demand_text(plan, b, local, loop);
         break;
     case N_ARRAY: case N_STRUCT: case N_INTERPOLATION:
-        if (node->kind == N_INTERPOLATION) {
-            place_text(plan, node, use, loop, node->arena != NULL);
+        if (record_get_kind(node) == N_INTERPOLATION) {
+            place_text(plan, node, use, loop, record_get_arena(node) != NULL);
             use = local;
         }
-        for (Node *item = a; item; item = item->next) demand_text(plan, item, use, loop);
+        for (Node *item = a; item; item = record_get_next(item)) demand_text(plan, item, use, loop);
         break;
     case N_BINARY:
-        if (node->op == '+' && node->type->kind == T_STRING)
-            place_text(plan, node, use, loop, node->arena != NULL);
+        if (record_get_op(node) == '+' && record_get_kind(record_get_type(node)) == T_STRING)
+            place_text(plan, node, use, loop, record_get_arena(node) != NULL);
         demand_text(plan, a, local, loop);
         demand_text(plan, b, local, loop);
         break;
     case N_CALL: {
-        Function *callee = node->function;
-        bool push = callee->native && is(callee->name, "array.push");
-        node->store_element = push && automatic_owner(a);
+        Function *callee = record_get_function(node);
+        bool push = record_get_native(callee) && is(record_get_name(callee), "array.push");
+        record_set_store_element(node, push&&automatic_owner(a));
         // Wait for origin propagation before marking a pushed value retained.
         if (plan->first && push) plan->changed = true;
-        if (node->collection_form == COLLECTION_AUTOMATIC || node->store_element ||
+        if (record_get_collection_form(node) == COLLECTION_AUTOMATIC || record_get_store_element(node) ||
             (plan->first && push)) {
-            for (Node *arg = a; arg; arg = arg->next) demand_text(plan, arg, local, loop);
+            for (Node *arg = a; arg; arg = record_get_next(arg)) demand_text(plan, arg, local, loop);
             break;
         }
         if (produces_text(node)) place_text(plan, node, use, loop, false);
-        for (Node *arg = a; arg; arg = arg->next)
+        for (Node *arg = a; arg; arg = record_get_next(arg))
             demand_text(plan, arg, argument_use(plan, callee, arg, use, local), loop);
         break;
     }
     case N_LOOP: case N_RANGE: case N_FOREACH: {
         StorageLoop inner = {node, local.depth + 1, loop};
         TextDemand iteration = {TEXT_LOCAL, inner.depth};
-        node->needs_storage_arena = false;
-        if (node->kind == N_RANGE) {
+        record_set_needs_storage_arena(node, false);
+        if (record_get_kind(node) == N_RANGE) {
             demand_text(plan, a, local, loop);
             demand_text(plan, b, local, loop);
-        } else if (node->kind == N_FOREACH) {
-            if (plan->first && node->symbol) node->symbol->text_use = iteration;
-            bool element_text = node->symbol && node->symbol->type->contains_text;
-            if (element_text && a->type->kind != T_ARRAY) {
-                node->copy_element = true;
-                place_text(plan, node, node->symbol->text_use, &inner, false);
+        } else if (record_get_kind(node) == N_FOREACH) {
+            if (plan->first && record_get_symbol(node)) record_set_text_use(record_get_symbol(node), iteration);
+            bool element_text = record_get_symbol(node) && record_get_contains_text(record_get_type(record_get_symbol(node)));
+            if (element_text && record_get_kind(record_get_type(a)) != T_ARRAY) {
+                record_set_copy_element(node, true);
+                place_text(plan, node, record_get_text_use(record_get_symbol(node)), &inner, false);
                 demand_text(plan, a, local, loop);
             } else if (element_text) {
-                TextDemand use = node->symbol->text_use;
+                TextDemand use = record_get_text_use(record_get_symbol(node));
                 if (use.depth > local.depth) use.depth = local.depth;
                 demand_text(plan, a, use, loop);
             } else demand_text(plan, a, local, loop);
         } else demand_text(plan, a, iteration, &inner);
-        demand_text(plan, node->c, iteration, &inner);
+        demand_text(plan, record_get_c(node), iteration, &inner);
         break;
     }
     case N_INIT: case N_TAG: case N_NAMED_ARG: case N_EXPR: case N_UNARY: case N_ARENA:
         demand_text(plan, a, use, loop);
         break;
     case N_STREAM:
-        place_text(plan, node, use, loop, node->arena != NULL);
+        place_text(plan, node, use, loop, record_get_arena(node) != NULL);
         demand_text(plan, a, local, loop);
         demand_text(plan, b, local, loop);
         break;
@@ -3595,75 +3633,76 @@ static void demand_text(StoragePlan *plan, Node *node, TextDemand use, StorageLo
 }
 
 static void plan_function_storage(Program *program, Function *function, unsigned depth) {
-    if (function->storage_planned) return;
-    function->planning_storage = true;
-    StoragePlan plan = {.program = program, .function = function, .depth = depth};
+    if (record_get_storage_planned(function)) return;
+    record_set_planning_storage(function, true);
+    StoragePlan plan = {.program = program, .plan_fn = function, .depth = depth};
     // Revisit reads across branches, reassignments and loop back edges.
     // Bound compile time on long alias chains by retaining unresolved text.
-    TextDemand result = {function->result->contains_text ? TEXT_RETURNED : TEXT_LOCAL, 0};
-    if (function->result_arena) result.flags = TEXT_TO_RESULT;
+    TextDemand result = {record_get_contains_text(record_get_result(function)) ? TEXT_RETURNED : TEXT_LOCAL, 0};
+    if (record_get_result_arena(function)) result.flags = TEXT_TO_RESULT;
     for (unsigned pass = 0; ; pass++) {
         plan.first = pass == 0;
         plan.fallback = pass == 64;
-        plan.changed = function->needs_storage_arena = false;
-        demand_text(&plan, function->body, result, NULL);
+        record_set_needs_storage_arena(function, false);
+        plan.changed = false;
+        demand_text(&plan, record_get_body(function), result, NULL);
         if (plan.first) {
             propagate_sources(plan.work);
-            if (function->fresh_result) collect_owned_returns(program, function, function->body);
+            if (record_get_fresh_result(function)) collect_owned_returns(program, function, record_get_body(function));
         }
         if (!plan.changed || plan.fallback) break;
     }
 #ifdef HELIO_TEXT_REPORT
     plan.first = false;
     plan.reporting = true;
-    demand_text(&plan, function->body, result, NULL);
+    demand_text(&plan, record_get_body(function), result, NULL);
 #endif
-    for (Field *field = function->params; field; field = field->next) {
-        if (!field->type->contains_text) continue;
-        Symbol *param = lookup(function->symbols, NULL, field->name);
-        field->text_use = plan.fallback || !param ? TEXT_RETAINED : param->text_use.flags;
+    for (Field *field = record_get_params(function); field; field = record_get_next(field)) {
+        if (!record_get_contains_text(record_get_type(field))) continue;
+        Symbol *param = lookup(record_get_symbols(function), NULL, record_get_name(field));
+        record_set_text_flags(field, plan.fallback || !param ? TEXT_RETAINED : record_get_text_flags(param));
     }
-    function->planning_storage = false;
-    function->storage_planned = true;
+    record_set_planning_storage(function, false);
+    record_set_storage_planned(function, true);
 }
 
 void check(Program *p) {
-    p->entry = find_function(p, (Span){.data = "main", .len = 4});
-    if (!p->entry) error(p, whole(p), "missing main function");
+    record_set_entry(p, find_function(p,(Span){.data="main",.len=4}));
+    if (!record_get_entry(p)) error(p, whole(p), "missing main function");
 #ifdef HELIO_HOSTED
     Check ctx = {.program = p};
     Check *outer = active_check;
     active_check = &ctx;
-    h_f_check_entry(host_handle(check_handles(), p->entry, HANDLE_FUNCTION));
+    h_f_check_entry(host_handle(record_get_entry(p), HANDLE_FUNCTION));
 #else
     if (p->entry->params || (p->entry->result->kind != T_INT && p->entry->result->kind != T_VOID))
         error(p, p->entry->name, "main must take no parameters and return int or void");
 #endif
 
-    for (Type *type = p->types; type; type = type->next)
-        if (!type->declared) error(p, type->name, "undefined type '%.*s'", (int)type->name.len, type->name.data);
+    for (Type *type = record_get_types(p); type; type = record_get_next(type))
+        if (!record_get_declared(type)) error(p, record_get_name(type), "undefined type '%.*s'", (int)record_get_name(type).len, record_get_name(type).data);
 
-    for (Type *type = p->types; type; type = type->next)
-        for (Field *field = type->fields; field; field = field->next)
-            reject_bare_generic_struct(p, field->type, field->name, 0);
-    for (Function *function = p->functions; function; function = function->next) {
-        reject_bare_generic_struct(p, function->result, function->name, 0);
-        for (Field *field = function->params; field; field = field->next)
-            reject_bare_generic_struct(p, field->type, field->name, 0);
-        reject_bare_generic_annotations(p, function->body);
+    for (Type *type = record_get_types(p); type; type = record_get_next(type))
+        for (Field *field = record_get_fields(type); field; field = record_get_next(field))
+            reject_bare_generic_struct(p, record_get_type(field), record_get_name(field), 0);
+    for (Function *function = record_get_functions(p); function; function = record_get_next(function)) {
+        reject_bare_generic_struct(p, record_get_result(function), record_get_name(function), 0);
+        for (Field *field = record_get_params(function); field; field = record_get_next(field))
+            reject_bare_generic_struct(p, record_get_type(field), record_get_name(field), 0);
+        reject_bare_generic_annotations(p, record_get_body(function));
     }
 
     resolve_owner_fields(p);
     // Validate defaults once in an empty scope before any body can use them.
-    for (Function *function = p->functions; function; function = function->next) {
-        if (is(function->name, "main") && function->module && function->module != module_for_source(p, &p->input))
-            error(p, function->name, "imported modules may not define main");
+    for (Function *function = record_get_functions(p); function; function = record_get_next(function)) {
+        if (is(record_get_name(function), "main") && record_get_module(function) && record_get_module(function) != module_for_source(p, record_get_input(p)))
+            error(p, record_get_name(function), "imported modules may not define main");
         resolve_lifetimes(p, function);
-        for (Field *field = function->params; field; field = field->next)
-            field->param_index = function->param_count++;
-        if (!function->body) continue;
+        for (Field *field = record_get_params(function); field; field = record_get_next(field))
+            record_set_param_index(field, record_bump_param_count(function));
+        if (!record_get_body(function)) continue;
 #ifdef HELIO_HOSTED
-        h_f_check_defaults(host_handle(check_handles(), function, HANDLE_FUNCTION));
+        h_f_check_defaults(host_handle(function, HANDLE_FUNCTION));
 #else
         if (type_is_scoped(function->result) && !function->result_lifetime && !function->fresh_result)
             error(p, function->name, "cannot return a scoped value");
@@ -3676,12 +3715,12 @@ void check(Program *p) {
         }
 #endif
     }
-    for (Function *function = p->functions; function; function = function->next) {
-        if (!function->body) continue;
+    for (Function *function = record_get_functions(p); function; function = record_get_next(function)) {
+        if (!record_get_body(function)) continue;
         if (is_specialization_template(function)) continue;
-        link_parents(function->body, NULL);
+        link_parents(record_get_body(function), NULL);
 #ifdef HELIO_HOSTED
-        h_f_check_function(host_handle(check_handles(), function, HANDLE_FUNCTION));
+        h_f_check_function(host_handle(function, HANDLE_FUNCTION));
 #else
         Check ctx = {.program = p, .function = function, .scope_depth = 1};
         for (Field *field = function->params; field; field = field->next) {
@@ -3710,27 +3749,29 @@ void check(Program *p) {
         }
 #endif
     }
-    primitive(p, T_STRING)->contains_text = true;
-    for (Type *type = p->types; type; type = type->next) order_type(p, type, 0);
-    for (Function *function = p->functions; function; function = function->next)
-        tuple_shape_text(function->result);
+    record_set_contains_text(primitive(p,T_STRING), true);
+    for (Type *type = record_get_types(p); type; type = record_get_next(type)) order_type(p, type, 0);
+    for (Function *function = record_get_functions(p); function; function = record_get_next(function))
+        tuple_shape_text(record_get_result(function));
     // Reading a text element would copy a pointer that could outlive the owner.
-    for (Type *type = p->types; type; type = type->next) {
-        if (!type->owner_field) continue;
-        for (Field *field = type->fields; field; field = field->next)
-            if (field->lifetime && field->type->element && field->type->element->contains_text)
-                error(p, field->name, "arena-backed field elements cannot contain strings");
+    for (Type *type = record_get_types(p); type; type = record_get_next(type)) {
+        if (!record_get_owner_field(type)) continue;
+        for (Field *field = record_get_fields(type); field; field = record_get_next(field))
+            if (record_get_lifetime(field) && record_get_element(record_get_type(field)) && record_get_contains_text(record_get_element(record_get_type(field))))
+                error(p, record_get_name(field), "arena-backed field elements cannot contain strings");
     }
     // Fix the ABI for the entire call graph before visiting recursive calls.
     // The compiler bundle is called directly by C through the existing ABI.
-    for (Function *f = p->functions; f; f = f->next) {
-        if (p->internal || !f->body || f->native || f == p->entry || f->result_lifetime ||
+    for (Function *f = record_get_functions(p); f; f = record_get_next(f)) {
+        if (record_get_internal(p) || !record_get_body(f) || record_get_native(f) || f == record_get_entry(p) || record_get_result_lifetime(f) ||
             is_specialization_template(f)) continue;
-        f->result_arena = f->result->contains_text && !type_forbids_copy(f->result) &&
-                          !f->result->contains_resource;
+        bool result_arena = record_get_contains_text(record_get_result(f)) &&
+            !type_forbids_copy(record_get_result(f)) &&
+            !record_get_contains_resource(record_get_result(f));
+        record_set_result_arena(f, result_arena);
     }
-    for (Function *function = p->functions; function; function = function->next)
-        if (function->body && !is_specialization_template(function)) plan_function_storage(p, function, 0);
+    for (Function *function = record_get_functions(p); function; function = record_get_next(function))
+        if (record_get_body(function) && !is_specialization_template(function)) plan_function_storage(p, function, 0);
     prove_owned_results(p);
 #ifdef HELIO_HOSTED
     active_check = outer;

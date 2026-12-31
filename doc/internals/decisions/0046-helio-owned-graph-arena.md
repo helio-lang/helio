@@ -1,8 +1,9 @@
 # ADR 0046: Helio-owned request graph arena across compiler callbacks
 
 **Status:** Accepted; supersedes the persistent request-storage clause of
-[ADR 0045](0045-validated-record-handles.md). Handle validation, C record
-layout/field authority, and the remaining SH1 work stay open.
+[ADR 0045](0045-validated-record-handles.md); handle-table ownership moves to
+[ADR 0047](0047-helio-owned-handle-registry.md). C record layout/field
+authority and the remaining SH1 work stay open.
 
 ## Context
 

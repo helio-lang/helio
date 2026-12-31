@@ -152,8 +152,9 @@ nested tagged match patterns.
 
 Helio is partially self-hosted. The lexer, parser, semantic-checking decisions,
 diagnostics, and parts of code generation and the CLI are implemented in Helio.
-C still provides compiler storage, parts of C99 lowering, request-local
-checking/source overlays, LSP stdio transport, and OS services.
+The hosted data model is Helio-owned; C still provides some semantic/layout
+helpers, parts of C99 lowering, request-local checking/source overlays, LSP
+stdio transport, and OS services.
 
 ```text
 Stage 0 (C seed)
@@ -184,7 +185,7 @@ core collections, file and process operations, TCP networking, and safe
 threads. See the [roadmap target](ROADMAP.md#v100-target) and
 [feature checklist](doc/features.md#v100-capability-workstream).
 
-The current compiler reports `Helio 0.3.2-dev (Luna)`; the latest release is `v0.2.0`.
+The current compiler reports `Helio 0.3.3-dev (Luna)`; the latest release is `v0.2.0`.
 See the [release notes](CHANGELOG.md) for changes since that tag. CI targets
 Ubuntu with GCC. macOS with Clang is tested locally.
 Other POSIX systems are unverified, and native Windows is unsupported.

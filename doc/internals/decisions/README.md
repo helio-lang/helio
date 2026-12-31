@@ -48,8 +48,10 @@ These retrospective ADRs record durable decisions evidenced by the repository. T
 | [0041](0041-builtin-zero-argument-receiver-calls.md) | Accepted | Add parenthesis-free zero-argument receiver calls for built-in text, array, buffer, and numeric operations with field precedence and type-based dispatch. |
 | [0042](0042-unprefixed-qualified-builtin-names.md) | Accepted | Remove repeated module names from 16 qualified builtins; supersede the name-preservation clause of 0029. |
 | [0043](0043-direct-array-iteration.md) | Accepted | Add `for value in collection` over fixed arrays, owned arrays, and views with single evaluation, immutable element bindings, and read-only collection borrows. |
-| [0044](0044-compiler-model-records.md) | Accepted; partial; direct-identity clause superseded by [0045](0045-validated-record-handles.md) | Define compiler model value records; Helio-owned authoritative storage remains SH1 work. |
-| [0045](0045-validated-record-handles.md) | Accepted; request-storage clause superseded by [0046](0046-helio-owned-graph-arena.md) | Use typed, generation-tagged compiler record handles with zero/kind/stale validation. |
-| [0046](0046-helio-owned-graph-arena.md) | Accepted | Allocate a persistent Helio-owned graph arena and Program root across compiler callbacks; C still owns record layout, field mutation, and traversal. |
+| [0044](0044-compiler-model-records.md) | Accepted; superseded by [0045](0045-validated-record-handles.md) and [0048](0048-authoritative-helio-compiler-records.md) | Define compiler model value records; authoritative Helio storage completed by 0048. |
+| [0045](0045-validated-record-handles.md) | Accepted; superseded by [0046](0046-helio-owned-graph-arena.md), [0047](0047-helio-owned-handle-registry.md), and [0048](0048-authoritative-helio-compiler-records.md) | Use typed, generation-tagged compiler record handles with zero/kind/stale validation. |
+| [0046](0046-helio-owned-graph-arena.md) | Accepted; superseded by [0047](0047-helio-owned-handle-registry.md) and [0048](0048-authoritative-helio-compiler-records.md) | Allocate a persistent Helio-owned graph arena and Program root across compiler callbacks. |
+| [0047](0047-helio-owned-handle-registry.md) | Accepted; record-authority clauses superseded by [0048](0048-authoritative-helio-compiler-records.md) | Move typed handle-table storage, deduplication, growth, and validation into Helio model code. |
+| [0048](0048-authoritative-helio-compiler-records.md) | Accepted | Make Helio-owned graph, layout, fields, spans, strings, Program collections, and accessors authoritative for hosted compiler records; completes SH1. |
 
 When a decision materially changes, add a new ADR that supersedes the old one; do not rewrite accepted history.
