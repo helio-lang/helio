@@ -107,7 +107,7 @@ Helio uses lexical arenas, not a garbage collector. The normative rules are [are
 
 `arena name { ... }` becomes an `HArena *` initialized and destroyed around its lexical block. `alloc` returns an `owned[T]` handle represented at runtime by `HView`; `slice` produces a read-only `view[T]`. The full form `array.slice(source)` freezes `source` once and lowers through `h_view_slice(source, 0, (int64_t)source.len, message)`, while the three-argument form lowers through the same helper with explicit bounds. No new runtime representation, allocation, or element copy is involved. The checker uses `Symbol.origin_depth`, `Symbol.arena`, and move state to reject use-after-move and values that would escape their arena. An explicit `in parameter` contract ties the result to a named arena. Owned arrays are never implicitly converted to views at call arguments; `Symbol.borrow_count` records active same-call borrows from explicit slice arguments and slice index evaluation for move and mutation conflict checks.
 
-At runtime `HArena` owns linked allocation chunks. `h_arena_alloc` handles alignment and chunk growth; `h_arena_destroy` frees all chunks at block exit. `HView` carries base pointer, element count, element size, capacity and arena pointer. Runtime indexing/slicing checks bounds; C codegen uses the owning or read-only accessor according to the checked source operation.
+At runtime `HArena` owns linked allocation chunks. `h_arena_alloc` handles alignment and chunk growth; `h_arena_destroy` frees all chunks at block exit. `HView` carries base pointer, element count, element size, capacity and arena pointer. Runtime indexing/slicing checks bounds; the Helio C99 emitter uses the owning or read-only accessor according to the checked source operation.
 
 An `arena_owner` has an independent lifetime. A borrowing block binds a
 capability whose `borrow_source` points to the owner symbol. Lookup rejects
@@ -137,7 +137,7 @@ destination field for cleanup. See [ADR 0013](decisions/0013-owner-structs.md).
 See the [Phase 5 implementation plan](automatic-collections-plan.md) for automatic collection allocation.
 
 The seed checker and hosted `check_array_call` enforce the same rules for
-mutating a named owner and reading capacity. C lowering evaluates the
+mutating a named owner and reading capacity. Helio C99 lowering evaluates the
 pushed value into a typed temporary before passing its address and the
 owner address to `h_array_push`. Pop copies into a typed result temporary.
 Only the mutable owner descriptor changes. Arena forwarding redirects new

@@ -61,4 +61,4 @@ printf '9\n6\ntrue\n' > "$work/math.expected"
 cmp "$work/math.expected" "$work/math.1.stdout"
 echo 'PASS: compiler C, fixture C, diagnostics and native behavior agree across Stages 0–2'
 echo 'PASS: qualified path and math imports agree across hosted Stages 1–2'
-echo 'Hosted C retained: model accessor bridge adapters, ordered C99 traversal, builtin catalog setup, module/source loading, and process/file I/O'
+echo 'Hosted C retained: model accessor and codegen output bridge adapters, builtin catalog setup, module/source loading, and process/file I/O'

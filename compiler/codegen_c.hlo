@@ -1,3 +1,5 @@
+import buffer;
+
 // The traversal supplies ordered operands and typed declarations to the C99 emitter.
 func emit_binary(operation: string, kind: int, left: string, right: string,
                  diagnostic: string, target: string) -> string {
@@ -65,4 +67,1966 @@ func emit_memory_call(name: string, first: string, second: string, third: string
         return "$name($first, $second, &$third, sizeof($element), $message)";
     }
     "$name($first, $second, $third, $message)";
+}
+
+// ---------------------------------------------------------------------------
+// Ordered C99 lowering over the Helio-owned compiler model (SH3).
+//
+// The traversal keeps mutable walker state in request-owned model scratch
+// records because Helio structs are values and compiler helpers return strings
+// without owning references.  Generated text is streamed to the active C unit
+// through narrow host primitives; no lowering policy remains in C.
+
+struct CgList { head: int, tail: int }
+struct CgSnap { head: int, tail: int, index: int }
+struct CgPlace { value: string, slot: string }
+
+func cg_slot_field(slot: int) -> int {
+    if slot == 1 { return mf_input(); }
+    if slot == 2 { return mf_functions(); }
+    if slot == 3 { return mf_depth(); }
+    if slot == 4 { return mf_mutable(); }
+    if slot == 5 { return mf_stops(); }
+    if slot == 6 { return mf_deferred_escape(); }
+    if slot == 7 { return mf_copy_result(); }
+    mf_origin();
+}
+
+func cg_alloc() -> int { compiler_model_new(rec_storage_plan()); }
+
+func cg_get(rec: int, slot: int) -> int {
+    mget(rec, rec_storage_plan(), cg_slot_field(slot));
+}
+func cg_set(rec: int, slot: int, value: int) {
+    mset(rec, rec_storage_plan(), cg_slot_field(slot), value);
+}
+func cg_get_text(rec: int, slot: int) -> string {
+    mstr(rec, rec_storage_plan(), cg_slot_field(slot));
+}
+func cg_set_text(rec: int, slot: int, value: string) {
+    compiler_model_string_set_copy(rec, rec_storage_plan(), cg_slot_field(slot), value);
+}
+
+// Code walker state.
+func cg_program(state: int) -> int { cg_get(state, 1); }
+func cg_indent(state: int) -> int { cg_get(state, 2); }
+func cg_set_indent(state: int, value: int) { cg_set(state, 2, value); }
+func cg_scope(state: int) -> int { cg_get(state, 3); }
+func cg_set_scope(state: int, value: int) { cg_set(state, 3, value); }
+func cg_function(state: int) -> int { cg_get(state, 4); }
+func cg_set_function(state: int, value: int) { cg_set(state, 4, value); }
+func cg_loop(state: int) -> int { cg_get(state, 5); }
+func cg_set_loop(state: int, value: int) { cg_set(state, 5, value); }
+
+func cg_emit_text(text: string) { compiler_codegen_emit(text); }
+func cg_line(state: int, text: string) {
+    compiler_codegen_line(cg_indent(state), text);
+}
+func cg_indent_more(state: int) { cg_set_indent(state, cg_indent(state) + 1); }
+func cg_indent_less(state: int) { cg_set_indent(state, cg_indent(state) - 1); }
+
+// Cleanup modes.
+func cg_clean_lexical() -> int { 0; }
+func cg_clean_owner() -> int { 1; }
+func cg_clean_function() -> int { 2; }
+func cg_clean_iteration() -> int { 3; }
+func cg_clean_stream() -> int { 4; }
+
+// Placement and collection forms shared with stage0/helio.h.
+func cg_storage_explicit() -> int { 1; }
+func cg_storage_function() -> int { 2; }
+func cg_storage_iteration() -> int { 3; }
+func cg_storage_result() -> int { 4; }
+func cg_collection_none() -> int { 0; }
+func cg_collection_explicit() -> int { 1; }
+func cg_collection_automatic() -> int { 2; }
+
+// Token numbers shared with stage0/helio.h and compiler/lexer.hlo.
+func cg_tok_true() -> int { 272; }
+func cg_tok_false() -> int { 273; }
+func cg_tok_eq() -> int { 276; }
+func cg_tok_ne() -> int { 277; }
+func cg_tok_le() -> int { 278; }
+func cg_tok_ge() -> int { 279; }
+func cg_tok_and() -> int { 280; }
+func cg_tok_or() -> int { 281; }
+func cg_tok_add_eq() -> int { 282; }
+func cg_tok_sub_eq() -> int { 283; }
+func cg_tok_shl() -> int { 287; }
+func cg_tok_shr() -> int { 288; }
+
+func cg_string_from_table(index: int) -> string {
+    compiler_text_slice(
+        " !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~",
+        index, index + 1);
+}
+
+func cg_spelling(kind: int) -> string {
+    if kind == 256 { return "end of file"; }
+    if kind == 257 { return "identifier"; }
+    if kind == 258 { return "integer"; }
+    if kind == 259 { return "float"; }
+    if kind == 260 { return "string"; }
+    if kind == 274 { return "->"; }
+    if kind == 275 { return ".."; }
+    if kind == cg_tok_eq() { return "=="; }
+    if kind == cg_tok_ne() { return "!="; }
+    if kind == cg_tok_le() { return "<="; }
+    if kind == cg_tok_ge() { return ">="; }
+    if kind == cg_tok_and() { return "&&"; }
+    if kind == cg_tok_or() { return "||"; }
+    if kind == cg_tok_add_eq() { return "+="; }
+    if kind == cg_tok_sub_eq() { return "-="; }
+    if kind == cg_tok_shl() { return "<<"; }
+    if kind == cg_tok_shr() { return ">>"; }
+    if kind == 289 { return "stream"; }
+    if kind == 290 { return "enum"; }
+    if kind == 268 { return "in"; }
+    if kind >= 32 && kind <= 126 { return cg_string_from_table(kind - 32); }
+    if kind < 128 { return "?"; }
+    "token";
+}
+
+// Model accessors used by codegen.
+func cg_type_name(t: int) -> string {
+    span_text(t, rec_type(), mf_name());
+}
+func cg_field_name_text(f: int) -> string {
+    field_name_span(f);
+}
+func cg_field_name(name: string) -> string { "h_m_" + name; }
+func cg_symbol_id(s: int) -> int { mget(s, rec_symbol(), mf_id()); }
+func cg_node_mutable(n: int) -> int { mget(n, rec_node(), mf_mutable()); }
+func cg_symbol_name(s: int) -> string {
+    "h_v_" + sym_name_span(s) + "_" + compiler_int_text(cg_symbol_id(s));
+}
+func cg_field_name_of(f: int) -> string {
+    cg_field_name(cg_field_name_text(f));
+}
+func cg_owns_arena(t: int) -> bool {
+    t != 0 && (type_kind(t) == tk_owner() || type_owner_field(t) != 0);
+}
+func cg_owner_slot(t: int, value: string) -> string {
+    val owner = type_owner_field(t);
+    if owner != 0 {
+        return "(" + value + ")." + cg_field_name_of(owner);
+    }
+    value;
+}
+func cg_c_type(t: int) -> string {
+    if type_kind(t) == tk_tuple() { return cg_return_name(t); }
+    val name = if type_kind(t) == tk_struct() { cg_type_name(t); } else { ""; };
+    emit_type(type_kind(t), name, type_id(t));
+}
+func cg_return_name_parts(shape: int) -> string {
+    if type_kind(shape) != tk_tuple() {
+        if type_kind(shape) == tk_int() { return "i"; }
+        if type_kind(shape) == tk_float() { return "f"; }
+        if type_kind(shape) == tk_string() { return "s"; }
+        return "b";
+    }
+    var count = 0;
+    var part = type_fields(shape);
+    for part != 0 {
+        count += 1;
+        part = field_next(part);
+    }
+    var out = "g" + compiler_int_text(count) + "_";
+    part = type_fields(shape);
+    for part != 0 {
+        out = out + cg_return_name_parts(field_type(part)) + "_";
+        part = field_next(part);
+    }
+    out + "e";
+}
+func cg_return_name(shape: int) -> string {
+    "h_return_" + cg_return_name_parts(shape);
+}
+func cg_function_name(f: int) -> string {
+    val native = fn_native(f);
+    if native != "" { return native; }
+    val name = fn_name(f);
+    val module = fn_module(f);
+    val imported = module != 0 && module_next(module) != 0;
+    if fn_template(f) != 0 {
+        if imported {
+            return "h_m_" + module_alias(module) + "_f_" + name + "__spec_" +
+                compiler_int_text(fn_specialization_id(f));
+        }
+        return "h_f_" + name + "__spec_" + compiler_int_text(fn_specialization_id(f));
+    }
+    if imported { return "h_m_" + module_alias(module) + "_f_" + name; }
+    "h_f_" + name;
+}
+
+func cg_bump_temp(program: int) -> string {
+    val next = mget(program, rec_program(), mf_temp_id()) + 1;
+    mset(program, rec_program(), mf_temp_id(), next);
+    "h_tmp_" + compiler_int_text(next);
+}
+func cg_temp(state: int) -> string {
+    cg_bump_temp(cg_program(state));
+}
+func cg_save(state: int, type: int, expression: string) -> string {
+    val name = cg_temp(state);
+    cg_line(state, cg_c_type(type) + " " + name + " = " + expression + ";");
+    name;
+}
+func cg_freeze(state: int, node: int) -> string {
+    val result = cg_expression(state, node);
+    cg_save(state, node_type(node), result);
+}
+
+// Scopes (linked through request scratch records for teardown order).
+func cg_scope_new(kind: int, name: string, symbol: int, iteration: int, outer: int) -> int {
+    val rec = cg_alloc();
+    cg_set(rec, 1, kind);
+    cg_set(rec, 2, symbol);
+    cg_set(rec, 3, iteration);
+    cg_set(rec, 4, outer);
+    cg_set_text(rec, 5, name);
+    rec;
+}
+func cg_scope_kind(s: int) -> int { cg_get(s, 1); }
+func cg_scope_symbol(s: int) -> int { cg_get(s, 2); }
+func cg_scope_iteration(s: int) -> int { cg_get(s, 3); }
+func cg_scope_outer(s: int) -> int { cg_get(s, 4); }
+func cg_scope_name(s: int) -> string { cg_get_text(s, 5); }
+func cg_track_owner(state: int, name: string, symbol: int) {
+    val outer = cg_scope(state);
+    cg_set_scope(state, cg_scope_new(cg_clean_owner(), name, symbol, 0, outer));
+}
+
+// Loop targets.
+func cg_loop_new(exit_label: string, step_label: string, boundary: int, outer: int) -> int {
+    val rec = cg_alloc();
+    cg_set_text(rec, 1, exit_label);
+    cg_set_text(rec, 2, step_label);
+    cg_set(rec, 3, 0);
+    cg_set(rec, 4, 0);
+    cg_set(rec, 5, boundary);
+    cg_set(rec, 6, outer);
+    rec;
+}
+func cg_loop_exit(l: int) -> string { cg_get_text(l, 1); }
+func cg_loop_step(l: int) -> string { cg_get_text(l, 2); }
+func cg_loop_breaks(l: int) -> int { cg_get(l, 3); }
+func cg_loop_set_breaks(l: int, value: int) { cg_set(l, 3, value); }
+func cg_loop_continues(l: int) -> int { cg_get(l, 4); }
+func cg_loop_set_continues(l: int, value: int) { cg_set(l, 4, value); }
+func cg_loop_boundary(l: int) -> int { cg_get(l, 5); }
+func cg_loop_outer(l: int) -> int { cg_get(l, 6); }
+func cg_loop_labels(state: int) -> int {
+    val id = cg_temp(state);
+    cg_loop_new(id + "_exit", id + "_step", cg_scope(state), cg_loop(state));
+}
+
+func cg_list_add(list: CgList, item: int) -> CgList {
+    if list.head == 0 {
+        return CgList { head: item, tail: item };
+    }
+    cg_set(list.tail, 3, item);
+    CgList { head: list.head, tail: item };
+}
+
+// Linked list entries reused for tuple snapshots, match items and arg slots.
+func cg_slot_new(first: int, second: int) -> int {
+    val rec = cg_alloc();
+    cg_set(rec, 1, first);
+    cg_set(rec, 2, second);
+    cg_set(rec, 3, 0);
+    rec;
+}
+func cg_slot_new_text(first: int, text: string) -> int {
+    val rec = cg_alloc();
+    cg_set(rec, 1, first);
+    cg_set_text(rec, 2, text);
+    cg_set(rec, 3, 0);
+    rec;
+}
+func cg_slot_first(s: int) -> int { cg_get(s, 1); }
+func cg_slot_second(s: int) -> int { cg_get(s, 2); }
+func cg_slot_text(s: int) -> string { cg_get_text(s, 2); }
+func cg_slot_next(s: int) -> int { cg_get(s, 3); }
+func cg_arg_entry_add(list: CgList, index: int, value: string) -> CgList {
+    cg_list_add(list, cg_slot_new_text(index, value));
+}
+func cg_arg_entry_find(list: CgList, index: int) -> string {
+    var item = list.head;
+    for item != 0 {
+        if cg_slot_first(item) == index { return cg_slot_text(item); }
+        item = cg_slot_next(item);
+    }
+    "";
+}
+
+// String escaping and source diagnostics.
+func cg_quote(data: string, len: int) -> string {
+    val out = buffer.new();
+    buffer.append(out, "\"");
+    for i in 0..len {
+        val ch = compiler_text_byte(data, i);
+        if ch == 92 || ch == 34 {
+            buffer.append(out, "\\");
+            buffer.push(out, ch);
+        } else if ch >= 32 && ch <= 126 && ch != 63 {
+            buffer.push(out, ch);
+        } else {
+            buffer.append(out, "\\");
+            buffer.push(out, 48 + ch / 64);
+            buffer.push(out, 48 + (ch / 8) % 8);
+            buffer.push(out, 48 + ch % 8);
+        }
+    }
+    buffer.append(out, "\"");
+    buffer.string(out);
+}
+
+func cg_diagnostic(program: int, span: Span, message: string) -> string {
+    val source = if span.source != 0 { span.source; } else { prog_input(program); };
+    val text = source_text(source);
+    val path = source_path(source);
+    val size = compiler_text_size(text);
+    var at = 0;
+    if span.line >= 1 {
+        var line = 1;
+        for line < span.line && at < size {
+            if compiler_text_byte(text, at) == 10 { line += 1; }
+            at += 1;
+        }
+    }
+    var end = at;
+    for end < size {
+        val b = compiler_text_byte(text, end);
+        if b == 10 || b == 13 { break; }
+        end += 1;
+    }
+    var prefix = if span.column >= 1 { span.column - 1; } else { 0; };
+    val available = end - at;
+    if prefix > available { prefix = available; }
+    val line_text = compiler_text_slice(text, at, end);
+    var width = if available > prefix { available - prefix; } else { 0; };
+    if width > span.width { width = span.width; }
+    if width == 0 { width = 1; }
+    val pad = buffer.new();
+    for i in 0..prefix {
+        if compiler_text_byte(text, at + i) == 9 {
+            buffer.push(pad, 9);
+        } else {
+            buffer.push(pad, 32);
+        }
+    }
+    render_diagnostic(path, span.line, span.column, message, line_text,
+                      buffer.string(pad), width);
+}
+
+func cg_trap(state: int, span: Span, message: string) -> string {
+    val rendered = cg_diagnostic(cg_program(state), span, message);
+    cg_quote(rendered, compiler_text_size(rendered));
+}
+
+func cg_string_literal(node: int) -> string {
+    val raw = span_text(node, rec_node(), mf_span());
+    var data = raw;
+    if node_kind(node) == nk_string() {
+        val n = compiler_text_size(raw);
+        if n >= 2 {
+            data = compiler_text_slice(raw, 1, n - 1);
+        } else {
+            data = "";
+        }
+    }
+    val size = compiler_text_size(data);
+    val out = buffer.new();
+    var i = 0;
+    for i < size {
+        var ch = compiler_text_byte(data, i);
+        if ch == 92 {
+            i += 1;
+            if i < size {
+                ch = compiler_text_byte(data, i);
+                if ch == 110 { ch = 10; }
+                else if ch == 114 { ch = 13; }
+                else if ch == 116 { ch = 9; }
+                else if ch == 48 { ch = 0; }
+            }
+        }
+        buffer.push(out, ch);
+        i += 1;
+    }
+    val unescaped = buffer.string(out);
+    val len = compiler_text_size(unescaped);
+    "h_string(" + cg_quote(unescaped, len) + ", " + compiler_int_text(len) + ")";
+}
+
+func cg_math_constant_node(program: int, node: int) -> string {
+    val module_name = node_name_text(node);
+    if module_name == "" || module_name != "math" { return ""; }
+    val source = compiler_model_span_get(node, rec_node(), mf_name(), 1);
+    if !sem_has_math_import(program, source) {
+        error_at(program, node, rec_node(), mf_name(), "unknown module 'math'");
+    }
+    if !span_is_set(program, rec_program(), mf_math_import()) { return ""; }
+    val text = span_text(node, rec_node(), mf_span());
+    if text == "PI" { return "H_MATH_PI"; }
+    if text == "E" { return "H_MATH_E"; }
+    "";
+}
+
+// Arena scopes and cleanup.
+func cg_text_arena(state: int) -> string {
+    var scope = cg_scope(state);
+    for scope != 0 {
+        if cg_scope_kind(scope) == cg_clean_lexical() {
+            return cg_scope_name(scope);
+        }
+        scope = cg_scope_outer(scope);
+    }
+    var symbol = fn_symbols(cg_function(state));
+    for symbol != 0 {
+        if type_kind(sym_type(symbol)) == tk_arena() {
+            return cg_symbol_name(symbol);
+        }
+        symbol = sym_next(symbol);
+    }
+    "";
+}
+
+func cg_storage_destination(state: int, node: int) -> string {
+    if node_collection_form(node) == cg_collection_explicit() { return ""; }
+    if node_placement(node) == cg_storage_explicit() { return cg_text_arena(state); }
+    if node_placement(node) == cg_storage_result() {
+        return if node_collection_form(node) == cg_collection_none() { "h_result_text"; }
+               else { "h_result_owned"; };
+    }
+    if node_placement(node) == cg_storage_iteration() {
+        var scope = cg_scope(state);
+        for scope != 0 {
+            if cg_scope_iteration(scope) == node_storage_iteration(node) {
+                return cg_scope_name(scope);
+            }
+            scope = cg_scope_outer(scope);
+        }
+        compiler_fail("internal error: missing iteration storage");
+    }
+    if node_placement(node) == cg_storage_function() { return "h_function_text"; }
+    "";
+}
+
+func cg_has_stream_scope(state: int) -> bool {
+    var scope = cg_scope(state);
+    for scope != 0 {
+        if cg_scope_kind(scope) == cg_clean_stream() { return true; }
+        scope = cg_scope_outer(scope);
+    }
+    false;
+}
+
+func cg_teardown(state: int, boundary: int) {
+    var scope = cg_scope(state);
+    for scope != boundary && scope != 0 {
+        val kind = cg_scope_kind(scope);
+        if kind == cg_clean_stream() {
+            compiler_fail("internal error: stream scope crossed by normal cleanup");
+        }
+        var destroy = kind != cg_clean_lexical();
+        if kind == cg_clean_lexical() {
+            val symbol = cg_scope_symbol(scope);
+            if sym_borrow_source(symbol) == 0 && sym_moved(symbol) == 0 {
+                destroy = true;
+            }
+        }
+        if destroy {
+            cg_line(state, "h_arena_destroy(" + cg_scope_name(scope) + ");");
+        }
+        scope = cg_scope_outer(scope);
+    }
+}
+
+func cg_error_field(result_type: int, name: string) -> int {
+    var field = type_fields(type_failure(result_type));
+    for field != 0 {
+        if cg_field_name_text(field) == name { return field; }
+        field = field_next(field);
+    }
+    compiler_fail("internal error: unexpected I/O error field layout");
+    0;
+}
+
+func cg_tagged_error_from_status(result_type: int, status: string) -> string {
+    val operation = cg_error_field(result_type, "operation");
+    val kind = cg_error_field(result_type, "kind");
+    val message = cg_error_field(result_type, "message");
+    val init = "." + cg_field_name_of(operation) + " = " + status +
+        ".operation, ." + cg_field_name_of(kind) + " = " + status +
+        ".kind, ." + cg_field_name_of(message) + " = " + status + ".message";
+    "(" + cg_c_type(result_type) + "){.tag = H_TAG_SECOND, .payload = {.second = (" +
+        cg_c_type(type_failure(result_type)) + "){ " + init + " }}}";
+}
+
+func cg_return_teardown(state: int, value: string, value_type: int) {
+    if !cg_has_stream_scope(state) {
+        cg_teardown(state, 0);
+        return;
+    }
+    if value == "" || value_type == 0 || type_kind(value_type) != tk_result() ||
+       type_kind(type_failure(value_type)) != tk_struct() {
+        compiler_fail("internal error: stream early exit requires a result error");
+    }
+    val destination = if fn_result_arena(cg_function(state)) != 0 { "h_result_text"; } else { ""; };
+    val dest_arg = if destination != "" { destination; } else { "NULL"; };
+    val closed = cg_temp(state);
+    cg_line(state, "HStreamStatus " + closed + " = h_stream_status_ok();");
+    var scope = cg_scope(state);
+    for scope != 0 {
+        val kind = cg_scope_kind(scope);
+        if kind == cg_clean_stream() {
+            val next = cg_temp(state);
+            cg_line(state, "HStreamStatus " + next + " = h_stream_close_result_in(" +
+                dest_arg + ", " + cg_scope_name(scope) + ");");
+            cg_line(state, closed + " = h_stream_combine(" + dest_arg + ", " +
+                closed + ", " + next + ");");
+        } else {
+            var destroy = kind != cg_clean_lexical();
+            if kind == cg_clean_lexical() {
+                val symbol = cg_scope_symbol(scope);
+                if sym_borrow_source(symbol) == 0 && sym_moved(symbol) == 0 {
+                    destroy = true;
+                }
+            }
+            if destroy {
+                cg_line(state, "h_arena_destroy(" + cg_scope_name(scope) + ");");
+            }
+        }
+        scope = cg_scope_outer(scope);
+    }
+    cg_line(state, "if (!" + closed + ".ok) {");
+    cg_indent_more(state);
+    cg_line(state, "if (" + value + ".tag == H_TAG_SECOND) {");
+    cg_indent_more(state);
+    val op = cg_error_field(value_type, "operation");
+    val kind = cg_error_field(value_type, "kind");
+    val msg = cg_error_field(value_type, "message");
+    cg_line(state, closed + " = h_stream_merge_body(" + dest_arg + ", " + closed +
+        ", true, " + value + ".payload.second." + cg_field_name_of(op) + ", " +
+        value + ".payload.second." + cg_field_name_of(kind) + ", " +
+        value + ".payload.second." + cg_field_name_of(msg) + ");");
+    cg_indent_less(state);
+    cg_line(state, "}");
+    cg_line(state, value + " = " + cg_tagged_error_from_status(value_type, closed) + ";");
+    cg_indent_less(state);
+    cg_line(state, "}");
+}
+
+// Expressions and statements.
+func cg_expression(state: int, node: int) -> string {
+    val value = cg_raw_expression(state, node);
+    if node_copy_result(node) == 0 && node_copy_element(node) == 0 { return value; }
+    val destination = if node_copy_result(node) != 0 { "h_result_text"; }
+        else { cg_storage_destination(state, node); };
+    val copy = cg_save(state, node_type(node), value);
+    cg_copy_text(state, node_type(node), copy,
+        if destination != "" { destination; } else { "NULL"; });
+    copy;
+}
+
+func cg_copy_tuple_text(state: int, shape: int, slot: string, destination: string,
+                        index_in: int) -> int {
+    var index = index_in;
+    var part = type_fields(shape);
+    for part != 0 {
+        val t = field_type(part);
+        if type_kind(t) == tk_tuple() {
+            index = cg_copy_tuple_text(state, t, slot, destination, index);
+        } else if type_contains_text(t) != 0 {
+            cg_copy_text(state, t, slot + ".f" + compiler_int_text(index), destination);
+            index += 1;
+        } else {
+            index += 1;
+        }
+        part = field_next(part);
+    }
+    index;
+}
+
+func cg_copy_text(state: int, type: int, slot: string, destination: string) {
+    if type_contains_text(type) == 0 { return; }
+    val kind = type_kind(type);
+    if kind == tk_string() {
+        cg_line(state, slot + " = h_result_copy(" + destination + ", " + slot + ");");
+    } else if kind == tk_tuple() {
+        val ignored = cg_copy_tuple_text(state, type, slot, destination, 0);
+    } else if kind == tk_array() {
+        val i = cg_temp(state);
+        cg_line(state, "for (size_t " + i + " = 0; " + i + " < " +
+            compiler_int_text(type_length(type)) + "; ++" + i + ") {");
+        cg_indent_more(state);
+        cg_copy_text(state, type_element(type), slot + ".items[" + i + "]", destination);
+        cg_indent_less(state);
+        cg_line(state, "}");
+    } else if kind == tk_struct() {
+        var field = type_fields(type);
+        for field != 0 {
+            if type_contains_text(field_type(field)) != 0 {
+                cg_copy_text(state, field_type(field),
+                    slot + "." + cg_field_name_of(field), destination);
+            }
+            field = field_next(field);
+        }
+    } else if kind == tk_option() || kind == tk_result() {
+        val element = type_element(type);
+        val failure = type_failure(type);
+        if element != 0 && type_contains_text(element) != 0 {
+            cg_line(state, "if (" + slot + ".tag == H_TAG_FIRST) {");
+            cg_indent_more(state);
+            cg_copy_text(state, element, slot + ".payload.first", destination);
+            cg_indent_less(state);
+            cg_line(state, "}");
+        }
+        if failure != 0 && type_contains_text(failure) != 0 {
+            cg_line(state, "if (" + slot + ".tag == H_TAG_SECOND) {");
+            cg_indent_more(state);
+            cg_copy_text(state, failure, slot + ".payload.second", destination);
+            cg_indent_less(state);
+            cg_line(state, "}");
+        }
+    }
+}
+
+func cg_discard(state: int, node: int) {
+    val type = node_type(node);
+    if type != 0 && cg_owns_arena(type) {
+        if node_kind(node) != nk_name() {
+            cg_line(state, "h_arena_destroy(" +
+                cg_owner_slot(type, cg_expression(state, node)) + ");");
+        }
+        return;
+    }
+    val result = cg_expression(state, node);
+    if result != "" { cg_line(state, "(void)(" + result + ");"); }
+}
+
+func cg_block(state: int, node: int, result: string, returns: bool) {
+    val boundary = if node == fn_body(cg_function(state)) { 0; } else { cg_scope(state); };
+    var item = node_a(node);
+    for item != 0 {
+        cg_statement(state, item);
+        if node_stops(item) != 0 {
+            cg_set_scope(state, boundary);
+            return;
+        }
+        item = node_next(item);
+    }
+    val final = node_b(node);
+    if final != 0 {
+        if node_stops(final) != 0 || (result == "" && !returns) {
+            cg_discard(state, final);
+        } else {
+            var value = cg_expression(state, final);
+            if returns {
+                if cg_scope(state) != 0 {
+                    value = cg_save(state, node_type(final), value);
+                }
+                cg_teardown(state, 0);
+                cg_line(state, "return " + value + ";");
+            } else {
+                cg_line(state, result + " = " + value + ";");
+            }
+        }
+    }
+    if !returns && node_stops(node) == 0 {
+        cg_teardown(state, boundary);
+    }
+    cg_set_scope(state, boundary);
+}
+
+func cg_conditional(state: int, node: int, result: string) {
+    val condition = cg_freeze(state, node_a(node));
+    cg_line(state, "if (" + condition + ") {");
+    cg_indent_more(state);
+    cg_block(state, node_b(node), result, false);
+    cg_indent_less(state);
+    val otherwise = node_c(node);
+    if otherwise != 0 {
+        cg_line(state, "} else {");
+        cg_indent_more(state);
+        if node_kind(otherwise) == nk_block() {
+            cg_block(state, otherwise, result, false);
+        } else {
+            cg_conditional(state, otherwise, result);
+        }
+        cg_indent_less(state);
+    }
+    cg_line(state, "}");
+}
+
+func cg_first_variant(node: int) -> bool {
+    val text = span_text(node, rec_node(), mf_span());
+    text == "some" || text == "ok";
+}
+func cg_variant_tag(node: int) -> string {
+    if cg_first_variant(node) { return "H_TAG_FIRST"; }
+    "H_TAG_SECOND";
+}
+func cg_variant_member(node: int) -> string {
+    if cg_first_variant(node) { return "first"; }
+    "second";
+}
+func cg_tag_constructor(state: int, node: int) -> string {
+    val type = cg_c_type(node_type(node));
+    val tag = cg_variant_tag(node);
+    val payload = node_a(node);
+    if payload == 0 { return "(" + type + "){.tag = " + tag + "}"; }
+    val value = cg_expression(state, payload);
+    "(" + type + "){.tag = " + tag + ", .payload = {." + cg_variant_member(node) +
+        " = " + value + "}}";
+}
+
+func cg_match_pattern_child(pattern: int) -> int {
+    if node_kind(pattern) == nk_arm() { return node_b(pattern); }
+    node_a(pattern);
+}
+
+func cg_match_terminal(state: int, item: int, value: string, result: string) {
+    val pattern = cg_slot_first(item);
+    val arm = cg_slot_second(item);
+    val symbol = node_symbol(pattern);
+    if symbol != 0 {
+        val name = cg_symbol_name(symbol);
+        cg_line(state, "const " + cg_c_type(sym_type(symbol)) + " " + name + " = " +
+            value + ".payload." + cg_variant_member(pattern) + ";");
+        cg_line(state, "(void)" + name + ";");
+    }
+    cg_block(state, node_a(arm), result, false);
+}
+
+func cg_match_group(state: int, items: CgList, value: string, result: string) {
+    if items.head == 0 { return; }
+    if cg_match_pattern_child(cg_slot_first(items.head)) == 0 {
+        cg_match_terminal(state, items.head, value, result);
+        return;
+    }
+    var children = CgList { head: 0, tail: 0 };
+    var item = items.head;
+    for item != 0 {
+        val nested = cg_match_pattern_child(cg_slot_first(item));
+        if nested == 0 { compiler_fail("internal error: mixed match pattern depth"); }
+        val entry = cg_slot_new(nested, cg_slot_second(item));
+        children = cg_list_add(children, entry);
+        item = cg_slot_next(item);
+    }
+    val payload = value + ".payload." + cg_variant_member(cg_slot_first(items.head));
+    cg_match_level(state, children, payload, result);
+}
+
+func cg_match_level(state: int, items: CgList, value: string, result: string) {
+    var first = CgList { head: 0, tail: 0 };
+    var second = CgList { head: 0, tail: 0 };
+    var first_pattern = 0;
+    var second_pattern = 0;
+    var item = items.head;
+    for item != 0 {
+        val copy = cg_slot_new(cg_slot_first(item), cg_slot_second(item));
+        if cg_first_variant(cg_slot_first(item)) {
+            first = cg_list_add(first, copy);
+            if first_pattern == 0 { first_pattern = cg_slot_first(item); }
+        } else {
+            second = cg_list_add(second, copy);
+            if second_pattern == 0 { second_pattern = cg_slot_first(item); }
+        }
+        item = cg_slot_next(item);
+    }
+    val tag_pattern = if first_pattern != 0 { first_pattern; } else { second_pattern; };
+    cg_line(state, "if (" + value + ".tag == " + cg_variant_tag(tag_pattern) + ") {");
+    cg_indent_more(state);
+    cg_match_group(state, first, value, result);
+    cg_indent_less(state);
+    cg_line(state, "} else {");
+    cg_indent_more(state);
+    cg_match_group(state, second, value, result);
+    cg_indent_less(state);
+    cg_line(state, "}");
+}
+
+func cg_match(state: int, node: int, result: string) {
+    val subject = cg_freeze(state, node_a(node));
+    val subject_type = node_type(node_a(node));
+    if type_kind(subject_type) == tk_enum() {
+        val type = subject_type;
+        var first = true;
+        var arm = node_b(node);
+        for arm != 0 {
+            val last = node_next(arm) == 0;
+            if first && last {
+                cg_line(state, "(void)" + subject + ";");
+                cg_block(state, node_a(arm), result, false);
+                return;
+            }
+            if last {
+                cg_line(state, "else {");
+            } else {
+                val prefix = if first { "if"; } else { "else if"; };
+                cg_line(state, prefix + " (" + subject + " == H_ENUM_" +
+                    compiler_int_text(type_id(type)) + "_" +
+                    span_text(arm, rec_node(), mf_span()) + ") {");
+            }
+            cg_indent_more(state);
+            cg_block(state, node_a(arm), result, false);
+            cg_indent_less(state);
+            cg_line(state, "}");
+            first = false;
+            arm = node_next(arm);
+        }
+        return;
+    }
+    var items = CgList { head: 0, tail: 0 };
+    var arm = node_b(node);
+    for arm != 0 {
+        items = cg_list_add(items, cg_slot_new(arm, arm));
+        arm = node_next(arm);
+    }
+    if items.head == 0 { return; }
+    cg_match_level(state, items, subject, result);
+}
+
+func cg_stream_scope(state: int, node: int) -> string {
+    val destination = cg_storage_destination(state, node);
+    val dest_arg = if destination != "" { destination; } else { "NULL"; };
+    val path = cg_freeze(state, node_a(node));
+    val result = cg_save(state, node_type(node), "{0}");
+    val open = cg_temp(state);
+    val mode = node_op(node);
+    val opener = if mode == 1 { "h_stream_open_read_result_in"; }
+        else if mode == 2 { "h_stream_open_write_result_in"; }
+        else { "h_stream_open_append_result_in"; };
+    cg_line(state, "HStreamStatus " + open + " = " + opener + "(" + dest_arg + ", " + path + ");");
+    cg_line(state, "if (!" + open + ".ok) {");
+    cg_indent_more(state);
+    cg_line(state, result + " = " + cg_tagged_error_from_status(node_type(node), open) + ";");
+    cg_indent_less(state);
+    cg_line(state, "} else {");
+    cg_indent_more(state);
+    val symbol = node_symbol(node);
+    val name = cg_symbol_name(symbol);
+    cg_line(state, cg_c_type(sym_type(symbol)) + " " + name + " = " + open + ".stream;");
+    cg_line(state, "(void)" + name + ";");
+    val outer = cg_scope(state);
+    cg_set_scope(state, cg_scope_new(cg_clean_stream(), name, symbol, 0, outer));
+    cg_block(state, node_b(node), "", false);
+    cg_set_scope(state, outer);
+    val close = cg_temp(state);
+    cg_line(state, "HStreamStatus " + close + " = h_stream_close_result_in(" +
+        dest_arg + ", " + name + ");");
+    cg_line(state, "if (" + close + ".ok) {");
+    cg_indent_more(state);
+    cg_line(state, result + " = (" + cg_c_type(node_type(node)) +
+        "){.tag = H_TAG_FIRST, .payload = {.first = true}};");
+    cg_indent_less(state);
+    cg_line(state, "} else {");
+    cg_indent_more(state);
+    cg_line(state, result + " = " + cg_tagged_error_from_status(node_type(node), close) + ";");
+    cg_indent_less(state);
+    cg_line(state, "}");
+    cg_indent_less(state);
+    cg_line(state, "}");
+    result;
+}
+
+func cg_binary(state: int, node: int, op: int, type: int,
+               left: string, right: string) -> string {
+    val span = get_span(node, rec_node(), mf_span());
+    val arithmetic = op == 43 || op == 45 || op == 42 || op == 47 || op == 37;
+    if type_kind(type) == tk_int() && (op == cg_tok_shl() || op == cg_tok_shr()) {
+        val message = if op == cg_tok_shl() {
+            "integer overflow or invalid shift count";
+        } else {
+            "invalid shift count";
+        };
+        val helper = if op == cg_tok_shl() { "shl"; } else { "shr"; };
+        return "h_" + helper + "(" + left + ", " + right + ", " +
+            cg_trap(state, span, message) + ")";
+    }
+    val message = if type_kind(type) == tk_int() && arithmetic {
+        cg_trap(state, span, if op == 47 || op == 37 {
+            "integer division by zero or overflow";
+        } else {
+            "integer overflow";
+        });
+    } else {
+        "";
+    };
+    val operator = cg_spelling(op);
+    val dest_arena = cg_storage_destination(state, node);
+    emit_binary(operator, type_kind(type), left, right, message, dest_arena);
+}
+
+func cg_index_expression(state: int, node: int, array: string) -> string {
+    val index = cg_expression(state, node_b(node));
+    val message = cg_trap(state, get_span(node, rec_node(), mf_span()),
+                          "array index out of bounds");
+    "(" + array + ").items[h_index(" + index + ", " +
+        compiler_int_text(type_length(node_type(node_a(node)))) + ", " +
+        message + ")]";
+}
+
+func cg_place_in(state: int, node: int) -> CgPlace {
+    if node_kind(node) == nk_name() {
+        return CgPlace { value: cg_symbol_name(node_symbol(node)), slot: "" };
+    }
+    val inner = cg_place_in(state, node_a(node));
+    var base = inner.value;
+    var slot = inner.slot;
+    if node_kind(node) == nk_field() {
+        return CgPlace {
+            value: "(" + base + ")." + cg_field_name(span_text(node, rec_node(), mf_span())),
+            slot: slot
+        };
+    }
+    val base_type = node_type(node_a(node));
+    if type_kind(base_type) == tk_owned() {
+        base = cg_save(state, base_type, base);
+        slot = base + ".arena";
+        val index = cg_freeze(state, node_b(node));
+        val address = cg_temp(state);
+        cg_line(state, cg_c_type(node_type(node)) + " *" + address + " = h_owned_at(" +
+            base + ", " + index + ", " +
+            cg_trap(state, get_span(node, rec_node(), mf_span()),
+                    "owned index out of bounds") + ");");
+        return CgPlace { value: "*" + address, slot: slot };
+    }
+    val selected = cg_index_expression(state, node, base);
+    val address = cg_temp(state);
+    cg_line(state, cg_c_type(node_type(node)) + " *" + address + " = &(" + selected + ");");
+    CgPlace { value: "*" + address, slot: slot };
+}
+
+func cg_place(state: int, node: int) -> string {
+    val placed = cg_place_in(state, node);
+    placed.value;
+}
+
+func cg_memory_call(state: int, node: int, name: string) -> string {
+    val allocates = name == "h_arena_fill";
+    val automatic = node_collection_form(node) == cg_collection_automatic();
+    val first = if automatic {
+        cg_storage_destination(state, node);
+    } else {
+        cg_freeze(state, node_a(node));
+    };
+    val offset = if automatic { node_a(node); } else { node_next(node_a(node)); };
+    val full = !allocates && node_a(node) != 0 && node_next(node_a(node)) == 0;
+    var second = "";
+    var third = "";
+    if full {
+        second = "0";
+        third = "((int64_t)(" + first + ").len)";
+    } else {
+        second = cg_freeze(state, offset);
+        third = cg_freeze(state, node_next(offset));
+    }
+    if allocates {
+        cg_copy_text(state, node_type(node_next(offset)), third, first);
+    }
+    val element = if allocates { cg_c_type(type_element(node_type(node))); } else { ""; };
+    val message = cg_trap(state, get_span(node, rec_node(), mf_span()),
+        if allocates { "invalid arena allocation count"; } else { "view slice out of bounds"; });
+    val invocation = emit_memory_call(name, first, second, third, element, message);
+    cg_save(state, node_type(node), invocation);
+}
+
+func cg_interpolation(state: int, node: int) -> string {
+    val dest_arena = cg_storage_destination(state, node);
+    var parts = "";
+    var count = 0;
+    var part = node_a(node);
+    for part != 0 {
+        var value = cg_expression(state, part);
+        val kind = type_kind(node_type(part));
+        var storage = "";
+        if kind == tk_int() || kind == tk_float() {
+            storage = cg_temp(state);
+            cg_line(state, "char " + storage + "[H_FORMAT_SIZE];");
+        }
+        value = emit_interpolation_part(kind, value, storage);
+        if count != 0 { parts = parts + ", "; }
+        val saved = cg_save(state, node_type(node), value);
+        parts = parts + saved;
+        count += 1;
+        part = node_next(part);
+    }
+    emit_interpolation(parts, count, dest_arena);
+}
+
+func cg_call(state: int, node: int) -> string {
+    var args = "";
+    val destination = cg_storage_destination(state, node);
+    val fn = node_function(node);
+    val name = cg_function_name(fn);
+    if fn_math_private(fn) != 0 {
+        cg_line(state, name + "(" + cg_trap(state, get_span(node, rec_node(), mf_span()),
+            "isqrt requires a nonnegative integer") + ");");
+        return "";
+    }
+    val native = fn_native(fn) != "";
+    if native && name == "h_abs_int" {
+        val value = cg_freeze(state, sem_argument_get(node, 0));
+        return cg_save(state, node_type(node), "h_abs_int(" + value + ", " +
+            cg_trap(state, get_span(node, rec_node(), mf_span()), "integer overflow") + ")");
+    }
+    if native && name == "h_isqrt" {
+        val value = cg_freeze(state, sem_argument_get(node, 0));
+        return cg_save(state, node_type(node), "h_isqrt(" + value + ", " +
+            cg_trap(state, get_span(node, rec_node(), mf_span()),
+                    "isqrt requires a nonnegative integer") + ")");
+    }
+    if native && (name == "h_arena_fill" || name == "h_view_slice") {
+        return cg_memory_call(state, node, name);
+    }
+    if node_collection_form(node) == cg_collection_automatic() {
+        val capacity = if node_a(node) != 0 { cg_freeze(state, node_a(node)); } else { ""; };
+        if capacity != "" {
+            return cg_save(state, node_type(node),
+                name + "(" + destination + ", " + capacity + ")");
+        }
+        return cg_save(state, node_type(node), name + "(" + destination + ")");
+    }
+    if native && name == "h_array_capacity" {
+        return "((int64_t)" + cg_freeze(state, node_a(node)) + ".capacity)";
+    }
+    if native && name == "h_array_push" {
+        val item_node = node_next(node_a(node));
+        val item = cg_freeze(state, item_node);
+        if type_contains_text(node_type(item_node)) != 0 {
+            val place = cg_place(state, node_a(node));
+            cg_copy_text(state, node_type(item_node), item, place + ".arena");
+        }
+        cg_line(state, "h_array_push(&" + cg_place(state, node_a(node)) + ", &" +
+            item + ", " + cg_trap(state, get_span(node, rec_node(), mf_span()),
+                                  "array capacity overflow") + ");");
+        return "";
+    }
+    if native && name == "h_array_pop" {
+        val result = cg_temp(state);
+        cg_line(state, cg_c_type(node_type(node)) + " " + result + ";");
+        cg_line(state, "h_array_pop(&" + cg_place(state, node_a(node)) + ", &" +
+            result + ", " + cg_trap(state, get_span(node, rec_node(), mf_span()),
+                                    "cannot pop an empty array") + ");");
+        return result;
+    }
+    if native && name == "h_arena_relocate" {
+        val source = cg_freeze(state, node_a(node));
+        val target = cg_freeze(state, node_next(node_a(node)));
+        cg_line(state, "h_arena_relocate(" + source + ", " + target + ");");
+        return "";
+    }
+    if native && (name == "h_stream_read_line_result" ||
+                  name == "h_stream_write_result" ||
+                  name == "h_stream_close_result") {
+        val stream_arg = cg_freeze(state, sem_argument_get(node, 0));
+        val text = if name == "h_stream_write_result" {
+            cg_freeze(state, sem_argument_get(node, 1));
+        } else {
+            "";
+        };
+        val dest = cg_storage_destination(state, node);
+        val dest_arg = if dest != "" { dest; } else { "NULL"; };
+        val status = cg_temp(state);
+        if name == "h_stream_write_result" {
+            cg_line(state, "HStreamStatus " + status + " = h_stream_write_result_in(" +
+                dest_arg + ", " + stream_arg + ", " + text + ");");
+        } else if name == "h_stream_close_result" {
+            cg_line(state, "HStreamStatus " + status + " = h_stream_close_result_in(" +
+                dest_arg + ", " + stream_arg + ");");
+        } else {
+            cg_line(state, "HStreamStatus " + status + " = h_stream_read_line_result_in(" +
+                dest_arg + ", " + stream_arg + ");");
+        }
+        val result = cg_save(state, node_type(node), "{0}");
+        cg_line(state, result + ".tag = " + status + ".ok ? H_TAG_FIRST : H_TAG_SECOND;");
+        cg_line(state, "if (" + status + ".ok) {");
+        cg_indent_more(state);
+        if name == "h_stream_read_line_result" {
+            val option = type_element(node_type(node));
+            cg_line(state, result + ".payload.first = (" + cg_c_type(option) +
+                "){.tag = " + status + ".line.ok ? H_TAG_FIRST : H_TAG_SECOND, .payload = {.first = " +
+                status + ".line.value}};");
+        } else if name == "h_stream_write_result" {
+            cg_line(state, result + ".payload.first = " + status + ".written;");
+        } else {
+            cg_line(state, result + ".payload.first = true;");
+        }
+        cg_indent_less(state);
+        cg_line(state, "} else {");
+        cg_indent_more(state);
+        val op = cg_error_field(node_type(node), "operation");
+        val kind = cg_error_field(node_type(node), "kind");
+        val msg = cg_error_field(node_type(node), "message");
+        cg_line(state, result + ".payload.second = (" +
+            cg_c_type(type_failure(node_type(node))) + "){ ." + cg_field_name_of(op) +
+            " = " + status + ".operation, ." + cg_field_name_of(kind) + " = " +
+            status + ".kind, ." + cg_field_name_of(msg) + " = " + status + ".message };");
+        cg_indent_less(state);
+        cg_line(state, "}");
+        return result;
+    }
+    if native && (name == "h_read_file_result" || name == "h_write_file_result") {
+        val write = name == "h_write_file_result";
+        val first = cg_freeze(state, sem_argument_get(node, 0));
+        val second = if write { cg_freeze(state, sem_argument_get(node, 1)); } else { ""; };
+        val checked = cg_temp(state);
+        val result = cg_save(state, node_type(node), "{0}");
+        if write {
+            if destination != "" {
+                cg_line(state, "HIoResult " + checked + " = h_write_file_result_in(" +
+                    destination + ", " + first + ", " + second + ");");
+            } else {
+                cg_line(state, "HIoResult " + checked + " = h_write_file_result(" +
+                    first + ", " + second + ");");
+            }
+        } else {
+            if destination != "" {
+                cg_line(state, "HIoResult " + checked + " = h_read_file_result_in(" +
+                    destination + ", " + first + ");");
+            } else {
+                cg_line(state, "HIoResult " + checked + " = h_read_file_result(" +
+                    first + ");");
+            }
+        }
+        var error_init = "";
+        var field = type_fields(type_failure(node_type(node)));
+        for field != 0 {
+            val fname = cg_field_name_text(field);
+            val source = if fname == "operation" { "operation"; }
+                else if fname == "kind" { "kind"; }
+                else if fname == "message" { "message"; }
+                else { ""; };
+            if source == "" { compiler_fail("internal error: unexpected I/O error field"); }
+            if error_init != "" { error_init = error_init + ", "; }
+            error_init = error_init + "." + cg_field_name_of(field) + " = " + checked + "." + source;
+            field = field_next(field);
+        }
+        cg_line(state, result + ".tag = " + checked + ".ok ? H_TAG_FIRST : H_TAG_SECOND;");
+        cg_line(state, "if (" + checked + ".ok) {");
+        if write {
+            cg_line(state, "    " + result + ".payload.first = " + checked + ".written;");
+        } else {
+            cg_line(state, "    " + result + ".payload.first = " + checked + ".value;");
+        }
+        cg_line(state, "} else {");
+        cg_line(state, "    " + result + ".payload.second = (" +
+            cg_c_type(type_failure(node_type(node))) + "){ " + error_init + " };");
+        cg_line(state, "}");
+        return result;
+    }
+    if native && (name == "h_text_byte_checked" || name == "h_text_slice_checked" ||
+                  name == "h_parse_int" || name == "h_parse_float" ||
+                  name == "h_read_line" || name == "h_file_read_line") {
+        val no_argument = name == "h_read_line";
+        val first = if no_argument { ""; } else { cg_freeze(state, sem_argument_get(node, 0)); };
+        val checked = cg_temp(state);
+        val result = cg_save(state, node_type(node), "{0}");
+        if no_argument {
+            if destination != "" {
+                cg_line(state, "HCheckedString " + checked + " = h_read_line_in(" +
+                    destination + ");");
+            } else {
+                cg_line(state, "HCheckedString " + checked + " = h_read_line();");
+            }
+        } else if name == "h_file_read_line" {
+            if destination != "" {
+                cg_line(state, "HCheckedString " + checked + " = h_file_read_line_in(" +
+                    destination + ", " + first + ");");
+            } else {
+                cg_line(state, "HCheckedString " + checked + " = h_file_read_line(" +
+                    first + ");");
+            }
+        } else if name == "h_text_byte_checked" {
+            val second = cg_freeze(state, sem_argument_get(node, 1));
+            cg_line(state, "HCheckedInt " + checked + " = h_text_byte_checked(" +
+                first + ", " + second + ");");
+        } else if name == "h_text_slice_checked" {
+            val second = cg_freeze(state, sem_argument_get(node, 1));
+            val third = cg_freeze(state, sem_argument_get(node, 2));
+            cg_line(state, "HCheckedString " + checked + " = h_text_slice_checked(" +
+                first + ", " + second + ", " + third + ");");
+        } else if name == "h_parse_int" {
+            cg_line(state, "HCheckedInt " + checked + " = h_parse_int(" + first + ");");
+        } else {
+            cg_line(state, "HCheckedFloat " + checked + " = h_parse_float(" + first + ");");
+        }
+        cg_line(state, result + ".tag = " + checked + ".ok ? H_TAG_FIRST : H_TAG_SECOND;");
+        cg_line(state, result + ".payload.first = " + checked + ".value;");
+        return result;
+    }
+    if native && (name == "print" || name == "println" ||
+                  name == "eprint" || name == "eprintln") {
+        val value = sem_argument_get(node, 0);
+        val arg = cg_expression(state, value);
+        val error = name == "eprint" || name == "eprintln";
+        val kind = type_kind(node_type(value));
+        val suffix = if kind == 1 { "int"; }
+            else if kind == 2 { "float"; }
+            else if kind == 3 { "bool"; }
+            else if kind == 4 { "string"; }
+            else { ""; };
+        cg_line(state, "h_" + (if error { "e"; } else { ""; }) + "print_" + suffix +
+            "(" + arg + ");");
+        if name == "println" || name == "eprintln" {
+            cg_line(state, "h_" + (if error { "e"; } else { ""; }) + "newline();");
+        }
+        return "";
+    }
+    val count = fn_param_count(fn);
+    var entries = CgList { head: 0, tail: 0 };
+    val boundary = cg_scope(state);
+    var arg = node_a(node);
+    for arg != 0 {
+        val index = field_param_index(node_parameter(arg));
+        val argument_node = sem_argument_get(node, index);
+        val frozen = cg_freeze(state, argument_node);
+        entries = cg_arg_entry_add(entries, index, frozen);
+        val type = node_type(argument_node);
+        if cg_owns_arena(type) {
+            cg_track_owner(state, cg_owner_slot(type, frozen), 0);
+        }
+        arg = node_next(arg);
+    }
+    if fn_fresh_result(fn) != 0 {
+        if destination == "" { compiler_fail("internal error: missing owned result destination"); }
+        args = destination;
+    } else if fn_result_arena(fn) != 0 {
+        args = if destination != "" { destination; } else { "NULL"; };
+    }
+    for i in 0..count {
+        var value = cg_arg_entry_find(entries, i);
+        if value == "" {
+            value = cg_freeze(state, sem_argument_get(node, i));
+        }
+        if args != "" { args = args + ", "; }
+        args = args + value;
+    }
+    cg_set_scope(state, boundary);
+    val invocation = if destination != "" && native {
+        name + "_in(" + destination + ", " + args + ")";
+    } else {
+        name + "(" + args + ")";
+    };
+    if type_kind(node_type(node)) != tk_void() {
+        return cg_save(state, node_type(node), invocation);
+    }
+    cg_line(state, invocation + ";");
+    "";
+}
+
+func cg_raw_expression(state: int, node: int) -> string {
+    val kind = node_kind(node);
+    if kind == nk_int() {
+        val op = node_op(node);
+        if op == 45 { return "INT64_MIN"; }
+        if op == 43 { return "INT64_MAX"; }
+        val raw = span_text(node, rec_node(), mf_span());
+        val size = compiler_text_size(raw);
+        var start = 0;
+        for size - start > 1 && compiler_text_byte(raw, start) == 48 { start += 1; }
+        return "INT64_C(" + compiler_text_slice(raw, start, size) + ")";
+    }
+    if kind == nk_real() {
+        val op = node_op(node);
+        if op == 45 { return "(-DBL_MAX)"; }
+        if op == 43 { return "DBL_MAX"; }
+        return compiler_float_literal_hex(span_text(node, rec_node(), mf_span()));
+    }
+    if kind == nk_bool() {
+        return if node_op(node) == cg_tok_true() { "true"; } else { "false"; };
+    }
+    if kind == nk_string() || kind == nk_text() { return cg_string_literal(node); }
+    if kind == nk_interpolation() { return cg_interpolation(state, node); }
+    if kind == nk_name() {
+        val type = node_type(node);
+        val owner = type_owner_field(type);
+        if owner != 0 {
+            val source = cg_symbol_name(node_symbol(node));
+            val moved = cg_save(state, type, source);
+            cg_line(state, cg_owner_slot(type, source) + " = NULL;");
+            return moved;
+        }
+        if type_kind(type) == tk_owner() {
+            return "h_arena_take(&" + cg_symbol_name(node_symbol(node)) + ")";
+        }
+        if node_symbol(node) != 0 { return cg_symbol_name(node_symbol(node)); }
+        return cg_math_constant_node(cg_program(state), node);
+    }
+    if kind == nk_call() { return cg_call(state, node); }
+    if kind == nk_tag() { return cg_tag_constructor(state, node); }
+    if kind == nk_try() {
+        val wrapped = cg_freeze(state, node_a(node));
+        cg_line(state, "if (" + wrapped + ".tag != H_TAG_FIRST) {");
+        cg_indent_more(state);
+        val fn = cg_function(state);
+        val result_type = fn_result(fn);
+        var failure = "";
+        if node_b(node) != 0 {
+            failure = cg_expression(state, node_b(node));
+        } else if type_kind(node_type(node_a(node))) == tk_option() {
+            failure = "(" + cg_c_type(result_type) + "){.tag = H_TAG_SECOND}";
+        } else {
+            failure = "(" + cg_c_type(result_type) +
+                "){.tag = H_TAG_SECOND, .payload = {.second = " + wrapped + ".payload.second}}";
+        }
+        val error = type_failure(result_type);
+        if node_b(node) == 0 && fn_result_arena(fn) != 0 && error != 0 &&
+           type_contains_text(error) != 0 {
+            failure = cg_save(state, result_type, failure);
+            cg_copy_text(state, error, failure + ".payload.second", "h_result_text");
+        } else if cg_scope(state) != 0 {
+            failure = cg_save(state, result_type, failure);
+        }
+        if cg_has_stream_scope(state) {
+            cg_return_teardown(state, failure, result_type);
+        } else {
+            cg_teardown(state, 0);
+        }
+        cg_line(state, "return " + failure + ";");
+        cg_indent_less(state);
+        cg_line(state, "}");
+        return wrapped + ".payload.first";
+    }
+    if kind == nk_unary() {
+        val value = cg_expression(state, node_a(node));
+        if node_op(node) == 45 && type_kind(node_type(node)) == tk_int() {
+            return cg_binary(state, node, 45, node_type(node), "INT64_C(0)", value);
+        }
+        if node_op(node) == 126 { return "(~" + value + ")"; }
+        return "(" + cg_spelling(node_op(node)) + "(" + value + "))";
+    }
+    if kind == nk_binary() {
+        val left = cg_freeze(state, node_a(node));
+        if node_op(node) == cg_tok_and() || node_op(node) == cg_tok_or() {
+            val prefix = if node_op(node) == cg_tok_or() { "!"; } else { ""; };
+            cg_line(state, "if (" + prefix + left + ") {");
+            cg_indent_more(state);
+            val right = cg_expression(state, node_b(node));
+            cg_line(state, left + " = " + right + ";");
+            cg_indent_less(state);
+            cg_line(state, "}");
+            return left;
+        }
+        val right = cg_freeze(state, node_b(node));
+        return cg_binary(state, node, node_op(node), node_type(node_a(node)), left, right);
+    }
+    if kind == nk_assign() {
+        val placed = cg_place_in(state, node_a(node));
+        val target = placed.value;
+        val dest_arena = placed.slot;
+        val address = cg_temp(state);
+        cg_line(state, cg_c_type(node_type(node_a(node))) + " *" + address +
+            " = &(" + target + ");");
+        var old = "";
+        if node_op(node) != 61 {
+            old = cg_save(state, node_type(node), "*" + address);
+        }
+        var value = cg_expression(state, node_b(node));
+        if cg_owns_arena(node_type(node_a(node))) {
+            value = cg_save(state, node_type(node_a(node)), value);
+            cg_line(state, "h_arena_destroy(" +
+                cg_owner_slot(node_type(node_a(node)), "*" + address) + ");");
+        }
+        if old != "" {
+            val op = if node_op(node) == cg_tok_add_eq() { 43; } else { 45; };
+            value = cg_binary(state, node, op, node_type(node), old, value);
+        }
+        if dest_arena != "" && type_contains_text(node_type(node)) != 0 {
+            val original = cg_save(state, node_type(node), value);
+            cg_line(state, "*" + address + " = " + original + ";");
+            cg_copy_text(state, node_type(node), "(*" + address + ")", dest_arena);
+            return original;
+        }
+        cg_line(state, "*" + address + " = " + value + ";");
+        if type_kind(node_type(node)) == tk_void() { return ""; }
+        return "*" + address;
+    }
+    if kind == nk_array() || kind == nk_struct() {
+        val boundary = cg_scope(state);
+        val result = cg_save(state, node_type(node), "{0}");
+        if type_owner_field(node_type(node)) != 0 {
+            cg_track_owner(state, cg_owner_slot(node_type(node), result), 0);
+        }
+        var index = 0;
+        var item = node_a(node);
+        for item != 0 {
+            if kind == nk_array() {
+                val value = cg_expression(state, item);
+                cg_line(state, result + ".items[" + compiler_int_text(index) + "] = " +
+                    value + ";");
+                index += 1;
+            } else {
+                val value = cg_expression(state, node_a(item));
+                cg_line(state, result + "." +
+                    cg_field_name(span_text(item, rec_node(), mf_span())) + " = " +
+                    value + ";");
+            }
+            item = node_next(item);
+        }
+        cg_set_scope(state, boundary);
+        return result;
+    }
+    if kind == nk_index() {
+        val array = cg_freeze(state, node_a(node));
+        if type_kind(node_type(node_a(node))) == tk_array() {
+            return cg_index_expression(state, node, array);
+        }
+        val index = cg_freeze(state, node_b(node));
+        val result = cg_temp(state);
+        cg_line(state, cg_c_type(node_type(node)) + " " + result + ";");
+        cg_line(state, "h_view_read(" + array + ", " + index + ", &" + result + ", " +
+            cg_trap(state, get_span(node, rec_node(), mf_span()),
+                    "view index out of bounds") + ");");
+        return result;
+    }
+    if kind == nk_field() {
+        val annotation = node_annotation(node);
+        if annotation != 0 && type_kind(annotation) == tk_enum() &&
+           type_kind(node_type(node)) == tk_enum() {
+            val type = node_type(node);
+            return "H_ENUM_" + compiler_int_text(type_id(type)) + "_" +
+                span_text(node, rec_node(), mf_span());
+        }
+        if type_owner_field(node_type(node_a(node))) != 0 {
+            return cg_place(state, node);
+        }
+        if type_kind(node_type(node_a(node))) == tk_array() {
+            cg_discard(state, node_a(node));
+            return "INT64_C(" +
+                compiler_int_text(type_length(node_type(node_a(node)))) + ")";
+        }
+        val base = cg_expression(state, node_a(node));
+        val base_kind = type_kind(node_type(node_a(node)));
+        if base_kind == tk_string() { return "h_text_size(" + base + ")"; }
+        if base_kind == tk_owned() || base_kind == tk_view() {
+            return "((int64_t)(" + base + ").len)";
+        }
+        return "(" + base + ")." +
+            cg_field_name(span_text(node, rec_node(), mf_span()));
+    }
+    if kind == nk_if_stmt() {
+        cg_conditional(state, node, "");
+        return "";
+    }
+    if kind == nk_match_stmt() {
+        cg_match(state, node, "");
+        return "";
+    }
+    if kind == nk_stream() { return cg_stream_scope(state, node); }
+    if kind == nk_match_expr() || kind == nk_if_expr() {
+        var result = "";
+        if type_kind(node_type(node)) != tk_void() {
+            result = cg_save(state, node_type(node), "{0}");
+        }
+        if kind == nk_match_expr() {
+            cg_match(state, node, result);
+        } else {
+            cg_conditional(state, node, result);
+        }
+        return result;
+    }
+    compiler_fail("internal error: expected expression in codegen");
+    "";
+}
+
+func cg_snapshot_tuple(state: int, pattern: int, rhs: int, list_in: CgList) -> CgList {
+    var list = list_in;
+    var target = node_a(pattern);
+    var source = node_a(rhs);
+    for target != 0 && source != 0 {
+        if node_kind(target) == nk_tuple() {
+            list = cg_snapshot_tuple(state, target, source, list);
+        } else {
+            val snapshot = cg_freeze(state, source);
+            list = cg_list_add(list, cg_slot_new_text(target, snapshot));
+        }
+        target = node_next(target);
+        source = node_next(source);
+    }
+    list;
+}
+
+func cg_snapshot_shape(state: int, pattern: int, shape: int, record: string,
+                       index_in: int, list_in: CgList) -> CgSnap {
+    var list = list_in;
+    var index = index_in;
+    var target = node_a(pattern);
+    var part = type_fields(shape);
+    for part != 0 {
+        val t = field_type(part);
+        if type_kind(t) == tk_tuple() {
+            val nested = cg_snapshot_shape(state, target, t, record, index, list);
+            index = nested.index;
+            list = CgList { head: nested.head, tail: nested.tail };
+        } else {
+            val snapshot = cg_save(state, t,
+                record + ".f" + compiler_int_text(index));
+            index += 1;
+            list = cg_list_add(list, cg_slot_new_text(target, snapshot));
+        }
+        part = field_next(part);
+        target = node_next(target);
+    }
+    CgSnap { head: list.head, tail: list.tail, index: index };
+}
+
+func cg_snapshot_return(state: int, group: int, list_in: CgList) -> CgList {
+    var list = list_in;
+    var item = node_a(group);
+    for item != 0 {
+        if node_kind(item) == nk_tuple() {
+            list = cg_snapshot_return(state, item, list);
+        } else {
+            val snapshot = cg_freeze(state, item);
+            list = cg_list_add(list, cg_slot_new_text(0, snapshot));
+        }
+        item = node_next(item);
+    }
+    list;
+}
+
+func cg_loop_body(state: int, node: int, collection: string, index: string) {
+    val labels = cg_loop_labels(state);
+    val outer_scope = cg_scope(state);
+    if node_needs_storage_arena(node) != 0 {
+        val iter_name = "h_iteration_" + cg_temp(state);
+        cg_line(state, "HArena *" + iter_name + " = h_arena_init();");
+        cg_set_scope(state, cg_scope_new(cg_clean_iteration(), iter_name, 0, node, outer_scope));
+    }
+    if node_kind(node) == nk_loop() {
+        val condition = cg_freeze(state, node_a(node));
+        cg_line(state, "if (!(" + condition + ")) {");
+        cg_indent_more(state);
+        cg_teardown(state, cg_loop_boundary(labels));
+        cg_line(state, "break;");
+        cg_indent_less(state);
+        cg_line(state, "}");
+    }
+    if node_kind(node) == nk_foreach() {
+        val symbol = node_symbol(node);
+        val element = sym_type(symbol);
+        val name = cg_symbol_name(symbol);
+        val base_type = node_type(node_a(node));
+        if type_kind(base_type) == tk_array() {
+            cg_line(state, cg_c_type(element) + " " + name + " = " + collection +
+                ".items[" + index + "];");
+        } else {
+            cg_line(state, cg_c_type(element) + " " + name + ";");
+            cg_line(state, "h_view_read(" + collection + ", " + index + ", &" + name + ", " +
+                cg_trap(state, get_span(node, rec_node(), mf_span()),
+                        "view index out of bounds") + ");");
+            if node_copy_element(node) != 0 && type_contains_text(element) != 0 {
+                cg_copy_text(state, element, name, cg_storage_destination(state, node));
+            }
+        }
+        cg_line(state, "(void)" + name + ";");
+    }
+    val outer_loop = cg_loop(state);
+    cg_set_loop(state, labels);
+    cg_block(state, node_c(node), "", false);
+    cg_set_loop(state, outer_loop);
+    if node_stops(node_c(node)) == 0 {
+        cg_teardown(state, cg_loop_boundary(labels));
+    }
+    cg_set_scope(state, cg_loop_boundary(labels));
+    if cg_loop_continues(labels) != 0 {
+        cg_line(state, cg_loop_step(labels) + ": ;");
+    }
+    cg_indent_less(state);
+    cg_line(state, "}");
+    if cg_loop_breaks(labels) != 0 {
+        cg_line(state, cg_loop_exit(labels) + ": ;");
+    }
+}
+
+func cg_statement(state: int, node: int) {
+    val kind = node_kind(node);
+    if kind == nk_destruct() {
+        var list = CgList { head: 0, tail: 0 };
+        if node_kind(node_b(node)) == nk_tuple() {
+            list = cg_snapshot_tuple(state, node_a(node), node_b(node), list);
+        } else {
+            val record = cg_expression(state, node_b(node));
+            val snap = cg_snapshot_shape(state, node_a(node), node_type(node_b(node)),
+                                         record, 0, list);
+            list = CgList { head: snap.head, tail: snap.tail };
+        }
+        var slot = list.head;
+        for slot != 0 {
+            val target = cg_slot_first(slot);
+            val snapshot = cg_slot_text(slot);
+            if span_text(target, rec_node(), mf_span()) == "_" {
+                cg_line(state, "(void)" + snapshot + ";");
+                slot = cg_slot_next(slot);
+                continue;
+            }
+            val symbol = node_symbol(target);
+            val name = cg_symbol_name(symbol);
+            if node_op(node) == 61 {
+                cg_line(state, name + " = " + snapshot + ";");
+            } else {
+                val prefix = if cg_node_mutable(node) != 0 { ""; } else { "const "; };
+                cg_line(state, prefix + cg_c_type(sym_type(symbol)) + " " + name +
+                    " = " + snapshot + ";");
+            }
+            cg_line(state, "(void)" + name + ";");
+            slot = cg_slot_next(slot);
+        }
+        return;
+    }
+    if kind == nk_bind() {
+        val initial = cg_expression(state, node_a(node));
+        val symbol = node_symbol(node);
+        val type = sym_type(symbol);
+        val name = cg_symbol_name(symbol);
+        val owner = cg_owns_arena(type);
+        val is_stream = type_kind(type) == tk_stream();
+        if owner {
+            cg_track_owner(state, cg_owner_slot(type, name), symbol);
+        }
+        val prefix = if cg_node_mutable(node) != 0 || owner || is_stream { ""; } else { "const "; };
+        cg_line(state, prefix + cg_c_type(type) + " " + name + " = " + initial + ";");
+        cg_line(state, "(void)" + name + ";");
+        return;
+    }
+    if kind == nk_expr() {
+        cg_discard(state, node_a(node));
+        return;
+    }
+    if kind == nk_if_stmt() {
+        cg_conditional(state, node, "");
+        return;
+    }
+    if kind == nk_match_stmt() {
+        cg_match(state, node, "");
+        return;
+    }
+    if kind == nk_block() {
+        cg_line(state, "{");
+        cg_indent_more(state);
+        cg_block(state, node, "", false);
+        cg_indent_less(state);
+        cg_line(state, "}");
+        return;
+    }
+    if kind == nk_arena() {
+        val symbol = node_symbol(node);
+        val name = cg_symbol_name(symbol);
+        val outer = cg_scope(state);
+        cg_line(state, "{");
+        cg_indent_more(state);
+        if node_b(node) != 0 {
+            cg_line(state, "HArena *" + name + " = " +
+                cg_symbol_name(node_symbol(node_b(node))) + ";");
+            cg_line(state, "(void)" + name + ";");
+        } else {
+            cg_line(state, "HArena *" + name + " = h_arena_init();");
+        }
+        cg_set_scope(state, cg_scope_new(cg_clean_lexical(), name, symbol, 0, outer));
+        cg_block(state, node_a(node), "", false);
+        if node_stops(node) == 0 {
+            cg_teardown(state, outer);
+        }
+        cg_set_scope(state, outer);
+        cg_indent_less(state);
+        cg_line(state, "}");
+        return;
+    }
+    if kind == nk_loop() {
+        cg_line(state, "for (;;) {");
+        cg_indent_more(state);
+        cg_loop_body(state, node, "", "");
+        return;
+    }
+    if kind == nk_range() {
+        val first = cg_freeze(state, node_a(node));
+        val last = cg_freeze(state, node_b(node));
+        val index = cg_symbol_name(node_symbol(node));
+        cg_line(state, "for (int64_t " + index + " = " + first + "; " + index +
+            " < " + last + "; ++" + index + ") {");
+        cg_indent_more(state);
+        cg_loop_body(state, node, "", "");
+        return;
+    }
+    if kind == nk_foreach() {
+        val collection = cg_freeze(state, node_a(node));
+        val index = cg_temp(state);
+        val base_type = node_type(node_a(node));
+        if type_kind(base_type) == tk_array() {
+            cg_line(state, "for (int64_t " + index + " = 0; " + index + " < " +
+                compiler_int_text(type_length(base_type)) + "; ++" + index + ") {");
+        } else {
+            cg_line(state, "for (int64_t " + index + " = 0; " + index +
+                " < (int64_t)(" + collection + ").len; ++" + index + ") {");
+        }
+        cg_indent_more(state);
+        cg_loop_body(state, node, collection, index);
+        return;
+    }
+    if kind == nk_break() {
+        val loop = cg_loop(state);
+        cg_loop_set_breaks(loop, 1);
+        cg_teardown(state, cg_loop_boundary(loop));
+        cg_line(state, "goto " + cg_loop_exit(loop) + ";");
+        return;
+    }
+    if kind == nk_continue() {
+        val loop = cg_loop(state);
+        cg_loop_set_continues(loop, 1);
+        cg_teardown(state, cg_loop_boundary(loop));
+        cg_line(state, "goto " + cg_loop_step(loop) + ";");
+        return;
+    }
+    if kind == nk_return() {
+        var value = "";
+        val expr = node_a(node);
+        val result_type = fn_result(cg_function(state));
+        var value_type = 0;
+        if expr != 0 && node_kind(expr) == nk_tuple() {
+            var list = CgList { head: 0, tail: 0 };
+            list = cg_snapshot_return(state, expr, list);
+            var values = "";
+            var first = true;
+            var slot = list.head;
+            for slot != 0 {
+                if !first { values = values + ", "; }
+                values = values + cg_slot_text(slot);
+                first = false;
+                slot = cg_slot_next(slot);
+            }
+            value = "(" + cg_c_type(result_type) + "){" + values + "}";
+            value_type = result_type;
+        } else if expr != 0 {
+            value = cg_expression(state, expr);
+            value_type = node_type(expr);
+        }
+        if expr != 0 && node_stops(expr) != 0 { return; }
+        if value != "" && cg_scope(state) != 0 {
+            value = cg_save(state, value_type, value);
+        }
+        if cg_has_stream_scope(state) {
+            cg_return_teardown(state, value, result_type);
+        } else {
+            cg_teardown(state, 0);
+        }
+        if value != "" {
+            cg_line(state, "return " + value + ";");
+        } else {
+            cg_line(state, "return;");
+        }
+        return;
+    }
+    compiler_fail("internal error: expected statement in codegen");
+}
+
+func cg_parameter_symbol(function: int, name: string) -> int {
+    var symbol = fn_symbols(function);
+    for symbol != 0 {
+        if sym_name_span(symbol) == name { return symbol; }
+        symbol = sym_next(symbol);
+    }
+    compiler_fail("internal error: missing C parameter");
+    0;
+}
+
+func cg_signature(function: int) -> string {
+    var out = cg_c_type(fn_result(function)) + " " + cg_function_name(function) + "(";
+    if fn_fresh_result(function) != 0 {
+        out = out + "HArena *h_result_owned";
+    } else if fn_result_arena(function) != 0 {
+        out = out + "HArena *h_result_text";
+    } else if fn_params(function) == 0 {
+        out = out + "void";
+    }
+    var first_param = true;
+    var param = fn_params(function);
+    for param != 0 {
+        val symbol = cg_parameter_symbol(function, cg_field_name_text(param));
+        val prefix = if first_param && fn_result_arena(function) == 0 && fn_fresh_result(function) == 0 {
+            "";
+        } else {
+            ", ";
+        };
+        out = out + prefix + cg_c_type(field_type(param)) + " " + cg_symbol_name(symbol);
+        first_param = false;
+        param = field_next(param);
+    }
+    out + ")";
+}
+
+func cg_emit_return_fields(shape: int, index_in: int) -> int {
+    var index = index_in;
+    var part = type_fields(shape);
+    for part != 0 {
+        val t = field_type(part);
+        if type_kind(t) == tk_tuple() {
+            index = cg_emit_return_fields(t, index);
+        } else {
+            cg_emit_text("    " + cg_c_type(t) + " f" + compiler_int_text(index) + ";\n");
+            index += 1;
+        }
+        part = field_next(part);
+    }
+    index;
+}
+
+func cg_generate_types(program: int) {
+    var tag_enum = false;
+    val order = prog_order(program);
+    for i in 1..order + 1 {
+        var type = 0;
+        var candidate = prog_types(program);
+        for candidate != 0 {
+            if type_order(candidate) == i {
+                type = candidate;
+                break;
+            }
+            candidate = type_next(candidate);
+        }
+        if type == 0 { continue; }
+        val kind = type_kind(type);
+        if kind == tk_array() && type_length(type) == 0 { continue; }
+        val tagged = kind == tk_option() || kind == tk_result();
+        if tagged && !tag_enum {
+            cg_emit_text("typedef enum { H_TAG_FIRST, H_TAG_SECOND } HTag;\n\n");
+            tag_enum = true;
+        }
+        if kind == tk_enum() {
+            cg_emit_text("typedef enum {\n");
+            var ordinal = 0;
+            var item = type_fields(type);
+            for item != 0 {
+                val comma = if field_next(item) != 0 { ","; } else { ""; };
+                cg_emit_text("    H_ENUM_" + compiler_int_text(type_id(type)) + "_" +
+                    cg_field_name_text(item) + " = " + compiler_int_text(ordinal) +
+                    comma + "\n");
+                ordinal += 1;
+                item = field_next(item);
+            }
+            cg_emit_text("} h_enum_" + compiler_int_text(type_id(type)) + ";\n\n");
+            continue;
+        }
+        cg_emit_text("typedef struct {\n");
+        if kind == tk_array() {
+            cg_emit_text("    " + cg_c_type(type_element(type)) + " items[" +
+                compiler_int_text(type_length(type)) + "];\n");
+        } else if tagged {
+            cg_emit_text("    HTag tag;\n    union {\n        " +
+                cg_c_type(type_element(type)) + " first;\n");
+            if type_failure(type) != 0 {
+                cg_emit_text("        " + cg_c_type(type_failure(type)) + " second;\n");
+            }
+            cg_emit_text("    } payload;\n");
+        } else {
+            var field = type_fields(type);
+            for field != 0 {
+                cg_emit_text("    " + cg_c_type(field_type(field)) + " " +
+                    cg_field_name_of(field) + ";\n");
+                field = field_next(field);
+            }
+        }
+        cg_emit_text("} " + cg_c_type(type) + ";\n\n");
+    }
+    var function = prog_functions(program);
+    for function != 0 {
+        if fn_body(function) == 0 || type_kind(fn_result(function)) != tk_tuple() ||
+           (fn_template(function) == 0 && sem_is_specialization_template(function)) {
+            function = fn_next(function);
+            continue;
+        }
+        var emitted = false;
+        var prior = prog_functions(program);
+        for prior != function && prior != 0 {
+            if fn_body(prior) != 0 && type_kind(fn_result(prior)) == tk_tuple() &&
+               (fn_template(prior) != 0 || !sem_is_specialization_template(prior)) &&
+               cg_c_type(fn_result(prior)) == cg_c_type(fn_result(function)) {
+                emitted = true;
+            }
+            prior = fn_next(prior);
+        }
+        if !emitted {
+            cg_emit_text("typedef struct {\n");
+            val ignored = cg_emit_return_fields(fn_result(function), 0);
+            cg_emit_text("} " + cg_c_type(fn_result(function)) + ";\n\n");
+        }
+        function = fn_next(function);
+    }
+}
+
+func cg_function_emitted(function: int) -> bool {
+    if fn_body(function) == 0 { return false; }
+    if fn_template(function) == 0 && sem_is_specialization_template(function) { return false; }
+    true;
+}
+
+func cg_generate_function_bodies(state: int, program: int) {
+    var function = prog_functions(program);
+    for function != 0 {
+        if cg_function_emitted(function) {
+            cg_set_function(state, function);
+            cg_emit_text(cg_signature(function) + " {\n");
+            if fn_result_arena(function) != 0 {
+                cg_line(state, "(void)h_result_text;");
+            }
+            if fn_needs_storage_arena(function) != 0 {
+                cg_line(state, "HArena *h_function_text = h_arena_init();");
+                cg_set_scope(state, cg_scope_new(cg_clean_function(), "h_function_text", 0, 0, 0));
+            }
+            var symbol = fn_symbols(function);
+            for symbol != 0 {
+                cg_line(state, "(void)" + cg_symbol_name(symbol) + ";");
+                symbol = sym_next(symbol);
+            }
+            symbol = fn_symbols(function);
+            for symbol != 0 {
+                if cg_owns_arena(sym_type(symbol)) {
+                    cg_track_owner(state,
+                        cg_owner_slot(sym_type(symbol), cg_symbol_name(symbol)), symbol);
+                }
+                symbol = sym_next(symbol);
+            }
+            val result_kind = type_kind(fn_result(function));
+            val returns = result_kind != tk_void() && result_kind != tk_tuple();
+            cg_block(state, fn_body(function), "", returns);
+            cg_emit_text("}\n\n");
+        }
+        function = fn_next(function);
+    }
+}
+
+func codegen_program(program: int) {
+    val state = cg_alloc();
+    cg_set(state, 1, program);
+    cg_set(state, 2, 1);
+    cg_set(state, 3, 0);
+    cg_set(state, 4, 0);
+    cg_set(state, 5, 0);
+    val internal = prog_internal(program) != 0;
+    val math = span_is_set(program, rec_program(), mf_math_import());
+    cg_emit_text("#include \"helio_rt.h\"\n");
+    if internal { cg_emit_text("#include \"helio_host.h\"\n"); }
+    if math { cg_emit_text("#include \"helio_math.h\"\n"); }
+    cg_emit_text("\n");
+    cg_generate_types(program);
+    var function = prog_functions(program);
+    for function != 0 {
+        if cg_function_emitted(function) {
+            cg_emit_text(cg_signature(function) + ";\n");
+        }
+        function = fn_next(function);
+    }
+    cg_emit_text("\n");
+    cg_generate_function_bodies(state, program);
+    val entry_int = type_kind(fn_result(prog_entry(program))) == tk_int();
+    cg_emit_text("int main(int argc, char **argv) {\n    h_start(argc, argv);\n");
+    if entry_int {
+        cg_emit_text("    return h_status(h_f_main());\n");
+    } else {
+        cg_emit_text("    h_f_main();\n    return 0;\n");
+    }
+    cg_emit_text("}\n");
 }

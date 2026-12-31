@@ -7,7 +7,23 @@ snapshot. `v1.0.0` is the planned first stable release, gated on full
 self-hosting, core capabilities, and stability as defined in the
 [v1.0.0 target](ROADMAP.md#v100-target).
 
-## 0.3.7-dev (unreleased; after v0.2.0)
+## 0.3.8-dev (unreleased; after v0.2.0)
+
+- C99 emission in Helio (SH3 complete): `compiler/codegen_c.hlo` now performs
+  the ordered C99 traversal over the Helio-owned model graph, covering type and
+  aggregate declarations, return-shape typedefs, function declarations and
+  bodies, statements and control flow, temporaries, arena and stream cleanup
+  scopes, calls and builtin lowering, interpolation, diagnostics, and
+  translation-unit assembly. Hosted `stage0/codegen.c` only streams output
+  through narrow bridge primitives and invokes the Helio emitter; its C
+  traversal remains compiled only into the Stage 0 bootstrap seed until SH5.
+  Narrow request-scoped bridge primitives add durable model-string copies, C99
+  hex float literal spelling, and streamed output, while diagnostics continue
+  through the Helio renderer. Generated C, diagnostics, and native behavior
+  remain byte-for-byte identical across Stages 0–2, with focused SH3 emission
+  regression coverage. Hosted compilers still retain thin bridge adapters,
+  module/source loading, builtin installation, request-local checking, and host
+  services for SH4–SH5.
 
 - Compiler float-literal validation (SH2): the hosted parser now owns
   the finite/range decision in Helio over a narrow bounded `strtod` status

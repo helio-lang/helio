@@ -12,6 +12,10 @@ int64_t h_compiler_model_get(int64_t record, int64_t kind, int64_t field);
 void h_compiler_model_set(int64_t record, int64_t kind, int64_t field, int64_t value);
 HString h_compiler_model_string_get(int64_t record, int64_t kind, int64_t field);
 void h_compiler_model_string_set(int64_t record, int64_t kind, int64_t field, HString value);
+void h_compiler_model_string_set_copy(int64_t record, int64_t kind, int64_t field, HString value);
+HString h_compiler_float_literal_hex(HString text);
+void h_compiler_codegen_emit(HString text);
+void h_compiler_codegen_line(int64_t indent, HString text);
 int64_t h_compiler_model_span_get(int64_t record, int64_t kind, int64_t field, int64_t component);
 HString h_compiler_model_span_text(int64_t record, int64_t kind, int64_t field);
 void h_compiler_model_span_set(int64_t record, int64_t kind, int64_t field,

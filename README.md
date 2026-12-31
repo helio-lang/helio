@@ -152,11 +152,12 @@ nested tagged match patterns.
 ## Bootstrap
 
 Helio is partially self-hosted. The lexer, parser, semantic-checking decisions,
-diagnostics, and parts of code generation and the CLI are implemented in Helio.
+diagnostics, ordered C99 emission, and the CLI are implemented in Helio.
 The hosted data model and semantic/layout helpers are Helio-owned; C still
-provides thin model-accessor and bridge adapters, parts of C99 lowering,
+provides thin model-accessor and bridge adapters, the codegen output stream,
 request-local checking/source overlays, module/source loading, LSP stdio
-transport, and OS services.
+transport, and OS services. Stage 0 keeps the C seed codegen traversal until
+SH5.
 
 ```text
 Stage 0 (C seed)
@@ -187,7 +188,7 @@ core collections, file and process operations, TCP networking, and safe
 threads. See the [roadmap target](ROADMAP.md#v100-target) and
 [feature checklist](doc/features.md#v100-capability-workstream).
 
-The current compiler reports `Helio 0.3.7-dev (Luna)`; the latest release is `v0.2.0`.
+The current compiler reports `Helio 0.3.8-dev (Luna)`; the latest release is `v0.2.0`.
 See the [release notes](CHANGELOG.md) for changes since that tag. CI targets
 Ubuntu with GCC. macOS with Clang is tested locally.
 Other POSIX systems are unverified, and native Windows is unsupported.

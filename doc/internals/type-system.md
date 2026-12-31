@@ -25,7 +25,7 @@ An ordinary `[T; N]` is a fixed-size value type. A parameter written `[T]` is a 
 
 ## Tagged and scoped types
 
-`option[T]` and `result[T, E]` lower as tagged C representations. Fieldless enums lower as dedicated C99 `enum` typedefs with unique case constants and ordered arm comparisons for exhaustive matches. `owned[T]` and `view[T]` are scoped types with different mutability and move rules; `arena` is a capability-like type. Type layout, tags, and generated declarations are emitted by C lowering. Changing a type kind requires coordinated enum/ABI work across `helio.h`, seed and hosted parser/checker, C codegen, runtime if applicable, and tests.
+`option[T]` and `result[T, E]` lower as tagged C representations. Fieldless enums lower as dedicated C99 `enum` typedefs with unique case constants and ordered arm comparisons for exhaustive matches. `owned[T]` and `view[T]` are scoped types with different mutability and move rules; `arena` is a capability-like type. Type layout, tags, and generated declarations are emitted by the Helio C99 emitter. Changing a type kind requires coordinated enum/ABI work across `helio.h`, seed and hosted parser/checker, C99 codegen, runtime if applicable, and tests.
 
 There are no implicit primitive coercions. Keep type rules explicit and reject unsupported composite formatting, equality, or conversions at compile time rather than relying on C behavior.
 

@@ -2742,6 +2742,20 @@ void h_compiler_model_string_set(int64_t record, int64_t kind, int64_t field, HS
     record_store_string((void *)(intptr_t)record, field, value);
 }
 
+/* Store a request-lifetime copy when Helio computes compiler-internal text. */
+void h_compiler_model_string_set_copy(int64_t record, int64_t kind, int64_t field, HString value) {
+    if (!record) return;
+    (void)host_required(record, (HandleKind)kind);
+    char *copy = allocate(value.len ? value.len : 1);
+    if (value.len) memcpy(copy, value.data, value.len);
+    record_store_string((void *)(intptr_t)record, field, h_string(copy, value.len));
+}
+
+HString h_compiler_float_literal_hex(HString text) {
+    char *rendered = format("%a", h_float_literal_value(text));
+    return h_string(rendered, strlen(rendered));
+}
+
 int64_t h_compiler_model_span_get(int64_t record, int64_t kind, int64_t field, int64_t component) {
     if (!record) return 0;
     (void)host_required(record, (HandleKind)kind);

@@ -4367,6 +4367,65 @@ negative sh2-borrow-snapshot 'import array;
 func both(v: view[int], x: owned[int]) {}
 func main() { arena a { val xs = array.alloc(a, 2, 1); both(array.slice(xs), xs); } }' 3:78 'cannot move an owned handle while it is borrowed' 'func main() { arena a { val xs = array.alloc(a, 2, 1); both(array.slice(xs), xs); } }' '                                                                             ^^'
 
+cat > "$suite/sh3-c99-emission.hlo" <<'PROGRAM'
+import array;
+import io;
+enum Mode { off, on }
+struct Pair { left: int, right: string }
+func split(n: int, label: string = "p") -> (int, string) {
+    return (n + 1, "$label:$n");
+}
+func choose(flag: bool) -> option[int] {
+    if flag { some(7); } else { none(); };
+}
+func main() {
+    val (count, text) = split(4);
+    io.println("$count $text");
+    val pair = Pair { left: 2, right: "ok" };
+    io.println("${pair.left} ${pair.right}");
+    match Mode.on { Mode.off { io.println("off"); } Mode.on { io.println("on"); } }
+    match choose(true) { some(value) { io.println(value); } none { io.println(0); } }
+    val escaped = "line\nquote\"slash\\mark?";
+    io.println(escaped.len);
+    val fixed = [1, 2, 3];
+    var total = 0;
+    for value in fixed { total += value; }
+    io.println(total);
+    for i in 0..2 {
+        val label = "row $i";
+        io.println(label);
+    }
+    val scaled = 1.5e2;
+    io.println(scaled);
+    arena scratch {
+        var values = array.alloc(scratch, 2, 0);
+        values[1] = 9;
+        io.println(values[1]);
+    }
+}
+PROGRAM
+positive sh3-c99-emission "$suite/sh3-c99-emission.hlo" '5 p:4
+2 ok
+on
+7
+22
+6
+row 0
+row 1
+150
+9
+'
+grep -q 'typedef enum {' "$suite/emitted.c" &&
+    grep -q 'H_ENUM_.*_on = 1' "$suite/emitted.c" &&
+    grep -q 'H_TAG_FIRST, H_TAG_SECOND' "$suite/emitted.c" &&
+    grep -q 'h_return_g2_i_s_e' "$suite/emitted.c" &&
+    grep -Fq '\012quote\"slash\\mark\077' "$suite/emitted.c" &&
+    grep -q 'h_arena_destroy(h_v_scratch_' "$suite/emitted.c" &&
+    grep -q 'h_arena_destroy(h_iteration_' "$suite/emitted.c" &&
+    grep -q '0x1.2cp+7' "$suite/emitted.c" &&
+    grep -q 'int main(int argc, char \*\*argv)' "$suite/emitted.c" ||
+    fail "SH3 C99 emission shape differs"
+
 status_is 0 "$compiler" build "$examples/basics/hello_world.hlo" -o "$suite/run-output"
 status_is 1 env CC="$suite/missing-cc" "$compiler" build "$examples/basics/hello_world.hlo" -o "$suite/run-output"
 case $(cat "$suite/stderr") in

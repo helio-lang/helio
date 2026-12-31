@@ -9,7 +9,7 @@ but is not implemented; **Partial** means a more restricted facility exists.
 | Capability | Helio | C99 | Go | Rust | Zig | Odin |
 | --- | --- | --- | --- | --- | --- | --- |
 | Native compilation | Yes (via C99) | Yes | Yes | Yes | Yes | Yes |
-| Self-hosted compiler | Partial (lexer, parser, checker policy, semantic/layout helpers, diagnostics, and CLI dispatch in Helio; `compiler/model.hlo` owns the hosted compiler record graph, layout, fields, spans, strings, `Program` collections, and validated typed handle registry, with C accessors querying Helio storage; C retains thin bridge adapters, parts of lowering, module/source loading, and host services) | Varies | Yes | Yes | Yes | Yes |
+| Self-hosted compiler | Partial (lexer, parser, checker policy, semantic/layout helpers, ordered C99 emission, diagnostics, and CLI dispatch in Helio; `compiler/model.hlo` owns the hosted compiler record graph, layout, fields, spans, strings, `Program` collections, and validated typed handle registry, with C accessors querying Helio storage; C retains thin bridge adapters, module/source loading, request-local checking/LSP transport, and host services) | Varies | Yes | Yes | Yes | Yes |
 | Static typing | Yes | Yes | Yes | Yes | Yes | Yes |
 | Integer limit constants | Yes (`int.min_value`, `int.max_value`) | Yes (limits macros) | Yes (math constants) | Yes (`i64::MIN`, `i64::MAX`) | Yes (`std.math`) | Yes (`core:math`) |
 | Floating-point limit constants | Yes (`float.min_value`, `float.max_value`) | Yes (`float.h`) | Yes (`math` constants) | Yes (`f64::MIN`, `f64::MAX`) | Yes (`std.math`) | Yes (floating-point constants) |

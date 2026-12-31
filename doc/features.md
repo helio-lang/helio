@@ -19,8 +19,8 @@ earlier in `0.x`, then finish the capability and stability work before 1.0.
 
 ### Self-hosting workstream
 
-The hosted compiler still relies on C for some semantic and layout helpers,
-ordered C99 lowering, request-local checking/LSP transport, and OS services
+The hosted compiler still relies on C for request-local checking/LSP
+transport, thin bridge adapters, module/source loading, and OS services
 ([compiler architecture](internals/compiler-architecture.md)). Move that logic
 into Helio and shrink Stage 0 to a minimal bootstrap seed plus the shared C99
 runtime/host shim.
@@ -61,10 +61,29 @@ runtime/host shim.
       no longer implements semantic/layout helper policy. Focused regression
       cases cover semantic helpers, borrow snapshots, and model layout kinds,
       and the full suite, placement report, and bootstrap parity pass.
-- [ ] **SH3. C99 emission in Helio.** Implement ordered AST lowering,
+- [x] **SH3. C99 emission in Helio.** Implement ordered AST lowering,
       declaration and aggregate emission, statement and control-flow lowering,
       temporaries, cleanup scopes, calls, and translation-unit assembly in
       Helio. The hosted compiler must not use a C code-generation traversal.
+
+      Verified in Stages 0–2: `compiler/codegen_c.hlo` owns the complete
+      ordered C99 traversal over the Helio model graph, including type and
+      aggregate declarations, return-shape typedefs, function declarations and
+      bodies, statements and control flow, temporaries, arena and stream
+      cleanup scopes, calls and builtin lowering, interpolation, trap
+      diagnostics, and translation-unit assembly. Hosted `stage0/codegen.c`
+      now contains only the output stream bridge and `generate` adapter; its
+      original C traversal is compiled solely into the Stage 0 bootstrap seed
+      until SH5. Narrow request-scoped bridge primitives provide durable graph
+      string copies, C99 hex float literal spelling, and streamed output.
+      Generated C, diagnostics, placement reports, and native behavior match
+      Stage 0 byte for byte, and focused SH3 emission regression coverage
+      covers the migrated traversal. Verified with `make test` (618 cases plus
+      storage placement and book project/diagnostic checks), `make docs-check`
+      (132 canonical reference pages), and `make bootstrap-check` (591 cases
+      per stage; compiler C, fixture C, diagnostics, and native behavior agree
+      across Stages 0–2). See
+      [ADR 0053](internals/decisions/0053-c99-emission-in-helio.md).
 - [ ] **SH4. Host services, check, and LSP in Helio.** Implement source
       loading, module resolution, overlays, request-local checking, temporary
       files, process spawning and `cc` invocation, and stdio LSP transport
@@ -374,17 +393,19 @@ Compiler and runtime changes also require bootstrap checks.
 | [x] | — | SH1 | Move compiler data model into Helio | 5/5 | — |
 | [x] | — | EN1 | Fieldless enums for compiler kinds | 3/5 | — |
 | [x] | 3 | SH2 | Move semantic and layout helpers into Helio | 5/5 | SH1 |
-| [ ] | 4 | SH3 | Move ordered C99 emission into Helio | 5/5 | SH1 |
+| [x] | 4 | SH3 | Move ordered C99 emission into Helio | 5/5 | SH1 |
 | [ ] | 5 | SH4 | Move host services, check, and LSP into Helio | 5/5 | SH1 |
 | [ ] | 6 | SH5 | Minimize the seed and verify the full hosted fixpoint | 5/5 | SH2, SH3, SH4 |
 
-SH1, SH2, S0, T0, T1, T2, E0, E1, E2, H1, H2, H3a, H3b, P1, I1, and EN1 are
+SH1, SH2, SH3, S0, T0, T1, T2, E0, E1, E2, H1, H2, H3a, H3b, P1, I1, and EN1 are
 complete.
 The numbered priorities put the `0.x` self-hosting milestone first, then the
 v1.0.0 core capability gate. SH4 includes
 the narrow OS bindings needed for hosted source and module loading; the broader
 public filesystem API remains S2. PR1 adds the public process API separately.
-SH1 and SH2 are complete; SH3 builds on the Helio-owned data model and semantic helpers. Reorder
+SH1, SH2, and SH3 are complete; SH4 moves the remaining host services,
+module/source loading, and request-local checking/LSP bridge into Helio on top
+of the Helio-owned data model, semantic helpers, and C99 emitter. Reorder
 independent chunks when a concrete migration reveals a dependency. For S5,
 evaluate text ownership and collection needs when
 choosing the JSON API. For networking, establish socket ownership and error

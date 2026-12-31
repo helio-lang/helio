@@ -3,6 +3,35 @@
 
 #include <stdarg.h>
 
+#ifdef HELIO_HOSTED
+static Buffer *codegen_output;
+
+void h_compiler_codegen_emit(HString text) {
+    if (!codegen_output) h_fail("internal error: missing codegen output buffer");
+    if (text.len) h_buffer_push((HBuffer *)codegen_output, text.data, text.len);
+}
+
+void h_compiler_codegen_line(int64_t indent, HString text) {
+    if (!codegen_output) h_fail("internal error: missing codegen output buffer");
+    if (indent < 0 || indent > 4096) h_fail("internal error: invalid codegen indent");
+    static const char spaces[] = "    ";
+    for (int64_t i = 0; i < indent; i++)
+        h_buffer_push((HBuffer *)codegen_output, spaces, 4);
+    if (text.len) h_buffer_push((HBuffer *)codegen_output, text.data, text.len);
+    h_buffer_push((HBuffer *)codegen_output, "\n", 1);
+}
+
+void h_f_codegen_program(int64_t program);
+
+void generate(Program *program, Buffer *output) {
+    if (codegen_output) h_fail("internal error: nested codegen session");
+    if (!program) h_fail("internal error: missing program");
+    codegen_output = output;
+    h_f_codegen_program(host_handle((void *)program, HANDLE_PROGRAM));
+    codegen_output = NULL;
+}
+#else
+
 typedef struct ArenaScope {
     const char *scope_name;
     Symbol *scope_symbol;
@@ -1396,3 +1425,4 @@ void generate(Program *program, Buffer *output) {
     append(output, "}\n");
 #endif
 }
+#endif

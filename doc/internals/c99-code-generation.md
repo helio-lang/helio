@@ -1,6 +1,6 @@
 # C99 code generation
 
-`stage0/codegen.c` performs the ordered AST traversal over type order and metadata computed by Helio, and emits declarations, aggregate layouts, statements, control flow, temporaries, arena cleanup, and call lowering. `compiler/codegen_c.hlo` owns selected policy/spelling helpers: primitive type names, binary/string operators, interpolation formatting/assembly, memory-call spelling, and translation-unit assembly. Generated programs include `helio_rt.h`; math users also include `helio_math.h`.
+`compiler/codegen_c.hlo` performs the ordered AST traversal over type order and metadata computed by Helio, and emits declarations, aggregate layouts, return-shape typedefs, statements, control flow, temporaries, arena and stream cleanup, call lowering, trap diagnostics, and translation-unit assembly. Its helpers spell primitive type names, binary/string operators, interpolation formatting/assembly, and memory calls. The traversal keeps mutable walker state in request-owned model scratch records over the Helio-owned graph and streams text through narrow host primitives for output, durable graph strings, and C99 hex float literals. In hosted Stages 1–2, `stage0/codegen.c` contains only that output bridge and a `generate` adapter; its original C traversal remains compiled solely into the Stage 0 bootstrap seed until SH5. Generated programs include `helio_rt.h`; math users also include `helio_math.h`.
 
 Examples of deliberate lowering choices:
 
@@ -29,6 +29,6 @@ Examples of deliberate lowering choices:
   close fails. Typed read/write/close calls lower `HStreamStatus` to concrete
   tagged results and `io.IoError`; explicit opens use `HStream *` values.
 
-The entry wrapper invokes `h_start(argc, argv)`, calls `h_f_main`, and maps an integer result with `h_status`. C output is an implementation artifact, but it is tested under strict C99 warnings. Changes here must preserve deterministic output because bootstrap compares compiler-generated C byte-for-byte across stages. Run `./helio emit-c` for inspection, but test through `make test` and `make bootstrap-check`.
+The entry wrapper invokes `h_start(argc, argv)`, calls `h_f_main`, and maps an integer result with `h_status`. C output is an implementation artifact, but it is tested under strict C99 warnings. Changes here must preserve deterministic output because bootstrap compares compiler-generated C byte-for-byte across stages, including byte-identical output between the Stage 0 C seed emitter and the hosted Helio emitter. Run `./helio emit-c` for inspection, but test through `make test` and `make bootstrap-check`.
 
 Avoid pushing user language policy into incidental C behavior. Every emitted operation must already have passed semantic checking, and generated C must not depend on non-C99 compiler extensions.

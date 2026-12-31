@@ -57,5 +57,6 @@ These retrospective ADRs record durable decisions evidenced by the repository. T
 | [0050](0050-fieldless-enums.md) | Accepted | Add distinct fieldless enum types with qualified case access, same-type equality, exhaustive `match`, and C99 enum representation. |
 | [0051](0051-bounded-float-literal-validation.md) | Accepted | Move float-literal validation policy into the hosted parser over a bounded shared runtime `strtod` primitive. |
 | [0052](0052-semantic-and-layout-helpers-in-helio.md) | Accepted | Move hosted semantic and layout helpers, move/borrow state, declaration/entry validation, name/match resolution, and placement analysis into Helio; completes SH2. |
+| [0053](0053-c99-emission-in-helio.md) | Accepted | Move ordered C99 lowering, declarations, control flow, temporaries, cleanup scopes, calls, diagnostics, and translation-unit assembly into Helio; completes SH3. |
 
 When a decision materially changes, add a new ADR that supersedes the old one; do not rewrite accepted history.
