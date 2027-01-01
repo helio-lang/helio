@@ -157,4 +157,10 @@ elsewhere. It highlights `io.Stream` and the typed and scoped I/O operations
 `open_read`, `open_write`, `open_append`, `stream_read_line`, `stream_write`,
 and `stream_close`. Parenthesis-free zero-argument receiver calls such as
 `.parse_int`, `.capacity`, `.pop`, `.len`, `.abs`, and `.sqrt` are highlighted
-after the dot.
+after the dot. Effect annotations highlight `@uses` and `@provides` before
+optional `pub`/`native`/`func` declaration modifiers, along with their
+comma-separated effect names (`console`, `filesystem`, `process`, and `clock`).
+Those effect names keep normal identifier highlighting outside annotation
+lists, such as in bindings, function names, comments, and strings. Partial
+annotations still highlight their label without leaking into the following
+declaration or treating unknown effect spellings as effects.

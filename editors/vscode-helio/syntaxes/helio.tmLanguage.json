@@ -3,13 +3,7 @@
   "scopeName": "source.helio",
   "patterns": [
     { "include": "#comments" },
-    {
-      "match": "(@)(uses|provides)\\b",
-      "captures": {
-        "1": { "name": "punctuation.definition.annotation.helio" },
-        "2": { "name": "storage.type.annotation.helio" }
-      }
-    },
+    { "include": "#effect-annotation" },
     {
       "name": "string.quoted.double.helio",
       "begin": "\"",
@@ -153,6 +147,26 @@
     }
   ],
   "repository": {
+    "effect-annotation": {
+      "begin": "(@)(uses|provides)\\b",
+      "beginCaptures": {
+        "1": { "name": "punctuation.definition.annotation.helio" },
+        "2": { "name": "storage.type.annotation.helio" }
+      },
+      "end": "(?=\\S)",
+      "applyEndPatternLast": 1,
+      "patterns": [
+        { "include": "#comments" },
+        {
+          "name": "support.type.effect.helio",
+          "match": "\\b(?:console|filesystem|process|clock)\\b"
+        },
+        {
+          "name": "punctuation.separator.helio",
+          "match": ","
+        }
+      ]
+    },
     "stream-scope": {
       "begin": "\\b(stream)\\b",
       "beginCaptures": {

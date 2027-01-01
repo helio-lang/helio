@@ -148,12 +148,127 @@ async function main() {
   contains(scopesIn(grammar, enumUse, 'read'), 'constant.language.enum.helio', 'enum case in expression');
   contains(scopesIn(grammar, enumUse, 'write'), 'constant.language.enum.helio', 'enum case in match arm');
 
-  const annotation = '@uses console, filesystem\nfunc main() { }';
+  const annotation = '@uses console, filesystem, process, clock\nfunc main() { }';
+  contains(scopesIn(grammar, annotation, '@'), 'punctuation.definition.annotation.helio',
+    '@uses annotation punctuation');
   contains(scopesIn(grammar, annotation, 'uses'), 'storage.type.annotation.helio',
     '@uses annotation keyword');
-  const provides = '@provides process\nfunc source() { }';
+  for (const effect of ['console', 'filesystem', 'process', 'clock']) {
+    equal(scopesIn(grammar, annotation, effect), ['support.type.effect.helio'],
+      `@uses ${effect} effect name`);
+  }
+  equal(scopesIn(grammar, annotation, ','), ['punctuation.separator.helio'],
+    'effect list comma');
+
+  const provides = '@provides process\npub native func source();';
   contains(scopesIn(grammar, provides, 'provides'), 'storage.type.annotation.helio',
     '@provides annotation keyword');
+  equal(scopesIn(grammar, provides, 'process'), ['support.type.effect.helio'],
+    '@provides effect name');
+  contains(scopesIn(grammar, provides, 'pub'), 'storage.type.helio',
+    'pub modifier after @provides');
+  contains(scopesIn(grammar, provides, 'native'), 'storage.type.helio',
+    'native modifier after @provides');
+  contains(scopesIn(grammar, provides, 'func'), 'storage.type.function.helio',
+    'func declaration after @provides modifiers');
+
+  const combined = '@uses console\n@provides filesystem\npub func wrapper() { }';
+  contains(scopesIn(grammar, combined, 'uses'), 'storage.type.annotation.helio',
+    'combined @uses annotation');
+  contains(scopesIn(grammar, combined, 'provides'), 'storage.type.annotation.helio',
+    'combined @provides annotation');
+  equal(scopesIn(grammar, combined, 'console'), ['support.type.effect.helio'],
+    'combined @uses effect');
+  equal(scopesIn(grammar, combined, 'filesystem'), ['support.type.effect.helio'],
+    'combined @provides effect');
+  contains(scopesIn(grammar, combined, 'pub'), 'storage.type.helio',
+    'pub modifier after combined annotations');
+
+  const inline = '@uses console,filesystem @provides clock pub native func source();';
+  contains(scopesIn(grammar, inline, 'uses'), 'storage.type.annotation.helio',
+    'inline @uses annotation');
+  contains(scopesIn(grammar, inline, 'provides'), 'storage.type.annotation.helio',
+    'inline @provides annotation');
+  for (const effect of ['console', 'filesystem', 'clock']) {
+    equal(scopesIn(grammar, inline, effect), ['support.type.effect.helio'],
+      `inline ${effect} effect name`);
+  }
+  contains(scopesIn(grammar, inline, 'pub'), 'storage.type.helio',
+    'inline pub modifier');
+  contains(scopesIn(grammar, inline, 'native'), 'storage.type.helio',
+    'inline native modifier');
+
+  const annotationMultiline = '@uses console, /* why */\n    filesystem, // note\n    process\nfunc main() { }';
+  equal(scopesIn(grammar, annotationMultiline, 'console'), ['support.type.effect.helio'],
+    'multiline annotation first effect');
+  equal(scopesIn(grammar, annotationMultiline, 'filesystem'), ['support.type.effect.helio'],
+    'multiline annotation continued effect');
+  equal(scopesIn(grammar, annotationMultiline, 'process'), ['support.type.effect.helio'],
+    'multiline annotation final effect');
+  contains(scopesIn(grammar, annotationMultiline, 'why'), 'comment.block.helio',
+    'block comment inside annotation');
+  contains(scopesIn(grammar, annotationMultiline, 'note'), 'comment.line.double-slash.helio',
+    'line comment inside annotation');
+  contains(scopesIn(grammar, annotationMultiline, 'func'), 'storage.type.function.helio',
+    'declaration after multiline annotation');
+
+  const annotationNames = 'val uses = 1; val provides = 2; val console = 3; val filesystem = 4; val process = 5; val clock = 6;';
+  for (const name of ['uses', 'provides', 'console', 'filesystem', 'process', 'clock']) {
+    equal(scopesIn(grammar, annotationNames, name), [],
+      `${name} remains an ordinary identifier`);
+  }
+
+  const declarationNames = '@uses console\nfunc filesystem() { val process = 1; }';
+  contains(scopesIn(grammar, declarationNames, 'filesystem'), 'entity.name.function.helio',
+    'effect name remains a normal function name');
+  equal(scopesIn(grammar, declarationNames, 'process'), [],
+    'effect name remains a normal binding name after an annotation');
+
+  const unknownAnnotation = '@effect console\nfunc main() { }';
+  equal(scopesIn(grammar, unknownAnnotation, 'effect'), [],
+    'unknown annotation label is not highlighted');
+  equal(scopesIn(grammar, unknownAnnotation, 'console'), [],
+    'effect name after unknown annotation remains ordinary');
+
+  const partial = '@uses\nfunc main() { }';
+  contains(scopesIn(grammar, partial, 'uses'), 'storage.type.annotation.helio',
+    'partial @uses annotation keyword');
+  contains(scopesIn(grammar, partial, 'func'), 'storage.type.function.helio',
+    'declaration after partial @uses');
+
+  const trailingComma = '@uses console,\nfunc main() { }';
+  equal(scopesIn(grammar, trailingComma, 'console'), ['support.type.effect.helio'],
+    'effect before trailing comma');
+  equal(scopesIn(grammar, trailingComma, ','), ['punctuation.separator.helio'],
+    'trailing comma punctuation');
+  contains(scopesIn(grammar, trailingComma, 'func'), 'storage.type.function.helio',
+    'declaration after trailing comma');
+
+  const unknownEffect = '@uses network\nfunc main() { }';
+  contains(scopesIn(grammar, unknownEffect, 'uses'), 'storage.type.annotation.helio',
+    'annotation with unknown effect keyword');
+  equal(scopesIn(grammar, unknownEffect, 'network'), [],
+    'unknown effect name remains ordinary');
+  contains(scopesIn(grammar, unknownEffect, 'func'), 'storage.type.function.helio',
+    'declaration after unknown effect name');
+
+  const annotationInComment = '// @uses console, filesystem';
+  contains(scopesIn(grammar, annotationInComment, '@'), 'comment.line.double-slash.helio',
+    'annotation in line comment');
+  equal(scopesIn(grammar, annotationInComment, 'console'), ['comment.line.double-slash.helio'],
+    'effect name in line comment');
+  const annotationInBlockComment = '/* @provides process */';
+  equal(scopesIn(grammar, annotationInBlockComment, 'process'), ['comment.block.helio'],
+    'effect name in block comment');
+  const annotationInString = 'val s = "@uses console";';
+  equal(scopesIn(grammar, annotationInString, 'console'), ['string.quoted.double.helio'],
+    'effect name in string');
+
+  const structAfterAnnotation = '@uses console\nstruct S { x: int }';
+  contains(scopesIn(grammar, structAfterAnnotation, 'struct'), 'storage.type.struct.helio',
+    'struct keyword after annotation');
+  equal(scopesIn(grammar, structAfterAnnotation, 'S'), ['entity.name.type.struct.helio'],
+    'struct name after annotation');
 
   console.log(`ok - ${checks} editor syntax assertions`);
 }
