@@ -1,10 +1,9 @@
 # Contributing to Helio
 
-Helio is an experimental, self-hosting toy compiler. Small fixes to the
-language, diagnostics, documentation, examples, tests, and tooling are all
-welcome. Before proposing a larger language or runtime feature, open an issue
-or discussion describing the syntax, type and memory-safety rules, generated
-C99 shape, diagnostics, and test plan.
+Helio is an ambitious experimental programming language with a self-hosting
+compiler. The core language is still evolving, so we are not open to language
+changes yet. Contributions to
+diagnostics, documentation, examples, tests, and tooling are welcome.
 
 ## Development setup
 
@@ -30,9 +29,8 @@ native behavior.
 - Preserve explicit value ownership, lexical arena lifetimes, and compile-time
   diagnostics. Do not introduce garbage collection, implicit coercions, or
   exception-based unwinding.
-- Add positive and negative tests for language changes. Update the feature
-  checklist, canonical language reference, examples, and cookbook when users
-  need to learn a new construct.
+- Add regression tests for fixes and update the relevant documentation and
+  examples when behavior changes.
 - Keep generated C99 clean under `-Wall -Wextra -Werror -pedantic`.
 - Do not commit generated binaries, temporary C files, or benchmark artifacts.
 
