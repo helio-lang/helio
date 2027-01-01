@@ -93,6 +93,7 @@ func describe(value: result[option[int], string]) -> string {
     };
 }
 
+@uses console
 func main() {
     io.println(describe(tag result[option[int], string].ok(tag option[int].some(7))));
     io.println(describe(tag result[option[int], string].ok(tag option[int].none())));

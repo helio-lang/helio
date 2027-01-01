@@ -11,6 +11,7 @@ import buffer;
 
 import io;
 
+@uses console
 func initial_value() -> int {
     io.println("initializer evaluated");
     7;
@@ -20,6 +21,7 @@ func take(buffer: owned[int]) -> int {
     buffer[0];
 }
 
+@uses console
 func main() {
     val count = 3;
     arena scratch {

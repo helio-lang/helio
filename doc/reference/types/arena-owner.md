@@ -11,6 +11,7 @@ import array;
 import io;
 
 func make() -> arena_owner { arena.new(); }
+@uses console
 func main() {
     val pool = make();
     arena memory in pool {

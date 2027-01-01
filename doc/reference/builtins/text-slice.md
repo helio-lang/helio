@@ -39,6 +39,7 @@ Skip the first byte and stop before byte 4. This prints `ell`. Changing the end 
 ```helio
 import io;
 
+@uses console
 func main() {
     match "Hello".slice(1, 4) {
         some(part) { io.println(part); }

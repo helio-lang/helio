@@ -8,6 +8,7 @@ iteration, and `owned[T]`/`view[T]` remain language syntax and need no import.
 ```helio
 import array;
 import io;
+@uses console
 func main() {
     var values = array.alloc(0, 0);
     array.push(values, 7);

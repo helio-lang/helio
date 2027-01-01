@@ -20,6 +20,7 @@ printf 'pub func value() -> int { 7; }\n' > "$work/module.hlo"
         sed '/^import /d' "$file"
     done
     cat <<'PROGRAM'
+@uses console
 func lifetime_churn(seed: int) {
     arena temp {
         var i = 0;
@@ -45,6 +46,7 @@ func lifetime_check_source(records: view[CheckRecord], wanted: string, text: str
         records[index].path == wanted && records[index].text == text;
 }
 
+@uses console, filesystem, process
 func main() -> int {
     val work = host_getenv("TEST_WORK");
     val good = work + "/good.hlo";

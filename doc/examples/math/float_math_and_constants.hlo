@@ -11,6 +11,7 @@ import io;
 
 import math;
 
+@uses console
 func main() {
     io.println("abs: ${math.fabs(-2.5)}, clamp: ${math.clamp_float(1.25, low: 0.0, high: 1.0)}");
     io.println("floor: ${math.floor(-2.25)}, ceiling: ${math.ceil(-2.25)}, round: ${math.round(-2.5)}");

@@ -8,10 +8,12 @@
 
 import io;
 
+@uses console
 func show_ready(ready: bool) -> void {
     io.println(ready);
 }
 
+@uses console
 func main() {
     val count: int = 3;
     var rate: float = 1.25e1;

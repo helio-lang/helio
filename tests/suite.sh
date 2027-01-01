@@ -259,6 +259,7 @@ import io;
 func keep_result[T](value: result[T, string]) -> result[T, string] { value; }
 func keep_option[T](value: option[T]) -> option[T] { value; }
 func keep_nested[T](value: result[option[T], string]) -> result[option[T], string] { value; }
+@uses console
 func main() {
     val kept_result = keep_result[int](ok(9));
     match kept_result { ok(n) { io.println(n); } err(e) { io.println(e); } }
@@ -296,6 +297,7 @@ true
 cat > "$suite/float-literal-boundaries.hlo" <<'PROGRAM'
 import io;
 import text;
+@uses console
 func main() {
     io.println(1.7976931348623157e308 > 0.0);
     io.println(1.7976931348623158e308 == 1.7976931348623157e308);
@@ -369,6 +371,7 @@ true
 cat > "$suite/numeric-utilities.hlo" <<'PROGRAM'
 import io;
 import math;
+@uses console
 func main() {
     val whole = math.to_int(3.9);
     val decimal = math.to_float(whole);
@@ -394,6 +397,7 @@ import math;
 func main() { io.println(math.to_int(1)); }' 3:38 'type mismatch: expected float, got int' 'func main() { io.println(math.to_int(1)); }' '                                     ^'
 cat > "$suite/invalid-shift.hlo" <<'PROGRAM'
 import io;
+@uses console
 func main() { io.println(1 << 64); }
 PROGRAM
 status_is 0 "$compiler" build "$suite/invalid-shift.hlo" -o "$suite/invalid-shift"
@@ -403,6 +407,7 @@ pass invalid-shift-trap
 cat > "$suite/invalid-conversion.hlo" <<'PROGRAM'
 import io;
 import math;
+@uses console
 func main() { io.println(math.to_int(9223372036854775808.0)); }
 PROGRAM
 status_is 0 "$compiler" build "$suite/invalid-conversion.hlo" -o "$suite/invalid-conversion"
@@ -526,11 +531,13 @@ import io;
 
 enum One { only }
 
+@uses console
 func subject(n: int) -> One {
     io.println("subject $n");
     One.only;
 }
 
+@uses console
 func main() {
     match One.only { One.only {} }
     val chosen = match subject(1) {
@@ -579,6 +586,7 @@ func consume(b: Batch, n: int) -> int { b.values[0] + n; }
 func early() -> int {
     consume(make(0), tag option[int].none()? else return 17);
 }
+@uses console
 func main() {
     var current = make(3);
     val later = make(4);
@@ -615,11 +623,13 @@ Finished 7
 
 cat > "$suite/text-exits.hlo" <<'PROGRAM'
 import io;
+@uses console
 func count(n: int) -> int {
     io.println("down $n");
     if n == 0 { return 0; }
     count(n - 1) + 1;
 }
+@uses console
 func attempt(value: option[int]) -> option[int] {
     io.println("try ${1}");
     arena inner {
@@ -628,6 +638,7 @@ func attempt(value: option[int]) -> option[int] {
         return tag option[int].some(n);
     }
 }
+@uses console
 func main() {
     io.println(count(2));
     attempt(tag option[int].none());
@@ -659,13 +670,16 @@ pass function-text-cleanup
 cat > "$suite/text-mixed.hlo" <<'PROGRAM'
 import arena;
 import io;
+@uses console
 func show(dest: arena) {
     io.println("cap ${3}");
 }
+@uses console
 func create(n: int) -> string {
     io.println("start $n");
     "saved $n";
 }
+@uses console
 func main() {
     val saved = create(4);
     io.println("outside ${1}");
@@ -707,6 +721,7 @@ done
 cat > "$suite/text-unmarked.hlo" <<'PROGRAM'
 import io;
 func add(n: int) -> int { n + 1; }
+@uses console
 func main() {
     val saved = "value 2";
     io.println(saved);
@@ -724,6 +739,7 @@ import io;
 import text;
 func inspect(text: string) -> int { text.len; }
 func echo(text: string) -> string { text; }
+@uses console
 func render(flag: bool) {
     val start = "ab" + "cd";
     var label = if flag { "first $start"; } else { "last " + start; };
@@ -733,6 +749,7 @@ func render(flag: bool) {
     io.println("$prefix ${inspect(label)}");
     io.println((start + "x") == "abcdx");
 }
+@uses console
 func main() {
     render(true);
     render(false);
@@ -755,6 +772,7 @@ func forward() -> string {
     val (word, count) = (greet(2) + "!", 3);
     word;
 }
+@uses console
 func main() {
     io.println(forward());
     val (greeting, extra) = (greet(5), 6);
@@ -807,11 +825,13 @@ cat > "$suite/text-tuple-retain.hlo" <<'PROGRAM'
 import array;
 import io;
 struct Row { text: string }
+@uses console
 func remember(value: string) {
     var row = Row { text: "" };
     row.text = value;
     io.println(row.text);
 }
+@uses console
 func fill(rows: owned[string], n: int) {
     var copy = rows;
     for i in 0..n {
@@ -821,6 +841,7 @@ func fill(rows: owned[string], n: int) {
         io.println(count);
     }
 }
+@uses console
 func main() {
     var held = ["", ""];
     for i in 0..2 {
@@ -857,6 +878,7 @@ func place(rows: owned[string], value: string) {
     var copy = rows;
     copy[0] = value;
 }
+@uses console
 func main() {
     var saved = array.alloc(1, "");
     val view = array.slice(saved, 0, 1);
@@ -900,11 +922,13 @@ func alias(n: int) -> (int, string) {
     val (_, label) = pair(n);
     return echo(n, label);
 }
+@uses console
 func keep(value: string) {
     var row = Row { text: "" };
     row.text = value;
     io.println("kept ${row.text}");
 }
+@uses console
 func main() {
     val (count, label) = forward(2);
     io.println(count);
@@ -967,6 +991,7 @@ func pair(n: int) -> (int, string) {
 func forward(n: int) -> (int, string) {
     return pair(n);
 }
+@uses console
 func main() {
     for i in 0..3 {
         val (_, label) = forward(i);
@@ -1014,6 +1039,7 @@ func extend() -> string {
     value += "z";
     value;
 }
+@uses console
 func main() {
     val a = select(false);
     val b = select(true);
@@ -1048,6 +1074,7 @@ func send(m: arena) -> owned[string] in m {
     buffer.append(copy, "retained");
     keep(m, buffer.string(copy));
 }
+@uses console
 func main() {
     arena m {
         val saved = send(m);
@@ -1070,6 +1097,7 @@ func snapshot() -> string {
         return buffer.string(data);
     }
 }
+@uses console, filesystem, process
 func main() {
     var local = "";
     arena scratch {
@@ -1138,6 +1166,7 @@ func project() -> string {
     val wrapped = text.slice(label, 1, 3);
     match wrapped { some(piece) { piece; } none { ""; } };
 }
+@uses console
 func main() {
     match fail() { ok(n) { io.println(n); } err(message) { io.println(message); } }
     io.println(chain());
@@ -1155,11 +1184,13 @@ bc
 
 cat > "$suite/text-explicit.hlo" <<'PROGRAM'
 import io;
+@uses console
 func report(m: arena, id: int) {
     var label = "id";
     label += ":";
     io.println(label + " $id");
 }
+@uses console
 func main() {
     val local = "outside" + "!";
     arena scratch { report(scratch, 42); }
@@ -1187,6 +1218,7 @@ check_text_cleanup
 cat > "$suite/iteration-exits.hlo" <<'PROGRAM'
 import arena;
 import io;
+@uses console
 func attempt(input: option[int]) -> option[int] {
     for i in 0..2 {
         val msg = "attempt $i";
@@ -1199,6 +1231,7 @@ func attempt(input: option[int]) -> option[int] {
     }
     tag option[int].none();
 }
+@uses console
 func main() {
     for unused in 0..0 { io.println("skip $unused"); }
     var i = 0;
@@ -1237,6 +1270,7 @@ func probe(input: option[int]) -> option[int] {
     }
     tag option[int].some(3);
 }
+@uses console
 func main() {
     probe(tag option[int].none());
     probe(tag option[int].some(1));
@@ -1258,6 +1292,7 @@ cat > "$suite/iteration-nested.hlo" <<'PROGRAM'
 import io;
 import text;
 func echo(text: string) -> string { text; }
+@uses console
 func main() {
     var saved = "";
     for i in 0..("a" + "b").len {
@@ -1292,6 +1327,7 @@ check_text_cleanup
 cat > "$suite/iteration-explicit.hlo" <<'PROGRAM'
 import arena;
 import io;
+@uses console
 func main() {
     for i in 0..2 {
         val label = "item $i";
@@ -1328,10 +1364,12 @@ cat >"$suite/element-text.hlo" <<'HELIO'
 import array;
 import io;
 struct Row { names: [string; 2], detail: option[string] }
+@uses console
 func initial(n: int) -> Row {
     io.println(n);
     Row { names: ["left $n", ""], detail: tag option[string].some("detail $n") };
 }
+@uses console
 func records(n: int) -> owned[Row] {
     var rows = array.alloc(2, initial(n));
     array.push(rows, rows[0]);
@@ -1340,6 +1378,7 @@ func records(n: int) -> owned[Row] {
     rows;
 }
 func read(rows: view[Row]) -> string { rows[0].names[0]; }
+@uses console
 func main() {
     var saved = "";
     var popped = "";
@@ -1417,6 +1456,7 @@ func choose(n: option[int]) -> owned[int] {
     if count == 0 { array.alloc(1, 4); } else { array.alloc(count, 5); };
 }
 func copyFirst(items: [int]) -> owned[int] { array.alloc(items.len, items[0]); }
+@uses console
 func main() {
     var a = forward(n: 4);
     array.push(a, 19);
@@ -1474,6 +1514,7 @@ func select() -> owned[int] {
     val box = tag option[owned[int]].some(build(1));
     match box { some(data) { data; } none { build(0); } };
 }
+@uses console
 func main() {
     var saved = array.slice(array.alloc(1, 0), 0, 1);
     for i in 0..2 {
@@ -1539,6 +1580,7 @@ cat > "$suite/collection-joins.hlo" <<'PROGRAM'
 import array;
 import buffer;
 import io;
+@uses console
 func main() {
     var saved = array.slice(array.alloc(1, 0), 0, 1);
     var previous = saved;
@@ -1592,6 +1634,7 @@ func grow(input: owned[int]) -> int {
     array.push(items, 3);
     items[0];
 }
+@uses console
 func main() {
     attempt(tag option[int].none());
     attempt(tag option[int].some(1));
@@ -1642,6 +1685,7 @@ import array;
 import buffer;
 import io;
 import process;
+@uses console, process
 func main() {
     val count = if process.arg_count() == 0 { 1000; } else { 100000; };
     for i in 0..count {
@@ -1700,11 +1744,13 @@ func forward(n: int) -> string {
 func greet(name: string = "Helio", mark: string = "!") -> string {
     "Hello, $name$mark";
 }
+@uses console
 func mark(n: int) -> string {
     io.println(n);
     "[$n]";
 }
 func literal() -> string { "static"; }
+@uses console
 func main() {
     var saved = "";
     arena scratch {
@@ -1750,6 +1796,7 @@ func check(n: int) -> result[string, Row] {
 }
 func names(value: [string; 2]) -> [string; 2] { value; }
 func first(value: [string]) -> string { value[0]; }
+@uses console
 func main() {
     for i in 0..2 {
         match check(i) {
@@ -1780,6 +1827,7 @@ func fail(n: int) -> result[string, string] {
     val x = tag option[int].none()? else return tag result[string, string].err("error $n");
     tag result[string, string].ok("value $x");
 }
+@uses console
 func main() {
     for i in 0..2 {
         val part = slice_of(i);
@@ -1809,6 +1857,7 @@ func retained(m: arena) -> owned[string] in m {
     store(m, alias(join(make(8))));
 }
 func scoped(m: arena, name: string) -> string in m { "scope $name"; }
+@uses console
 func main() {
     arena m {
         val saved = retained(m);
@@ -1838,6 +1887,7 @@ func publish(data: owned[string], text: string) -> string {
     slot[0] = text;
     text;
 }
+@uses console
 func main() {
     arena m {
         val arr = array.alloc(m, 1, "");
@@ -1858,6 +1908,7 @@ struct Record { pool: arena_owner, label: string }
 func build(n: int) -> Record {
     Record { pool: arena.new(), label: "record $n" };
 }
+@uses console
 func main() {
     val value = build(9);
     io.println(value.label);
@@ -1873,6 +1924,7 @@ grep -q 'h_interpolate(' "$suite/emitted.c" || fail "owner label must outlive th
 cat > "$suite/result-space.hlo" <<'PROGRAM'
 import io;
 func greeting(n: int) -> string { "hello $n"; }
+@uses console
 func main() {
     for i in 0..100000 { io.println(greeting(i)); }
 }
@@ -1957,6 +2009,7 @@ func choose(a: arena_owner, use: bool) -> arena_owner {
     if use { return a; }
     arena.new();
 }
+@uses console
 func main() {
     var a = arena.new();
     arena m in a {
@@ -2025,6 +2078,7 @@ positive full-view-slices "$examples/memory/full_view_slices.hlo" '3
 cat > "$suite/full-view-slices-generic.hlo" <<'PROGRAM'
 import array;
 import io;
+@uses console
 func combine[T](values: view[T], marker: [int]) -> T {
     io.println(marker.len);
     values[0];
@@ -2032,6 +2086,7 @@ func combine[T](values: view[T], marker: [int]) -> T {
 func pair[T](a: view[T], b: view[T]) -> T { a[0] + b[0]; }
 func length[T](value: T) -> int { value.len; }
 func first[T](value: view[T]) -> T { value[0]; }
+@uses console
 func main() {
     val rows = array.alloc(2, [4, 5]);
     val row_view = array.slice(rows);
@@ -2059,11 +2114,14 @@ positive full-view-slices-generic "$suite/full-view-slices-generic.hlo" '2
 cat > "$suite/full-view-slices-order.hlo" <<'PROGRAM'
 import array;
 import io;
+@uses console
 func mark(n: int) -> int { io.println("arg $n"); n; }
+@uses console
 func combine(a: view[int], n: int, b: view[int]) -> int {
     io.println("call ${a.len}:${b[0]}");
     a[0] + n + b[0];
 }
+@uses console
 func make() -> owned[int] {
     io.println("make");
     array.alloc(2, 4);
@@ -2071,6 +2129,7 @@ func make() -> owned[int] {
 func total(v: view[int]) -> int { var s = 0; for i in 0..v.len { s += v[i]; } s; }
 func use(n: int, v: view[int]) -> int { n + v.len + v[0]; }
 func named(v: view[int], n: int) -> int { n + v.len + v[0]; }
+@uses console
 func main() {
     var xs = array.alloc(2, 3);
     io.println(combine(array.slice(xs), mark(5), array.slice(xs)));
@@ -2098,6 +2157,7 @@ make
 cat > "$suite/full-view-slices-growth.hlo" <<'PROGRAM'
 import array;
 import io;
+@uses console
 func main() {
     var xs = array.alloc(2, 1);
     val full = array.slice(xs);
@@ -2117,6 +2177,7 @@ positive full-view-slices-growth "$suite/full-view-slices-growth.hlo" '2
 cat > "$suite/full-view-slices-empty.hlo" <<'PROGRAM'
 import array;
 import io;
+@uses console
 func main() {
     val empty = array.slice(array.alloc(0, 0));
     val empty_view = array.slice(empty);
@@ -2130,10 +2191,12 @@ positive full-view-slices-empty "$suite/full-view-slices-empty.hlo" '0
 cat > "$suite/full-view-slices-lowering.hlo" <<'PROGRAM'
 import array;
 import io;
+@uses console
 func make() -> owned[int] {
     io.println("make");
     array.alloc(2, 9);
 }
+@uses console
 func main() {
     val full = array.slice(make());
     val again = array.slice(full);
@@ -2216,6 +2279,7 @@ cat > "$suite/direct-array-iteration.hlo" <<'PROGRAM'
 import array;
 import io;
 struct Point { x: int, y: int }
+@uses console
 func make() -> owned[int] {
     io.println("make");
     array.alloc(3, 4);
@@ -2238,6 +2302,7 @@ func first_view[T](values: view[T]) -> T {
     for value in values { return value; }
     values[0];
 }
+@uses console
 func main() {
     for value in make() { io.println("$value"); }
     val points = [Point { x: 1, y: 2 }, Point { x: 3, y: 4 }];
@@ -2309,6 +2374,7 @@ func saved_iteration() -> string {
     }
     keep;
 }
+@uses console
 func main() {
     io.println(saved_fixed());
     io.println(saved_owned());
@@ -2342,6 +2408,7 @@ func main() { val xs = array.alloc(2, 1); for v in array.slice(xs) { val copy = 
 cat > "$suite/direct-array-iteration-slice.hlo" <<'PROGRAM'
 import array;
 import io;
+@uses console
 func main() {
     var xs = array.alloc(2, 1);
     xs[1] = 4;
@@ -2373,6 +2440,7 @@ positive arena-lifetimes-and-scope-exits "$examples/memory/arena_lifetimes_and_s
 '
 cat > "$suite/scoped-temporary-text.hlo" <<'PROGRAM'
 import io;
+@uses console
 func main() {
     arena scratch {
         val name = "Helio";
@@ -2391,6 +2459,7 @@ func decorate(memory: arena, name: string) -> string in memory {
     "hello, " + name;
 }
 
+@uses console
 func main() {
     arena memory { io.println(decorate(memory, "Helio")); }
 }
@@ -2407,6 +2476,7 @@ reused
 cat > "$suite/buffer-api.hlo" <<'PROGRAM'
 import buffer;
 import io;
+@uses console
 func main() {
     arena outer {
         var b = buffer.new(outer);
@@ -2525,6 +2595,7 @@ true
 cat > "$suite/bundled-path.hlo" <<'PROGRAM'
 import io;
 import path;
+@uses console
 func main() { io.println(path.join("dir", "file")); }
 PROGRAM
 positive bundled-path-outside-repository "$suite/bundled-path.hlo" 'dir/file
@@ -2601,6 +2672,7 @@ E is between 2 and 3: true
 cat > "$suite/block-comments.hlo" <<'PROGRAM'
 import io;
 /* Block comments end at the first */ import/* module */math;
+@uses console
 /**/func/* between tokens */main() {
     io.println(8/**//2);
     io.println("/* literal */");
@@ -2646,24 +2718,29 @@ error: expected an even integer
 cat > "$suite/text-parsing-boundaries.hlo" <<'PROGRAM'
 import io;
 import text;
+@uses console
 func byte_or_missing(text: string, index: int) {
     match text.byte(text, index) {
         some(value) { io.println(value); }
         none { io.println(-1); }
     }
 }
+@uses console
 func slice_length(text: string, start: int, end: int) {
     match text.slice(text, start, end) {
         some(value) { io.println(value.len); }
         none { io.println(-1); }
     }
 }
+@uses console
 func integer(text: string) {
     match text.parse_int(text) { some(value) { io.println(value); } none { io.println(-1); } }
 }
+@uses console
 func floating(text: string) {
     match text.parse_float(text) { some(value) { io.println(value); } none { io.println(-1.0); } }
 }
+@uses console
 func main() {
     val bytes = "\0x";
     byte_or_missing(bytes, 0);
@@ -2704,10 +2781,12 @@ import io;
 
 struct Fields { byte: int, slice: string }
 
+@uses console
 func source(label: string) -> string {
     io.println("recv $label");
     label;
 }
+@uses console
 func index(value: int) -> int {
     io.println("idx $value");
     value;
@@ -2723,6 +2802,7 @@ func slice_of_named_array(n: int) -> option[string] {
 func array_parameter(array: string) -> option[string] {
     array.slice(0, 2);
 }
+@uses console
 func shadowed_receivers() -> int {
     val fields = Fields { byte: 65, slice: "field" };
     io.println(fields.byte);
@@ -2732,6 +2812,7 @@ func shadowed_receivers() -> int {
     val io = "AB";
     match io.byte(1) { some(value) { return value; } none { return -1; } }
 }
+@uses console
 func main() {
     val text = "A\0BC";
     match text.byte(1) { some(value) { io.println(value); } none { io.println(-1); } }
@@ -2812,6 +2893,7 @@ cat > "$suite/tagged-values.hlo" <<'PROGRAM'
 import io;
 struct Reading { value: option[int] }
 
+@uses console
 func sample(found: bool) -> option[int] {
     io.println("sample");
     if found { tag option[int].some(42); } else { tag option[int].none(); };
@@ -2824,6 +2906,7 @@ func render(reading: Reading = Reading { value: tag option[int].none() }) -> int
     };
 }
 
+@uses console
 func main() {
     val readings = [Reading { value: sample(true) }, Reading { value: sample(false) }];
     for i in 0..readings.len { io.println(render(readings[i])); }
@@ -2870,6 +2953,7 @@ func unwrap(wrapped: option[owned[int]], absent: int) -> int {
     };
 }
 
+@uses console
 func main() {
     arena storage {
         val handle = array.alloc(storage, 2, 7);
@@ -2902,6 +2986,7 @@ import text;
 import io;
 struct Reading { value: option[int] }
 
+@uses console
 func mark(value: int) -> int { io.println("mark $value"); value; }
 
 func parse_amount(line: string) -> result[int, string] {
@@ -2921,6 +3006,7 @@ func lookup(found: bool) -> option[string] {
     if found { some("day"); } else { none(); };
 }
 
+@uses console
 func show(value: option[string]) {
     match value {
         some(name) { io.println(name); }
@@ -2932,6 +3018,7 @@ func branch(flag: bool) -> result[int, string] {
     if flag { ok(1); } else { err("no"); };
 }
 
+@uses console
 func main() {
     val explicit: result[int, string] = ok(mark(7));
     io.println(describe(explicit));
@@ -2983,6 +3070,7 @@ func ok(value: int) -> result[int, string] {
 func err(value: int) -> int { value * 2; }
 func some(value: int) -> int { value - 1; }
 func none() -> int { 5; }
+@uses console
 func main() {
     val chosen: result[int, string] = ok(1);
     match chosen { ok(n) { io.println(n); } err(reason) { io.println(reason); } }
@@ -3069,6 +3157,7 @@ cat > "$suite/integer-math.hlo" <<'PROGRAM'
 import io;
 // The module is loaded through the standard frontend.
 import math;
+@uses console
 func main() {
     val minimum = -9223372036854775808;
     io.println(math.abs_int(-7));
@@ -3110,6 +3199,7 @@ positive integer-math "$suite/integer-math.hlo" '7
 cat > "$suite/float-math.hlo" <<'PROGRAM'
 import io;
 import math;
+@uses console
 func main() {
     val nan = math.sqrt(-1.0);
     val infinity = math.pow(2.0, 1024.0);
@@ -3149,6 +3239,7 @@ cat > "$suite/no-math-import.hlo" <<'PROGRAM'
 import io;
 func sqrt(x: int) -> int { x; }
 func isqrt() -> int { 6; }
+@uses console
 func main() { val PI = 3; io.println(sqrt(PI) + isqrt()); }
 PROGRAM
 positive math-names-opt-in "$suite/no-math-import.hlo" '9
@@ -3156,6 +3247,7 @@ positive math-names-opt-in "$suite/no-math-import.hlo" '9
 cat > "$suite/qualified-math.hlo" <<'PROGRAM'
 import io;
 import math;
+@uses console
 func main() {
     val PI = 0.0;
     io.println(math.sqrt(81.0));
@@ -3181,6 +3273,7 @@ cat > "$suite/modules/main.hlo" <<'PROGRAM'
 import io;
 import "./util.hlo";
 import math;
+@uses console
 func main() { val pair = util.make(3); io.println(pair.value + math.isqrt(9)); }
 PROGRAM
 positive local-modules "$suite/modules/main.hlo" '9
@@ -3193,6 +3286,7 @@ cat > "$suite/modules/generic-main.hlo" <<'PROGRAM'
 import io;
 import "./generic.hlo";
 func get(box: generic.Box[int]) -> int { box.value; }
+@uses console
 func main() {
     val number = generic.Box[int] { value: 5 };
     io.println(get(number));
@@ -3237,6 +3331,7 @@ PROGRAM
 cat > "$suite/modules/enum_main.hlo" <<'PROGRAM'
 import io;
 import "./mode.hlo";
+@uses console
 func main() {
     val first = mode.Mode.read;
     val second = mode.Mode.write;
@@ -3277,6 +3372,7 @@ cat > "$suite/isqrt-negative.hlo" <<'PROGRAM'
 import io;
 import process;
 import math;
+@uses console, process
 func main() { io.println(math.isqrt(process.arg_count() - 1)); }
 PROGRAM
 cat > "$suite/expected" <<DIAGNOSTIC
@@ -3296,6 +3392,7 @@ cat > "$suite/owned-write.hlo" <<'PROGRAM'
 import array;
 import io;
 struct Sample { items: [float; 2] }
+@uses console
 func main() {
     arena scratch {
         val source = array.alloc(scratch, 1000, Sample { items: [1.5, 2.0] });
@@ -3317,6 +3414,7 @@ func main() { arena a { val x = array.alloc(a, 1, 0); x[0] = 1; } }' 2:60 'canno
 cat > "$suite/expression.hlo" <<'PROGRAM'
 import io;
 func twice(x: int) -> int { x * 2; }
+@uses console
 func main() -> int {
     // Comments, leading zeroes, scientific notation and operator precedence.
     io.println(twice(002 + 3 * 4) % 9);
@@ -3357,6 +3455,7 @@ cat > "$suite/interpolation.hlo" <<'PROGRAM'
 import io;
 struct Point { x: int }
 func format_point(p: Point) -> string { "Point(${p.x})"; }
+@uses console
 func main() {
     val name = "Helio";
     val count = -9223372036854775808;
@@ -3386,6 +3485,7 @@ func build_message(use_early: bool) -> Message {
     val local = "value";
     Message { text: "$local=${if use_early { return Message { text: "early" }; } else { 42; }}" };
 }
+@uses console
 func main() {
     var outside = "";
     {
@@ -3411,6 +3511,7 @@ func number(a: int, b: int = 2, c: int) -> int { a * 100 + b * 10 + c; }
 func countdown(n: int, step: int = 1) -> int {
     if n <= 0 { 0; } else { 1 + countdown(n: n - step); };
 }
+@uses console
 func main() {
     io.println(greet());
     io.println(greet(count: 1));
@@ -3448,6 +3549,7 @@ func with_index(n: int = [3, 8][1], flag: bool = if 2 > 1 { !false && true; } el
     "$n/$flag";
 }
 func lazy(n: int = 1 / 0) -> int { n; }
+@uses console
 func main() {
     io.println(with_pair());
     io.println(with_index());
@@ -3468,6 +3570,7 @@ func choose(x: bool) -> int {
 func early(x: bool) -> int {
     if x { return 4; } else { return 5; };
 }
+@uses console, process
 func main() {
     var count = 0;
     var limit = 5;
@@ -3491,14 +3594,17 @@ positive control "$suite/control.hlo" '5
 
 cat > "$suite/return-paths.hlo" <<'PROGRAM'
 import io;
+@uses console
 func choose(first: bool, second: bool) -> int {
     if first { { return 1; } } else if second { return 2; } else { return 3; };
     io.println(99);
     "dead tail";
 }
+@uses console
 func discard(flag: bool) {
     if flag { io.println(4); 9; } else { io.println(5); false; };
 }
+@uses console
 func main() {
     io.println(choose(true, false));
     io.println(choose(false, true));
@@ -3516,11 +3622,13 @@ positive return-paths "$suite/return-paths.hlo" '1
 
 cat > "$suite/block-scopes.hlo" <<'PROGRAM'
 import io;
+@uses console
 func shadow(x: int) {
     { var x = x + 1; x += 1; io.println(x); }
     { val x = x + 3; io.println(x); }
     io.println(x);
 }
+@uses console
 func main() {
     shadow(4);
     var i = 2;
@@ -3543,6 +3651,7 @@ positive block-scopes "$suite/block-scopes.hlo" '6
 cat > "$suite/nested.hlo" <<'PROGRAM'
 import io;
 func pack(left: int, right: int) -> int { left * 10 + right; }
+@uses console
 func main() {
     var x = 2;
     io.println(pack(x, x = 5));
@@ -3563,6 +3672,7 @@ import io;
 struct Bucket { points: [Point; 2]; }
 struct Point { x: int; }
 func copy(input: Bucket) -> Bucket { input; }
+@uses console
 func main() {
     var bucket = Bucket { points: [Point { x: 1 }, Point { x: 2 }] };
     val saved = copy(bucket);
@@ -3586,6 +3696,7 @@ positive value-semantics "$suite/values.hlo" '1
 cat > "$suite/io.hlo" <<'PROGRAM'
 import io;
 import process;
+@uses console, filesystem, process
 func main() {
     if process.arg_count() != 2 { process.exit_code(2); }
     val contents = io.read_file(process.arg_at(0));
@@ -3605,6 +3716,7 @@ pass file-and-argument-io
 
 cat > "$suite/standard-streams.hlo" <<'PROGRAM'
 import io;
+@uses console
 func main() {
     for true {
         match io.read_line() {
@@ -3639,6 +3751,7 @@ pass standard-input-output-and-error
 cat > "$suite/streaming-files.hlo" <<'PROGRAM'
 import io;
 import process;
+@uses filesystem, process
 func main() {
     val input = io.file_open_read(process.arg_at(0));
     val output = io.file_open_write(process.arg_at(1));
@@ -3748,15 +3861,15 @@ negative continue-outside-loop 'func main() { for false {} continue; }' 1:28 'co
 negative break-in-own-loop-condition 'func main() { for if true { break; } else { false; } {} }' 1:29 'break outside a loop' 'func main() { for if true { break; } else { false; } {} }' '                            ^^^^^'
 negative invalid-entry-signature 'func main(x: int) {}' 1:6 'main must take no parameters and return int or void' 'func main(x: int) {}' '     ^^^^'
 negative recursive-type 'struct A { a: A } func main() {}' 1:8 'recursive value type' 'struct A { a: A } func main() {}' '       ^'
-negative lexer 'func main() { @ }' 1:15 'unexpected character' 'func main() { @ }' '              ^'
+negative lexer 'func main() { # }' 1:15 'unexpected character' 'func main() { # }' '              ^'
 negative unterminated 'import io;
 func main() { io.println("hi); }' 2:26 'unterminated string' 'func main() { io.println("hi); }' '                         ^'
 negative unterminated-block-comment 'func main() {
   /* missing closing delimiter
 }' 2:3 'unterminated block comment' '  /* missing closing delimiter' '  ^^'
 negative overlapping-block-comment '/*/' 1:1 'unterminated block comment' '/*/' '^^'
-negative block-comment-crlf-span "$(printf 'func main() {\r\n  /* first\r\n  */ @\r\n}')" 3:6 \
-    'unexpected character' '  */ @' '     ^'
+negative block-comment-crlf-span "$(printf 'func main() {\r\n  /* first\r\n  */ #\r\n}')" 3:6 \
+    'unexpected character' '  */ #' '     ^'
 negative parser 'func main() { val x = 1 val y = 2; }' 1:25 'expected ;' 'func main() { val x = 1 val y = 2; }' '                        ^^^'
 
 negative invalid-escape 'import io;
@@ -3775,9 +3888,9 @@ negative float-literal-rounds-zero 'import io;
 func main() { io.println(2e-324); }' 2:26 'float literal out of range' 'func main() { io.println(2e-324); }' '                         ^^^^^^'
 negative float-literal-overflow-threshold 'import io;
 func main() { io.println(1.7976931348623159e308); }' 2:26 'float literal out of range' 'func main() { io.println(1.7976931348623159e308); }' '                         ^^^^^^^^^^^^^^^^^^^^^^'
-negative lazy-lexing 'func main() { val 3 = 0; @ }' 1:19 'expected identifier' 'func main() { val 3 = 0; @ }' '                  ^'
-negative crlf-span "$(printf '// comment\r\nfunc main() {\r\n\t@\r\n}')" 3:2 \
-    'unexpected character' "$(printf '\t@')" "$(printf '\t^')"
+negative lazy-lexing 'func main() { val 3 = 0; # }' 1:19 'expected identifier' 'func main() { val 3 = 0; # }' '                  ^'
+negative crlf-span "$(printf '// comment\r\nfunc main() {\r\n\t#\r\n}')" 3:2 \
+    'unexpected character' "$(printf '\t#')" "$(printf '\t^')"
 
 negative interpolation-unknown 'import io;
 func main() { io.println("hello $missing"); }' 2:34 'undefined binding '"'"'missing'"'"'' 'func main() { io.println("hello $missing"); }' '                                 ^^^^^^^'
@@ -3862,6 +3975,7 @@ func read(cells: view[Cell]) -> string {
     val cell = cells[0];
     "${cell.values[1]}:${cell.weight}:${cell.label}";
 }
+@uses console
 func main() {
     arena memory {
         val flag = array.alloc(memory, 1, true);
@@ -3909,6 +4023,7 @@ func read_before_return() -> int {
         arena second { return array.alloc(second, 2, 21)[1]; }
     }
 }
+@uses console
 func main() {
     arena keep {
         val data = array.alloc(keep, 1, 5);
@@ -3938,8 +4053,10 @@ positive arena-teardown "$suite/arena-teardown.hlo" '6
 cat > "$suite/owned-order.hlo" <<'PROGRAM'
 import array;
 import io;
+@uses console
 func mark(value: int) -> int { io.println(value); value; }
 func consume(first: owned[int], last: int, offset: int = 4) -> int { first[0] + last + offset; }
+@uses console
 func main() {
     arena memory {
         val data = array.alloc(memory, 1, 7);
@@ -4015,6 +4132,7 @@ func branch(flag: bool) -> int {
         return joined[0] + 1;
     }
 }
+@uses console
 func main() {
     io.println(branch(true));
     io.println(branch(false));
@@ -4032,6 +4150,7 @@ positive owned-branches "$suite/owned-branches.hlo" '9
 cat > "$suite/arena-exit.hlo" <<'PROGRAM'
 import array;
 import process;
+@uses process
 func main() { arena first { arena second { val a = array.alloc(second, 5000, 0); process.exit_code(7); } } }
 PROGRAM
 positive arena-process-exit "$suite/arena-exit.hlo" '' 7
@@ -4105,8 +4224,10 @@ import array;
 import buffer;
 import io;
 struct Row { cells: [int; 2] }
+@uses console
 func mark(n: int) -> int { io.println(n); n; }
 func read(v: view[Row]) -> int { v[0].cells[0]; }
+@uses console
 func main() {
     arena destination {
         var empty = array.alloc(mark(0), mark(9));
@@ -4149,6 +4270,7 @@ cat > "$suite/automatic-scope.hlo" <<'PROGRAM'
 import array;
 import buffer;
 import io;
+@uses console
 func main() {
     var data = array.alloc(0, 0);
     var text = buffer.new();
@@ -4217,12 +4339,14 @@ import arena;
 import array;
 import io;
 struct Row { cells: [int; 2] }
+@uses console
 func rows(a: arena) -> owned[Row] in a {
     var data = array.alloc(a, 0, Row { cells: [0, 0] });
     io.println(array.capacity(data));
     for i in 0..4097 { array.push(data, Row { cells: [i, i + 1] }); }
     data;
 }
+@uses console
 func main() {
     arena outer {
         var data = rows(outer);
@@ -4283,19 +4407,19 @@ func main() { arena a { var x = array.alloc(a, 0, ""); array.push(x, "a" + "b");
 negative array-temporary 'import array;
 func main() { arena a { var x = array.alloc(a, 0, ""); array.push(x, "a" + "b"); } }' 2:74 'scoped value would escape its arena' 'func main() { arena a { var x = array.alloc(a, 0, ""); array.push(x, "a" + "b"); } }' '                                                                         ^'
 runtime_failure 'array-empty' 'import array; func main() { arena a { var x = array.alloc(a, 0, 0); array.pop(x); } }' '1:75' 'cannot pop an empty array' '                                                                          ^^^'
-runtime_failure 'array-after-pop' 'import array; import io; func main() { arena a { var x = array.alloc(a, 1, 0); array.pop(x); io.println(x[0]); } }' 1:106 'view index out of bounds' '                                                                                                         ^'
-runtime_failure 'upper-bound' 'import io; func main() { io.println([1][1]); }' '1:40' 'array index out of bounds' '                                       ^'
-runtime_failure 'lower-bound' 'import io; func main() { io.println([1][-1]); }' '1:40' 'array index out of bounds' '                                       ^'
-runtime_failure 'overflow' 'import io; func main() { io.println(9223372036854775807 + 1); }' '1:57' 'integer overflow' '                                                        ^'
-runtime_failure 'divide-zero' 'import io; func main() { io.println(1 / 0); }' '1:39' 'integer division by zero or overflow' '                                      ^'
+runtime_failure 'array-after-pop' 'import array; import io; @uses console func main() { arena a { var x = array.alloc(a, 1, 0); array.pop(x); io.println(x[0]); } }' '1:120' 'view index out of bounds' '                                                                                                                       ^'
+runtime_failure 'upper-bound' 'import io; @uses console func main() { io.println([1][1]); }' '1:54' 'array index out of bounds' '                                                     ^'
+runtime_failure 'lower-bound' 'import io; @uses console func main() { io.println([1][-1]); }' '1:54' 'array index out of bounds' '                                                     ^'
+runtime_failure 'overflow' 'import io; @uses console func main() { io.println(9223372036854775807 + 1); }' '1:71' 'integer overflow' '                                                                      ^'
+runtime_failure 'divide-zero' 'import io; @uses console func main() { io.println(1 / 0); }' '1:53' 'integer division by zero or overflow' '                                                    ^'
 
-runtime_failure 'nested-bound' 'import io; func mark() -> int { io.println(99); 0; } func main() { var a = [[1]]; a[1][mark()] = 3; }' '1:84' 'array index out of bounds' '                                                                                   ^'
-runtime_failure 'omitted-default-trap' 'import io; func f(x: int = 1 / 0) -> int { x; } func main() { io.println(f()); }' '1:30' 'integer division by zero or overflow' '                             ^'
+runtime_failure 'nested-bound' 'import io; @uses console func mark() -> int { io.println(99); 0; } @uses console func main() { var a = [[1]]; a[1][mark()] = 3; }' '1:112' 'array index out of bounds' '                                                                                                               ^'
+runtime_failure 'omitted-default-trap' 'import io; func f(x: int = 1 / 0) -> int { x; } @uses console func main() { io.println(f()); }' '1:30' 'integer division by zero or overflow' '                             ^'
 
-runtime_failure 'owned-write-upper-bound' 'import array; import io; func main() { arena a { var x = array.alloc(a, 1, 0); x[1] = if true { io.println(99); 1; } else { 0; }; } }' '1:81' 'owned index out of bounds' '                                                                                ^'
-runtime_failure 'view-upper-bound' 'import array; import io; func main() { arena a { val v = array.slice(array.alloc(a, 2, 0), 0, 1); io.println(v[1]); } }' '1:111' 'view index out of bounds' '                                                                                                              ^'
-runtime_failure 'view-lower-bound' 'import array; import io; func main() { arena a { val v = array.slice(array.alloc(a, 2, 0), 0, 1); io.println(v[-1]); } }' '1:111' 'view index out of bounds' '                                                                                                              ^'
-runtime_failure 'view-empty-index' 'import array; import io; func main() { arena a { val v = array.slice(array.alloc(a, 0, 0), 0, 0); io.println(v[0]); } }' '1:111' 'view index out of bounds' '                                                                                                              ^'
+runtime_failure 'owned-write-upper-bound' 'import array; import io; @uses console func main() { arena a { var x = array.alloc(a, 1, 0); x[1] = if true { io.println(99); 1; } else { 0; }; } }' '1:95' 'owned index out of bounds' '                                                                                              ^'
+runtime_failure 'view-upper-bound' 'import array; import io; @uses console func main() { arena a { val v = array.slice(array.alloc(a, 2, 0), 0, 1); io.println(v[1]); } }' '1:125' 'view index out of bounds' '                                                                                                                            ^'
+runtime_failure 'view-lower-bound' 'import array; import io; @uses console func main() { arena a { val v = array.slice(array.alloc(a, 2, 0), 0, 1); io.println(v[-1]); } }' '1:125' 'view index out of bounds' '                                                                                                                            ^'
+runtime_failure 'view-empty-index' 'import array; import io; @uses console func main() { arena a { val v = array.slice(array.alloc(a, 0, 0), 0, 0); io.println(v[0]); } }' '1:125' 'view index out of bounds' '                                                                                                                            ^'
 runtime_failure 'view-reversed-slice' 'import array; func main() { arena a { array.slice(array.alloc(a, 2, 0), 2, 1); } }' '1:45' 'view slice out of bounds' '                                            ^^^^^'
 runtime_failure 'view-slice-upper-bound' 'import array; func main() { arena a { array.slice(array.alloc(a, 2, 0), 0, 3); } }' '1:45' 'view slice out of bounds' '                                            ^^^^^'
 runtime_failure 'arena-negative-size' 'import array; func main() { arena a { array.alloc(a, -1, 0); } }' '1:45' 'invalid arena allocation count' '                                            ^^^^^'
@@ -4314,6 +4438,7 @@ func branch_move(flag: bool) -> int {
     val box = Box[int] { value: 7 };
     return if flag { val taken = box; taken.value; } else { val other = box; other.value; };
 }
+@uses console
 func main() {
     val a = Box[int] { value: 3 };
     val b = identity[Box[int]](a);
@@ -4360,6 +4485,7 @@ func split(n: int, label: string = "p") -> (int, string) {
 func choose(flag: bool) -> option[int] {
     if flag { some(7); } else { none(); };
 }
+@uses console
 func main() {
     val (count, text) = split(4);
     io.println("$count $text");
@@ -4480,5 +4606,203 @@ sh "$root/tests/libraries.sh" "$compiler" "$artifacts"
 pass qualified-standard-libraries
 sh "$root/tests/module-collisions.sh" "$compiler"
 pass standard-local-module-collisions
+
+positive effect-contracts-example "$examples/io/effect_contracts.hlo" 'value: 3
+item
+text
+'
+
+cat > "$suite/effect-transitive.hlo" <<'PROGRAM'
+import io;
+func greeting(name: string) -> string { "Hello, $name!"; }
+@uses console
+func say(name: string) { io.println(greeting(name)); }
+@uses console
+func main() { say("Helio"); }
+PROGRAM
+positive effect-transitive "$suite/effect-transitive.hlo" 'Hello, Helio!
+'
+
+cat > "$suite/effect-generic-defaults.hlo" <<'PROGRAM'
+import io;
+@uses console
+func announce[T](value: T, prefix: string = "value") -> T {
+    io.println("$prefix");
+    value;
+}
+@uses console
+func main() {
+    io.println(announce(7));
+    io.println(announce("x", prefix: "text"));
+}
+PROGRAM
+positive effect-generic-defaults "$suite/effect-generic-defaults.hlo" 'value
+7
+text
+x
+'
+
+cat > "$suite/effect-recursion.hlo" <<'PROGRAM'
+import io;
+@uses console
+func count(n: int) {
+    if n > 0 { io.println(n); count(n - 1); }
+}
+@uses console
+func main() { count(3); }
+PROGRAM
+positive effect-recursion "$suite/effect-recursion.hlo" '3
+2
+1
+'
+
+cat > "$suite/effect-unused-pure-imports.hlo" <<'PROGRAM'
+import io;
+import math;
+import path;
+import process;
+import text;
+func pure(value: string) -> string { path.join("a", value); }
+@uses console, filesystem, process, clock
+func declared() -> int { pure("b").len; }
+@uses console, filesystem, process, clock
+func main() -> int { declared(); 0; }
+PROGRAM
+positive effect-unused-pure-imports "$suite/effect-unused-pure-imports.hlo" ''
+
+mkdir -p "$suite/effect-module"
+cat > "$suite/effect-module/helper.hlo" <<'PROGRAM'
+import io;
+@uses console
+pub func say(value: string) { io.println(value); }
+PROGRAM
+cat > "$suite/effect-module/main.hlo" <<'PROGRAM'
+import io;
+import "./helper.hlo";
+@uses console
+func show(value: string) { helper.say(value); }
+@uses console
+func wrapper(value: string) { show(value); }
+@uses console
+func main() { wrapper("wrapped"); }
+PROGRAM
+positive effect-imported-wrapper "$suite/effect-module/main.hlo" 'wrapped
+'
+
+cat > "$suite/effect-stream.hlo" <<'PROGRAM'
+import io;
+@uses filesystem
+func probe(path: string) -> result[int, io.IoError] {
+    stream read path as input {
+    }?;
+    ok(1);
+}
+@uses console, filesystem
+func main() -> int {
+    match probe("doc/examples/basics/hello_world.hlo") {
+        ok(n) { io.println(n); }
+        err(e) { io.println("err ${e.operation}"); }
+    }
+    0;
+}
+PROGRAM
+positive effect-implicit-stream "$suite/effect-stream.hlo" '1
+'
+
+negative effect-unknown '@uses network
+func main() { }' 1:7 "unknown effect 'network'" '@uses network' '      ^^^^^^^'
+negative effect-duplicate '@uses console, console
+func main() { }' 1:16 "duplicate effect 'console'" '@uses console, console' '               ^^^^^^^'
+negative effect-duplicate-annotation '@uses console
+@uses console
+func main() { }' 2:2 'duplicate @uses annotation' '@uses console' ' ^^^^'
+negative effect-struct-annotation '@uses console
+struct S { x: int }
+func main() { }' 1:1 'effect annotations are only allowed on functions' '@uses console' '^'
+negative effect-provides-user '@provides console
+func main() { }' 1:2 'effect providers are restricted to bundled standard library sources' '@provides console' ' ^^^^^^^^'
+negative effect-missing-console 'import io;
+func main() { io.println(1); }' 2:18 "call to 'io.println' uses undeclared effect 'console'; add '@uses console' to 'main'" 'func main() { io.println(1); }' '                 ^^^^^^^'
+negative effect-transitive-missing 'import io;
+@uses console
+func say() { io.println(1); }
+func main() { say(); }' 4:15 "call to 'say' uses undeclared effect 'console'; add '@uses console' to 'main'" 'func main() { say(); }' '              ^^^'
+negative effect-multiple-missing 'import io;
+@uses console, filesystem
+func helper() { io.println("x"); }
+@uses console
+func main() { helper(); }' 5:15 "call to 'helper' uses undeclared effect 'filesystem'; change '@uses console' on 'main' to '@uses console, filesystem'" 'func main() { helper(); }' '              ^^^^^^'
+negative effect-multiple-plural 'import io;
+@uses console, filesystem
+func helper() { io.println("x"); }
+func main() { helper(); }' 4:15 "call to 'helper' uses undeclared effects 'console, filesystem'; add '@uses console, filesystem' to 'main'" 'func main() { helper(); }' '              ^^^^^^'
+
+negative effect-generic-missing 'import io;
+func announce[T](value: T) -> T {
+    io.println("item");
+    value;
+}
+func main() { announce(1); }' 3:8 "call to 'io.println' uses undeclared effect 'console'; add '@uses console' to 'announce'" '    io.println("item");' '       ^^^^^^^'
+negative effect-recursive-missing 'import io;
+func count(n: int) {
+    if n > 0 { io.println(n); count(n - 1); }
+}
+func main() { }' 3:19 "call to 'io.println' uses undeclared effect 'console'; add '@uses console' to 'count'" '    if n > 0 { io.println(n); count(n - 1); }' '                  ^^^^^^^'
+negative effect-stream-missing 'import io;
+func copy(input_path: string) -> result[int, io.IoError] {
+    stream read input_path as input {
+    }?;
+    ok(1);
+}
+func main() -> int { 0; }' 3:31 "stream scope uses undeclared effect 'filesystem'; add '@uses filesystem' to 'copy'" '    stream read input_path as input {' '                              ^^^^^'
+
+# User modules cannot introduce trusted providers even when imported.
+mkdir -p "$suite/effect-import"
+printf '@provides console\npub func hidden() {}\n' > "$suite/effect-import/bad.hlo"
+printf 'import "./bad.hlo";\nfunc main() {}\n' > "$suite/effect-import/main.hlo"
+status_is 1 env CC="$suite/forbidden-cc" "$compiler" build "$suite/effect-import/main.hlo" -o "$suite/effect-import/out"
+[ ! -e "$suite/effect-import/out" ] && [ ! -e "$suite/cc-invoked" ] || fail "user provides reached compilation"
+grep -F "$suite/effect-import/bad.hlo:1:2: error: effect providers are restricted to bundled standard library sources" "$suite/stderr" > /dev/null ||
+    fail "imported user provides diagnostic"
+pass effect-imported-provides-rejected
+
+# A local stdlib-looking path cannot claim trusted provider identity.
+mkdir -p "$suite/effect-spoof/stdlib"
+printf '@provides console\npub native func println(value: any);\n' > "$suite/effect-spoof/stdlib/io.hlo"
+printf 'import "./stdlib/io.hlo";\nfunc main() {}\n' > "$suite/effect-spoof/main.hlo"
+status_is 1 env CC="$suite/forbidden-cc" "$compiler" build "$suite/effect-spoof/main.hlo" -o "$suite/effect-spoof/out"
+[ ! -e "$suite/effect-spoof/out" ] || fail "spoofed stdlib path published output"
+grep -F "$suite/effect-spoof/stdlib/io.hlo:1:2: error: effect providers are restricted to bundled standard library sources" "$suite/stderr" > /dev/null ||
+    fail "spoofed stdlib path was trusted"
+pass effect-spoofed-path-rejected
+
+ln -s "$root/stdlib/io.hlo" "$suite/effect-spoof/linked.hlo"
+printf 'import "./linked.hlo";\nfunc main() {}\n' > "$suite/effect-spoof/linked-main.hlo"
+status_is 1 env CC="$suite/forbidden-cc" "$compiler" build "$suite/effect-spoof/linked-main.hlo" -o "$suite/effect-spoof/linked-out"
+[ ! -e "$suite/effect-spoof/linked-out" ] || fail "relative bundled path published output"
+grep -F "bundled libraries must be imported by name" "$suite/stderr" > /dev/null ||
+    fail "relative bundled path was not rejected"
+pass effect-relative-bundled-rejected
+
+mkdir -p "$suite/effect-module-error"
+cat > "$suite/effect-module-error/helper.hlo" <<'PROGRAM'
+import io;
+pub func say() { io.println("x"); }
+PROGRAM
+cat > "$suite/effect-module-error/main.hlo" <<'PROGRAM'
+import io;
+import "./helper.hlo";
+@uses console
+func main() { helper.say(); }
+PROGRAM
+status_is 1 env CC="$suite/forbidden-cc" "$compiler" build "$suite/effect-module-error/main.hlo" -o "$suite/effect-module-error/out"
+[ ! -e "$suite/effect-module-error/out" ] || fail "module effect error reached compilation"
+grep -F "$suite/effect-module-error/helper.hlo:2:21: error: call to 'io.println' uses undeclared effect 'console'; add '@uses console' to 'say'" "$suite/stderr" > /dev/null ||
+    fail "module effect diagnostic missing"
+cp "$suite/stderr" "$suite/effect-module-error/build.err"
+status_is 1 "$compiler" check "$suite/effect-module-error/main.hlo"
+cmp -s "$suite/effect-module-error/build.err" "$suite/stderr" ||
+    fail "check module effect diagnostic differs from build"
+pass effect-module-check-parity
 
 printf 'PASS: %d cases\n' "$count"

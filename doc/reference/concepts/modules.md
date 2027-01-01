@@ -29,6 +29,7 @@ import io;
 
 import "./tools.hlo";
 
+@uses console
 func main() {
     io.println(tools.twice(4));
 }
@@ -45,6 +46,13 @@ in a type annotation. A public generic function uses the qualified call
 `tools.make(4)`; its type arguments are inferred. Private generic declarations
 cannot be used from the importer. See the
 [generic module example](../../examples/modules/generic_main.hlo).
+
+Imports alone carry no effect, and a pure imported module needs no annotation.
+A call to an imported function is checked against that function's exported
+effect contract, so callers must cover the effects of their dependencies.
+Bundled libraries must be imported by their canonical module name; relative
+paths to bundled files are rejected. User modules cannot declare
+`@provides`; see [function effect contracts](effect-contracts.md).
 
 Imports are scoped to their source file. A library imported by a dependency is
 not automatically available to the importer. Math may be imported in local

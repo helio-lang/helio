@@ -5,6 +5,7 @@
 the compiler runtime, with a signature but no Helio body:
 
 ```helio
+@provides process
 pub native func arg_count() -> int;
 ```
 
@@ -12,8 +13,12 @@ The declaration above appears in [`stdlib/process.hlo`](../../../stdlib/process.
 Ordinary program and local-module sources cannot use `native`; the compiler
 reports `native declarations are restricted to bundled libraries`. A native
 declaration must use `pub`, end in `;`, and match an installed intrinsic's name,
-parameter types, arity, and result. The compiler rejects mismatches before C
-compilation. Callers use `import process;` and `process.arg_count()`.
+parameter types, arity, result, and effect contract. Effectful native
+declarations use [`@provides`](provides.md); `@uses` on a native declaration is
+rejected. The compiler rejects signature or effect mismatches before C
+compilation. Callers use `import process;` and `process.arg_count()` and must
+cover the provided `process` effect in their own
+[effect contract](../concepts/effect-contracts.md).
 
 In [`stdlib/io.hlo`](../../../stdlib/io.hlo), `any` is allowed only as the
 printing parameter type. It denotes the existing print rule: one `int`,

@@ -12,6 +12,7 @@ are immutable. Type inference uses the initializer; annotations check it.
 ```helio
 import io;
 
+@uses console
 func main() {
     val step = 2;
     var total: int = 0;

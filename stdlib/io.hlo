@@ -1,11 +1,18 @@
 // Standard input, output, and file I/O. These native declarations bind to
 // the compiler's checked runtime intrinsics; `any` is a printable primitive.
+@provides console
 pub native func print(value: any);
+@provides console
 pub native func println(value: any);
+@provides console
 pub native func eprint(value: any);
+@provides console
 pub native func eprintln(value: any);
+@provides console
 pub native func read_line() -> option[string];
+@provides filesystem
 pub native func read_file(path: string) -> string;
+@provides filesystem
 pub native func write_file(path: string, text: string);
 // Recoverable whole-file operations report expected I/O failures in a typed
 // result.  The operation, kind and message fields remain valid with the result.
@@ -14,19 +21,33 @@ pub struct IoError {
     kind: string;
     message: string;
 }
+@provides filesystem
 pub native func read_file_result(path: string) -> result[string, IoError];
+@provides filesystem
 pub native func write_file_result(path: string, text: string) -> result[int, IoError];
+@provides filesystem
 pub native func file_open_read(path: string) -> int;
+@provides filesystem
 pub native func file_open_write(path: string) -> int;
+@provides filesystem
 pub native func file_open_append(path: string) -> int;
+@provides filesystem
 pub native func file_read_line(reader: int) -> option[string];
+@provides filesystem
 pub native func file_write(writer: int, text: string);
+@provides filesystem
 pub native func file_close(handle: int);
 // Typed move-only stream handles and recoverable stream operations.  Scoped
 // stream blocks open, bind and close these handles automatically.
+@provides filesystem
 pub native func open_read(path: string) -> Stream;
+@provides filesystem
 pub native func open_write(path: string) -> Stream;
+@provides filesystem
 pub native func open_append(path: string) -> Stream;
+@provides filesystem
 pub native func stream_read_line(handle: Stream) -> result[option[string], IoError];
+@provides filesystem
 pub native func stream_write(handle: Stream, text: string) -> result[int, IoError];
+@provides filesystem
 pub native func stream_close(handle: Stream) -> result[bool, IoError];

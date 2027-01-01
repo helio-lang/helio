@@ -28,6 +28,7 @@ to find which module to import for each task and how to qualify its calls.
 | Core language | [03 · Functions and value data](03-functions-and-data.md) | Calls, recursion, named/default arguments, bounds-checked arrays, direct array iteration, length specialization, value copies, and structs. |
 | Programs | [04A · Recoverable errors](04-a-recoverable-errors.md) | Tagged outcomes, exhaustive matching, and `?` propagation. |
 | Programs | [04B · I/O and text parsing](04-b-io.md) | Standard streams, arguments, files, exit status, text parsing, and zero-argument receiver calls. |
+| Programs | [04C · Function effect contracts](04-c-effect-contracts.md) | `@uses`, `@provides`, multiple effects, wrappers, recursion, generics, and implicit stream effects. |
 | Memory | [05A · Collections and automatic storage](05-arenas-and-ownership.md) | Choose storage, grow arrays and manage temporary text. |
 | Memory | [05B · Ownership and views](05-b-ownership.md) | Read slices, move handles and return collections safely. |
 | Memory | [05C · Byte buffers and text](05-c-buffers.md) | Assemble text and reuse storage. |
@@ -100,6 +101,7 @@ contracts; the book shows how to use them.
 | Built-in text receiver calls | [Call text receivers with explicit arguments](04-b-io.md#call-text-receivers-with-explicit-arguments) |
 | Built-in zero-argument receiver calls | [Call zero-argument receivers](04-b-io.md#call-zero-argument-receivers) |
 | Math | [Packing and schedules](06-math-and-algorithms.md#pack-a-shipment-and-schedule-deliveries), [materials](06-math-and-algorithms.md#estimate-materials-for-a-floor), [coordinates](06-math-and-algorithms.md#locate-a-point-on-a-circle) |
+| Compile-time function effect contracts | [Declare an effect with `@uses`](04-c-effect-contracts.md#declare-an-effect-with-uses), [propagate effects through wrappers](04-c-effect-contracts.md#propagate-effects-through-wrappers-recursion-and-generics), [implicit stream cleanup](04-c-effect-contracts.md#combine-effects-and-respect-implicit-cleanup) |
 | Standard streams and file I/O | [I/O and recoverable errors](04-b-io.md) |
 | Recoverable whole-file I/O and `io.IoError` | [Handle file errors without trapping](04-b-io.md#handle-file-errors-without-trapping) |
 | Recoverable scoped streams and typed handles | [Use scoped streams with guaranteed cleanup](04-b-io.md#use-scoped-streams-with-guaranteed-cleanup) |
@@ -127,6 +129,7 @@ their priorities; this book will teach them when implemented.
 | Payload-bearing enum variants | [Fieldless enums](03-functions-and-data.md#name-fixed-choices-with-an-enum) and [tagged `option`/`result` values](04-a-recoverable-errors.md#choose-option-or-result) |
 | User-defined extension declarations, explicit-argument collection receivers, chaining, and consuming receivers | Qualified library functions and the built-in receiver forms |
 | Generic scoped returns and scoped generic defaults | Generic scoped parameters and explicit `in` return contracts for concrete scoped results |
+| User-defined effect providers and handlers | [Pure helpers and `@uses`](04-c-effect-contracts.md#declare-an-effect-with-uses); user `@provides` is rejected and handlers are unsupported |
 | Public foreign C calls | [Generated C99](07-c99-and-debugging.md#look-behind-a-native-executable) for inspection only |
 | Built-in concurrency or thread APIs | Sequential code and loops |
 | Official package manager | [Relative source imports](08-local-modules.md) |
@@ -141,6 +144,7 @@ their priorities; this book will teach them when implemented.
 | [Expressions and operators](../reference/concepts/expressions-and-operators.md) | [Work with numbers and booleans](01-basics-and-ergonomics.md#work-with-numbers-and-booleans) |
 | [Conditionals](../reference/concepts/conditionals.md) | [Conditionals as expressions](02-control-flow.md#conditionals-as-expressions) |
 | [Functions and calls](../reference/concepts/functions-and-calls.md) | [Define functions](03-functions-and-data.md#define-and-return-from-functions) |
+| [Function effect contracts](../reference/concepts/effect-contracts.md) | [Make external effects visible](04-c-effect-contracts.md#declare-an-effect-with-uses) |
 | [String interpolation](../reference/concepts/string-interpolation.md) | [Format values](01-basics-and-ergonomics.md#format-different-kinds-of-values) |
 | [Tuple assignment](../reference/concepts/tuple-assignment.md) | [Update several variables](01-basics-and-ergonomics.md#update-several-variables-at-once) |
 | [Recoverable errors](../reference/concepts/recoverable-errors.md) | [Choose option or result](04-a-recoverable-errors.md#choose-option-or-result) |
@@ -192,6 +196,8 @@ Use Find in your browser or editor to look up a name. Each row links to the less
 | `val` | [Declare bindings](01-basics-and-ergonomics.md#declare-variables-using-val-and-var) | [`val`](../reference/keywords/val.md) |
 | `var` | [Declare bindings](01-basics-and-ergonomics.md#declare-variables-using-val-and-var) | [`var`](../reference/keywords/var.md) |
 | `view` | [Read through a view](05-b-ownership.md#read-dynamic-storage-through-a-function) | [`view`](../reference/keywords/view.md) |
+| `@uses` | [Declare effects on a function](04-c-effect-contracts.md#declare-an-effect-with-uses) | [`@uses`](../reference/keywords/uses.md) |
+| `@provides` | [Understand trusted effect providers](04-c-effect-contracts.md#understand-provides-and-trusted-providers) | [`@provides`](../reference/keywords/provides.md) |
 
 ## Builtin index
 

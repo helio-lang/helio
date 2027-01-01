@@ -17,6 +17,7 @@ expression is followed directly by the argument separator or closing `)`.
 ```helio
 import io;
 
+@uses console
 func main() {
     val n = 3;
     io.println(if n > 0 { "positive"; } else { "not positive"; });

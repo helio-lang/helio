@@ -19,6 +19,7 @@ import io;
 
 import math;
 
+@uses console
 func main() {
     io.println(math.abs_int(-7));
 }

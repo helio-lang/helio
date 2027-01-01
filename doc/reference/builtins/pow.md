@@ -14,6 +14,7 @@ import io;
 
 import math;
 
+@uses console
 func main() {
     io.println(math.pow(2.0, 3.0));
 }

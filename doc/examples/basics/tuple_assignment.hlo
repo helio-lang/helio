@@ -11,11 +11,13 @@
 // 5
 import io;
 
+@uses console
 func mark(value: int) -> int {
     io.println(value);
     value;
 }
 
+@uses console
 func main() {
     var (left, (right, _)) = (mark(1), (mark(2), mark(3)));
     (left, (right, _)) = (right, ((left), mark(4)));

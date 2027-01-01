@@ -136,6 +136,9 @@ func mf_depth() -> int { 112; }
 func mf_borrow_head() -> int { 123; }
 func mf_borrow_frames() -> int { 124; }
 func mf_parse_state() -> int { 125; }
+func mf_trusted_library() -> int { 125; }
+func mf_effect_uses() -> int { 126; }
+func mf_effect_provides() -> int { 127; }
 
 // Node kinds.
 func nk_block() -> int { 0; }
@@ -195,6 +198,38 @@ func tk_generic() -> int { 13; }
 func tk_tuple() -> int { 14; }
 func tk_stream() -> int { 15; }
 func tk_enum() -> int { 16; }
+
+// Effect bits and catalog. Order is canonical for diagnostics and suggestions.
+func eff_console() -> int { 1; }
+func eff_filesystem() -> int { 2; }
+func eff_process() -> int { 4; }
+func eff_clock() -> int { 8; }
+
+func effect_bit(name: string) -> int {
+    if name == "console" { return eff_console(); }
+    if name == "filesystem" { return eff_filesystem(); }
+    if name == "process" { return eff_process(); }
+    if name == "clock" { return eff_clock(); }
+    0;
+}
+
+func effect_names(mask: int) -> string {
+    var out = "";
+    if (mask & eff_console()) != 0 { out = "console"; }
+    if (mask & eff_filesystem()) != 0 {
+        if out != "" { out = out + ", "; }
+        out = out + "filesystem";
+    }
+    if (mask & eff_process()) != 0 {
+        if out != "" { out = out + ", "; }
+        out = out + "process";
+    }
+    if (mask & eff_clock()) != 0 {
+        if out != "" { out = out + ", "; }
+        out = out + "clock";
+    }
+    out;
+}
 
 func mget(record: int, kind: int, field: int) -> int {
     compiler_model_get(record, kind, field);
@@ -2340,6 +2375,7 @@ func sem_place_local(pl: int, node: int, depth: int, loop: int) {
     }
 }
 
+@uses console
 func sem_place_text(pl: int, node: int, use: TextDemand, loop: int, explicit_arena: bool) {
     if explicit_arena {
         node_set_placement(node, 1);
@@ -2370,6 +2406,7 @@ func sem_place_text(pl: int, node: int, use: TextDemand, loop: int, explicit_are
     }
 }
 
+@uses console
 func sem_demand_tuple_targets(pl: int, pattern: int, rhs: int, declare: bool,
                               local: TextDemand, loop: int) {
     var target = node_a(pattern);
@@ -2403,6 +2440,7 @@ func sem_demand_tuple_targets(pl: int, pattern: int, rhs: int, declare: bool,
     }
 }
 
+@uses console
 func sem_demand_tuple_call_targets(pl: int, pattern: int, shape: int, declare: bool,
                                    local: TextDemand, loop: int,
                                    combined: TextDemand) -> TextDemand {
@@ -2436,6 +2474,7 @@ func sem_demand_tuple_call_targets(pl: int, pattern: int, shape: int, declare: b
     out;
 }
 
+@uses console
 func sem_demand_tuple_return(pl: int, group: int, use: TextDemand, loop: int) {
     var item = node_a(group);
     for item != 0 {
@@ -2483,6 +2522,7 @@ func sem_indexed_owner(target_in: int) -> int {
     0;
 }
 
+@uses console
 func sem_argument_use(pl: int, callee: int, arg: int, result: TextDemand,
                       local: TextDemand) -> TextDemand {
     val value = if node_kind(arg) == nk_named_arg() { node_a(arg); } else { arg; };
@@ -2510,6 +2550,7 @@ func sem_argument_use(pl: int, callee: int, arg: int, result: TextDemand,
     demand;
 }
 
+@uses console
 func sem_demand_text(pl: int, node: int, use_in: TextDemand, loop: int) {
     if node == 0 { return; }
     var use = use_in;
@@ -2852,6 +2893,7 @@ func sem_demand_text(pl: int, node: int, use_in: TextDemand, loop: int) {
     }
 }
 
+@uses console
 func sem_plan_function_storage(program: int, function: int, depth: int) {
     if fn_storage_planned(function) != 0 { return; }
     fn_set_planning_storage(function, true);
@@ -2906,6 +2948,77 @@ func sem_plan_function_storage(program: int, function: int, depth: int) {
     fn_set_storage_planned(function, true);
 }
 
+func sem_function_display_name(function: int) -> string {
+    val module = fn_module(function);
+    val name = function_export_name(function);
+    if module != 0 && module_next(module) != 0 {
+        module_alias(module) + "." + name;
+    } else {
+        name;
+    };
+}
+
+func sem_effect_error_text(caller: int, missing: int, subject: string,
+                           call_site: bool) -> string {
+    val caller_name = fn_name(caller);
+    val uses = fn_effect_uses(caller);
+    val noun = if missing == eff_console() || missing == eff_filesystem() ||
+                  missing == eff_process() || missing == eff_clock() {
+        "effect";
+    } else {
+        "effects";
+    };
+    val lead = if call_site { "call to '" + subject + "'"; }
+               else { subject; };
+    val base = lead + " uses undeclared " + noun + " '" + effect_names(missing) + "'";
+    if uses == 0 {
+        base + "; add '@uses " + effect_names(missing) + "' to '" + caller_name + "'";
+    } else {
+        base + "; change '@uses " + effect_names(uses) + "' on '" + caller_name +
+            "' to '@uses " + effect_names(uses | missing) + "'";
+    };
+}
+
+func sem_check_effect_node(program: int, caller: int, node: int, depth: int) {
+    if node == 0 { return; }
+    if depth > 2048 {
+        error_at(program, node, rec_node(), mf_span(), "effect check nesting exceeds 2048 nodes");
+    }
+    val kind = node_kind(node);
+    if kind == nk_call() {
+        val target = node_function(node);
+        if target != 0 {
+            val missing = fn_effects(target) & ~fn_effects(caller);
+            if missing != 0 {
+                error_at(program, node, rec_node(), mf_span(),
+                    sem_effect_error_text(caller, missing,
+                                          sem_function_display_name(target), true));
+            }
+        }
+    } else if kind == nk_stream() {
+        val missing = eff_filesystem() & ~fn_effects(caller);
+        if missing != 0 {
+            error_at(program, node, rec_node(), mf_span(),
+                sem_effect_error_text(caller, missing, "stream scope", false));
+        }
+    }
+    sem_check_effect_node(program, caller, node_a(node), depth + 1);
+    sem_check_effect_node(program, caller, node_b(node), depth + 1);
+    sem_check_effect_node(program, caller, node_c(node), depth + 1);
+    sem_check_effect_node(program, caller, node_next(node), depth + 1);
+}
+
+func sem_check_effects(program: int) {
+    var function = prog_functions(program);
+    for function != 0 {
+        if fn_body(function) != 0 && !sem_is_specialization_template(function) {
+            sem_check_effect_node(program, function, fn_body(function), 0);
+        }
+        function = fn_next(function);
+    }
+}
+
+@uses console
 func sem_check_program(program: int, require_entry: bool) {
     val main = sem_find_function(program, "main", 0);
     prog_set_entry(program, main);
@@ -2981,6 +3094,7 @@ func sem_check_program(program: int, require_entry: bool) {
         }
         function = fn_next(function);
     }
+    sem_check_effects(program);
 
     type_set_contains_text(prog_primitive(program, 4), true);
     type = prog_types(program);
@@ -4001,11 +4115,31 @@ func sem_enum_case_id(program: int, node: int) -> int {
 }
 
 func fn_builtin_module(f: int) -> string { mstr(f, rec_function(), mf_builtin_module()); }
+func fn_effect_uses(f: int) -> int { mget(f, rec_function(), mf_effect_uses()); }
+func fn_effect_provides(f: int) -> int { mget(f, rec_function(), mf_effect_provides()); }
+func fn_effects(f: int) -> int { fn_effect_uses(f) | fn_effect_provides(f); }
+func fn_set_effect_uses(f: int, value: int) { mset(f, rec_function(), mf_effect_uses(), value); }
+func fn_set_effect_provides(f: int, value: int) { mset(f, rec_function(), mf_effect_provides(), value); }
+func module_trusted(m: int) -> bool {
+    m != 0 && mget(m, rec_module(), mf_trusted_library()) != 0;
+}
+func sem_source_trusted(program: int, source: int) -> bool {
+    module_trusted(sem_module_for_source(program, source));
+}
 
 func sem_native_declaration(program: int, source: int, start: int, width: int,
-                            line: int, column: int, params: int, result: int) {
+                            line: int, column: int, params: int, result: int,
+                            uses: int, provides: int) {
     val module = sem_module_for_source(program, source);
     val name = source_slice(source, start, width);
+    if uses != 0 {
+        error_span(program, source, start, width, line, column,
+                   "native declarations use @provides, not @uses");
+    }
+    if provides != 0 && !sem_source_trusted(program, source) {
+        error_span(program, source, start, width, line, column,
+                   "effect providers are restricted to bundled standard library sources");
+    }
     var chosen = 0;
     var fallback = 0;
     var function = prog_functions(program);
@@ -4044,12 +4178,32 @@ func sem_native_declaration(program: int, source: int, start: int, width: int,
         error_span(program, source, start, width, line, column,
                    "native signature does not match builtin '" + name + "'");
     }
+    val expected_effects = fn_effect_provides(chosen);
+    if provides != expected_effects {
+        if expected_effects != 0 && provides == 0 {
+            error_span(program, source, start, width, line, column,
+                       "native binding '" + name + "' must declare '@provides " +
+                       effect_names(expected_effects) + "'");
+        } else if expected_effects == 0 {
+            error_span(program, source, start, width, line, column,
+                       "native binding '" + name + "' cannot declare '@provides " +
+                       effect_names(provides) + "'");
+        }
+        error_span(program, source, start, width, line, column,
+                   "native binding '" + name + "' must declare '@provides " +
+                   effect_names(expected_effects) + "', not '@provides " +
+                   effect_names(provides) + "'");
+    }
+    mset(chosen, rec_function(), mf_effect_uses(), 0);
+    mset(chosen, rec_function(), mf_effect_provides(), expected_effects);
     mset(chosen, rec_function(), mf_module(), module);
     mset(chosen, rec_function(), mf_public(), 1);
     mset(program, rec_program(), mf_native_decl(), 0);
 }
 
 func sem_native_declaration_id(program: int, source: int, start: int, width: int,
-                               line: int, column: int, params: int, result: int) {
-    sem_native_declaration(program, source, start, width, line, column, params, result);
+                               line: int, column: int, params: int, result: int,
+                               uses: int, provides: int) {
+    sem_native_declaration(program, source, start, width, line, column, params, result,
+                           uses, provides);
 }

@@ -16,6 +16,7 @@ import arena;
 import array;
 import io;
 
+@uses console
 func main() {
     val pool = arena.new();
     arena work in pool {

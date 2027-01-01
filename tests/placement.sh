@@ -33,7 +33,7 @@ cat >"$work/input.hlo" <<'HLO'
 import array;
 import buffer;
 import io;
-func main() {
+@uses console func main() {
     arena m {
         val xs = array.alloc(m, 1, 0);
         val ys = array.alloc(m, 1, 1);
@@ -56,7 +56,7 @@ func main() {
 }
 func make() -> owned[int] { array.alloc(0, 0); }
 func forward() -> owned[int] { make(); }
-func local(n: int) {
+@uses console func local(n: int) {
     io.println("value $n");
     for i in 0..n {
         val values = array.alloc(1, i);
@@ -64,17 +64,17 @@ func local(n: int) {
         io.println("row $i");
     }
 }
-func tupleText() {
+@uses console func tupleText() {
     val (label, count) = ("local " + "tuple", 1);
     io.println(label);
     io.println(count);
 }
-func tupleResult() -> string {
+@uses console func tupleResult() -> string {
     val (word, count) = ("result " + "tuple", 2);
     io.println(count);
     word;
 }
-func tupleLoop() {
+@uses console func tupleLoop() {
     var saved = "";
     var count = 0;
     for i in 0..2 {
@@ -86,19 +86,19 @@ func tupleLoop() {
     io.println(count);
 }
 struct TupleHeld { text: string }
-func tupleKeeper(value: string) {
+@uses console func tupleKeeper(value: string) {
     var row = TupleHeld { text: "" };
     row.text = value;
     io.println(row.text);
 }
-func tupleRetainCallee() {
+@uses console func tupleRetainCallee() {
     for i in 0..2 {
         val (label, count) = ("callee $i", i);
         tupleKeeper(label);
         io.println(count);
     }
 }
-func tupleRetainCollection() {
+@uses console func tupleRetainCollection() {
     var saved = ["", ""];
     for i in 0..2 {
         val (label, count) = ("collect $i", i);
@@ -113,11 +113,11 @@ func textPair(n: int) -> (int, string) {
 func textPairForward(n: int) -> (int, string) {
     return textPair(n);
 }
-func textPairLocal() {
+@uses console func textPairLocal() {
     val (_, label) = textPair(7);
     io.println(label);
 }
-func textPairLoop() {
+@uses console func textPairLoop() {
     for i in 0..2 {
         val (_, label) = textPairForward(i);
         io.println(label);

@@ -7,6 +7,7 @@
   -> source loading / overlays / module resolution (Helio)
   -> Helio model record shapes + parser policy -> Helio-owned AST and type records
   -> checker policy and semantic/layout helpers (Helio) + narrow model primitives
+  -> post-check function effect contract pass (Hosted Helio)
   -> Helio ordered C99 emission over the model graph
   -> C99 translation unit -> cc/clang/gcc -> native executable
 ```
@@ -43,8 +44,8 @@ hosted compiler build contract.
 | Hosted model and context | `compiler/model.hlo`, `compiler/context.hlo` | Authoritative hosted record definitions, layout table, graph and string tables, `Program`/`Source` collections, runtime state record, links, record construction/mutation/copying, typed handle registry across callbacks, and allocation/growth/origin/copy policy. |
 | Hosted frontend and bridge | `compiler/lexer.hlo`, `compiler/parser.hlo`, `compiler/bridge.hlo` | Makes token, grammar, span, AST-construction, and checker-bridge decisions in Helio over model primitives. |
 | Diagnostics | `compiler/diagnostics.hlo`, `compiler/bridge.hlo` | Every frontend failure retains a source span and caret diagnostic; structured check results carry byte offsets. |
-| Program and catalog | `compiler/program.hlo` | Builds primitive, buffer, tagged, and stream types and installs public and internal native intrinsic signatures in Helio. |
-| Semantic policy | `compiler/checker.hlo`, `compiler/semantics.hlo` | Applies language rules and owns type predicates/interning, generic specialization/cloning, aggregate ordering, move/borrow snapshots, declaration/entry validation, name/match resolution, and placement analysis over the model graph. |
+| Program and catalog | `compiler/program.hlo` | Builds primitive, buffer, tagged, and stream types, installs public and internal native intrinsic signatures and their runtime-owned effect contracts, and validates bundled `@provides` declarations against them. |
+| Semantic policy | `compiler/checker.hlo`, `compiler/semantics.hlo` | Applies language rules and owns type predicates/interning, generic specialization/cloning, aggregate ordering, move/borrow snapshots, declaration/entry validation, name/match resolution, placement analysis, and the post-check effect-contract pass over the model graph. |
 | C emission | `compiler/codegen_c.hlo` | Helio walks ordered ASTs and owns declarations, aggregates, control flow, temporaries, cleanup scopes, calls, indentation, diagnostics, and translation-unit assembly; runtime host streaming only appends text. |
 | Host services, check, and LSP | `compiler/compile.hlo`, `compiler/lsp.hlo`, `compiler/driver.hlo`, `runtime/helio_host.h` | Helio owns source/module loading, overlays, check recovery, temporary files, process/`cc` policy, CLI dispatch, and LSP JSON/framing/diagnostics policy; the runtime header supplies narrow native/OS bindings. |
 

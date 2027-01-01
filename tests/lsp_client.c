@@ -470,6 +470,24 @@ int main(int argc, char **argv) {
     messages = wait_messages(&client, 120);
     message_free_all(&messages);
 
+    /* Standalone modules enforce effect contracts and publish them as LSP diagnostics. */
+    send_did_open(&client, module_uri, 3,
+                  "import io;\\npub func report() { io.println(1); }\\n");
+    messages = wait_messages(&client, 220);
+    require_contains(&messages, module_uri, "effect module diagnostic URI");
+    require_contains(&messages,
+                     "call to 'io.println' uses undeclared effect 'console'; add '@uses console' to 'report'",
+                     "effect module diagnostic message");
+    message_free_all(&messages);
+    send_did_change(&client, module_uri, 4,
+                    "import io;\\n@uses console\\npub func report() { io.println(1); }\\n");
+    messages = wait_messages(&client, 220);
+    require_contains(&messages, "\"diagnostics\":[]", "effect module diagnostic cleared");
+    message_free_all(&messages);
+    send_did_close(&client, module_uri);
+    messages = wait_messages(&client, 120);
+    message_free_all(&messages);
+
     /* Repository compiler modules are modules even when opened alone. */
     char checker_path[512], checker_uri[512];
     make_path(checker_path, sizeof(checker_path), work, "compiler/checker.hlo",

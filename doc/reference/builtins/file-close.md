@@ -16,6 +16,7 @@ Run in a scratch directory. Opening for writing replaces `notes.txt`. Close the 
 ```helio
 import io;
 
+@uses console, filesystem
 func main() {
     val first = io.file_open_write("notes.txt");
     io.file_write(first, "one\n");
@@ -26,5 +27,7 @@ func main() {
     io.print(io.read_file("notes.txt"));
 }
 ```
+
+Requires the `filesystem` effect in the calling function; declare it with [`@uses`](../keywords/uses.md). See [function effect contracts](../concepts/effect-contracts.md).
 
 [Complete example](../../examples/io/streaming_files.hlo)

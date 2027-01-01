@@ -98,6 +98,8 @@ struct Function {
     builtin_module: string,
     math_private: bool,
     public: bool,
+    effect_uses: int,
+    effect_provides: int,
     module: int,
     result_lifetime_name: Span,
     result_lifetime: int,
@@ -136,7 +138,7 @@ struct SourceFile { path: string, text: string }
 
 struct Import { owner: int, path: Span, module: int, next: int }
 
-struct Module { source: int, path: string, alias: string, state: int, next: int, imports: int }
+struct Module { source: int, path: string, alias: string, state: int, next: int, imports: int, trusted_library: bool }
 
 struct Program {
     input: int,
@@ -245,7 +247,7 @@ func empty_function(name: Span, result: int, public_function: bool) -> Function 
         generic_params: 0, generic_arguments: [0, 0, 0, 0, 0, 0, 0, 0],
         params: 0, param_count: 0, symbols: 0, body: 0, native: "",
         public_name: "", builtin_module: "", math_private: false,
-        public: public_function, module: 0,
+        public: public_function, effect_uses: 0, effect_provides: 0, module: 0,
         result_lifetime_name: Span { source: name.source, start: name.start,
             width: 0, line: name.line, column: name.column },
         result_lifetime: 0, template: 0, specialization_id: 0, next: 0 };
@@ -265,7 +267,8 @@ func empty_import(owner: int, path: Span, module: int) -> Import {
 }
 
 func empty_module(source: int, path: string, alias: string) -> Module {
-    Module { source: source, path: path, alias: alias, state: 0, next: 0, imports: 0 };
+    Module { source: source, path: path, alias: alias, state: 0, next: 0, imports: 0,
+        trusted_library: false };
 }
 
 func empty_program() -> Program {
@@ -513,8 +516,8 @@ func model_graph_create(m: arena) -> owned[int] in m {
     out[model_layout_cell(2, 53)] = 12; // param_index
     out[model_layout_cell(2, 54)] = 13; // lifetime_name
     out[model_layout_cell(2, 55)] = 19; // lifetime
-    // FUNCTION stride 44
-    out[model_layout_cell(3, 0)] = 44;
+    // FUNCTION stride 46
+    out[model_layout_cell(3, 0)] = 46;
     out[model_layout_cell(3, 15)] = 1; // name
     out[model_layout_cell(3, 25)] = 7; // needs_storage_arena
     out[model_layout_cell(3, 56)] = 8; // result_arena
@@ -541,6 +544,8 @@ func model_graph_create(m: arena) -> owned[int] in m {
     out[model_layout_cell(3, 38)] = 41; // template
     out[model_layout_cell(3, 73)] = 42; // specialization_id
     out[model_layout_cell(3, 6)] = 43; // next
+    out[model_layout_cell(3, 126)] = 44; // effect_uses
+    out[model_layout_cell(3, 127)] = 45; // effect_provides
     // SYMBOL stride 21
     out[model_layout_cell(4, 0)] = 21;
     out[model_layout_cell(4, 18)] = 1; // origin
@@ -565,14 +570,15 @@ func model_graph_create(m: arena) -> owned[int] in m {
     out[model_layout_cell(6, 0)] = 3;
     out[model_layout_cell(6, 87)] = 1; // path
     out[model_layout_cell(6, 93)] = 2; // text
-    // MODULE stride 7
-    out[model_layout_cell(7, 0)] = 7;
+    // MODULE stride 8
+    out[model_layout_cell(7, 0)] = 8;
     out[model_layout_cell(7, 83)] = 1; // source
     out[model_layout_cell(7, 87)] = 2; // path
     out[model_layout_cell(7, 88)] = 3; // alias
     out[model_layout_cell(7, 89)] = 4; // state
     out[model_layout_cell(7, 6)] = 5; // next
     out[model_layout_cell(7, 90)] = 6; // imports
+    out[model_layout_cell(7, 125)] = 7; // trusted_library
     // IMPORT stride 10
     out[model_layout_cell(8, 0)] = 10;
     out[model_layout_cell(8, 91)] = 1; // owner

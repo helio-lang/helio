@@ -148,6 +148,13 @@ async function main() {
   contains(scopesIn(grammar, enumUse, 'read'), 'constant.language.enum.helio', 'enum case in expression');
   contains(scopesIn(grammar, enumUse, 'write'), 'constant.language.enum.helio', 'enum case in match arm');
 
+  const annotation = '@uses console, filesystem\nfunc main() { }';
+  contains(scopesIn(grammar, annotation, 'uses'), 'storage.type.annotation.helio',
+    '@uses annotation keyword');
+  const provides = '@provides process\nfunc source() { }';
+  contains(scopesIn(grammar, provides, 'provides'), 'storage.type.annotation.helio',
+    '@provides annotation keyword');
+
   console.log(`ok - ${checks} editor syntax assertions`);
 }
 

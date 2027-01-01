@@ -19,6 +19,7 @@ ways to write idiomatic Helio.
 ```helio
 import io;
 
+@uses console
 func main() {
     val temperature = 12;
     if temperature < 10 { io.println("cold"); } else { io.println("mild"); }
@@ -51,6 +52,7 @@ expression-oriented style, you can calculate the fee when declaring it.
 ```helio
 import io;
 
+@uses console
 func main() {
     val order_total = 120;
 
@@ -93,6 +95,7 @@ expression supplies the branch's result; it does not automatically print it.
 ```helio
 import io;
 
+@uses console
 func main() {
     val subtotal = 120;
     val premium = true;
@@ -136,6 +139,7 @@ place the highest threshold first.
 ```helio
 import io;
 
+@uses console
 func main() {
     val score = 78;
     val grade = if score >= 90 {
@@ -169,6 +173,7 @@ expression within another branch.
 ```helio
 import io;
 
+@uses console
 func main() {
     val order_total = 50;
     val express = true;
@@ -204,6 +209,7 @@ the intended grouping especially clear in arithmetic.
 ```helio
 import io;
 
+@uses console
 func main() {
     val score = 82;
     val weekend = true;
@@ -249,6 +255,7 @@ func validated_score(score: int) -> int {
     normalized;
 }
 
+@uses console
 func main() {
     io.println(max(17, 9));
     io.println(max(3, 8));
@@ -315,6 +322,7 @@ func clamp(value: int, low: int, high: int) -> int {
     };
 }
 
+@uses console
 func main() {
     io.println(clamp(-3, 0, 10));
     io.println(clamp(7, 0, 10));
@@ -343,8 +351,10 @@ skips the right side.
 ```helio
 import io;
 
+@uses console
 func mark(n: int) -> int { io.println(n); n; }
 func pair(first: int, second: int = 3) -> int { first + second; }
+@uses console
 func main() {
     io.println(false && mark(1) > 0);
     io.println(true || mark(2) > 0);
@@ -378,6 +388,7 @@ before each iteration. `for true` is an intentional infinite loop; use a
 ```helio
 import io;
 
+@uses console
 func main() {
     var remaining = 3;
     for remaining > 0 {
@@ -404,6 +415,7 @@ iteration; changing a bound variable in the body does not change the loop.
 ```helio
 import io;
 
+@uses console
 func main() {
     var total = 0;
     for i in 1..5 {
@@ -431,6 +443,7 @@ only the innermost loop.
 ```helio
 import io;
 
+@uses console
 func main() {
     for i in 0..6 {
         if i % 2 == 0 { continue; }

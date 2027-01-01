@@ -14,6 +14,7 @@ import text;
 
 import io;
 
+@uses console
 func print_int(text: string) {
     match text.parse_int(text) {
         some(value) { io.println("int: $value"); }
@@ -21,6 +22,7 @@ func print_int(text: string) {
     }
 }
 
+@uses console
 func print_float(text: string) {
     match text.parse_float(text) {
         some(value) { io.println("float: $value"); }
@@ -28,6 +30,7 @@ func print_float(text: string) {
     }
 }
 
+@uses console
 func main() {
     val text = "A\0z";
     io.println("bytes: ${text.len}");

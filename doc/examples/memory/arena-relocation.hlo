@@ -10,6 +10,7 @@ import buffer;
 
 import io;
 
+@uses console
 func main() {
     arena retained {
         var values: owned[int] = array.alloc(retained, 1, 1);

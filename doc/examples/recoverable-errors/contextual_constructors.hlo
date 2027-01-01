@@ -36,6 +36,7 @@ func choose(flag: bool) -> result[int, string] {
     if flag { ok(1); } else { err("no"); };
 }
 
+@uses console
 func main() {
     match parse_amount("12") { ok(n) { io.println(n); } err(reason) { io.println(reason); } }
     match parse_amount("x") { ok(n) { io.println(n); } err(reason) { io.println(reason); } }

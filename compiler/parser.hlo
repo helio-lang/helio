@@ -904,6 +904,60 @@ func parse_fields(source: string, closing: string, structure: bool, native: bool
     list.first;
 }
 
+func parse_effect_list(source: string, label: string, existing: int) -> int {
+    var mask = 0;
+    for true {
+        if !parse_at("identifier") {
+            parse_error(parse_current(), "expected effect name after @" + label);
+        }
+        val token = parse_advance(source);
+        val name = compiler_text_slice(source, token.start, token.start + token.width);
+        val bit = effect_bit(name);
+        if bit == 0 { parse_error(token, "unknown effect '" + name + "'"); }
+        if ((mask | existing) & bit) != 0 {
+            parse_error(token, "duplicate effect '" + name + "'");
+        }
+        mask = mask | bit;
+        if !parse_accept(source, ",") { break; }
+    }
+    mask;
+}
+
+func parse_annotations(source: string) -> int {
+    var uses = 0;
+    var provides = 0;
+    var saw_uses = false;
+    var saw_provides = false;
+    for parse_at("@") {
+        parse_advance(source);
+        val label_token = parse_current();
+        if label_token.kind != lex_kind("identifier") {
+            parse_error(label_token, "expected @uses or @provides");
+        }
+        val label = compiler_text_slice(source, label_token.start,
+                                        label_token.start + label_token.width);
+        if label != "uses" && label != "provides" {
+            parse_error(label_token, "unknown effect annotation '@" + label + "'");
+        }
+        parse_advance(source);
+        if label == "uses" {
+            if saw_uses { parse_error(label_token, "duplicate @uses annotation"); }
+            saw_uses = true;
+            uses = parse_effect_list(source, label, uses | provides);
+        } else {
+            if saw_provides { parse_error(label_token, "duplicate @provides annotation"); }
+            if !compiler_parse_source_trusted() {
+                parse_error(label_token,
+                    "effect providers are restricted to bundled standard library sources");
+            }
+            saw_provides = true;
+            provides = parse_effect_list(source, label, uses | provides);
+        }
+    }
+    uses + provides * 256;
+}
+
+@uses filesystem
 func parse_source(source: string) {
     parse_set_token(lex_next(source, 0));
     for parse_at("identifier") {
@@ -918,6 +972,11 @@ func parse_source(source: string) {
         else { compiler_import(module.start, module.width); }
     }
     for !parse_at("end of file") {
+        val annotation_token = parse_current();
+        val annotations = parse_annotations(source);
+        val uses = annotations % 256;
+        val provides = (annotations / 256) % 256;
+        val annotated = annotations != 0;
         val exported = if parse_at("identifier") && compiler_text_slice(source, parse_current().start,
             parse_current().start + parse_current().width) == "pub" { parse_advance(source); true; } else { false; };
         val native = if parse_at("identifier") && compiler_text_slice(source, parse_current().start,
@@ -926,6 +985,9 @@ func parse_source(source: string) {
             if !exported { parse_error(marker, "native declaration must be public"); }
             true;
         } else { false; };
+        if annotated && (parse_at("struct") || parse_at("enum") || (native && !parse_at("func"))) {
+            parse_error(annotation_token, "effect annotations are only allowed on functions");
+        }
         if native && !parse_at("func") { parse_error(parse_current(), "expected func after native"); }
         if parse_accept(source, "struct") {
             val name = parse_expect(source, "identifier");
@@ -964,6 +1026,9 @@ func parse_source(source: string) {
             compiler_type_fields(type_id, cases.first);
         } else if parse_accept(source, "func") {
             val name = parse_expect(source, "identifier");
+            if native && uses != 0 {
+                parse_error(annotation_token, "native declarations use @provides, not @uses");
+            }
             if native { compiler_native_begin(name.start, name.width); }
             else { compiler_require_new_function(name.start, name.width); }
             if native && parse_at("[") { parse_error(parse_current(), "native declarations cannot be generic"); }
@@ -988,11 +1053,12 @@ func parse_source(source: string) {
             }
             if native {
                 parse_expect(source, ";");
-                compiler_native_function(name.start, name.width, params, result);
+                compiler_native_function(name.start, name.width, params, result, uses, provides);
             } else {
                 val body = parse_block(source);
                 compiler_function(name.start, name.width, params, result,
-                    lifetime_start * 4294967296 + lifetime_width, body, exported);
+                    lifetime_start * 4294967296 + lifetime_width, body, exported,
+                    uses, provides);
             }
         } else {
             parse_error(parse_current(), "expected func or struct declaration");

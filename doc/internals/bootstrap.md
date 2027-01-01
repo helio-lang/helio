@@ -23,17 +23,22 @@ Stage 0 is intentionally not a product compiler. Its enforced subset is:
 
 The accepted language surface is the concrete syntax and semantics used by
 `compiler/*.hlo` and those bundled modules: functions (defaults, named
-arguments, generics, flat tuple returns), structs (including generic and
-owner/lifetime fields), lexical arenas, owned/view values, fixed arrays,
-options/results with flat match arms, flat tuple destructuring from calls,
-condition/range loops, if/else, module-qualified calls, and the bundled native
-declarations. Unused C policy for local-module lookup, math builtins, enums,
+arguments, generics, flat tuple returns, and effect annotations), structs
+(including generic and owner/lifetime fields), lexical arenas, owned/view
+values, fixed arrays, options/results with flat match arms, flat tuple
+destructuring from calls, condition/range loops, if/else, module-qualified
+calls, and the bundled native declarations. Unused C policy for local-module lookup, math builtins, enums,
 stream scopes and `?` propagation, tag constructors, nested/qualified match
 patterns, collection `for` iteration, tuple assignment/literal destructuring
 and nested/mutable tuple forms, length-independent arrays, generic parameter
 defaults, qualified type names, and stream API calls is removed and rejected
 with focused diagnostics. Stream/option/result type declarations remain
-parseable so the bundled `stdlib` declarations validate.
+parseable so the bundled `stdlib` declarations validate. The seed parses
+`@uses`/`@provides` annotations, rejects unknown/duplicate/misplaced names and
+untrusted provider declarations, and validates native `@provides` annotations
+against its intrinsic catalog so it can build the annotated compiler and
+standard library. Transitive function-body effect checking is a hosted pass;
+the Stage 1 -> Stage 2 fixpoint verifies the compiler bundle's contracts.
 
 `stage0/seed_compile.c` is the compact loader/emitter path. Stage 0 retains
 only the C parser, checker, and code emitter needed to compile that subset.

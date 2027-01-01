@@ -18,6 +18,7 @@ import io;
 
 import math;
 
+@uses console
 func main() {
     io.println(math.sin(math.PI / 2.0));
 }

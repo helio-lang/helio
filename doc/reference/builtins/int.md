@@ -15,6 +15,7 @@ numeric conversion.
 import math;
 import io;
 
+@uses console
 func main() {
     io.println(math.to_int(-3.9));
 }

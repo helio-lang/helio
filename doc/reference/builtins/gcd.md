@@ -14,6 +14,7 @@ import io;
 
 import math;
 
+@uses console
 func main() {
     io.println(math.gcd(18, 24));
 }

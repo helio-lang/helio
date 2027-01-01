@@ -362,6 +362,54 @@ func program_install_builtins(p: int) {
     pb_install_exported(p, "buffer", "buffer.push", "push", "h_buffer_push_byte", void_type, [owned_buffer, int_type, 0, 0], 2);
     pb_install_exported(p, "buffer", "buffer.append", "append", "h_buffer_append_text", void_type, [owned_buffer, string_type, 0, 0], 2);
     pb_install_exported(p, "buffer", "buffer.string", "string", "h_buffer_string", string_type, [owned_buffer, 0, 0, 0], 1);
+    program_apply_builtin_effects(p);
+}
+
+func program_builtin_effects(name: string) -> int {
+    val console = eff_console();
+    val filesystem = eff_filesystem();
+    val process = eff_process();
+    val clock = eff_clock();
+    if name == "print" || name == "println" || name == "eprint" ||
+       name == "eprintln" || name == "read_line" ||
+       name == "host_stdin_ready" || name == "host_stdin_read" ||
+       name == "host_stdout_send" || name == "compiler_text_report" {
+        return console;
+    }
+    if name == "read_file" || name == "write_file" ||
+       name == "read_file_result" || name == "write_file_result" ||
+       name == "file_open_read" || name == "file_open_write" ||
+       name == "file_open_append" || name == "file_read_line" ||
+       name == "file_write" || name == "file_close" ||
+       name == "open_read" || name == "open_write" || name == "open_append" ||
+       name == "stream_read_line" || name == "stream_write" ||
+       name == "stream_close" || name == "host_realpath" ||
+       name == "host_cwd" || name == "host_same_file" ||
+       name == "host_make_temp_dir" || name == "host_remove_file" ||
+       name == "host_remove_dir" || name == "host_rename" {
+        return filesystem;
+    }
+    if name == "host_guard_check" { return console | filesystem; }
+    if name == "arg_count" || name == "arg_at" || name == "exit_code" ||
+       name == "host_getenv" || name == "host_process_run" {
+        return process;
+    }
+    if name == "host_now_ms" { return clock; }
+    if name == "compiler_context_close" { return console | process; }
+    0;
+}
+
+func program_apply_builtin_effects(p: int) {
+    var f = prog_functions(p);
+    for f != 0 {
+        if fn_native(f) != "" {
+            val effects = program_builtin_effects(fn_name(f));
+            if effects != 0 {
+                mset(f, rec_function(), mf_effect_provides(), effects);
+            }
+        }
+        f = fn_next(f);
+    }
 }
 
 func program_init(p: int) {

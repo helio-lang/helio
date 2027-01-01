@@ -53,6 +53,7 @@ func fill(destination: arena) -> owned[int] in destination {
     array.alloc(destination, 3, 14);
 }
 
+@uses console
 func main() {
     arena memory {
         val values = fill(memory);
@@ -96,6 +97,7 @@ temporary value while the arena is active.
 ```helio
 import io;
 
+@uses console
 func main() {
     arena message {
         val label = "item" + " #" + "7";

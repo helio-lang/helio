@@ -14,6 +14,7 @@ grep -v '^import ' "$root/compiler/model.hlo" > "$work/model-body.hlo"
     printf 'import arena;\nimport array;\nimport io;\n'
     cat "$work/model-body.hlo"
     cat <<'PROGRAM'
+@uses console
 func main() {
     val span = span_make(0, 4, 3, 1, 5);
     io.println(span_end(span));
@@ -89,7 +90,7 @@ grep -q '^ *\^$' "$work/malformed.err"
         printf 'struct T%d { value: int }\nfunc f%d(x: int) -> int { x + %d; }\n' "$i" "$i" "$i"
         i=$((i + 1))
     done
-    printf 'func main() -> int { var total = 0;\n'
+    printf '@uses console\nfunc main() -> int { var total = 0;\n'
     i=0
     while [ "$i" -lt 300 ]; do
         printf 'total += f%d(%d);\n' "$i" "$i"

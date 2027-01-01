@@ -13,6 +13,7 @@ func lookup(days: [string; 3], index: int) -> option[string] {
     tag option[string].some(days[index]);
 }
 
+@uses console
 func show(day: option[string]) {
     match day {
         some(name) { io.println(name); }
@@ -20,6 +21,7 @@ func show(day: option[string]) {
     }
 }
 
+@uses console
 func main() {
     val days = ["Monday", "Tuesday", "Wednesday"];
     show(lookup(days, 1));

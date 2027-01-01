@@ -17,6 +17,7 @@ can contain handles associated with that owner.
 import io;
 
 struct Point { x: int, y: int }
+@uses console
 func main() {
     val point = Point { x: 2, y: 3 };
     io.println(point.x);

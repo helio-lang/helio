@@ -21,6 +21,7 @@ func swap[A, B](pair: Pair[A, B]) -> Pair[B, A] {
     Pair[B, A] { first: pair.second, second: pair.first };
 }
 
+@uses console
 func main() {
     val number = Box[int] { value: 12 };
     val color = Box[string] { value: "blue" };

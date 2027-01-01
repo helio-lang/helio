@@ -17,11 +17,14 @@ import process;
 
 import io;
 
+@uses console, process
 func main() {
     for i in 0..process.arg_count() {
         io.println(process.arg_at(i));
     }
 }
 ```
+
+Requires the `process` effect in the calling function; declare it with [`@uses`](../keywords/uses.md). See [function effect contracts](../concepts/effect-contracts.md).
 
 [Complete example](../../examples/io/command_line_arguments.hlo)

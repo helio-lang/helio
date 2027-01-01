@@ -5,6 +5,7 @@ import io;
 
 import "./amounts.hlo";
 
+@uses console, filesystem, process
 func main() -> int {
     if process.arg_count() != 1 {
         io.eprintln("Usage: expenses INPUT");

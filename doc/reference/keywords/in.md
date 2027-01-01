@@ -30,6 +30,7 @@ The index takes the values `1` and `2`. The upper bound `3` is excluded.
 ```helio
 import io;
 
+@uses console
 func main() {
     for i in 1..3 { io.println(i); }
     for value in [4, 5] { io.println(value); }

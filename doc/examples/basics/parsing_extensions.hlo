@@ -23,11 +23,13 @@ import text;
 
 import io;
 
+@uses console
 func source() -> string {
     io.println("once");
     "7";
 }
 
+@uses console
 func main() {
     match "12".parse_int { some(value) { io.println(value); } none { io.println("invalid"); } }
     match "134".parse_int() { some(value) { io.println(value); } none { io.println("invalid"); } }

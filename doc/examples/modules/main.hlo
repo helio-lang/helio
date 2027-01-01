@@ -10,6 +10,7 @@ import io;
 
 import "./math_utils.hlo";
 
+@uses console
 func main() {
     io.println(math_utils.gcd(12, 18));
     val result = math_utils.Result { value: 42 };

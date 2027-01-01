@@ -6,6 +6,7 @@ and `text.parse_float`. There are no global aliases.
 ```helio
 import text;
 import io;
+@uses console
 func main() {
     match text.parse_int("42") {
         some(value) { io.println(value); }

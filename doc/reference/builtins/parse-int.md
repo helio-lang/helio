@@ -26,6 +26,7 @@ This prints `42` and then `invalid number` on separate lines.
 import text;
 import io;
 
+@uses console
 func show(text: string) {
     match text.parse_int(text) {
         some(value) { io.println(value + 1); }
@@ -33,6 +34,7 @@ func show(text: string) {
     }
 }
 
+@uses console
 func main() {
     show("41");
     show("41px");

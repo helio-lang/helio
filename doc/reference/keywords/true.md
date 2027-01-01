@@ -5,6 +5,7 @@ The lowercase boolean literal for truth. Its type is `bool`, not `int`.
 ```helio
 import io;
 
+@uses console
 func main() {
     val ready: bool = true;
     io.println(ready);

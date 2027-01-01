@@ -17,6 +17,7 @@ Take a snapshot before reusing the storage. This prints `old` followed by `new` 
 import buffer;
 import io;
 
+@uses console
 func main() {
     val b = buffer.new();
     buffer.append(b, "old");

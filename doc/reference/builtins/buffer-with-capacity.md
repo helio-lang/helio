@@ -22,6 +22,7 @@ Reserve eight bytes, then store two. This prints `2` for the bytes in use and `8
 import buffer;
 import io;
 
+@uses console
 func main() {
     val b = buffer.with_capacity(8);
     buffer.append(b, "Hi");

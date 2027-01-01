@@ -110,6 +110,7 @@ func describe(mode: Mode) -> string {
     };
 }
 
+@uses console
 func main() {
     val mode = Mode.write;
     io.println(describe(mode));

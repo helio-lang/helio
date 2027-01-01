@@ -9,6 +9,7 @@ import buffer;
 
 import io;
 
+@uses console
 func main() {
     var values = array.alloc(0, 0);
     array.push(values, 42);

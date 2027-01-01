@@ -11,6 +11,7 @@ import io;
 import math;
 import text;
 
+@uses console
 func main() {
     val owner = arena.new();
     arena memory in owner {

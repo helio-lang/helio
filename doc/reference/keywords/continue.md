@@ -14,6 +14,7 @@ Arenas crossed by the transfer are torn down.
 ```helio
 import io;
 
+@uses console
 func main() {
     for i in 0..3 {
         if i == 1 { continue; }

@@ -32,6 +32,7 @@ func is_end(kind: TokenKind = TokenKind.end) -> bool {
     kind == TokenKind.end;
 }
 
+@uses console
 func main() {
     val kinds = [
         TokenKind.end,

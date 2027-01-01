@@ -28,6 +28,7 @@ import io;
 
 import path;
 
+@uses console
 func main() {
     val report = path.join("reports", "summary.txt");
     io.println(path.filename(report));

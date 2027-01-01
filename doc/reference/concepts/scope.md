@@ -14,6 +14,7 @@ Inside the branch the new `name` hides the outer one. The two lines print `inner
 ```helio
 import io;
 
+@uses console
 func main() {
     val name = "outer";
     if true {

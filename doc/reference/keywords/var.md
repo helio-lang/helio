@@ -14,6 +14,7 @@ source.
 ```helio
 import io;
 
+@uses console
 func main() {
     var count = 1;
     count += 2;

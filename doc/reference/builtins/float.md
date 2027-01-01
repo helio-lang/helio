@@ -14,6 +14,7 @@ implicit numeric conversion.
 import math;
 import io;
 
+@uses console
 func main() {
     io.println(math.to_float(7) / 2.0);
 }

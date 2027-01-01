@@ -334,6 +334,36 @@ static void install_builtin(Program *p, const Builtin *builtin) {
     }
 }
 
+static unsigned builtin_effect_contract(const char *name) {
+    if (!strcmp(name, "print") || !strcmp(name, "println") ||
+        !strcmp(name, "eprint") || !strcmp(name, "eprintln") ||
+        !strcmp(name, "read_line") || !strcmp(name, "host_stdin_ready") ||
+        !strcmp(name, "host_stdin_read") || !strcmp(name, "host_stdout_send") ||
+        !strcmp(name, "compiler_text_report")) return HELIO_EFFECT_CONSOLE;
+    if (!strcmp(name, "read_file") || !strcmp(name, "write_file") ||
+        !strcmp(name, "read_file_result") || !strcmp(name, "write_file_result") ||
+        !strcmp(name, "file_open_read") || !strcmp(name, "file_open_write") ||
+        !strcmp(name, "file_open_append") || !strcmp(name, "file_read_line") ||
+        !strcmp(name, "file_write") || !strcmp(name, "file_close") ||
+        !strcmp(name, "open_read") || !strcmp(name, "open_write") ||
+        !strcmp(name, "open_append") || !strcmp(name, "stream_read_line") ||
+        !strcmp(name, "stream_write") || !strcmp(name, "stream_close") ||
+        !strcmp(name, "host_realpath") || !strcmp(name, "host_cwd") ||
+        !strcmp(name, "host_same_file") || !strcmp(name, "host_make_temp_dir") ||
+        !strcmp(name, "host_remove_file") || !strcmp(name, "host_remove_dir") ||
+        !strcmp(name, "host_rename"))
+        return HELIO_EFFECT_FILESYSTEM;
+    if (!strcmp(name, "host_guard_check"))
+        return HELIO_EFFECT_CONSOLE | HELIO_EFFECT_FILESYSTEM;
+    if (!strcmp(name, "arg_count") || !strcmp(name, "arg_at") ||
+        !strcmp(name, "exit_code") || !strcmp(name, "host_getenv") ||
+        !strcmp(name, "host_process_run")) return HELIO_EFFECT_PROCESS;
+    if (!strcmp(name, "host_now_ms")) return HELIO_EFFECT_CLOCK;
+    if (!strcmp(name, "compiler_context_close"))
+        return HELIO_EFFECT_CONSOLE | HELIO_EFFECT_PROCESS;
+    return 0;
+}
+
 static void install_typed_builtin(Program *p, const char *name, const char *native,
                                   Type *result, unsigned argc, Type **args) {
     Function *function = record_new_record(REC_FUNCTION);
@@ -550,6 +580,16 @@ void install_builtins(Program *p) {
     install_exported_builtin(p, "buffer", "buffer.push", "push", "h_buffer_push_byte", primitive(p, T_VOID), 2, buffer_push_args);
     install_exported_builtin(p, "buffer", "buffer.append", "append", "h_buffer_append_text", primitive(p, T_VOID), 2, buffer_append_args);
     install_exported_builtin(p, "buffer", "buffer.string", "string", "h_buffer_string", string, 1, buffer_args);
+    for (Function *function = record_get_functions(p); function; function = record_get_next(function)) {
+        if (!record_get_native(function)) continue;
+        char name[256];
+        Span span = record_get_name(function);
+        size_t len = span.len < sizeof(name) - 1 ? span.len : sizeof(name) - 1;
+        if (span.data) memcpy(name, span.data, len);
+        name[len] = '\0';
+        unsigned effects = builtin_effect_contract(name);
+        if (effects) record_set_effect_provides(function, effects);
+    }
 }
 
 // The source argument list stays intact for evaluation. This table maps

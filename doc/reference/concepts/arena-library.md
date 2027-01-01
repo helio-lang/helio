@@ -8,6 +8,7 @@ statement and `arena` parameter type remain language syntax and need no import.
 import arena;
 import array;
 import io;
+@uses console
 func main() {
     val owner = arena.new();
     arena memory in owner {

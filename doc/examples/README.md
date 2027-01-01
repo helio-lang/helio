@@ -112,6 +112,7 @@ guided path, see the [cookbook](../cookbook/README.md).
 | Program | Demonstrates |
 | --- | --- |
 | [printing_to_stdout.hlo](io/printing_to_stdout.hlo) | `print` and `println` for primitive values, including a blank line. |
+| [effect_contracts.hlo](io/effect_contracts.hlo) | `@uses console` contracts through a pure helper, a wrapper, and a generic function. |
 | [standard_streams.hlo](io/standard_streams.hlo) | `read_line`, stdout, and stderr as separate byte streams. |
 | [command_line_arguments.hlo](io/command_line_arguments.hlo) | `process.arg_count` and `process.arg_at`, including an explicitly empty argument. |
 | [copy_whole_file.hlo](io/copy_whole_file.hlo) | `read_file` and `write_file` with command-line paths and binary data. |

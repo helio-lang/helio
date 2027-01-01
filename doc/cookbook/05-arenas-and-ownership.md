@@ -37,11 +37,13 @@ messages. The two calls below share it. Returning from `report` releases it.
 ```helio
 import io;
 
+@uses console
 func report(id: int) {
     io.println("Processing $id");
     io.println("Finished $id");
 }
 
+@uses console
 func main() {
     report(7);
 }
@@ -88,6 +90,7 @@ func greet(name: string) -> string {
     "Hello, $name!";
 }
 
+@uses console
 func main() {
     var saved = "";
     arena scratch {
@@ -123,6 +126,7 @@ outside the loop.
 ```helio
 import io;
 
+@uses console
 func main() {
     var last = "";
     for i in 0..3 {
@@ -198,6 +202,7 @@ func fill(destination: arena) -> owned[int] in destination {
     array.alloc(destination, 2, 7);
 }
 
+@uses console
 func main() {
     val values = samples();
     io.println(values[1]);
@@ -233,6 +238,7 @@ import array;
 import buffer;
 import io;
 
+@uses console
 func main() {
     var values = array.alloc(0, 0);
     array.push(values, 42);
@@ -286,6 +292,7 @@ func labels() -> owned[string] {
     rows;
 }
 
+@uses console
 func main() {
     var rows = labels();
     val first = array.slice(rows, 0, 2);
@@ -323,6 +330,7 @@ import array;
 import buffer;
 import io;
 
+@uses console
 func main() {
     var last = "";
     for row in 0..3 {
@@ -374,6 +382,7 @@ binding, and `.capacity` reads without moving the owner. See
 import array;
 import io;
 
+@uses console
 func samples(count: int) {
     arena scratch {
         var readings = array.alloc(scratch, count, 0);
@@ -385,6 +394,7 @@ func samples(count: int) {
     }
 }
 
+@uses console
 func main() {
     samples(2);
     samples(3);
@@ -417,6 +427,7 @@ loop stands in for the sensor.
 import array;
 import io;
 
+@uses console
 func main() {
     arena day {
         var readings = array.alloc(day, 0, 0);
@@ -471,6 +482,7 @@ string keeps its value. Bytes can remain allocated until the arena ends.
 import array;
 import io;
 
+@uses console
 func main() {
     var values = array.alloc(2, 7);
     val old = array.slice(values, 0, 2);
@@ -514,6 +526,7 @@ import array;
 import buffer;
 import io;
 
+@uses console
 func main() {
     val owner = arena.new();
     arena memory in owner {

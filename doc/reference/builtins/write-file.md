@@ -18,10 +18,13 @@ Run in a scratch directory. This creates or replaces `note.txt` and prints `hell
 ```helio
 import io;
 
+@uses console, filesystem
 func main() {
     io.write_file("note.txt", "hello\n");
     io.print(io.read_file("note.txt"));
 }
 ```
+
+Requires the `filesystem` effect in the calling function; declare it with [`@uses`](../keywords/uses.md). See [function effect contracts](../concepts/effect-contracts.md).
 
 [Complete example](../../examples/io/copy_whole_file.hlo)

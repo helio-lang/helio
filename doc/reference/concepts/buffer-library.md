@@ -9,6 +9,7 @@
 ```helio
 import buffer;
 import io;
+@uses console
 func main() {
     val message = buffer.new();
     buffer.append(message, "Hello");

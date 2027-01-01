@@ -22,6 +22,7 @@ The left side of `&&` is false, so Helio skips the division by zero and prints `
 ```helio
 import io;
 
+@uses console
 func main() {
     val count = 0;
     io.println(count != 0 && 12 / count > 1);

@@ -17,6 +17,7 @@ import arena;
 import array;
 import io;
 
+@uses console
 func main() {
     arena retained {
         arena scratch {

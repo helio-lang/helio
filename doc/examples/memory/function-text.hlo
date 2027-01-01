@@ -8,11 +8,13 @@ import text;
 
 import io;
 
+@uses console
 func report(id: int) {
     io.println("Processing $id");
     io.println("Finished $id");
 }
 
+@uses console
 func main() {
     report(7);
 }

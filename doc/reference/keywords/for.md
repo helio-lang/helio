@@ -44,6 +44,7 @@ returns. Temporary text used only by one iteration follows the
 import array;
 import io;
 
+@uses console
 func main() {
     val fixed = [10, 20, 30];
     for value in fixed { io.println(value); }

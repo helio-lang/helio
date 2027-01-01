@@ -10,6 +10,7 @@ helps explain how a compiled language works. Start with the following program:
 ```helio
 import io;
 
+@uses console
 func main() {
     val n = 5;
     val label = if n > 0 { "positive"; } else { "other"; };

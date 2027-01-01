@@ -8,7 +8,10 @@
 # local modules, math/path imports, enums, stream scopes, '?' propagation,
 # tag constructors, nested/qualified matches, collection foreach, tuple
 # assignment/literal destructuring, open arrays, generic defaults, qualified
-# type names, and stream API calls.  Public check and LSP are hosted features.
+# type names, stream API calls, and effect-provider declarations. Effect
+# annotations needed by the annotated compiler and standard library are parsed
+# and validated, while transitive body effect checking is hosted-only. Public
+# check and LSP are hosted features.
 set -eu
 
 seed=${1:?seed compiler required}
@@ -106,15 +109,29 @@ enum Color { red, blue }
 func main() { }
 HLO
 expect_reject enum "$work/enum.hlo" "enum declarations are outside the bootstrap seed subset"
+cat > "$work/provides.hlo" <<'HLO'
+@provides console
+func main() { }
+HLO
+expect_reject provides "$work/provides.hlo" "effect providers are restricted to bundled standard library sources"
+
+cat > "$work/unknown-effect.hlo" <<'HLO'
+@uses network
+func main() { }
+HLO
+expect_reject unknown-effect "$work/unknown-effect.hlo" "unknown effect 'network'"
+
 
 cat > "$work/stream.hlo" <<'HLO'
 import io;
+@uses filesystem
 func main() { stream read "missing" as handle { } }
 HLO
 expect_reject stream "$work/stream.hlo" "stream scopes are outside the bootstrap seed subset"
 
 cat > "$work/try.hlo" <<'HLO'
 import io;
+@uses console
 func main() { val value = text.parse_int("1")?; io.println(value); }
 HLO
 expect_reject try "$work/try.hlo" "'?' propagation is outside the bootstrap seed subset"
@@ -126,6 +143,7 @@ expect_reject tag "$work/tag.hlo" "tag constructors are outside the bootstrap se
 
 cat > "$work/nested-match.hlo" <<'HLO'
 import io;
+@uses console
 func main() { match io.read_line() { some(none) { } none { } } }
 HLO
 expect_reject nested-match "$work/nested-match.hlo" "nested match patterns are outside the bootstrap seed subset"
@@ -177,6 +195,7 @@ expect_reject qualified-type "$work/qualified-type.hlo" "qualified type names ar
 
 cat > "$work/stream-api.hlo" <<'HLO'
 import io;
+@uses filesystem
 func main() { val handle = io.open_read("missing"); }
 HLO
 expect_reject stream-api "$work/stream-api.hlo" "stream API calls are outside the bootstrap seed subset"

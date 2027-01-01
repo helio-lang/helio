@@ -107,7 +107,7 @@ static Token lex(Program *p) {
                 return (Token){pairs[i].kind, {span.data, 2, span.line, span.col, span.source}};
             }
         }
-        if (!strchr("(){}[]:;,.?+-*/%!=<>&|^~", ch)) error(p, span, "unexpected character");
+        if (!strchr("(){}[]:;,.?+-*/%!=<>&|^~@", ch)) error(p, span, "unexpected character");
     }
     span.len = (size_t)(p->cursor - span.data);
     return (Token){kind, span};
@@ -813,6 +813,52 @@ static Field *fields(Program *p, int closing, bool structure) {
     return first;
 }
 
+static unsigned parse_effect_list(Program *p, Span label, unsigned existing) {
+    unsigned mask = 0;
+    for (;;) {
+        if (!at(p, ID)) {
+            error(p, p->current.span, "expected effect name after @%.*s",
+                  (int)label.len, label.data);
+        }
+        Span token = advance(p).span;
+        unsigned bit = effect_bit_for_span(token);
+        if (!bit)
+            error(p, token, "unknown effect '%.*s'", (int)token.len, token.data);
+        if ((mask | existing) & bit)
+            error(p, token, "duplicate effect '%.*s'", (int)token.len, token.data);
+        mask |= bit;
+        if (!accept(p, ',')) break;
+    }
+    return mask;
+}
+
+static void parse_annotations(Program *p, unsigned *uses, unsigned *provides) {
+    unsigned use_mask = 0, provide_mask = 0;
+    bool saw_uses = false, saw_provides = false;
+    while (accept(p, '@')) {
+        if (!at(p, ID)) error(p, p->current.span, "expected @uses or @provides");
+        Span label = advance(p).span;
+        if (!is(label, "uses") && !is(label, "provides"))
+            error(p, label, "unknown effect annotation '@%.*s'",
+                  (int)label.len, label.data);
+        if (is(label, "uses")) {
+            if (saw_uses) error(p, label, "duplicate @uses annotation");
+            saw_uses = true;
+            use_mask |= parse_effect_list(p, label, use_mask | provide_mask);
+        } else {
+            if (saw_provides) error(p, label, "duplicate @provides annotation");
+            Module *module = module_for_source(p, p->parsing);
+            if (!module || !record_get_trusted_library(module))
+                error(p, label,
+                      "effect providers are restricted to bundled standard library sources");
+            saw_provides = true;
+            provide_mask |= parse_effect_list(p, label, use_mask | provide_mask);
+        }
+    }
+    *uses = use_mask;
+    *provides = provide_mask;
+}
+
 void h_compiler_reset_parser(void) {}
 
 void parse(Program *p, const Source *source) {
@@ -835,6 +881,10 @@ void parse(Program *p, const Source *source) {
     Function **tail = &p->functions;
     while (*tail) tail = &(*tail)->next;
     while (!at(p, END)) {
+        Span annotation_start = p->current.span;
+        unsigned uses = 0, provides = 0;
+        parse_annotations(p, &uses, &provides);
+        bool annotated = uses != 0 || provides != 0;
         bool public = at(p, ID) && is(p->current.span, "pub");
         if (public) advance(p);
         bool native = at(p, ID) && is(p->current.span, "native");
@@ -843,6 +893,8 @@ void parse(Program *p, const Source *source) {
             if (!public) error(p, marker, "native declaration must be public");
             if (!at(p, FUNC)) error(p, p->current.span, "expected func after native");
         }
+        if (annotated && (at(p, STRUCT) || at(p, ENUM)))
+            error(p, annotation_start, "effect annotations are only allowed on functions");
         if (accept(p, STRUCT)) {
             Span name = expect(p, ID);
             Type *type = named_type(p, name);
@@ -863,10 +915,14 @@ void parse(Program *p, const Source *source) {
             error(p, p->current.span, "enum declarations are outside the bootstrap seed subset");
         } else if (accept(p, FUNC)) {
             Span name = expect(p, ID);
+            if (native && uses != 0)
+                error(p, annotation_start, "native declarations use @provides, not @uses");
             if (native) native_begin(p, name);
             else require_new_function(p, name);
             Function *function = record_new_record(REC_FUNCTION);
             function->name = name;
+            function->effect_uses = uses;
+            function->effect_provides = provides;
             if (native && at(p, '[')) error(p, p->current.span, "native declarations cannot be generic");
             if (accept(p, '[')) {
                 generic_parameters(p);
@@ -878,7 +934,8 @@ void parse(Program *p, const Source *source) {
             if (native) {
                 if (at(p, IN)) error(p, p->current.span, "native declarations cannot have result lifetimes");
                 expect(p, ';');
-                native_declaration(p, name, function->params, function->result);
+                native_declaration(p, name, function->params, function->result,
+                                   uses, provides);
                 p->generic_params = NULL;
                 continue;
             }

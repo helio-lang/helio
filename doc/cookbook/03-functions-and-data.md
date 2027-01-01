@@ -20,6 +20,7 @@ func twice(value: int) -> int {
     value * 2;
 }
 
+@uses console
 func main() {
     io.println(twice(21));
 }
@@ -50,6 +51,7 @@ func forward(n: int) -> (int, (bool, float)) {
     return measure(n);
 }
 
+@uses console
 func main() {
     val (count, (ready, _)) = forward(4);
     io.println(count);
@@ -88,6 +90,7 @@ func forward(n: int) -> (int, string) {
     return label(n);
 }
 
+@uses console
 func main() {
     var (last, saved) = (0, "");
     for i in 0..2 {
@@ -136,6 +139,7 @@ func factorial(n: int) -> int {
     n * factorial(n - 1);
 }
 
+@uses console
 func main() {
     io.println(factorial(0));
     io.println(factorial(5));
@@ -166,6 +170,7 @@ func identity[T](value: T) -> T {
     value;
 }
 
+@uses console
 func main() {
     io.println(identity(42));
     io.println(identity("hello"));
@@ -187,6 +192,7 @@ import io;
 
 func first[T](values: [T; 2]) -> T { values[0]; }
 
+@uses console
 func main() {
     io.println(first([5, 6]));
     io.println(first(["red", "blue"]));
@@ -211,6 +217,7 @@ import io;
 func seven[T = int]() -> T { 7; }
 func identity[T](value: T) -> T { value; }
 
+@uses console
 func main() {
     io.println(seven());
     io.println(seven[int]());
@@ -257,6 +264,7 @@ func first[T](items: [T; 2]) -> T { items[0]; }
 func keep_option[T](value: option[T]) -> option[T] { value; }
 func keep_result[T](value: result[T, string]) -> result[T, string] { value; }
 
+@uses console
 func main() {
     io.println(first([4, 5]));
     val answer = keep_option(tag option[string].some("yes"));
@@ -299,6 +307,7 @@ func greeting(name: string = "world", count: int = 1) -> string {
     "hello $name ($count)";
 }
 
+@uses console
 func main() {
     io.println(greeting());
     io.println(greeting(count: 2, name: "Helio"));
@@ -326,6 +335,7 @@ func rectangle(width: int, height: int = 10) -> int {
     width * height;
 }
 
+@uses console
 func main() {
     io.println(rectangle(3));
     io.println(rectangle(3, height: 4));
@@ -374,6 +384,7 @@ with a runtime diagnostic.
 ```helio
 import io;
 
+@uses console
 func main() {
     var scores: [int; 3] = [3, 4, 5];
     scores[1] = 9;
@@ -407,6 +418,7 @@ it first.
 ```helio
 import io;
 
+@uses console
 func show_at(values: [int; 3], index: int) {
     if index >= 0 && index < values.len {
         io.println(values[index]);
@@ -415,6 +427,7 @@ func show_at(values: [int; 3], index: int) {
     }
 }
 
+@uses console
 func main() {
     val scores = [10, 20, 30];
     show_at(scores, 2);
@@ -444,6 +457,7 @@ change the array.
 ```helio
 import io;
 
+@uses console
 func main() {
     val readings = [4, 9, 6, 11];
     var total = 0;
@@ -495,6 +509,7 @@ func replace_first(values: [int; 3], replacement: int) -> [int; 3] {
     copy;
 }
 
+@uses console
 func main() {
     val numbers = [10, 20, 30];
     val revised = replace_first(numbers, 99);
@@ -538,6 +553,7 @@ func show_total(values: [int]) -> int {
     total;
 }
 
+@uses console
 func main() {
     io.println(show_total([1, 2, 3]));
     io.println(show_total([10, 20, 30, 40]));
@@ -573,6 +589,7 @@ arrays. `grid[1][0]` selects the first element in the second row.
 ```helio
 import io;
 
+@uses console
 func main() {
     var grid: [[int; 2]; 3] = [[1, 2], [3, 4], [5, 6]];
     grid[1][0] += 7;
@@ -607,6 +624,7 @@ struct Product {
     available: bool,
 }
 
+@uses console
 func main() {
     var item: Product = Product { name: "Notebook", quantity: 2, available: true };
     item.quantity += 1;
@@ -644,6 +662,7 @@ func shifted(point: Point) -> Point {
     copy;
 }
 
+@uses console
 func main() {
     val original = Point { x: 1, y: 2 };
     val moved_point = shifted(original);
@@ -673,6 +692,7 @@ struct Box[T] { value: T }
 
 func unbox[T](box: Box[T]) -> T { box.value; }
 
+@uses console
 func main() {
     val count = Box[int] { value: 12 };
     val color = Box[string] { value: "blue" };
@@ -732,6 +752,7 @@ func describe(mode: Mode) -> string {
     };
 }
 
+@uses console
 func main() {
     val mode = Mode.write;
     io.println(describe(mode));
@@ -768,6 +789,7 @@ import io;
 
 struct Point { x: int, y: int }
 
+@uses console
 func main() {
     val points: [Point; 2] = [Point { x: 1, y: 2 }, Point { x: 3, y: 4 }];
     io.println(points[1].x);
@@ -796,13 +818,16 @@ once, even when you bind several leaves.
 ```helio
 import io;
 
+@uses console
 func measure(n: int) -> (int, (bool, float)) {
     io.println(n);
     return (n + 1, (n > 0, 3.5));
 }
+@uses console
 func forward(n: int) -> (int, (bool, float)) {
     return measure(n);
 }
+@uses console
 func main() {
     val (count, (positive, _)) = forward(4);
     io.println(count);

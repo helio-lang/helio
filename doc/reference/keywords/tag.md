@@ -24,6 +24,7 @@ The constructor wraps an integer. Only the `some` branch can read it. This print
 ```helio
 import io;
 
+@uses console
 func main() {
     val item = tag option[int].some(7);
     match item {

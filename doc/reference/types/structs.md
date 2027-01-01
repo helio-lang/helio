@@ -25,6 +25,7 @@ func shift(point: Point) -> Point {
     copy;
 }
 
+@uses console
 func main() {
     val start = Point { x: 2, y: 3 };
     val end = shift(start);
@@ -47,6 +48,7 @@ import io;
 
 struct Box[T] { value: T }
 
+@uses console
 func main() {
     val number = Box[int] { value: 12 };
     io.println(number.value);
@@ -98,6 +100,7 @@ func prepare() -> Dataset {
     }
 }
 
+@uses console
 func main() {
     val batch = prepare();
     io.println(batch.data[1]);

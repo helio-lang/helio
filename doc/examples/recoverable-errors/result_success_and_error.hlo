@@ -21,6 +21,7 @@ func describe(result_value: result[int, string]) -> string {
     };
 }
 
+@uses console
 func main() {
     io.println(describe(half_even(42)));
     io.println(describe(half_even(7)));

@@ -19,6 +19,7 @@ func forward(n: int) -> (int, (bool, string)) {
     return status(n);
 }
 
+@uses console
 func main() {
     val (count, (ok, label)) = forward(3);
     io.println(count);

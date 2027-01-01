@@ -10,6 +10,7 @@ Its signatures and public exports are declared in
 import io;
 import process;
 
+@uses console, process
 func main() {
     io.println(process.arg_count());
     for i in 0..process.arg_count() {
@@ -30,6 +31,13 @@ supplies no program arguments.
 | [`process.arg_count() -> int`](../builtins/arg-count.md) | Number of arguments, excluding the executable name. |
 | [`process.arg_at(index: int) -> string`](../builtins/arg-at.md) | Zero-based argument; preserves empty strings and spaces. Invalid indices trap. |
 | [`process.exit_code(code: int) -> void`](../builtins/exit-code.md) | Immediately terminates the process with the status reduced modulo 256. |
+
+## Effects
+
+All three operations access process state and require the `process` effect.
+A caller must declare `@uses process` (and `@uses console` as well when it also
+prints), so the example above declares `@uses console, process`. See
+[function effect contracts](effect-contracts.md).
 
 Calls accept positional arguments only. Incorrect argument counts or types
 are compile-time errors. `exit_code` remains `void`: it does not satisfy a

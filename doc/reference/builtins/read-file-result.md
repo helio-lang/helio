@@ -32,6 +32,7 @@ path prints `open/not_found` because the platform-specific message is omitted.
 ```helio
 import io;
 
+@uses console, filesystem
 func main() {
     match io.read_file_result("/dev/null") {
         ok(contents) { io.println("length: ${contents.len}"); }
@@ -43,5 +44,7 @@ func main() {
     }
 }
 ```
+
+Requires the `filesystem` effect in the calling function; declare it with [`@uses`](../keywords/uses.md). See [function effect contracts](../concepts/effect-contracts.md).
 
 [Complete example](../../examples/io/recoverable_whole_file.hlo)

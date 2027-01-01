@@ -11,6 +11,7 @@ func second(values: view[int]) -> int {
     values[1];
 }
 
+@uses console
 func main() {
     arena memory {
         val values = array.alloc(memory, 2, 9);

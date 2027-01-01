@@ -873,6 +873,26 @@ void record_set_math_private(void *record, bool value) {
     (((Function *)record)->math_private) = value;
 }
 
+int64_t record_get_effect_uses(const void *record) {
+    if (!record) return 0;
+    return (((Function *)record)->effect_uses);
+}
+
+void record_set_effect_uses(void *record, int64_t value) {
+    if (!record) return;
+    (((Function *)record)->effect_uses) = value;
+}
+
+int64_t record_get_effect_provides(const void *record) {
+    if (!record) return 0;
+    return (((Function *)record)->effect_provides);
+}
+
+void record_set_effect_provides(void *record, int64_t value) {
+    if (!record) return;
+    (((Function *)record)->effect_provides) = value;
+}
+
 Span record_get_result_lifetime_name(const void *record) {
     if (!record) return (Span){0};
     return (((Function *)record)->result_lifetime_name);
@@ -1067,6 +1087,16 @@ char * record_get_alias(const void *record) {
 void record_set_alias(void *record, const char * value) {
     if (!record) return;
     (((Module *)record)->alias) = (char *)value;
+}
+
+bool record_get_trusted_library(const void *record) {
+    if (!record) return 0;
+    return (((Module *)record)->trusted_library);
+}
+
+void record_set_trusted_library(void *record, bool value) {
+    if (!record) return;
+    (((Module *)record)->trusted_library) = value;
 }
 
 int64_t record_get_state(const void *record) {
@@ -2051,6 +2081,24 @@ void record_set_math_private(void *record, bool value) {
     (void)h_f_model_field_set(active_graph, active_handles, REC_TOK(record), MF_MATH_PRIVATE, value ? 1 : 0);
 }
 
+int64_t record_get_effect_uses(const void *record) {
+    if (!record) return 0;
+    return h_f_model_field_get(active_graph, active_handles, REC_TOK(record), MF_EFFECT_USES);
+}
+void record_set_effect_uses(void *record, int64_t value) {
+    if (!record) return;
+    (void)h_f_model_field_set(active_graph, active_handles, REC_TOK(record), MF_EFFECT_USES, value);
+}
+
+int64_t record_get_effect_provides(const void *record) {
+    if (!record) return 0;
+    return h_f_model_field_get(active_graph, active_handles, REC_TOK(record), MF_EFFECT_PROVIDES);
+}
+void record_set_effect_provides(void *record, int64_t value) {
+    if (!record) return;
+    (void)h_f_model_field_set(active_graph, active_handles, REC_TOK(record), MF_EFFECT_PROVIDES, value);
+}
+
 Span record_get_result_lifetime_name(const void *record) {
     if (!record) return (Span){0};
     return record_read_span(record, MF_RESULT_LIFETIME_NAME);
@@ -2213,6 +2261,15 @@ char * record_get_alias(const void *record) {
 void record_set_alias(void *record, const char *value) {
     if (!record) return;
     record_store_string(record, MF_ALIAS, value ? h_string(value, strlen(value)) : h_string("", 0));
+}
+
+bool record_get_trusted_library(const void *record) {
+    if (!record) return 0;
+    return h_f_model_field_get(active_graph, active_handles, REC_TOK(record), MF_TRUSTED_LIBRARY) != 0;
+}
+void record_set_trusted_library(void *record, bool value) {
+    if (!record) return;
+    (void)h_f_model_field_set(active_graph, active_handles, REC_TOK(record), MF_TRUSTED_LIBRARY, value ? 1 : 0);
 }
 
 int64_t record_get_state(const void *record) {
@@ -2908,6 +2965,24 @@ bool same(Span lhs, Span rhs) {
 
 bool is(Span span, const char *name) {
     return same(span, (Span){.data = name, .len = strlen(name)});
+}
+
+int effect_bit_for_span(Span name) {
+    if (is(name, "console")) return HELIO_EFFECT_CONSOLE;
+    if (is(name, "filesystem")) return HELIO_EFFECT_FILESYSTEM;
+    if (is(name, "process")) return HELIO_EFFECT_PROCESS;
+    if (is(name, "clock")) return HELIO_EFFECT_CLOCK;
+    return 0;
+}
+
+char *effect_list_text(unsigned mask) {
+    Buffer out = {0};
+    if (mask & HELIO_EFFECT_CONSOLE) append(&out, "console");
+    if (mask & HELIO_EFFECT_FILESYSTEM) append(&out, "%sfilesystem", out.len ? ", " : "");
+    if (mask & HELIO_EFFECT_PROCESS) append(&out, "%sprocess", out.len ? ", " : "");
+    if (mask & HELIO_EFFECT_CLOCK) append(&out, "%sclock", out.len ? ", " : "");
+    if (!out.len) append(&out, "none");
+    return out.data ? out.data : "";
 }
 
 static Span span_text(const char *data, size_t len) {

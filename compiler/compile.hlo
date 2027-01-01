@@ -61,6 +61,7 @@ func compile_last_slash(text: string) -> int {
     return -1;
 }
 
+@uses filesystem
 func compile_lexical_absolute(path: string) -> string {
     val absolute = if compiler_text_size(path) > 0 && compiler_text_byte(path, 0) == 47 {
         path;
@@ -105,6 +106,7 @@ func compile_lexical_absolute(path: string) -> string {
     buffer.string(out);
 }
 
+@uses filesystem
 func compile_canonical_path(path: string) -> string {
     if path == "" { return ""; }
     val resolved = host_realpath(path);
@@ -141,6 +143,7 @@ func compile_find_overlay_by_canonical(state: int, path: string) -> int {
     0;
 }
 
+@uses filesystem
 func compile_find_overlay(state: int, path: string) -> int {
     if compile_state_overlays(state) == 0 || compile_is_bundled_path(path) { return 0; }
     val canonical = compile_canonical_path(path);
@@ -155,6 +158,7 @@ func compile_source_record(path: string, text: string) -> int {
     record;
 }
 
+@uses filesystem
 func compile_load_source_raw(program: int, state: int, path: string) -> SourceLoad {
     val overlay = compile_find_overlay(state, path);
     if overlay != 0 {
@@ -226,6 +230,7 @@ func compile_valid_module_alias(alias: string) -> bool {
     true;
 }
 
+@uses filesystem
 func compile_module_path(program: int, state: int, entry: int) -> string {
     val path_text = import_path_text(entry);
     val root = host_root() + "/stdlib/";
@@ -273,8 +278,20 @@ func compile_module_path(program: int, state: int, entry: int) -> string {
     "";
 }
 
+func compile_is_bundled_import(program: int, entry: int) -> bool {
+    val name = import_path_text(entry);
+    name == "arena" || name == "array" || name == "buffer" || name == "text" ||
+    name == "path" || name == "io" || name == "process";
+}
+
+@uses filesystem
 func compile_load_module(program: int, state: int, entry: int) -> int {
     val path = compile_module_path(program, state, entry);
+    val trusted = compile_is_bundled_import(program, entry);
+    if !trusted && compile_is_bundled_path(path) {
+        error_at(program, entry, rec_import(), mf_import_path(),
+                 "bundled libraries must be imported by name");
+    }
     var other = prog_imports(program);
     for other != 0 {
         if other != entry && import_owner(other) == import_owner(entry) &&
@@ -285,7 +302,13 @@ func compile_load_module(program: int, state: int, entry: int) -> int {
     }
     var module = prog_modules(program);
     for module != 0 {
-        if module_path(module) == path { return module; }
+        if module_path(module) == path {
+            if (mget(module, rec_module(), mf_trusted_library()) != 0) != trusted {
+                error_at(program, entry, rec_import(), mf_import_path(),
+                         "bundled libraries must be imported by name");
+            }
+            return module;
+        }
         module = module_next(module);
     }
     val slash = compile_last_slash(path);
@@ -318,6 +341,7 @@ func compile_load_module(program: int, state: int, entry: int) -> int {
     mset(created, rec_module(), mf_source(), source);
     mstrset(created, rec_module(), mf_path(), path);
     mstrset(created, rec_module(), mf_alias(), alias);
+    mset(created, rec_module(), mf_trusted_library(), if trusted { 1; } else { 0; });
     mset(created, rec_module(), mf_next(), prog_modules(program));
     prog_set_modules(program, created);
     val io_path = host_root() + "/stdlib/io.hlo";
@@ -336,6 +360,7 @@ func compile_load_module(program: int, state: int, entry: int) -> int {
     created;
 }
 
+@uses filesystem
 func compile_load_import_module(program: int, state: int, entry: int) {
     mset(entry, rec_import(), mf_module(), compile_load_module(program, state, entry));
 }
@@ -345,6 +370,7 @@ func prog_set_modules(p: int, v: int) { mset(p, rec_program(), mf_modules(), v);
 func prog_set_input(p: int, v: int) { mset(p, rec_program(), mf_input(), v); }
 func prog_set_math(p: int, v: int) { mset(p, rec_program(), mf_math(), v); }
 
+@uses filesystem
 func compile_import_path(program: int, state: int, source: int, start: int, width: int,
                          line: int, column: int) {
     if source != prog_input(program) && sem_module_for_source(program, source) == 0 {
@@ -360,6 +386,7 @@ func compile_import_path(program: int, state: int, source: int, start: int, widt
     compile_load_import_module(program, state, entry);
 }
 
+@uses filesystem
 func compile_import_module(program: int, state: int, source: int, start: int, width: int,
                            line: int, column: int) {
     val name = source_slice(source, start, width);
@@ -403,6 +430,7 @@ func compile_import_module(program: int, state: int, source: int, start: int, wi
     prog_set_imports(program, entry);
 }
 
+@uses filesystem
 func compile_parse_source_record(program: int, state: int, source: int) {
     val text = source_text(source);
     val index = buffer.new();
@@ -444,6 +472,7 @@ func compile_visit_imports(program: int, module: int) {
     mset(module, rec_module(), mf_state(), 2);
 }
 
+@uses filesystem
 func compile_parse_modules(program: int, state: int) {
     val root = sem_module_for_source(program, prog_input(program));
     mset(root, rec_module(), mf_state(), -1);
@@ -474,6 +503,7 @@ func compile_parse_modules(program: int, state: int) {
     compile_visit_imports(program, root);
 }
 
+@uses filesystem
 func compile_parse_math(program: int, state: int) {
     if !span_is_set(program, rec_program(), mf_math_import()) { return; }
     val math_path = host_root() + "/stdlib/math.hlo";
@@ -485,6 +515,7 @@ func compile_parse_math(program: int, state: int) {
     compile_parse_source_record(program, state, source);
 }
 
+@uses console, filesystem
 func compiler_check_core(program: int, require_entry: bool) {
     val state = prog_state(program);
     if state == 0 { compiler_fail("internal error: missing compiler state"); }
@@ -515,6 +546,7 @@ func compile_check_record_source(memory: arena, source: int) -> CheckRecord {
         start: 0, end: 0, severity: 0 };
 }
 
+@uses console, filesystem, process
 func check_request(memory: arena, root_path: string, overlays: view[Document],
                    require_entry: bool) -> owned[CheckRecord] in memory {
     var records = array.alloc(memory, 0, check_record_empty());
@@ -609,6 +641,7 @@ func check_request(memory: arena, root_path: string, overlays: view[Document],
     records;
 }
 
+@uses console, filesystem, process
 func compiler_check_cli(path: string) -> int {
     var status = 0;
     arena scratch {
@@ -635,19 +668,23 @@ func compiler_check_cli(path: string) -> int {
     status;
 }
 
+@uses console, filesystem, process
 func compiler_check(path: string) -> int { compiler_check_cli(path); }
 
 // Opt-in phase attribution for the self-compilation benchmark.  Phase hooks
 // stay quiet and preserve emitted C/diagnostics unless HELIO_PROFILE is set;
 // runtime allocation counters are compiled in only for profile builds.
+@uses process
 func compile_profile_enabled() -> bool {
     host_getenv("HELIO_PROFILE") != "";
 }
 
+@uses console
 func compile_profile_phase(label: string, elapsed: int) {
     io.eprint("helio-profile: phase " + label + "_ms=" + compiler_int_text(elapsed) + "\n");
 }
 
+@uses console, filesystem, process, clock
 func compiler_emit(path: string, internal: bool) -> string {
     val profiling = compile_profile_enabled();
     var phase_start = 0;
@@ -705,6 +742,7 @@ func compile_io_error(path: string, message: string) {
     compiler_fail(path + ":1:1: error: " + message + "\n\n^");
 }
 
+@uses filesystem, process
 func compile_temp_directory(path: string, output: string, run: bool) -> string {
     var base = "";
     if run {
@@ -719,6 +757,7 @@ func compile_temp_directory(path: string, output: string, run: bool) -> string {
     directory;
 }
 
+@uses console, filesystem, process
 func compiler_native(source: string, path: string, output: string,
                      run: bool, internal: bool) -> int {
     if !run && host_same_file(path, output) {
@@ -767,10 +806,12 @@ func compiler_native(source: string, path: string, output: string,
     status;
 }
 
+@uses process
 func compiler_bootstrap() -> int {
     host_process_run("sh", host_root() + "/tests/bootstrap.sh\0");
 }
 
+@uses console
 func compiler_usage() -> int {
     io.eprint("usage: helio build <file.hlo> -o <out>\n" +
               "       helio run <file.hlo>\n" +

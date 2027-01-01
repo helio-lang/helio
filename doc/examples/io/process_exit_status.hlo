@@ -13,6 +13,7 @@ import process;
 
 import io;
 
+@uses console, process
 func main() -> int {
     if process.arg_count() > 0 {
         process.exit_code(258); // Exit immediately with status 2.

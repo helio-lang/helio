@@ -32,6 +32,7 @@ tries a missing directory and a NUL path. The second failure prints
 ```helio
 import io;
 
+@uses console, filesystem
 func main() {
     match io.write_file_result("/dev/null", "discard") {
         ok(written) { io.println("wrote: $written"); }
@@ -47,5 +48,7 @@ func main() {
     }
 }
 ```
+
+Requires the `filesystem` effect in the calling function; declare it with [`@uses`](../keywords/uses.md). See [function effect contracts](../concepts/effect-contracts.md).
 
 [Complete example](../../examples/io/recoverable_whole_file.hlo)

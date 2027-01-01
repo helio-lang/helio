@@ -13,15 +13,18 @@
 // true
 import io;
 
+@uses console
 func measure(n: int) -> (int, (bool, float)) {
     io.println(n);
     return (n + 1, (n > 0, 3.5));
 }
 
+@uses console
 func forward(n: int) -> (int, (bool, float)) {
     return measure(n);
 }
 
+@uses console
 func main() {
     var (count, (ready, weight)) = forward(4);
     io.println(count);

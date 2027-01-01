@@ -10,6 +10,7 @@ import buffer;
 
 import io;
 
+@uses console
 func main() {
     arena memory {
         var buffer = buffer.with_capacity(memory, 2);

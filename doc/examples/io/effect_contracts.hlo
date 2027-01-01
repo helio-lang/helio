@@ -1,0 +1,29 @@
+// Execute: ./helio run doc/examples/io/effect_contracts.hlo
+// Behavior: Propagate a console effect contract through a pure helper, a wrapper, and a generic function.
+// Expected output (exit 0):
+// value: 3
+// item
+// text
+
+import io;
+
+func format(value: int) -> string {
+    "value: $value";
+}
+
+@uses console
+func show(value: int) {
+    io.println(format(value));
+}
+
+@uses console
+func announce[T](item: T) -> T {
+    io.println("item");
+    item;
+}
+
+@uses console
+func main() {
+    show(3);
+    io.println(announce("text"));
+}

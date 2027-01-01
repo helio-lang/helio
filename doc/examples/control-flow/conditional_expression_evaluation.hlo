@@ -10,6 +10,7 @@
 
 import io;
 
+@uses console
 func test(label: string, outcome: bool) -> bool {
     io.println(label);
     outcome;
@@ -24,6 +25,7 @@ func nonnegative(value: int) -> int {
     result;
 }
 
+@uses console
 func main() {
     val selected = if test("first", false) {
         io.println("selected first");

@@ -27,12 +27,14 @@ func prepare() -> Dataset {
     }
 }
 
+@uses console
 func inspect(batch: Dataset) -> Dataset {
     io.println(batch.data[1]);
     io.println(batch.first[0]);
     batch;
 }
 
+@uses console
 func main() {
     val original = prepare();
     val received = inspect(original);

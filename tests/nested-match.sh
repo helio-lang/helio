@@ -11,6 +11,7 @@ cat > "$work/nested.hlo" <<'HLO'
 import array;
 import io;
 
+@uses console
 func subject(n: int) -> result[option[int], string] {
     io.println("subject $n");
     if n == 0 { ok(none()); }
@@ -44,6 +45,7 @@ func deep(value: result[option[result[option[int], string]], string]) -> string 
     };
 }
 
+@uses console, filesystem
 func nested_lines(path: string) -> result[int, io.IoError] {
     var count = 0;
     stream read path as input {
@@ -126,6 +128,7 @@ func deep_none_binding(value: result[option[result[string, int]], string]) -> st
     };
 }
 
+@uses console, filesystem
 func main() {
     io.println(describe(subject(1)));
     io.println(describe(subject(0)));

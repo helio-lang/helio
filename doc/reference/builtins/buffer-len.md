@@ -17,6 +17,7 @@ Check the length before removing a byte. This prints `66` for `B`, then `1` for 
 import buffer;
 import io;
 
+@uses console
 func main() {
     val b = buffer.new();
     buffer.append(b, "AB");

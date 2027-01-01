@@ -2,6 +2,19 @@
 
 Helio’s public builtin inventory is maintained in the [builtin reference](../reference/builtins/README.md); bundled modules such as `stdlib/math.hlo` and `stdlib/io.hlo` carry checked Helio declarations. `io.IoError` is a public module struct attached by the program/builtin catalog before its native signatures are validated; `io.Stream` is an opaque compiler-installed `T_STREAM` type attached to the bundled `io` module, not a user-constructible struct. `import math;` connects to `runtime/helio_math.h`/`libm` for implementation.
 
+Every public and internal intrinsic has a runtime-owned effect contract in the
+catalog. Console bindings (`print`, `println`, `eprint`, `eprintln`,
+`read_line`, and internal stdin/stdout helpers) carry `console`; whole-file and
+stream file operations and filesystem host helpers carry `filesystem`; process
+arguments/status, environment, and child-process helpers carry `process`; the
+clock helper carries `clock`. Internal compiler diagnostic/context close
+helpers conservatively carry their conditional instrumentation effects, and
+`host_guard_check` carries the union of the nested checker callback's effects.
+Bundled native declarations repeat those effects with `@provides`; the
+compiler rejects missing, extra, or mismatched annotations. Only modules loaded
+through canonical bundled imports receive trusted-library identity, so user
+files and relative paths cannot claim `@provides` or native declarations.
+
 In hosted Stages 1 and 2, `compiler/program.hlo` installs the public and
 internal intrinsic catalog and module exports in Helio; Stage 0 keeps an
 equivalent C seed catalog only for the bootstrap subset (bundled

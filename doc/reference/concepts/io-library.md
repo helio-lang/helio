@@ -9,6 +9,7 @@ one `int`, `float`, `bool`, or `string`.
 ```helio
 import io;
 
+@uses console
 func main() {
     io.print("Count: ");
     io.println(3);
@@ -31,6 +32,18 @@ This prints `Count: 3` and `Done` on separate lines.
 | Open a typed stream | [io.open_read](../builtins/open-read.md), [io.open_write](../builtins/open-write.md), [io.open_append](../builtins/open-append.md) |
 | Use a typed stream | [io.stream_read_line](../builtins/stream-read-line.md), [io.stream_write](../builtins/stream-write.md), [io.stream_close](../builtins/stream-close.md) |
 | Legacy integer streams | [io.file_open_read](../builtins/file-open-read.md), [io.file_open_write](../builtins/file-open-write.md), [io.file_open_append](../builtins/file-open-append.md), [io.file_read_line](../builtins/file-read-line.md), [io.file_write](../builtins/file-write.md), [io.file_close](../builtins/file-close.md) |
+
+## Effects
+
+Console operations require the `console` effect: `io.print`, `io.println`,
+`io.eprint`, `io.eprintln`, and `io.read_line`. Every whole-file, legacy file,
+and typed stream operation requires `filesystem`, and a
+[`stream`](../keywords/stream.md) scope requires `filesystem` even when it
+calls no explicit file function because it opens and closes the handle
+implicitly. A function that calls any of these operations declares a covering
+[`@uses`](../keywords/uses.md) contract (for example `@uses console` or
+`@uses console, filesystem`); helpers and callers must cover the same effects
+transitively. See [function effect contracts](effect-contracts.md).
 
 Calls accept positional arguments with the existing intrinsic type rules.
 Printing accepts exactly one `int`, `float`, `bool`, or `string`. Invalid

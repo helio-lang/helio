@@ -6,6 +6,7 @@
 
 import io;
 
+@uses console
 func main() {
     io.println(int.min_value);
     io.println(int.max_value);

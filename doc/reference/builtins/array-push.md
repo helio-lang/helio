@@ -39,6 +39,7 @@ The first push grows an empty array. Popping removes `42` but retains the slot f
 import array;
 import io;
 
+@uses console
 func main() {
     var values = array.alloc(0, 0);
     array.push(values, 42);

@@ -534,6 +534,7 @@ func lsp_has_hlo_extension(path: string) -> bool {
         compiler_text_byte(path, length - 1) == 111;
 }
 
+@uses filesystem
 func lsp_canonical_document_uri(uri: string) -> UriResult {
     val decoded = lsp_decode_file_uri(uri);
     if !decoded.ok { return UriResult { ok: false, path: "" }; }
@@ -608,33 +609,39 @@ func lsp_offset_to_position(text: string, length: int, offset_in: int, utf8: boo
     return Position { line: line, character: units };
 }
 
+@uses console
 func lsp_send_message(body: string) -> bool {
     val framed = "Content-Length: " + compiler_int_text(compiler_text_size(body)) +
                  "\r\n\r\n" + body;
     host_stdout_send(framed);
 }
 
+@uses console
 func lsp_send_result(id_scalar: string, result_json: string) -> bool {
     lsp_send_message("{\"jsonrpc\":\"2.0\",\"id\":" + id_scalar +
                      ",\"result\":" + result_json + "}");
 }
 
+@uses console
 func lsp_send_error(id_scalar: string, code: int, message: string) -> bool {
     lsp_send_message("{\"jsonrpc\":\"2.0\",\"id\":" + id_scalar +
                      ",\"error\":{\"code\":" + compiler_int_text(code) +
                      ",\"message\":" + lsp_json_quote(message) + "}}");
 }
 
+@uses console
 func lsp_send_notification(method: string, params_json: string) -> bool {
     lsp_send_message("{\"jsonrpc\":\"2.0\",\"method\":" + lsp_json_quote(method) +
                      ",\"params\":" + params_json + "}");
 }
 
+@uses console
 func lsp_send_empty_publish(uri: string) -> bool {
     lsp_send_notification("textDocument/publishDiagnostics",
         "{\"uri\":" + lsp_json_quote(uri) + ",\"diagnostics\":[]}");
 }
 
+@uses console, filesystem, process, clock
 func compiler_lsp() -> int {
     var final_code = 0;
     arena session {

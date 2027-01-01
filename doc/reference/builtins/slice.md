@@ -33,6 +33,7 @@ The full view reports length `3`. The interval `[1, 3)` covers indices 1 and 2, 
 import array;
 import io;
 
+@uses console
 func main() {
     var values = array.alloc(3, 0);
     val full = array.slice(values);

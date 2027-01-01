@@ -16,6 +16,7 @@ import process;
 
 import io;
 
+@uses filesystem
 func copy(input_path: string, output_path: string) -> result[int, io.IoError] {
     var lines = 0;
     stream read input_path as input {
@@ -35,6 +36,7 @@ func copy(input_path: string, output_path: string) -> result[int, io.IoError] {
     ok(lines);
 }
 
+@uses console, filesystem, process
 func main() -> int {
     if process.arg_count() != 2 {
         io.eprintln("Usage: scoped-streams INPUT OUTPUT");

@@ -13,6 +13,7 @@ func fill(first: arena, second: arena) -> owned[int] in first {
     array.alloc(first, 3, temporary[0] + 1);
 }
 
+@uses console
 func main() {
     arena memory {
         val values = fill(memory, memory);

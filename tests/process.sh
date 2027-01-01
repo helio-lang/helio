@@ -10,7 +10,9 @@ cat > "$work/process.hlo" <<'HLO'
 import text;
 import io;
 import process;
+@uses process
 func argument(index: int) -> string { process.arg_at(index); }
+@uses console, process
 func main() {
     if process.arg_count() > 0 {
         val mode = process.arg_at(0);

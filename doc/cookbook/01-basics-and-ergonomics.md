@@ -22,6 +22,7 @@ type. The function itself returns no value.
 ```helio
 import io;
 
+@uses console
 func main() -> void {
     val quantity: int = 3;
     val price: float = 2.5;
@@ -57,6 +58,7 @@ a larger one. The bounds are finite, and adding one to the maximum traps.
 ```helio
 import io;
 
+@uses console
 func main() {
     val largest = int.max_value;
     val smallest = int.min_value;
@@ -81,6 +83,7 @@ The minimum is negative. It is not the smallest positive floating-point value.
 ```helio
 import io;
 
+@uses console
 func main() {
     io.println(float.min_value < 0.0);
     io.println(float.max_value > 0.0 && float.min_value == -float.max_value);
@@ -109,6 +112,7 @@ as `int`, and initializes it with `3`.
 ```helio
 import io;
 
+@uses console
 func main() {
     val name = "Helio";
     var count: int = 2;
@@ -148,6 +152,7 @@ unpack into a name first and assign that target separately.
 ```helio
 import io;
 
+@uses console
 func main() {
     var (left, (right, _)) = (1, (2, 99));
     (left, (right, _)) = (right, (left, 0));
@@ -178,6 +183,7 @@ string:
 ```helio
 import io;
 
+@uses console
 func main() {
     var (message, count) = ("draft", 1);
     (message, count) = ("ready $count", count + 1);
@@ -231,6 +237,7 @@ introduce its own name without changing an outer binding with that name.
 ```helio
 import io;
 
+@uses console
 func main() {
     val count = 3;
     {
@@ -265,6 +272,7 @@ Use arithmetic to calculate values and comparisons to produce booleans.
 ```helio
 import io;
 
+@uses console
 func main() {
     val total = 7;
     val people = 2;
@@ -315,6 +323,7 @@ have already lost the fraction.
 import math;
 import io;
 
+@uses console
 func main() {
     val litres = 7;
     val containers = 2;
@@ -345,6 +354,7 @@ leaves the other settings alone.
 ```helio
 import io;
 
+@uses console
 func main() {
     val sound = 1;
     val captions = 1 << 1;
@@ -383,6 +393,7 @@ evaluates the right operand if needed. This is called *short-circuiting*.
 ```helio
 import io;
 
+@uses console
 func main() {
     val divisor = 0;
     val safe = divisor != 0 && 10 / divisor > 1;
@@ -413,6 +424,7 @@ manually converting it to text: use `$name` for a binding and
 ```helio
 import io;
 
+@uses console
 func main() {
     val product = "Notebook";
     val quantity = 3;
@@ -452,6 +464,7 @@ compiled program and uses the actual values of its bindings.
 ```helio
 import io;
 
+@uses console
 func main() {
     val name = "Ada";
     val count = 4;
@@ -494,6 +507,7 @@ An underscore discards a value.
 ```helio
 import io;
 
+@uses console
 func main() {
     var (left, (right, _)) = (1, (2, true));
     (left, (right, _)) = (right, (left, false));

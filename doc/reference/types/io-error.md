@@ -85,6 +85,7 @@ func describe(error: io.IoError) -> string {
     "${error.operation}/${error.kind}";
 }
 
+@uses console, filesystem
 func main() {
     match io.read_file_result("/definitely/missing/helio.txt") {
         ok(contents) { io.println("unexpected"); }

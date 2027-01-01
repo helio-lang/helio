@@ -28,6 +28,7 @@ The initializer `7` makes an integer array. Changing one slot leaves the other i
 import array;
 import io;
 
+@uses console
 func main() {
     var values = array.alloc(2, 7);
     values[1] = 9;

@@ -27,6 +27,7 @@ func parse_positive(text: string) -> result[int, string] {
     ok(number);
 }
 
+@uses console
 func main() {
     val days = ["Monday", "Tuesday"];
     match headline(days, 1) {

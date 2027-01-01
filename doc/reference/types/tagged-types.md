@@ -38,6 +38,7 @@ func number(text: string) -> result[int, string] {
     }
 }
 
+@uses console
 func main() {
     match number("bad") {
         ok(n) { io.println(n); }

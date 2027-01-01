@@ -11,6 +11,7 @@ import io;
 
 import math;
 
+@uses console
 func main() {
     io.println("abs: ${math.abs_int(-7)}");
     io.println("min: ${math.min_int(7, -4)}, max: ${math.max_int(7, -4)}");

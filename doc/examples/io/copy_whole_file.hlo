@@ -14,6 +14,7 @@ import process;
 
 import io;
 
+@uses console, filesystem, process
 func main() {
     if process.arg_count() != 2 {
         io.println("Usage: copy-whole-file INPUT OUTPUT");

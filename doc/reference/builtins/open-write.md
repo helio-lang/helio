@@ -16,6 +16,7 @@ failures must be recoverable. Close the handle with
 ```helio
 import io;
 
+@uses console, filesystem
 func main() {
     val output = io.open_write("/dev/null");
     match io.stream_write(output, "discard") {
@@ -25,5 +26,7 @@ func main() {
     io.stream_close(output);
 }
 ```
+
+Requires the `filesystem` effect in the calling function; declare it with [`@uses`](../keywords/uses.md). See [function effect contracts](../concepts/effect-contracts.md).
 
 [Complete example](../../examples/io/scoped_streams.hlo)

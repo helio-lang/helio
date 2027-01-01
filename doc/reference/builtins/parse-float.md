@@ -25,6 +25,7 @@ This prints `250` and then `invalid number` on separate lines.
 import text;
 import io;
 
+@uses console
 func show(text: string) {
     match text.parse_float(text) {
         some(value) { io.println(value * 2.0); }
@@ -32,6 +33,7 @@ func show(text: string) {
     }
 }
 
+@uses console
 func main() {
     show("1.25e2");
     show("1.25kg");

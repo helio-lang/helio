@@ -51,7 +51,7 @@ record bad
 
 mkdir "$work/lib"
 printf 'pub func twice(n: int) -> int { n * 2; }\n' > "$work/lib/mod.hlo"
-printf 'import io;\nimport "./mod.hlo";\nfunc main() { io.println(mod.twice(4)); }\n' > "$work/lib/main.hlo"
+printf 'import io;\nimport "./mod.hlo";\n@uses console\nfunc main() { io.println(mod.twice(4)); }\n' > "$work/lib/main.hlo"
 run_check "$work/lib/main.hlo"
 [ "$status" -eq 0 ] && [ ! -s "$work/out" ] && [ ! -s "$work/err" ] && [ ! -e "$work/cc-invoked" ] || {
     echo 'valid imported check failed' >&2

@@ -25,6 +25,7 @@ make
 ## Program entry point
 
 Every Helio program starts in `main`, which takes no parameters.
+@uses console
 [hello_world.hlo](../examples/basics/hello_world.hlo) declares `func main()`. This is
 equivalent to `func main() -> void` and gives exit status 0 on normal
 completion. Use `func main() -> int` to return a process status. The
@@ -46,6 +47,7 @@ value followed by a newline; the semicolon finishes the call.
 ```helio
 import io;
 
+@uses console
 func main() {
     io.println("Hello, Helio!");
 }

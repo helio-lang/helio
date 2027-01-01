@@ -30,6 +30,7 @@ but is not implemented; **Partial** means a more restricted facility exists.
 | Structured failure propagation | Yes (`?`) | Manual | Manual | Yes (`?`) | Yes (`try`) | Manual or `or_return` |
 | Garbage collector-free | Yes | Yes | No | Yes | Yes | Yes |
 | Compile-time ownership and move checks | Partial (scoped handles, owners, owner structs, move-only typed stream handles, and explicit read-only full-view slices) | No | No | Yes | No | No |
+| Compile-time function effect contracts | Yes (function-level `@uses` contracts checked transitively across calls, imports, recursion, wrappers, generics, and implicit stream scopes; `@provides` restricted to compiler-resolved trusted runtime/bundled-library bindings; no runtime checks or handlers) | No | No | No (unsafe/native effects not tracked) | Partial (explicit error sets; no I/O effect tracking) | No |
 | Explicit read-only full-view slices | Yes (`array.slice(source)` over owned arrays and views; owner stays usable; no copy; direct owned-to-view call arguments rejected with suggestion; same-call slice conflicts; buffers explicit) | No | Slices share backing arrays | Yes (`&[T]` borrows without transfer) | Yes (slices borrow memory) | Yes (slices borrow memory) |
 | Built-in lexical arenas | Yes | No | No | No | No | No |
 | Zero-copy nested lexical arena relocation | Yes | No | No | No | No | No |

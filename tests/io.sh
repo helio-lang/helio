@@ -9,7 +9,9 @@ trap 'rm -rf -- "$work"' EXIT
 cat > "$work/io.hlo" <<'HLO'
 import process;
 import io;
+@uses filesystem
 func contents(path: string) -> string { io.read_file(path); }
+@uses console, filesystem, process
 func main() {
     io.print("Count: "); io.println(3);
     io.println(1.5); io.println(true);
@@ -62,6 +64,7 @@ fi
 cat > "$work/results.hlo" <<'HLO'
 import process;
 import io;
+@uses filesystem
 func load(path: string) -> result[string, io.IoError] {
     val bytes = io.read_file_result(path)?;
     ok(bytes);
@@ -69,6 +72,7 @@ func load(path: string) -> result[string, io.IoError] {
 func summary(error: io.IoError) -> string {
     "${error.operation} ${error.kind} ${error.message.len > 0}";
 }
+@uses console, filesystem, process
 func main() {
     val path = process.arg_at(0);
     match io.write_file_result(path, "a\0b\nlast") {
@@ -115,6 +119,7 @@ cmp "$work/expected" "$work/out"
 cat > "$work/read-directory.hlo" <<'HLO'
 import io;
 import process;
+@uses filesystem, process
 func main() {
     io.read_file(process.arg_at(0));
 }
@@ -129,6 +134,7 @@ fi
 if [ -e /dev/full ]; then
     cat > "$work/full.hlo" <<'HLO'
 import io;
+@uses console, filesystem
 func main() {
     match io.write_file_result("/dev/full", "hello") {
         ok(count) { io.println("unexpected"); }

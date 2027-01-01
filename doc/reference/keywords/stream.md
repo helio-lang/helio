@@ -34,7 +34,10 @@ The scope is an expression of type `result[bool, io.IoError]`:
 - `break` and `continue` cannot leave an active stream scope. Loops inside the
   block may use them normally. Leaving a loop does not close the stream; the
   scope closes once when the block itself finishes.
-- The scope result must be bound, matched, returned, or propagated with `?`.
+- Opening and closing the stream are implicit filesystem operations, so the
+enclosing function must declare `filesystem` with
+[`@uses`](uses.md) (and cover `console` separately for any printing).
+The scope result must be bound, matched, returned, or propagated with `?`.
   Discarding it as an expression statement, block tail, wildcard binding, or
   branch result is a compile-time error before C generation, even when the body
   always returns early, because a failed open skips the body and still yields
@@ -54,6 +57,7 @@ This prints `0` for an empty file.
 ```helio
 import io;
 
+@uses filesystem
 func lines(path: string) -> result[int, io.IoError] {
     var count = 0;
     stream read path as input {
@@ -67,6 +71,7 @@ func lines(path: string) -> result[int, io.IoError] {
     ok(count);
 }
 
+@uses console, filesystem
 func main() {
     match lines("/dev/null") {
         ok(count) { io.println(count); }

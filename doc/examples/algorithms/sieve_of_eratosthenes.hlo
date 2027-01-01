@@ -10,6 +10,7 @@ import io;
 
 import math;
 
+@uses console
 func list_primes(composite: view[bool]) -> int {
     var count = 0;
     for n in 2..composite.len {
@@ -22,6 +23,7 @@ func list_primes(composite: view[bool]) -> int {
     count;
 }
 
+@uses console
 func sieve(limit: int) {
     if limit < 2 { return; }
     arena scratch {
@@ -43,6 +45,7 @@ func sieve(limit: int) {
     }
 }
 
+@uses console
 func main() {
     sieve(30);
 }

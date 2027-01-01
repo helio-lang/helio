@@ -15,6 +15,7 @@ import io;
 
 import math;
 
+@uses console
 func show(x: int = 42, y: int = 30, angle: float = math.PI) {
     io.println("gcd($x, $y) = ${math.gcd(x, y)}");
     io.println("lcm($x, $y) = ${math.lcm(x, y)}");
@@ -27,6 +28,7 @@ func show(x: int = 42, y: int = 30, angle: float = math.PI) {
     io.println("angle is PI: ${angle == math.PI}");
 }
 
+@uses console
 func main() {
     show(y: 18);
 }

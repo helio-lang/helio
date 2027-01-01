@@ -58,6 +58,7 @@ cmp "$work/path.expected" "$work/path.1.stdout"
 cat > "$work/qualified-math.hlo" <<'PROGRAM'
 import io;
 import math;
+@uses console
 func main() { io.println(math.sqrt(81.0)); io.println(math.gcd(42, 18)); io.println(math.PI > 3.0); }
 PROGRAM
 for stage in 1 2; do

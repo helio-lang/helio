@@ -15,6 +15,7 @@ func prepare(memory: arena) -> owned[int] in memory {
     allocate(memory);
 }
 
+@uses console
 func main() {
     arena memory { io.println(prepare(memory)[0]); }
 }

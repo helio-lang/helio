@@ -10,6 +10,7 @@ import array;
 
 import io;
 
+@uses console
 func main() {
     arena day {
         var readings = array.alloc(day, 0, 0);

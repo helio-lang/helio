@@ -13,6 +13,7 @@ func populate(left: arena, right: arena) -> owned[int] in right {
     array.alloc(right, 2, 21);
 }
 
+@uses console
 func main() {
     arena short_lived {
         arena retained {

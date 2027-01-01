@@ -22,6 +22,7 @@ func find(values: [int; 5], target: int) -> option[int] {
     tag option[int].none();
 }
 
+@uses console
 func main() {
     var values = [5, 2, 2, 4, 1];
     for i in 1..values.len {
@@ -76,6 +77,7 @@ uses small values so the integer sum fits in the signed range.
 import math;
 import io;
 
+@uses console
 func main() {
     val values = [2, 4, 6, 8];
     var total = 0;
@@ -127,6 +129,7 @@ import io;
 
 import math;
 
+@uses console
 func main() {
     io.println(math.abs_int(-7));
     io.println(math.min_int(7, -4));
@@ -175,6 +178,7 @@ import io;
 
 import math;
 
+@uses console
 func main() {
     val radius = 2.0;
     val area = math.PI * radius * radius;
@@ -228,6 +232,7 @@ import io;
 
 import math;
 
+@uses console
 func main() {
     val order = 26;
     val stock = 20;
@@ -267,6 +272,7 @@ import io;
 
 import math;
 
+@uses console
 func main() {
     val width = 3.0;
     val depth = 4.0;
@@ -305,6 +311,7 @@ import io;
 
 import math;
 
+@uses console
 func main() {
     val angle = 90.0 * math.PI / 180.0;
     io.println(math.round(6.0 * math.cos(angle)));
@@ -341,6 +348,7 @@ func is_prime(n: int) -> bool {
     true;
 }
 
+@uses console
 func main() {
     for number in 10..20 {
         if is_prime(number) { io.println(number); }

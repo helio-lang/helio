@@ -14,5 +14,6 @@ the public language surface.
 ## Contextual forms
 
 [import](import.md), [pub](pub.md), [native](native.md), [owned](owned.md), [view](view.md),
-[option](option.md), [result](result.md), [tag](tag.md), and
-[fallible propagation (`?`)](propagation.md).
+[option](option.md), [result](result.md), [tag](tag.md),
+[fallible propagation (`?`)](propagation.md), [`@uses`](uses.md), and
+[`@provides`](provides.md).

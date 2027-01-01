@@ -10,6 +10,7 @@ import array;
 
 import io;
 
+@uses console
 func show(reading: result[option[int], string]) {
     match reading {
         ok(optional) {
@@ -30,6 +31,7 @@ func consume(optional: option[owned[int]]) -> int {
     };
 }
 
+@uses console
 func main() {
     show(tag result[option[int], string].ok(tag option[int].some(7)));
     show(tag result[option[int], string].ok(tag option[int].none()));

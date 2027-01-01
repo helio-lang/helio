@@ -18,6 +18,7 @@ Enter `Ada` and press Enter to print `Hello Ada`. An empty line still reaches `s
 ```helio
 import io;
 
+@uses console
 func main() {
     match io.read_line() {
         some(name) { io.println("Hello $name"); }
@@ -25,5 +26,7 @@ func main() {
     }
 }
 ```
+
+Requires the `console` effect in the calling function; declare it with [`@uses`](../keywords/uses.md). See [function effect contracts](../concepts/effect-contracts.md).
 
 [Complete example](../../examples/io/standard_streams.hlo)

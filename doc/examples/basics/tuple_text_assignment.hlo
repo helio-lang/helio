@@ -21,6 +21,7 @@ func pair(a: int, b: int) -> string {
     "pair $a/$b";
 }
 
+@uses console
 func main() {
     var (name, (count, _)) = ("start", (1, 99));
     io.println(name);

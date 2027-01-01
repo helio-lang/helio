@@ -1,7 +1,8 @@
 # ADR 0057: Compile-time function effect contracts
 
-**Status** — Proposed. No implementation or public language contract is accepted
-yet. See the [design and migration plan](../effect-contracts-proposal.md).
+**Status** — Accepted and implemented (FX1/FX2). See the
+[design, review and migration record](../effect-contracts-proposal.md) and the
+[canonical reference](../../reference/concepts/effect-contracts.md).
 
 ## Context
 
@@ -12,7 +13,7 @@ capabilities for every imported module would add unnecessary annotations.
 Function-level contracts could make external dependencies visible and detect
 unintended effects during refactoring.
 
-## Proposed decision
+## Decision
 
 - Use `@uses effect_a, effect_b` on ordinary functions to declare the effects
   they may exercise. An unannotated function declares no effects.
@@ -35,11 +36,24 @@ effects and may cause substantial annotation churn in the standard library and
 self-hosted compiler. It does not prove general purity, prevent arbitrary
 behavior of trusted native code, or provide runtime isolation.
 
-## Open decisions and acceptance
+## Resolved decisions
 
-Resolve effect name declaration and scoping, the initial native effect inventory,
-combined `@provides` and `@uses` for library wrappers, and rules for defaults,
-generics and future callable values. Evaluate migration cost before accepting
-the implementation. Preserve Stage 0 bootstrap scope, hosted fixpoint and
-existing safety checks. Acceptance requires positive and negative tests,
-actionable diagnostics and the project verification gates described in the plan.
+- Effect names are fixed built-in identifiers in the catalog `console`,
+  `filesystem`, `process`, and `clock`; future candidates are unknown until
+  adopted. Annotations are comma-separated, order-independent lists before
+  declaration modifiers, at most one `@uses` and one `@provides` per function.
+- Trusted provider identity is a compiler-owned module flag set only for
+  canonical bundled imports; relative imports to bundled paths, user sources,
+  imported user modules, lookalike paths, and symlinks cannot provide effects.
+  Native declarations use `@provides` only and must match the runtime binding
+  contract.
+- A bundled wrapper may combine `@provides` and `@uses`; its effective contract
+  is their union and its body must fit that union. Callers see the union.
+- Defaults remain constant and effect-free; generic specializations copy the
+  template contract; implicit `stream` scopes require `filesystem`; entry
+  points including `main` follow the same subset check. Callable values are
+  pending and will require the same contract propagation.
+- Stage 0 parses/validates annotations, trust, and native contracts for
+  bootstrap; hosted Stages 1–2 perform transitive body checking. FX1/FX2
+  verified `make test`, `make docs-check`, and `make bootstrap-check` with
+  full Stage 0–2 byte-identical compiler C and hosted fixpoint parity.

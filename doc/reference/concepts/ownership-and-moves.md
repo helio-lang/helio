@@ -48,6 +48,7 @@ Assignment transfers the handle to `current`. This prints `5`. Trying to read `o
 import array;
 import io;
 
+@uses console
 func main() {
     val original: owned[int] = array.alloc(2, 5);
     val current = original;

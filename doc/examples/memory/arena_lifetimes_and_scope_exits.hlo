@@ -17,6 +17,7 @@ func first_sample() -> int {
     }
 }
 
+@uses console
 func main() {
     io.println(first_sample());
     var total = 0;

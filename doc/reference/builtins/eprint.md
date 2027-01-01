@@ -15,10 +15,13 @@ Both calls write to stderr. Together they produce one line, `warning: missing in
 ```helio
 import io;
 
+@uses console
 func main() {
     io.eprint("warning: ");
     io.eprintln("missing input");
 }
 ```
+
+Requires the `console` effect in the calling function; declare it with [`@uses`](../keywords/uses.md). See [function effect contracts](../concepts/effect-contracts.md).
 
 [Complete example](../../examples/io/standard_streams.hlo)

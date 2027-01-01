@@ -44,6 +44,7 @@ gives allocated capacity.
 import buffer;
 import io;
 
+@uses console
 func main() {
     arena memory {
         val buffer = buffer.with_capacity(memory, 2);
@@ -92,6 +93,7 @@ arena is active; the compiler prevents saving them outside it.
 ```helio
 import io;
 
+@uses console
 func main() {
     arena message {
         val name = "Helio";

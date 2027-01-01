@@ -20,6 +20,7 @@ Push a single byte (`72` encodes `H`), then append a whole string. The same buff
 import buffer;
 import io;
 
+@uses console
 func main() {
     val word = buffer.new();
     buffer.push(word, 72);

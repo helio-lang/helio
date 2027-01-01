@@ -102,6 +102,13 @@ typedef struct { int kind; Span span; } Token;
 typedef enum {
     T_VOID, T_INT, T_FLOAT, T_BOOL, T_STRING, T_ARRAY, T_STRUCT, T_ARENA, T_OWNED, T_VIEW, T_OPTION, T_RESULT, T_OWNER, T_GENERIC, T_TUPLE, T_STREAM, T_ENUM
 } TypeKind;
+
+enum {
+    HELIO_EFFECT_CONSOLE = 1,
+    HELIO_EFFECT_FILESYSTEM = 2,
+    HELIO_EFFECT_PROCESS = 4,
+    HELIO_EFFECT_CLOCK = 8
+};
 typedef enum {
     N_BLOCK, N_BIND, N_EXPR, N_IF_STMT, N_LOOP, N_RANGE, N_BREAK, N_CONTINUE, N_RETURN,
     N_INT, N_REAL, N_STRING, N_BOOL, N_NAME, N_CALL, N_IF_EXPR,
@@ -124,7 +131,7 @@ struct Producer { int rec_tag; Node *source; Producer *next; };
 struct Flow { int rec_tag; Origin *target; Flow *next; };
 struct Argument { int rec_tag; int arg_index; Node *arg_value; Argument *next; };
 typedef struct { int rec_tag; Span span; } SpanRecord;
-struct Module { int rec_tag; Source *source; char *path; char *alias; int state; Module *next; Import *imports; };
+struct Module { int rec_tag; Source *source; char *path; char *alias; int state; Module *next; Import *imports; bool trusted_library; };
 struct Import { int rec_tag; Source *owner; Span path; Module *module; Import *next; };
 struct Type {
     int rec_tag;
@@ -212,6 +219,8 @@ struct Function {
     char *builtin_module;
     bool math_private;
     bool public;
+    int64_t effect_uses;
+    int64_t effect_provides;
     Module *module;
     Span result_lifetime_name;
     Field *result_lifetime;
@@ -368,7 +377,10 @@ enum ModelField {
     MF_FLAGS = 122,
     MF_BORROW_HEAD = 123,
     MF_BORROW_FRAMES = 124,
-    MF_COUNT = 125
+    MF_TRUSTED_LIBRARY = 125,
+    MF_EFFECT_USES = 126,
+    MF_EFFECT_PROVIDES = 127,
+    MF_COUNT = 128
 };
 
 #ifdef HELIO_HOSTED
@@ -637,6 +649,10 @@ char * record_get_builtin_module(const void *record);
 void record_set_builtin_module(void *record, const char * value);
 bool record_get_math_private(const void *record);
 void record_set_math_private(void *record, bool value);
+int64_t record_get_effect_uses(const void *record);
+void record_set_effect_uses(void *record, int64_t value);
+int64_t record_get_effect_provides(const void *record);
+void record_set_effect_provides(void *record, int64_t value);
 Span record_get_result_lifetime_name(const void *record);
 void record_set_result_lifetime_name(void *record, Span value);
 void * record_get_result_lifetime(const void *record);
@@ -673,6 +689,8 @@ char * record_get_path(const void *record);
 void record_set_path(void *record, const char * value);
 char * record_get_alias(const void *record);
 void record_set_alias(void *record, const char * value);
+bool record_get_trusted_library(const void *record);
+void record_set_trusted_library(void *record, bool value);
 int64_t record_get_state(const void *record);
 void record_set_state(void *record, int64_t value);
 void * record_get_imports(const void *record);
@@ -745,6 +763,8 @@ char *format(const char *pattern, ...);
 void append(Buffer *buffer, const char *pattern, ...);
 bool same(Span lhs, Span rhs);
 bool is(Span span, const char *name);
+int effect_bit_for_span(Span name);
+char *effect_list_text(unsigned mask);
 Span whole(Program *program);
 char *diagnostic(Program *program, Span span, const char *message);
 void error(Program *program, Span span, const char *pattern, ...);
@@ -766,7 +786,8 @@ Module *module_for_source(Program *program, const Source *source);
 Module *find_module(Program *program, Span name);
 void require_new_function(Program *program, Span name);
 void native_begin(Program *program, Span name);
-void native_declaration(Program *program, Span name, Field *params, Type *result);
+void native_declaration(Program *program, Span name, Field *params, Type *result,
+                        unsigned uses, unsigned provides);
 void parse(Program *program, const Source *source);
 void init_program(Program *program);
 Type *named_type(Program *program, Span name);

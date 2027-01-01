@@ -31,6 +31,7 @@ func step(value: int) -> int {
     x;
 }
 
+@uses console
 func main() {
     val valx = 1;
     val iff = 2;
@@ -72,6 +73,7 @@ cmp "$work/expected" "$work/stdout"
 cat > "$work/boundaries.hlo" <<'PROGRAM'
 import io;
 
+@uses console
 func main() {
     val value = 7;
     val valueOf = 3;

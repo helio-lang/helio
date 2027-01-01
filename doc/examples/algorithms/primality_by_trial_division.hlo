@@ -31,6 +31,7 @@ func is_prime(n: int) -> bool {
     true;
 }
 
+@uses console
 func main() {
     val cases = [-7, 0, 1, 2, 3, 4, 17, 25, 49, 97, 221];
     for n in cases {

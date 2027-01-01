@@ -22,6 +22,7 @@ import arena;
 import array;
 import io;
 
+@uses console
 func main() {
     arena retained {
         var result = array.alloc(retained, 1, 0);
@@ -69,6 +70,7 @@ import arena;
 import array;
 import io;
 
+@uses console
 func prepare(pool: arena_owner) -> arena_owner {
     arena work in pool {
         val values = array.alloc(work, 2, 21);
@@ -77,6 +79,7 @@ func prepare(pool: arena_owner) -> arena_owner {
     pool;
 }
 
+@uses console
 func main() {
     val first = prepare(arena.new());
     val second = arena.new();
@@ -136,12 +139,14 @@ func prepare() -> Dataset {
     }
 }
 
+@uses console
 func inspect(batch: Dataset) -> Dataset {
     io.println(batch.data[1]);
     io.println(batch.first[0]);
     batch;
 }
 
+@uses console
 func main() {
     val original = prepare();
     val received = inspect(original);
@@ -223,6 +228,7 @@ func summarize() -> Report {
     }
 }
 
+@uses console
 func main() {
     val report = summarize();
     for day in 0..report.totals.len {

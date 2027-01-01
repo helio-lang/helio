@@ -16,10 +16,12 @@ import process;
 
 import io;
 
+@uses console
 func report(action: string, path: string, error: io.IoError) {
     io.eprintln("$action $path failed: ${error.operation} (${error.kind}): ${error.message}");
 }
 
+@uses console, filesystem, process
 func main() -> int {
     if process.arg_count() != 2 {
         io.println("Usage: recoverable-whole-file INPUT OUTPUT");

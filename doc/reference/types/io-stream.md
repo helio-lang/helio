@@ -27,6 +27,7 @@ closed by the process-exit runtime cleanup only.
 ```helio
 import io;
 
+@uses console, filesystem
 func main() {
     val input = io.open_read("/dev/null");
     match io.stream_read_line(input) {

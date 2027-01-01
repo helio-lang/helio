@@ -1,4 +1,7 @@
 // Native process arguments and exit status.
+@provides process
 pub native func arg_count() -> int;
+@provides process
 pub native func arg_at(index: int) -> string;
+@provides process
 pub native func exit_code(code: int);

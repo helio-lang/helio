@@ -7,7 +7,30 @@ snapshot. `v1.0.0` is the planned first stable release, gated on full
 self-hosting, core capabilities, and stability as defined in the
 [v1.0.0 target](ROADMAP.md#v100-target).
 
-## 0.3.12-dev (unreleased; after v0.2.0)
+## 0.3.13-dev (unreleased; after v0.2.0)
+
+- Compile-time function effect contracts (FX1 and FX2 complete): added
+  `@uses effect, ...` on ordinary functions and trusted `@provides effect` on
+  bundled native declarations and standard-library wrappers, with the catalog
+  `console`, `filesystem`, `process`, and `clock`. Calls are checked
+  transitively at compile time across helpers, imports, recursion, wrappers,
+  generics, and entry points; unannotated functions are pure, unused declared
+  effects are allowed, defaults remain constant/pure, and `stream` scopes
+  require `filesystem` for implicit open/close. Trusted provider identity comes
+  from the compiler-resolved bundled-library loader; user sources, imported
+  user modules, relative bundled paths, and lookalike directories cannot use
+  `@provides`, and native signatures must match the runtime binding effect
+  table. Missing-effect diagnostics report the call site, missing effect(s),
+  and a suggested `@uses` change. Migrated the bundled `io`/`process`
+  declarations, hosted compiler, examples, cookbook, and regression fixtures;
+  added positive/negative coverage plus LSP module-mode diagnostics. Stage 0
+  parses and validates annotations/trust/native contracts while transitive body
+  checking stays hosted; Stage 0–2 compiler C remains byte-identical. See
+  [ADR 0057](doc/internals/decisions/0057-compile-time-effect-contracts.md) and
+  the [reference](doc/reference/concepts/effect-contracts.md).
+
+- 0.3.12-dev history: see the entries below for SH7 and SH6 work included in
+  this development series.
 
 - Self-compilation memory investigation (SH7 complete): added opt-in phase and
   allocation profiling to the tracked benchmark and removed redundant

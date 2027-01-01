@@ -5,6 +5,7 @@
 
 import io;
 
+@uses console
 func main() {
     io.println("Hello, Helio!");
 }

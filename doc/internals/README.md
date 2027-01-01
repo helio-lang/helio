@@ -11,7 +11,7 @@ This section is for compiler contributors. The [language reference](../reference
 - [Automatic text implementation](automatic-memory-plan.md) and [Phase 5 collection plan](automatic-collections-plan.md) cover the implementation sequence and test gates.
 - [Syntax-only tuple and multiple-return plan](tuple-destructuring-plan.md) records the implemented primitive and text milestones, including text return shapes and caller storage, and remaining resource leaf types.
 - [Human ergonomics plan](human-ergonomics-plan.md) records the implemented H1 recoverable-error, revised H2 explicit full-view slices, H3a whole-file I/O, H3b scoped-stream, and P1 nested-match-pattern slices.
-- [Function effect contracts proposal](effect-contracts-proposal.md) describes proposed `@uses` and restricted `@provides` annotations, migration risks and verification. See [ADR 0057](decisions/0057-compile-time-effect-contracts.md).
+- [Function effect contracts](effect-contracts-proposal.md) records the accepted `@uses` and restricted `@provides` design, binding inventory, migration evidence and verification. See [ADR 0057](decisions/0057-compile-time-effect-contracts.md).
 - [Nested match patterns](nested-match-patterns-proposal.md) records the implemented recursive one-match form for nested `result` and `option` values.
 - [Editor-facing compiler foundation](language-server-compiler-foundation-proposal.md) records the implemented reusable checking boundary, source overlays, and structured diagnostics.
 - [Language server and VS Code integration](language-server-vscode-proposal.md) records the implemented diagnostics-first LSP server, stdio transport, and local VS Code client.

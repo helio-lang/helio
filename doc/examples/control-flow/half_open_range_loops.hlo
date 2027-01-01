@@ -8,6 +8,7 @@
 
 import io;
 
+@uses console
 func main() {
     var limit = 5;
     for i in 2..limit {

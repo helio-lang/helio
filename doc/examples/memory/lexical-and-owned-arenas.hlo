@@ -36,6 +36,7 @@ func summarize() -> Report {
     }
 }
 
+@uses console
 func main() {
     val report = summarize();
     for day in 0..report.totals.len {

@@ -13,6 +13,7 @@ import io;
 
 import path;
 
+@uses console
 func main() {
     val name = path.join("reports/2026", "summary.txt");
     io.println(name);

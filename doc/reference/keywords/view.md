@@ -16,6 +16,7 @@ The interval `[1, 3)` covers indices 1 and 2. Index 0 of the view refers to inde
 import array;
 import io;
 
+@uses console
 func main() {
     var values = array.alloc(3, 0);
     val tail: view[int] = array.slice(values, 1, 3);

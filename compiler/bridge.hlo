@@ -493,31 +493,31 @@ func compiler_native_begin(start: int, width: int) {
     val source = bridge_state_field_int(2);
     val (line, column) = bridge_parse_line_col(state, start);
     val module = sem_module_for_source(program, source);
-    var allowed = false;
-    if module != 0 {
-        val path = module_path(module);
-        val root = host_root() + "/stdlib/";
-        val names = ["io", "process", "arena", "array", "buffer", "text"];
-        for i in 0..names.len {
-            if path == root + names[i] + ".hlo" { allowed = true; }
-        }
-    }
-    if !allowed {
+    if !module_trusted(module) {
         error_span(program, source, start, width, line, column,
                    "native declarations are restricted to bundled libraries");
     }
     mset(program, rec_program(), mf_native_decl(), 1);
 }
 
-func compiler_native_function(start: int, width: int, params: int, result: int) {
+func compiler_parse_source_trusted() -> bool {
+    val program = compiler_context_program();
+    val source = bridge_state_field_int(2);
+    sem_source_trusted(program, source);
+}
+
+func compiler_native_function(start: int, width: int, params: int, result: int,
+                              uses: int, provides: int) {
     val program = compiler_context_program();
     val state = bridge_state_field_int(1);
     val source = bridge_state_field_int(2);
     val (line, column) = bridge_parse_line_col(state, start);
     val res = if result == 0 { prog_primitive(program, tk_void()); } else { result; };
-    sem_native_declaration(program, source, start, width, line, column, params, res);
+    sem_native_declaration(program, source, start, width, line, column, params, res,
+                           uses, provides);
 }
 
+@uses filesystem
 func compiler_import(start: int, width: int) {
     val program = compiler_context_program();
     val state = bridge_state_field_int(1);
@@ -526,6 +526,7 @@ func compiler_import(start: int, width: int) {
     compile_import_module(program, state, source, start, width, line, column);
 }
 
+@uses filesystem
 func compiler_import_path(start: int, width: int) {
     val program = compiler_context_program();
     val state = bridge_state_field_int(1);
@@ -535,7 +536,8 @@ func compiler_import_path(start: int, width: int) {
 }
 
 func compiler_function(start: int, width: int, params: int, result: int,
-                       lifetime: int, body: int, exported: bool) {
+                       lifetime: int, body: int, exported: bool,
+                       uses: int, provides: int) {
     val program = compiler_context_program();
     val state = bridge_state_field_int(1);
     val source = bridge_state_field_int(2);
@@ -545,6 +547,13 @@ func compiler_function(start: int, width: int, params: int, result: int,
     mset(function, rec_function(), mf_result(),
          if result == 0 { prog_primitive(program, tk_void()); } else { result; });
     mset(function, rec_function(), mf_generic_params(), prog_generic_params(program));
+    if provides != 0 && !sem_source_trusted(program, source) {
+        val (line, column) = bridge_parse_line_col(state, start);
+        error_span(program, source, start, width, line, column,
+                   "effect providers are restricted to bundled standard library sources");
+    }
+    mset(function, rec_function(), mf_effect_uses(), uses);
+    mset(function, rec_function(), mf_effect_provides(), provides);
     if lifetime != 0 {
         val lstart = lifetime / 4294967296;
         val lwidth = lifetime % 4294967296;

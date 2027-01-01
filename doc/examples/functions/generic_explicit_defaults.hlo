@@ -13,6 +13,7 @@ import io;
 struct Box[T = int] { value: T; }
 struct Pair[A, B = int] { first: A; second: B; }
 
+@uses console
 func main() {
     io.println(choose[int](7, 8));
     io.println(choose(9, 10));

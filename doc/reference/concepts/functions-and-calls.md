@@ -6,8 +6,11 @@ constant expressions checked where declared; explicit arguments run once in
 source order and omitted defaults then run in parameter order. Native builtins
 accept positional arguments only.
 
-Default expressions cannot call functions, capture other parameters or local
-bindings, or contain side effects. They may use primitive and aggregate
+Functions also carry compile-time [effect contracts](effect-contracts.md):
+arguments and omitted defaults are checked normally, default expressions stay
+constant and effect-free, and generic specializations inherit the template's
+declared effects. Default expressions cannot call functions, capture other
+parameters or local bindings, or contain side effects. They may use primitive and aggregate
 literals, operators, indexing, field access, interpolation, and conditionals
 with expression-only branches. Usual bounds and arithmetic checks apply when
 the default is evaluated at the call site.
@@ -181,6 +184,7 @@ func advance(n: int, step: int = 1) -> int {
     n + step;
 }
 
+@uses console
 func main() {
     io.println(advance(4));
     io.println(advance(4, step: 3));

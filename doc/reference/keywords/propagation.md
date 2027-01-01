@@ -21,6 +21,7 @@ func label(text: string) -> option[string] {
     tag option[string].some("item $n");
 }
 
+@uses console
 func main() {
     match label("12") {
         some(name) { io.println(name); }

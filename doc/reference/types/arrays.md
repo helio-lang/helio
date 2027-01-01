@@ -25,6 +25,7 @@ Direct iteration visits each element without an index:
 ```helio
 import io;
 
+@uses console
 func main() {
     val scores = [80, 95, 70];
     var total = 0;
@@ -80,6 +81,7 @@ func changed(values: [int; 2]) -> [int; 2] {
     copy;
 }
 
+@uses console
 func main() {
     val original = [3, 4];
     val revised = changed(original);

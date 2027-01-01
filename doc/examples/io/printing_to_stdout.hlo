@@ -8,6 +8,7 @@
 
 import io;
 
+@uses console
 func main() {
     io.print("Answer: ");
     io.println(42);

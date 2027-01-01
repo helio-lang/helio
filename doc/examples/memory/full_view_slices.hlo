@@ -28,6 +28,7 @@ func consume(values: owned[int]) -> int {
     values.len;
 }
 
+@uses console
 func main() {
     var values = array.alloc(3, 5);
     val full = array.slice(values);

@@ -23,6 +23,7 @@ func duplicate[T](value: T) -> [T; 2] { [value, value]; }
 
 func wrap[T](value: T) -> option[T] { tag option[T].some(value); }
 
+@uses console
 func main() {
     io.println(first([4, 5]));
     val answer = keep_option(tag option[string].some("yes"));

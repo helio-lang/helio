@@ -28,6 +28,7 @@ func lookup(index: int) -> option[string] {
     tag option[string].some(names[index]);
 }
 
+@uses console
 func main() {
     val found: option[string] = lookup(1);
     match found {
@@ -69,6 +70,7 @@ func describe(value: result[int, string]) -> string {
     };
 }
 
+@uses console
 func main() {
     io.println(describe(divide(12, 3)));
     io.println(describe(divide(12, 0)));
@@ -98,6 +100,7 @@ the query succeeded.
 ```helio
 import io;
 
+@uses console
 func show(reading: result[option[int], string]) {
     match reading {
         ok(optional) {
@@ -110,6 +113,7 @@ func show(reading: result[option[int], string]) {
     }
 }
 
+@uses console
 func main() {
     show(tag result[option[int], string].ok(tag option[int].some(7)));
     show(tag result[option[int], string].ok(tag option[int].none()));
@@ -145,6 +149,7 @@ func classify(reading: result[option[int], string]) -> string {
     };
 }
 
+@uses console
 func main() {
     io.println(classify(tag result[option[int], string].ok(tag option[int].some(7))));
     io.println(classify(tag result[option[int], string].ok(tag option[int].none())));
@@ -172,6 +177,7 @@ overlap error. Nesting works in either direction. Here an `option` contains a
 ```helio
 import io;
 
+@uses console
 func report(value: option[result[int, string]]) {
     match value {
         some(ok(number)) { io.println("number: $number"); }
@@ -180,6 +186,7 @@ func report(value: option[result[int, string]]) {
     }
 }
 
+@uses console
 func main() {
     report(tag option[result[int, string]].some(tag result[int, string].ok(3)));
     report(tag option[result[int, string]].some(tag result[int, string].err("bad")));
@@ -240,6 +247,7 @@ func choose(flag: bool) -> result[int, string] {
     if flag { ok(1); } else { err("no"); };
 }
 
+@uses console
 func main() {
     val direct: option[int] = some(7);
     val absent: option[int] = none();
@@ -317,6 +325,7 @@ func report(text: string) -> result[string, string] {
     tag result[string, string].ok("count: $number");
 }
 
+@uses console
 func main() {
     match doubled("5") {
         some(value) { io.println(value); }
@@ -368,6 +377,7 @@ func count_message(text: string) -> result[string, string] {
     tag result[string, string].ok("received $count");
 }
 
+@uses console
 func show(value: result[string, string]) {
     match value {
         ok(message) { io.println(message); }
@@ -375,6 +385,7 @@ func show(value: result[string, string]) {
     }
 }
 
+@uses console
 func main() {
     show(count_message("12"));
     show(count_message("twelve"));
@@ -424,6 +435,7 @@ not a valid number without terminating the program.
 import io;
 import text;
 
+@uses console
 func main() {
     match text.parse_int("42") {
         some(number) { io.println(number + 1); }

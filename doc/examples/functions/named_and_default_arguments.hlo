@@ -15,6 +15,7 @@ func label(name: string = "world", count: int = 2 + 1) -> string {
     "$name (${count})";
 }
 
+@uses console
 func announced(name: string) -> string {
     io.println("evaluated $name");
     name;
@@ -28,6 +29,7 @@ func default_servings(servings: int = if true { [2, 4][0]; } else { 1; }) -> int
     servings;
 }
 
+@uses console
 func main() {
     io.println(label());
     io.println(label("Helio", count: 2));

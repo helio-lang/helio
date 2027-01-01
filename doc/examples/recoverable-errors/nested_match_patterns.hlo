@@ -14,6 +14,7 @@
 
 import io;
 
+@uses console
 func show(reading: result[option[int], string]) {
     match reading {
         err(message) { io.println(message); }
@@ -39,6 +40,7 @@ func deep(value: result[option[result[int, string]], string]) -> string {
     };
 }
 
+@uses console
 func main() {
     show(tag result[option[int], string].ok(tag option[int].some(7)));
     show(tag result[option[int], string].ok(tag option[int].none()));

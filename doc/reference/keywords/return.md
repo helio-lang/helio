@@ -19,6 +19,7 @@ or an explicit `in` contract. A returned view needs an explicit contract.
 import io;
 
 func pick(ok: bool) -> int { if ok { return 1; } return 2; }
+@uses console
 func main() {
     io.println(pick(false));
 }

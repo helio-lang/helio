@@ -97,6 +97,7 @@ func maybe(value: option[int]) -> int {
     match value { some(n) { n; } none { -1; } };
 }
 
+@uses console
 func main() {
     val direct: option[int] = some(7);
     val absent: option[int] = none();

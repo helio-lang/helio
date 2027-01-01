@@ -14,6 +14,7 @@ Initializing from an `owned[T]` handle moves that handle.
 ```helio
 import io;
 
+@uses console
 func main() {
     val answer: int = 42;
     io.println(answer);

@@ -84,6 +84,7 @@ func sum(limit: int) -> int {
     }
     total;
 }
+@uses console
 func main() {
     val limit = 5;
     io.println(sum(limit));

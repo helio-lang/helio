@@ -88,6 +88,7 @@ static Module *load_module(Program *p, Import *entry) {
     record_set_source(module, record_new_source(path, text));
     record_set_next(module, record_get_modules(p));
     record_set_modules(p, module);
+    record_set_trusted_library(module, true);
     if (record_get_io_error_type(p) && strcmp(path, HELIO_ROOT "/stdlib/io.hlo") == 0) {
         Type *error = record_get_io_error_type(p);
         record_set_module(error, module);
@@ -108,13 +109,7 @@ void load_import_module(Program *p, Import *entry) {
 
 void native_begin(Program *p, Span name) {
     Module *module = module_for_source(p, name.source);
-    const char *module_file = module ? record_get_path(module) : NULL;
-    if (!module || (strcmp(module_file, HELIO_ROOT "/stdlib/io.hlo") != 0 &&
-                    strcmp(module_file, HELIO_ROOT "/stdlib/process.hlo") != 0 &&
-                    strcmp(module_file, HELIO_ROOT "/stdlib/arena.hlo") != 0 &&
-                    strcmp(module_file, HELIO_ROOT "/stdlib/array.hlo") != 0 &&
-                    strcmp(module_file, HELIO_ROOT "/stdlib/buffer.hlo") != 0 &&
-                    strcmp(module_file, HELIO_ROOT "/stdlib/text.hlo") != 0))
+    if (!module || !record_get_trusted_library(module))
         error(p, name, "native declarations are restricted to bundled libraries");
     record_set_native_decl(p, true);
 }
@@ -134,8 +129,13 @@ static Function *find_builtin_declaration(Program *p, Module *module, Span name)
     return fallback;
 }
 
-void native_declaration(Program *p, Span name, Field *params, Type *result) {
+void native_declaration(Program *p, Span name, Field *params, Type *result,
+                        unsigned uses, unsigned provides) {
     Module *module = module_for_source(p, name.source);
+    if (uses != 0)
+        error(p, name, "native declarations use @provides, not @uses");
+    if (provides != 0 && (!module || !record_get_trusted_library(module)))
+        error(p, name, "effect providers are restricted to bundled standard library sources");
     Function *function = find_builtin_declaration(p, module, name);
     if (!function || !record_get_native(function) || record_get_math_private(function) ||
         record_get_module(function))
@@ -151,6 +151,20 @@ void native_declaration(Program *p, Span name, Field *params, Type *result) {
     }
     if (actual || expected || result != record_get_result(function))
         error(p, name, "native signature does not match builtin '%.*s'", (int)name.len, name.data);
+    unsigned expected_effects = (unsigned)record_get_effect_provides(function);
+    if (provides != expected_effects) {
+        if (expected_effects != 0 && provides == 0)
+            error(p, name, "native binding '%.*s' must declare '@provides %s'",
+                  (int)name.len, name.data, effect_list_text(expected_effects));
+        if (expected_effects == 0)
+            error(p, name, "native binding '%.*s' cannot declare '@provides %s'",
+                  (int)name.len, name.data, effect_list_text(provides));
+        error(p, name, "native binding '%.*s' must declare '@provides %s', not '@provides %s'",
+              (int)name.len, name.data, effect_list_text(expected_effects),
+              effect_list_text(provides));
+    }
+    record_set_effect_uses(function, 0);
+    record_set_effect_provides(function, (int64_t)expected_effects);
     record_set_module(function, module);
     record_set_public(function, true);
     record_set_native_decl(p, false);

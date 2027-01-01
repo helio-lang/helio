@@ -1,6 +1,7 @@
 import io;
 import process;
 // OS services in the bootstrap bridge handle process spawning and temporary files.
+@uses console, filesystem, process, clock
 func main() -> int {
     val count = process.arg_count();
     if count == 0 { return compiler_usage(); }

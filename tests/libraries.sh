@@ -17,10 +17,12 @@ import io;
 func read(text: string) -> int {
     match text.parse_int() { some(n) { n; } none { -1; } };
 }
+@uses console
 func label() -> string {
     io.println("receiver once");
     "Q";
 }
+@uses console
 func main() {
     io.println(read("42"));
     match "3". /* receiver spacing */ parse_int() { some(n) { io.println(n); } none {} }
@@ -40,10 +42,12 @@ cat > "$work/qualified-receivers.hlo" <<'HLO'
 import array;
 import io;
 import text;
+@uses console
 func array_receiver() {
     val array = "ABC";
     match array.slice(0, 2) { some(part) { io.println(part); } none {} }
 }
+@uses console
 func main() {
     match text.byte("AB", 0) { some(value) { io.println(value); } none {} }
     match text.slice("Hello", 1, 4) { some(part) { io.println(part); } none {} }
@@ -63,6 +67,7 @@ printf '65\nell\n42\n7\n52\n42\nAB\n1\n' > "$work/expected"
 cmp "$work/expected" "$work/out"
 cat > "$work/array-named-receiver.hlo" <<'HLO'
 import io;
+@uses console
 func main() {
     val array = "ABC";
     match array.slice(0, 2) { some(s) { io.println(s); } none {} }
@@ -78,14 +83,17 @@ import io;
 
 struct Fields { capacity: int, sqrt: int, abs: int, pop: int, len: int }
 
+@uses console
 func next_float() -> float {
     io.println("source once");
     2.25;
 }
+@uses console
 func next_text() -> string {
     io.println("text once");
     "17";
 }
+@uses console
 func make_buffer() -> owned[buffer] {
     io.println("buffer once");
     val created = buffer.new();
@@ -102,6 +110,7 @@ func shadow_text() -> int {
     val b = match text.parse_int() { some(n) { n; } none { 0; } };
     a + b;
 }
+@uses console
 func main() {
     val text = "42";
     match text.parse_int { some(n) { io.println(n); } none { io.println(-1); } }
@@ -186,6 +195,7 @@ func consume_len(value: owned[buffer]) -> int {
     value.len - 7;
 }
 
+@uses console
 func main() {
     val bytes = buffer.new();
     buffer.append(bytes, "old");
@@ -290,6 +300,7 @@ HLO
 import "./helper.hlo";
 import io;
 import math;
+@uses console
 func main() { io.println(math.to_float(helper.converted())); }
 HLO
     "$compiler" run "$work/main.hlo" > "$work/out"
@@ -304,6 +315,7 @@ HLO
     cat > "$work/byte_module.hlo" <<'HLO'
 import io;
 import "./byte_tools.hlo";
+@uses console
 func main() { io.println(byte_tools.byte(1)); }
 HLO
     "$compiler" run "$work/byte_module.hlo" > "$work/out"

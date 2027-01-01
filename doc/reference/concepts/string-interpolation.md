@@ -96,6 +96,7 @@ This prints `tea: 3, paid=true`. `$item` inserts a binding directly. Braces let 
 ```helio
 import io;
 
+@uses console
 func main() {
     val item: string = "tea";
     val count: int = 2;

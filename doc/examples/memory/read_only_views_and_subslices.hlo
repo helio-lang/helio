@@ -14,6 +14,7 @@ func first(window: view[int]) -> int {
     window[0];
 }
 
+@uses console
 func main() {
     arena scratch {
         var buffer = array.alloc(scratch, 4, 0);

@@ -10,6 +10,7 @@ import "./generic_box.hlo";
 
 func get(box: generic_box.Box[int]) -> int { box.value; }
 
+@uses console
 func main() {
     val number = generic_box.Box[int] { value: 5 };
     io.println(get(number));

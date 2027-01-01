@@ -15,6 +15,7 @@ import process;
 
 import io;
 
+@uses console, process
 func main() {
     val count = process.arg_count();
     io.println("arguments: $count");

@@ -17,6 +17,7 @@ same automatic text storage rules as other input strings.
 ```helio
 import io;
 
+@uses console, filesystem
 func main() {
     val input = io.open_read("/dev/null");
     match io.stream_read_line(input) {
@@ -31,5 +32,7 @@ func main() {
     io.stream_close(input);
 }
 ```
+
+Requires the `filesystem` effect in the calling function; declare it with [`@uses`](../keywords/uses.md). See [function effect contracts](../concepts/effect-contracts.md).
 
 [Complete example](../../examples/io/scoped_streams.hlo)

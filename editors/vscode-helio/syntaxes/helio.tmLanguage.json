@@ -4,6 +4,13 @@
   "patterns": [
     { "include": "#comments" },
     {
+      "match": "(@)(uses|provides)\\b",
+      "captures": {
+        "1": { "name": "punctuation.definition.annotation.helio" },
+        "2": { "name": "storage.type.annotation.helio" }
+      }
+    },
+    {
       "name": "string.quoted.double.helio",
       "begin": "\"",
       "end": "\"|$",

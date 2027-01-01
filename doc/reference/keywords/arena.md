@@ -16,6 +16,7 @@ would outlive its arena.
 import array;
 import io;
 
+@uses console
 func main() {
     arena scratch {
         val values = array.alloc(scratch, 1, 7);

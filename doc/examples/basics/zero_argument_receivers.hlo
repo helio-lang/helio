@@ -38,6 +38,7 @@ func shadow_text() -> int {
     a + b;
 }
 
+@uses console
 func main() {
     match "42".parse_int { some(n) { io.println(n); } none { io.println(-1); } }
     match "3.5".parse_float() { some(n) { io.println(n); } none { io.println(-1.0); } }

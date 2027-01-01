@@ -17,6 +17,7 @@ import process;
 
 import io;
 
+@uses console, process
 func main() {
     if process.arg_count() == 0 {
         io.eprintln("missing path");
@@ -25,5 +26,7 @@ func main() {
     io.println(process.arg_at(0));
 }
 ```
+
+Requires the `process` effect in the calling function; declare it with [`@uses`](../keywords/uses.md). See [function effect contracts](../concepts/effect-contracts.md).
 
 [Complete example](../../examples/io/process_exit_status.hlo)

@@ -17,6 +17,21 @@ branch results, and wildcard bindings) before code generation. The C checker
 helpers expose the same stream type/result and symbol queries to the hosted
 checker. Scope snapshots are supplied as an innermost-first name list for hosted lookup; do not treat this bridge representation as a public name-resolution algorithm.
 
+After the ordinary body checks complete, the hosted checker runs the
+function effect pass over every non-template body. Function records carry
+declared `@uses` and `@provides` masks; the effective contract is their union.
+The pass reports a call whose callee contract is not a subset of the caller's
+effective contract, and it requires `filesystem` for each `stream` scope
+because the scope opens and closes implicitly. Effects propagate through
+ordinary specialization because specialization copies the function record,
+through local and bundled imports because calls resolve to the shared function
+record, and through recursion because declarations are complete before the
+pass. The seed validates annotation syntax, duplicate/unknown names,
+provider trust, and native effect agreement when loading the annotated
+compiler/stdlib sources, but transitive body checking remains a hosted pass to
+keep Stage 0 bootstrap-only; the Stage 1 -> Stage 2 fixpoint verifies that the
+hosted compiler accepts its own contracts.
+
 After type layout, the Helio placement planner selects eligible result signatures
 and traces text uses back to producers. The hosted `native_text_use`
 policy classifies builtin arguments. The C seed retains an equivalent policy
@@ -28,6 +43,9 @@ See the [memory model](memory-model.md) for placement and fallback rules.
 ## Key invariants
 
 - A use resolves to the nearest binding and `val` is never assigned.
+- Every call must cover the callee's effective effect contract, `stream`
+  scopes require `filesystem`, and only bundled trusted libraries may provide
+  effects; user `@provides` and relative bundled imports are rejected.
 - Types are exact except for deliberately supported open-array acceptance.
 - Call binding detects positional/named ordering errors, duplicate or unknown names, missing parameters, and default type errors before C emission.
 - `break` and `continue` require loop context and cannot cross an active stream

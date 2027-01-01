@@ -11,6 +11,7 @@ func fill(destination: arena) -> owned[int] in destination {
     array.alloc(destination, 3, 14);
 }
 
+@uses console
 func main() {
     arena memory {
         val values = fill(memory);

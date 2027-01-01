@@ -30,6 +30,7 @@ index of 2 would take the `none` branch.
 ```helio
 import io;
 
+@uses console
 func main() {
     match "AB".byte(1) {
         some(byte) { io.println(byte); }

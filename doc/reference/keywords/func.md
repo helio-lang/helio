@@ -3,7 +3,8 @@
 Declares a top-level function.
 
 ```text
-func name ["[" TypeParam {"," TypeParam} "]"] "(" [Param {"," Param} [","]] ")" ["->" (Type | ReturnShape) ["in" arena]] Block
+[Annotation] func name ["[" TypeParam {"," TypeParam} "]"] "(" [Param {"," Param} [","]] ")" ["->" (Type | ReturnShape) ["in" arena]] Block
+Annotation = "@uses" Effect {"," Effect} | "@provides" Effect {"," Effect}
 Param = name ":" Type ["=" constant Expr]
 ReturnShape = "(" ReturnPart "," ReturnPart {"," ReturnPart} ")"
 ```
@@ -20,12 +21,18 @@ returns `void` or `int`.
 import io;
 
 func add(a: int, b: int = 1) -> int { a + b; }
+
+@uses console
 func main() {
     io.println(add(4, b: 2));
 }
 ```
 
-See [functions and calls](../concepts/functions-and-calls.md).
+Function effect annotations are optional; an unannotated function is pure.
+Calling an effectful operation requires the caller to declare a covering
+[effect contract](../concepts/effect-contracts.md) with
+[`@uses`](uses.md), while [`@provides`](provides.md) is reserved for bundled
+library sources. See [functions and calls](../concepts/functions-and-calls.md).
 Inferred type parameters on functions follow the
 [generic function rules](../concepts/functions-and-calls.md#generic-functions).
 

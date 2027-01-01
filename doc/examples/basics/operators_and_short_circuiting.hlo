@@ -12,11 +12,13 @@
 
 import io;
 
+@uses console
 func report() -> bool {
     io.println("right operand evaluated");
     true;
 }
 
+@uses console
 func main() {
     var total = 2 + 3 * 4;
     total += 5;

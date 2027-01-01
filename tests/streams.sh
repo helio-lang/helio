@@ -13,6 +13,7 @@ import array;
 import io;
 import process;
 
+@uses filesystem
 func failed() -> result[int, io.IoError] {
     match io.write_file_result("bad\0path", "x") {
         ok(count) { return ok(count); }
@@ -20,6 +21,7 @@ func failed() -> result[int, io.IoError] {
     }
 }
 
+@uses filesystem
 func copy(input_path: string, output_path: string) -> result[int, io.IoError] {
     var count = 0;
     var scratch = array.alloc(2, 7);
@@ -45,6 +47,7 @@ func copy(input_path: string, output_path: string) -> result[int, io.IoError] {
     ok(count);
 }
 
+@uses filesystem
 func early_ok(path: string, text: string) -> result[int, io.IoError] {
     stream write path as output {
         val written = io.stream_write(output, text)?;
@@ -53,6 +56,7 @@ func early_ok(path: string, text: string) -> result[int, io.IoError] {
     ok(0);
 }
 
+@uses filesystem
 func early_fail(path: string, text: string) -> result[int, io.IoError] {
     stream write path as output {
         val written = io.stream_write(output, text)?;
@@ -61,6 +65,7 @@ func early_fail(path: string, text: string) -> result[int, io.IoError] {
     ok(0);
 }
 
+@uses filesystem
 func prop_fail(path: string, text: string) -> result[int, io.IoError] {
     stream write path as output {
         val written = io.stream_write(output, text)?;
@@ -70,6 +75,7 @@ func prop_fail(path: string, text: string) -> result[int, io.IoError] {
     ok(0);
 }
 
+@uses filesystem
 func loop_early(path: string, text: string) -> result[int, io.IoError] {
     stream write path as output {
         for i in 0..2 {
@@ -82,6 +88,7 @@ func loop_early(path: string, text: string) -> result[int, io.IoError] {
     ok(0);
 }
 
+@uses console, filesystem
 func read_directory(path: string) -> result[bool, io.IoError] {
     val outcome = stream read path as input {
         match io.stream_read_line(input) {
@@ -98,6 +105,7 @@ func read_directory(path: string) -> result[bool, io.IoError] {
     }
 }
 
+@uses console, filesystem, process
 func main() -> int {
     val input = process.arg_at(0);
     val copied = process.arg_at(1);
@@ -275,6 +283,7 @@ if [ -e /dev/full ]; then
     cat > "$work/full.hlo" <<'HLO'
 import io;
 
+@uses filesystem
 func failed() -> result[int, io.IoError] {
     match io.write_file_result("bad\0path", "x") {
         ok(count) { return ok(count); }
@@ -282,6 +291,7 @@ func failed() -> result[int, io.IoError] {
     }
 }
 
+@uses filesystem
 func normal() -> result[int, io.IoError] {
     stream write "/dev/full" as output {
         val written = io.stream_write(output, "x")?;
@@ -289,6 +299,7 @@ func normal() -> result[int, io.IoError] {
     ok(1);
 }
 
+@uses filesystem
 func early() -> result[int, io.IoError] {
     stream write "/dev/full" as output {
         val written = io.stream_write(output, "x")?;
@@ -297,6 +308,7 @@ func early() -> result[int, io.IoError] {
     ok(0);
 }
 
+@uses filesystem
 func body_error() -> result[int, io.IoError] {
     stream write "/dev/full" as output {
         val written = io.stream_write(output, "x")?;
@@ -305,6 +317,7 @@ func body_error() -> result[int, io.IoError] {
     ok(0);
 }
 
+@uses filesystem
 func propagated() -> result[int, io.IoError] {
     stream write "/dev/full" as output {
         val written = io.stream_write(output, "x")?;
@@ -314,12 +327,14 @@ func propagated() -> result[int, io.IoError] {
     ok(0);
 }
 
+@uses filesystem
 func explicit_close() -> result[bool, io.IoError] {
     val output = io.open_write("/dev/full");
     val written = io.stream_write(output, "x");
     io.stream_close(output);
 }
 
+@uses console, filesystem
 func write_failure() -> result[bool, io.IoError] {
     var saw_write_error = false;
     val outcome = stream write "/dev/full" as output {
@@ -340,6 +355,7 @@ func write_failure() -> result[bool, io.IoError] {
     ok(saw_write_error);
 }
 
+@uses console, filesystem
 func main() {
     match normal() {
         ok(value) { io.println("normal unexpectedly ok $value"); }
@@ -438,6 +454,7 @@ reject 'import io; func main() { val _ = stream read "/dev/null" as input { }; }
 
 cat > "$work/legacy-double.hlo" <<'HLO'
 import io;
+@uses filesystem
 func main() {
     val file = io.file_open_read("/dev/null");
     io.file_close(file);
@@ -450,6 +467,7 @@ status=0
 [ "$status" -eq 1 ] && [ ! -s "$work/out" ] && grep -F 'invalid or closed file stream' "$work/err" > /dev/null
 cat > "$work/legacy-use.hlo" <<'HLO'
 import io;
+@uses filesystem
 func main() {
     val file = io.file_open_read("/dev/null");
     io.file_close(file);

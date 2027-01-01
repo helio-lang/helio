@@ -14,6 +14,7 @@ false case.
 ```helio
 import io;
 
+@uses console
 func main() {
     val n = 0;
     io.println(if n > 0 { "positive"; } else { "zero or negative"; });

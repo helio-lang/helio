@@ -28,6 +28,7 @@ requires `;`.
 ```helio
 import io;
 
+@uses console
 func main() {
     val n = 3;
     if n > 0 { io.println("positive"); }

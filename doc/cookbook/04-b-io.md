@@ -17,6 +17,9 @@ share this namespace; path manipulation stays in `path`. Process functions
 `process` library; add `import process;` when using them.
 
 Unqualified I/O calls are rejected. Import the library and use the `io.` prefix.
+These operations have compile-time effects, so callers declare `@uses console`
+for printing and `@uses filesystem` for files; [Chapter 04C](04-c-effect-contracts.md)
+explains the annotations.
 The original file and stream calls trap on I/O failures; the additive
 `io.read_file_result` and `io.write_file_result` calls return tagged results
 with an `io.IoError` payload. See the
@@ -45,6 +48,7 @@ when you want to finish it.
 ```helio
 import io;
 
+@uses console
 func main() {
     io.print("Count: ");
     io.println(3);
@@ -130,6 +134,7 @@ import process;
 
 import io;
 
+@uses console, process
 func main() {
     val count = process.arg_count();
     io.println("arguments: $count");
@@ -195,6 +200,7 @@ import io;
 
 import path;
 
+@uses console
 func main() {
     val report = path.join("reports/2026", "summary.txt");
     io.println(report);
@@ -316,6 +322,7 @@ output stays predictable.
 ```helio
 import io;
 
+@uses console, filesystem
 func main() {
     match io.read_file_result("/dev/null") {
         ok(contents) { io.println("empty: ${contents.len}"); }
@@ -513,6 +520,7 @@ It shows the typical loop, `?` propagation, and the scope's trailing `?`.
 ```helio
 import io;
 
+@uses filesystem
 func count_lines(path: string) -> result[int, io.IoError] {
     var count = 0;
     stream read path as input {
@@ -526,6 +534,7 @@ func count_lines(path: string) -> result[int, io.IoError] {
     ok(count);
 }
 
+@uses console, filesystem
 func main() {
     match count_lines("/dev/null") {
         ok(count) { io.println("lines: $count"); }
@@ -545,6 +554,7 @@ second match inside the `ok` arm:
 ```helio
 import io;
 
+@uses filesystem
 func count_lines(path: string) -> result[int, io.IoError] {
     var count = 0;
     stream read path as input {
@@ -559,6 +569,7 @@ func count_lines(path: string) -> result[int, io.IoError] {
     ok(count);
 }
 
+@uses console, filesystem
 func main() {
     match count_lines("/dev/null") {
         ok(count) { io.println("lines: $count"); }
@@ -585,6 +596,7 @@ scope's error and skips the body.
 ```helio
 import io;
 
+@uses filesystem
 func first_line(path: string) -> result[string, io.IoError] {
     stream read path as input {
         match io.stream_read_line(input)? {
@@ -595,6 +607,7 @@ func first_line(path: string) -> result[string, io.IoError] {
     ok("");
 }
 
+@uses console, filesystem
 func main() {
     match first_line("/dev/null") {
         ok(line) { io.println("empty ${line.len}"); }
@@ -620,6 +633,7 @@ moves it, so using it again or closing it twice is a compile-time error.
 ```helio
 import io;
 
+@uses console, filesystem
 func main() {
     val output = io.open_write("/dev/null");
     match io.stream_write(output, "discard") {
@@ -674,6 +688,7 @@ Both forms return the same `option[int]`.
 import text;
 import io;
 
+@uses console
 func tickets(text: string) {
     match text.parse_int() {
         some(count) {
@@ -684,6 +699,7 @@ func tickets(text: string) {
     }
 }
 
+@uses console
 func main() {
     tickets("+03");
     tickets("0");
@@ -714,6 +730,7 @@ because the exponent scales 1.25 by 100. Keep the unit out of the input.
 import text;
 import io;
 
+@uses console
 func centimetres(text: string) {
     match text.parse_float {
         some(metres) { io.println(metres * 100.0); }
@@ -721,6 +738,7 @@ func centimetres(text: string) {
     }
 }
 
+@uses console
 func main() {
     centimetres("2.5");
     centimetres("1.25e2");
@@ -796,6 +814,7 @@ start and excludes its end.
 import text;
 import io;
 
+@uses console
 func main() {
     val word = "Helio";
     io.println(word.len);
@@ -842,11 +861,13 @@ evaluated left to right. In the next program, `label()` prints
 ```helio
 import io;
 
+@uses console
 func label() -> string {
     io.println("evaluating receiver");
     "Helio";
 }
 
+@uses console
 func main() {
     val text = "A\0BC";
     io.println(text.len);
@@ -932,6 +953,7 @@ import array;
 import buffer;
 import io;
 
+@uses console
 func main() {
     match "42".parse_int {
         some(count) { io.println(count); }

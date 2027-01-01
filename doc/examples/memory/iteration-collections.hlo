@@ -9,6 +9,7 @@ import buffer;
 
 import io;
 
+@uses console
 func main() {
     for row in 0..2 {
         var last = array.slice(array.alloc(1, 0), 0, 1);

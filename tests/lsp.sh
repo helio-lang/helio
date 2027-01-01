@@ -14,6 +14,7 @@ HLO
 cat > "$work/import/main.hlo" <<'HLO'
 import io;
 import "./mod.hlo";
+@uses console
 func main() { io.println(mod.value()); }
 HLO
 cat > "$work/import/mod.hlo" <<'HLO'

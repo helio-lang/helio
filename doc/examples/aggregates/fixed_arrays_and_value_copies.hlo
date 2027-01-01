@@ -12,6 +12,7 @@ func change_first(values: [int; 3]) -> [int; 3] {
     copy;
 }
 
+@uses console
 func main() {
     val scores: [int; 3] = [4, 5, 6];
     val revised = change_first(scores);

@@ -10,6 +10,7 @@ import process;
 
 import io;
 
+@uses console, filesystem, process
 func main() -> int {
     if process.arg_count() != 1 {
         io.eprintln("Usage: record-reader INPUT");

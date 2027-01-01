@@ -12,6 +12,7 @@ import io;
 
 func inspect(text: string) -> int { text.len; }
 func echo(text: string) -> string { text; }
+@uses console
 func render(flag: bool) {
     val start = "ab" + "cd";
     var label = if flag { "first $start"; } else { "last " + start; };
@@ -21,6 +22,7 @@ func render(flag: bool) {
     io.println("$prefix ${inspect(label)}");
     io.println((start + "x") == "abcdx");
 }
+@uses console
 func main() {
     render(true);
     render(false);

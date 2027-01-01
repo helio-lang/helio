@@ -14,6 +14,7 @@ import io;
 
 import math;
 
+@uses console
 func main() {
     io.println(math.clamp_float(-0.25, 0.0, 1.0));
 }

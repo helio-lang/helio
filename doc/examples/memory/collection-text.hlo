@@ -17,6 +17,7 @@ func labels() -> owned[string] {
     rows;
 }
 
+@uses console
 func main() {
     var rows = labels();
     val first = array.slice(rows, 0, 2);

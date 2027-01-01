@@ -18,6 +18,7 @@ import io;
 
 import math;
 
+@uses console
 func main() {
     io.println(math.ceil(-2.3));
 }

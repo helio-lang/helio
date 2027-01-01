@@ -13,6 +13,7 @@ rejected.
 ```helio
 import io;
 
+@uses console
 func main() {
     io.print("Helio");
     io.println("!");
@@ -20,5 +21,7 @@ func main() {
 ```
 
 Both calls share a line, producing `Helio!`.
+
+Requires the `console` effect in the calling function; declare it with [`@uses`](../keywords/uses.md). See [function effect contracts](../concepts/effect-contracts.md).
 
 [Complete example](../../examples/io/printing_to_stdout.hlo)

@@ -7,6 +7,7 @@
 
 import io;
 
+@uses console
 func main() {
     for true {
         match io.read_line() {

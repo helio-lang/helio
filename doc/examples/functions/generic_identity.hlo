@@ -19,6 +19,7 @@ func choose[T](left: T, right: T, count: int) -> T {
     selected;
 }
 
+@uses console
 func main() {
     io.println(identity(42));
     io.println(identity("hello"));

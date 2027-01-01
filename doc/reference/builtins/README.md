@@ -9,6 +9,11 @@ zero-argument calls such as `.parse_int`, `.capacity`, `.pop`, `.len`,
 `.floor`. Receiver forms do not require a library import; see
 [receiver calls](../concepts/functions-and-calls.md#receiver-calls).
 
+Every I/O and process builtin has a compile-time effect contract: console
+operations require `console`, file and stream operations require `filesystem`,
+and process operations require `process`. Callers must declare a covering
+[`@uses`](../keywords/uses.md) annotation; see
+[function effect contracts](../concepts/effect-contracts.md).
 For console and file operations, use `import io;` with qualified calls such
 as `io.println` and `io.read_file`. Global aliases have been removed. See the [I/O library](../concepts/io-library.md).
 

@@ -14,6 +14,7 @@ import io;
 
 import math;
 
+@uses console
 func main() {
     io.println(math.clamp_int(110, 0, 100));
 }

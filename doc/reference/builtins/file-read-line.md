@@ -17,6 +17,7 @@ Given a `notes.txt` whose first line is `hello`, this prints `hello`. An empty f
 ```helio
 import io;
 
+@uses console, filesystem
 func main() {
     val input = io.file_open_read("notes.txt");
     match io.file_read_line(input) {
@@ -26,5 +27,7 @@ func main() {
     io.file_close(input);
 }
 ```
+
+Requires the `filesystem` effect in the calling function; declare it with [`@uses`](../keywords/uses.md). See [function effect contracts](../concepts/effect-contracts.md).
 
 [Complete example](../../examples/io/streaming_files.hlo)

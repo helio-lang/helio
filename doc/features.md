@@ -633,9 +633,10 @@ Priority numbers rank unfinished chunks in the current suggested order; complete
 chunks and unscheduled design candidates have no rank. Complete
 [SH1–SH5](#self-hosting-workstream) as a `0.x` milestone (now complete),
 [SH6](#self-compilation-performance-workstream) (now complete), and
-[SH7](#self-compilation-memory-workstream) (now complete), then complete the
-FX1 design review and, if accepted, FX2 implementation before returning to
-the [v1.0.0 capability work](#v100-capability-workstream), starting with S2. Neither SH6 nor SH7 adds language features;
+[SH7](#self-compilation-memory-workstream) (now complete), then FX1 design
+review and FX2 implementation (now complete), then return to
+the [v1.0.0 capability work](#v100-capability-workstream), starting with S2.
+Neither SH6 nor SH7 adds language features;
 SH1 established
 the Helio-owned compiler data model using existing language facilities; EN1
 fieldless enums are now available for follow-up compiler-kind refactors. For all remaining work, implement in Helio as much as
@@ -673,8 +674,8 @@ Compiler and runtime changes also require bootstrap checks.
 | [ ] | 23 | E6 | Mutating and consuming receivers, allocation and lifetime checks | 5/5 | E3 |
 | [ ] | 25 | E7 | Chaining and migration of builtins with compatibility checks | 3/5 | E2, E3, E6 |
 | [x] | — | S1 | Path manipulation | 2/5 | — |
-| [ ] | 7 | FX1 | Review function effect contracts, trusted providers and migration cost | 5/5 | — |
-| [ ] | 8 | FX2 | Implement and migrate compile-time effect checking if the design is accepted | 5/5 | FX1 |
+| [x] | 7 | FX1 | Review function effect contracts, trusted providers and migration cost | 5/5 | — |
+| [x] | 8 | FX2 | Implement and migrate compile-time effect checking if the design is accepted | 5/5 | FX1 |
 | [ ] | 9 | S2 | Filesystem queries and directory operations | 3/5 | — |
 | [ ] | 10 | S3 | File metadata and richer file errors | 3/5 | — |
 | [ ] | 20 | S4 | Time, durations and timestamps | 3/5 | — |
@@ -700,12 +701,11 @@ Compiler and runtime changes also require bootstrap checks.
 | [x] | — | SH6 | Profile and optimize hosted self-compilation while preserving byte-identical bootstrap output | 4/5 | SH5 |
 | [x] | — | SH7 | Investigate hosted self-compilation memory with reproducible phase/allocation attribution, evidence-ranked optimizations, and measured improvements under safety, performance-regression, and byte-identical bootstrap gates | 4/5 | SH6 |
 
-SH1, SH2, SH3, SH4, SH5, SH6, SH7, S0, T0, T1, T2, E0, E1, E2, H1, H2, H3a, H3b, P1, I1, and EN1 are
+SH1, SH2, SH3, SH4, SH5, SH6, SH7, S0, T0, T1, T2, E0, E1, E2, H1, H2, H3a, H3b, P1, I1, EN1, FX1, and FX2 are
 complete.
 The numbered priorities put the `0.x` self-hosting milestone first, then
 SH6 self-compilation performance and SH7 self-compilation memory, then the
-v1.0.0 core capability gate. With SH6 and SH7 complete, FX1 is next, followed
-by FX2 if the design is accepted, then S2. SH4 added the narrow
+v1.0.0 core capability gate. FX1 accepted the effect-contract design and FX2 is complete; S2 is next. SH4 added the narrow
 OS bindings needed for hosted source and module loading; the broader public
 filesystem API remains S2. PR1 adds the public process API separately.
 SH5 completes the bootstrap-only Stage 0 seed, moves remaining model/codegen
@@ -723,9 +723,10 @@ choosing the JSON API. For networking, establish socket ownership and error
 contracts within S6. G1 is deferred until needed by a later milestone.
 Split chunks further if implementation reveals new dependencies.
 A1 and F1 are design candidates without a delivery order yet.
-FX1 precedes the remaining capability work. Review the design and migration
-cost before deciding whether to implement FX2. This proposal does not change
-the current 1.0 release gates.
+FX1 and FX2 are complete; the accepted design and migration evidence are in
+the [effect-contract proposal](internals/effect-contracts-proposal.md) and
+[ADR 0057](internals/decisions/0057-compile-time-effect-contracts.md). The
+implementation does not change the current 1.0 release gates.
 
 ### Feature milestones
 
@@ -752,16 +753,30 @@ the current 1.0 release gates.
   `make bootstrap-check` (582 cases per stage; compiler C, fixture C,
   diagnostics, and native behavior agree across Stages 0–2).
 
-- [ ] **FX1–FX2. Function effect contracts.** Review the
-  [proposal](internals/effect-contracts-proposal.md) and
-  [proposed ADR 0057](internals/decisions/0057-compile-time-effect-contracts.md).
-  `@uses` declares multiple effects on ordinary functions, and callers must
-  cover their callees' effects transitively. `@provides` is reserved for the
-  runtime and bundled standard library; user declarations are compilation
-  errors. Pure functions and imports need no annotation. Enforcement is
-  compile-time only. Inventory native effects and estimate the impact on the
-  self-hosted compiler before accepting the design. Implementation requires
-  migration, focused diagnostics and regression tests, and bootstrap checks.
+- [x] **FX1–FX2. Function effect contracts.** Accepted the
+  [design review](internals/effect-contracts-proposal.md) and implemented
+  [ADR 0057](internals/decisions/0057-compile-time-effect-contracts.md).
+  `@uses` declares comma-separated effects (`console`, `filesystem`, `process`,
+  `clock`) on ordinary functions; callers must cover callees' effective
+  contracts transitively across helpers, imports, recursion, wrappers, generic
+  specializations, and entry points. `@provides` is restricted by
+  compiler-resolved bundled-library identity to trusted runtime/stdlib
+  bindings; user declarations, relative bundled paths, and lookalike paths are
+  rejected, and bundled native effects must match the intrinsic catalog.
+  Library wrappers may combine `@provides` and `@uses` with body checking
+  against their union. Imports alone are pure, defaults stay constant and
+  effect-free, and `stream` scopes require `filesystem` for implicit cleanup.
+  Missing effects report the call site with an actionable suggested change.
+  Enforcement is compile-time only before C emission. Stage 0 parses and
+  validates annotations, provider trust, and native effect agreement for
+  bootstrap; transitive body checking is hosted-only. Migrated the 24 bundled
+  native declarations, 42 hosted compiler functions, examples, cookbook
+  recipes/projects, and tests. Verified with `make test` (647 cases including
+  storage placement, model, lexer, profile, book projects and diagnostics),
+  `make docs-check` (135 canonical reference pages and cookbook indexes), and
+  `make bootstrap-check` (647 hosted suite cases per stage plus Stage 0–2
+  byte-identical compiler C and hosted fixpoint parity). LSP module-mode
+  effect diagnostics are covered by the framed client test.
 
 - [ ] **PR1. Public process execution.** Define a checked API to launch a
   program with arguments, obtain its exit status, and report launch failures.

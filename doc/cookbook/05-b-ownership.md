@@ -19,6 +19,7 @@ func sum(values: view[int]) -> int {
     total;
 }
 
+@uses console
 func main() {
     arena scratch {
         var numbers: owned[int] = array.alloc(scratch, 4, 0);
@@ -64,6 +65,7 @@ func total(values: view[int]) -> int {
     sum;
 }
 
+@uses console
 func main() {
     var values = array.alloc(3, 5);
     val full = array.slice(values);
@@ -121,6 +123,7 @@ func total(values: view[int]) -> int {
     sum;
 }
 
+@uses console
 func main() {
     var numbers = array.alloc(3, 5);
     numbers[1] = 8;
@@ -167,6 +170,7 @@ the view sees that change because they share the same backing allocation.
 import array;
 import io;
 
+@uses console
 func main() {
     arena memory {
         var numbers = array.alloc(memory, 4, 0);
@@ -213,6 +217,7 @@ func take(values: owned[int]) -> int {
     values[0];
 }
 
+@uses console
 func main() {
     arena memory {
         var original = array.alloc(memory, 2, 10);
@@ -257,6 +262,7 @@ func first(optional: option[owned[int]]) -> int {
     };
 }
 
+@uses console
 func main() {
     arena memory {
         val data = array.alloc(memory, 1, 42);
@@ -301,6 +307,7 @@ func label() -> owned[buffer] {
     text;
 }
 
+@uses console
 func main() {
     var values = readings();
     array.push(values, 8);
@@ -343,6 +350,7 @@ func prepare(destination: arena, count: int) -> owned[int] in destination {
     array.alloc(destination, count, 14);
 }
 
+@uses console
 func main() {
     arena memory {
         val values = prepare(memory, 3);
@@ -375,6 +383,7 @@ func build_result(scratch: arena, destination: arena) -> owned[int] in destinati
     array.alloc(destination, temporary.len, temporary[0] * 3);
 }
 
+@uses console
 func main() {
     arena retained {
         arena temporary {
@@ -422,6 +431,7 @@ func read_sample() -> int {
     }
 }
 
+@uses console
 func main() {
     io.println(read_sample());
     for i in 0..3 {

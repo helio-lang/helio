@@ -9,6 +9,7 @@ func fib(n: int) -> int {
     if n < 2 { n; } else { fib(n - 1) + fib(n - 2); };
 }
 
+@uses console
 func main() {
     io.println(fib(10));
 }

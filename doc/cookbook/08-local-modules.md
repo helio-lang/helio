@@ -30,12 +30,17 @@ import io;
 
 import "./math_utils.hlo";
 
+@uses console
 func main() {
     io.println(math_utils.gcd(12, 18));
 }
 ```
 
 Run the complete pair with `./helio run doc/examples/modules/main.hlo`.
+A public function's effect contract is part of its exported API: annotate
+effectful helpers with `@uses` and cover them at the call site. Imports alone
+have no effect, and local modules cannot declare `@provides`; see
+[function effect contracts](04-c-effect-contracts.md).
 
 ## Public structs
 
@@ -61,6 +66,7 @@ import io;
 // main.hlo
 import "./math_utils.hlo";
 
+@uses console
 func main() {
     io.println(math_utils.gcd(12, 18));
     val result = math_utils.Result { value: 42 };
@@ -105,6 +111,7 @@ import io;
 // generic_main.hlo
 import "./generic_box.hlo";
 
+@uses console
 func main() {
     val number = generic_box.Box[int] { value: 5 };
     io.println(number.value);
@@ -167,6 +174,7 @@ where a function comes from.
 import io;
 import math;
 
+@uses console
 func main() {
     io.println(math.gcd(12, 18));
 }

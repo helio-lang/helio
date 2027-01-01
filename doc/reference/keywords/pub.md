@@ -12,7 +12,9 @@ pub enum Name { ... }
 
 Imported declarations are private unless marked `pub`, and callers select them
 with the module basename: `tools.format(...)`. `pub` is not valid for local
-bindings or imports. See [modules](../concepts/modules.md).
+bindings or imports. Public functions export their
+[effect contracts](../concepts/effect-contracts.md) to importers; user modules
+cannot declare [`@provides`](provides.md). See [modules](../concepts/modules.md).
 
 ## Example
 
@@ -32,6 +34,7 @@ import io;
 
 import "./tools.hlo";
 
+@uses console
 func main() {
     io.println(tools.twice(4));
 }
