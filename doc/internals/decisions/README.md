@@ -62,5 +62,6 @@ These ADRs record architectural decisions and proposed decisions. Retrospective 
 | [0055](0055-bootstrap-seed-subset-and-hosted-fixpoint.md) | Accepted | Restrict Stage 0 to a bootstrap-only seed subset, move remaining model/codegen policy into Helio, and require full hosted Stage 1–2 fixpoint parity; supersedes ADR 0009 and completes SH5. |
 | [0056](0056-self-compilation-performance-policy.md) | Accepted | Add the reproducible self-compilation benchmark/profiling gate, use internal `-O1` for compiler builds, scatter model handle hashing, and dispatch lexer labels by length; completes SH6. |
 | [0057](0057-compile-time-effect-contracts.md) | Accepted | Check function-level effect contracts at compile time and restrict effect providers to the runtime and bundled standard library. |
+| [0058](0058-filesystem-queries-and-directory-operations.md) | Accepted | Add recoverable `io` filesystem queries and directory operations with an explicit arena for sorted directory listings. |
 
 When a decision materially changes, add a new ADR that supersedes the old one; do not rewrite accepted history.

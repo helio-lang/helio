@@ -2496,7 +2496,12 @@ func sem_produces_text(call: int) -> bool {
         name == "h_read_file_result" || name == "h_write_file_result" ||
         name == "h_stream_read_line_result" ||
         name == "h_stream_write_result" ||
-        name == "h_stream_close_result");
+        name == "h_stream_close_result" ||
+        name == "h_exists_result" || name == "h_is_file_result" ||
+        name == "h_is_directory_result" ||
+        name == "h_create_dir_result" || name == "h_create_dir_all_result" ||
+        name == "h_remove_file_result" || name == "h_remove_dir_result" ||
+        name == "h_rename_result");
 }
 
 func sem_automatic_owner(owner: int) -> bool {

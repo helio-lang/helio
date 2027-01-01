@@ -393,8 +393,15 @@ The [core capability gate](../ROADMAP.md#core-capability-gate) requires the
 existing growable arrays and buffers, recoverable whole-file and scoped stream
 I/O, and path operations, plus these unfinished chunks:
 
-- [ ] **S2–S3. Filesystem operations.** Add queries, directory operations,
-      metadata, and recoverable failures for public file APIs.
+- [x] **S2. Filesystem queries and directory operations.** Added recoverable
+      `io.exists`, `io.is_file`, `io.is_directory`, `io.read_dir`,
+      `io.create_dir`, `io.create_dir_all`, `io.remove_file`, `io.remove_dir`,
+      and `io.rename` with the `filesystem` effect, stable `io.IoError` kinds,
+      and sorted explicit-arena `owned[string]` directory listings.
+      Verified with focused filesystem/ownership/diagnostic tests, `make test`,
+      `make docs-check`, and `make bootstrap-check`.
+- [ ] **S3. File metadata and richer file errors.** Add file metadata and
+      finer-grained recoverable failure detail for public file APIs.
 - [ ] **PR1. Public process execution.** Launch a child process, pass arguments,
       collect exit status, and report launch failures through a documented
       recoverable API. Keep compiler-internal `cc` invocation in SH4 separate
@@ -469,6 +476,11 @@ user modules.
   forms keep their behavior, and stable reference URLs are preserved.
 - [x] Bundled lexical path module with joining, parent, filename, stem,
   extension, and absolute-path inspection. Use `import path;` from any source directory.
+- [x] Recoverable filesystem queries and directory operations in bundled `io`:
+  `io.exists`, `io.is_file`, `io.is_directory`, `io.read_dir`,
+  `io.create_dir`, `io.create_dir_all`, `io.remove_file`, `io.remove_dir`, and
+  `io.rename` require the `filesystem` effect, report `io.IoError`, and keep
+  `io.read_dir` entries sorted in the caller's explicit arena.
 - [x] File-relative user modules with `pub func`/`pub struct` exports and
   qualified access.
 
@@ -516,6 +528,14 @@ user modules.
   `io.IoError` struct (`operation`, `kind`, `message`) for path, open, seek,
   size, read, write, flush, close, and partial-write failures. Existing
   trapping APIs and streaming handles keep their contracts.
+- [x] **Filesystem queries and directory operations.** `io.exists`,
+  `io.is_file`, `io.is_directory`, `io.read_dir`, `io.create_dir`,
+  `io.create_dir_all`, `io.remove_file`, `io.remove_dir`, and `io.rename`
+  return recoverable results, require the `filesystem` effect, and preserve
+  ownership and escape rules. `io.read_dir(path, memory)` returns sorted raw
+  entry names excluding `.` and `..` in an `owned[string]` array backed by the
+  supplied arena. See [the I/O library](reference/concepts/io-library.md) and
+  [the filesystem example](examples/io/filesystem_operations.hlo).
 - [x] **Explicit full-view slices.** `array.slice(source)` creates a
   full-length read-only view of an owned array or view, evaluates `source`
   once, copies no elements, and keeps the owner usable; three-argument slicing
@@ -635,7 +655,7 @@ chunks and unscheduled design candidates have no rank. Complete
 [SH6](#self-compilation-performance-workstream) (now complete), and
 [SH7](#self-compilation-memory-workstream) (now complete), then FX1 design
 review and FX2 implementation (now complete), then return to
-the [v1.0.0 capability work](#v100-capability-workstream), starting with S2.
+the [v1.0.0 capability work](#v100-capability-workstream), starting with S3.
 Neither SH6 nor SH7 adds language features;
 SH1 established
 the Helio-owned compiler data model using existing language facilities; EN1
@@ -676,7 +696,7 @@ Compiler and runtime changes also require bootstrap checks.
 | [x] | — | S1 | Path manipulation | 2/5 | — |
 | [x] | 7 | FX1 | Review function effect contracts, trusted providers and migration cost | 5/5 | — |
 | [x] | 8 | FX2 | Implement and migrate compile-time effect checking if the design is accepted | 5/5 | FX1 |
-| [ ] | 9 | S2 | Filesystem queries and directory operations | 3/5 | — |
+| [x] | — | S2 | Filesystem queries and directory operations | 3/5 | — |
 | [ ] | 10 | S3 | File metadata and richer file errors | 3/5 | — |
 | [ ] | 20 | S4 | Time, durations and timestamps | 3/5 | — |
 | [ ] | 26 | S5 | JSON parsing and serialization | 4/5 | — |
@@ -701,13 +721,14 @@ Compiler and runtime changes also require bootstrap checks.
 | [x] | — | SH6 | Profile and optimize hosted self-compilation while preserving byte-identical bootstrap output | 4/5 | SH5 |
 | [x] | — | SH7 | Investigate hosted self-compilation memory with reproducible phase/allocation attribution, evidence-ranked optimizations, and measured improvements under safety, performance-regression, and byte-identical bootstrap gates | 4/5 | SH6 |
 
-SH1, SH2, SH3, SH4, SH5, SH6, SH7, S0, T0, T1, T2, E0, E1, E2, H1, H2, H3a, H3b, P1, I1, EN1, FX1, and FX2 are
+SH1, SH2, SH3, SH4, SH5, SH6, SH7, S0, S1, S2, T0, T1, T2, E0, E1, E2, H1, H2, H3a, H3b, P1, I1, EN1, FX1, and FX2 are
 complete.
 The numbered priorities put the `0.x` self-hosting milestone first, then
 SH6 self-compilation performance and SH7 self-compilation memory, then the
-v1.0.0 core capability gate. FX1 accepted the effect-contract design and FX2 is complete; S2 is next. SH4 added the narrow
-OS bindings needed for hosted source and module loading; the broader public
-filesystem API remains S2. PR1 adds the public process API separately.
+v1.0.0 core capability gate. FX1 accepted the effect-contract design and FX2 is complete; S3 is next. SH4 added the narrow
+OS bindings needed for hosted source and module loading; public filesystem
+queries and directory operations are now in S2, leaving metadata and richer
+file errors in S3. PR1 adds the public process API separately.
 SH5 completes the bootstrap-only Stage 0 seed, moves remaining model/codegen
 policy into Helio, and proves the full hosted Stage 1–2 fixpoint. SH6 added the
 tracked profiling gate, internal compiler build profile, model-handle hash
@@ -777,6 +798,21 @@ implementation does not change the current 1.0 release gates.
   `make bootstrap-check` (647 hosted suite cases per stage plus Stage 0–2
   byte-identical compiler C and hosted fixpoint parity). LSP module-mode
   effect diagnostics are covered by the framed client test.
+
+- [x] **S2. Filesystem queries and directory operations.** Added
+  recoverable `io.exists`, `io.is_file`, `io.is_directory`, `io.read_dir`,
+  `io.create_dir`, `io.create_dir_all`, `io.remove_file`, `io.remove_dir`,
+  and `io.rename` as bundled `io` native operations with `filesystem`
+  effect contracts and `io.IoError` results. `io.read_dir(path, memory)`
+  returns a sorted `owned[string]` array allocated in the explicit arena with
+  move and escape checking; results exclude `.` and `..`, and stable error
+  kinds add `not_directory`, `already_exists`, and `not_empty`. Stage 0 and
+  hosted catalogs, C99 emitters, runtime helpers, reference pages, cookbook
+  lesson, example, and ADR 0058 agree across Stages 0–2. Verified with
+  `make test` (650 cases plus placement/model/lexer/profile/book checks),
+  `make docs-check` (144 canonical reference pages), and
+  `make bootstrap-check` (650 hosted suite cases per stage with byte-identical
+  compiler C and matching fixture C, diagnostics, and native behavior).
 
 - [ ] **PR1. Public process execution.** Define a checked API to launch a
   program with arguments, obtain its exit status, and report launch failures.
@@ -1012,8 +1048,8 @@ implementation does not change the current 1.0 release gates.
   whose memory safety cannot be verified. Keep C99 portability and avoid
   introducing external dependencies into the core compiler or runtime.
 - [ ] **Expanded standard library.** Incrementally supplement existing
-  math, text, and file I/O with filesystem operations, process execution,
-  networking, safe threads, time, and serialization. Prefer Helio
+  math, text, file I/O, and filesystem operations with process execution,
+  metadata, networking, safe threads, time, and serialization. Prefer Helio
   implementations where practical, use thin host bridges where needed, and
   preserve structured recoverable errors.
 

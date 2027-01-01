@@ -348,6 +348,11 @@ static unsigned builtin_effect_contract(const char *name) {
         !strcmp(name, "open_read") || !strcmp(name, "open_write") ||
         !strcmp(name, "open_append") || !strcmp(name, "stream_read_line") ||
         !strcmp(name, "stream_write") || !strcmp(name, "stream_close") ||
+        !strcmp(name, "exists") || !strcmp(name, "is_file") ||
+        !strcmp(name, "is_directory") || !strcmp(name, "read_dir") ||
+        !strcmp(name, "create_dir") || !strcmp(name, "create_dir_all") ||
+        !strcmp(name, "remove_file") || !strcmp(name, "remove_dir") ||
+        !strcmp(name, "rename") ||
         !strcmp(name, "host_realpath") || !strcmp(name, "host_cwd") ||
         !strcmp(name, "host_same_file") || !strcmp(name, "host_make_temp_dir") ||
         !strcmp(name, "host_remove_file") || !strcmp(name, "host_remove_dir") ||
@@ -564,6 +569,24 @@ void install_builtins(Program *p) {
     install_typed_builtin(p, "stream_read_line", "h_stream_read_line_result", stream_read_result, 1, stream_line_args);
     install_typed_builtin(p, "stream_write", "h_stream_write_result", stream_write_result, 2, stream_write_args);
     install_typed_builtin(p, "stream_close", "h_stream_close_result", stream_close_result, 1, stream_line_args);
+    Type *owned_string = scoped_type(p, T_OWNED, string);
+    Type *io_directory_result = tagged_type(p, owned_string, io_error,
+        (Span){.data = "io.read_dir", .len = 11});
+    Type *io_bool_result = tagged_type(p, primitive(p, T_BOOL), io_error,
+        (Span){.data = "io.stream_close", .len = 16});
+    Type *io_path_args[] = {string};
+    Type *io_rename_args[] = {string, string};
+    Type *io_read_dir_args[] = {string, arena};
+    install_typed_builtin(p, "exists", "h_exists_result", io_bool_result, 1, io_path_args);
+    install_typed_builtin(p, "is_file", "h_is_file_result", io_bool_result, 1, io_path_args);
+    install_typed_builtin(p, "is_directory", "h_is_directory_result", io_bool_result, 1, io_path_args);
+    install_typed_builtin(p, "read_dir", "h_read_dir_result", io_directory_result, 2, io_read_dir_args);
+    record_set_result_lifetime(record_get_functions(p), record_get_next(record_get_params(record_get_functions(p))));
+    install_typed_builtin(p, "create_dir", "h_create_dir_result", io_bool_result, 1, io_path_args);
+    install_typed_builtin(p, "create_dir_all", "h_create_dir_all_result", io_bool_result, 1, io_path_args);
+    install_typed_builtin(p, "remove_file", "h_remove_file_result", io_bool_result, 1, io_path_args);
+    install_typed_builtin(p, "remove_dir", "h_remove_dir_result", io_bool_result, 1, io_path_args);
+    install_typed_builtin(p, "rename", "h_rename_result", io_bool_result, 2, io_rename_args);
     Type *buffer_new_args[] = {arena};
     Type *buffer_capacity_args[] = {arena, integer};
     Type *buffer_args[] = {owned_buffer};
@@ -1713,7 +1736,10 @@ static unsigned native_text_use(const char *name) {
         "h_write_file_result", "h_file_open_read", "h_file_open_write",
         "h_file_open_append", "h_file_write", "h_stream_open_read",
         "h_stream_open_write", "h_stream_open_append", "h_stream_read_line_result",
-        "h_stream_write_result", "h_stream_close_result"
+        "h_stream_write_result", "h_stream_close_result",
+        "h_exists_result", "h_is_file_result", "h_is_directory_result",
+        "h_read_dir_result", "h_create_dir_result", "h_create_dir_all_result",
+        "h_remove_file_result", "h_remove_dir_result", "h_rename_result"
     };
     for (size_t i = 0; i < sizeof(readers) / sizeof(*readers); i++)
         if (!strcmp(name, readers[i])) return TEXT_LOCAL;
@@ -2030,7 +2056,12 @@ static bool produces_text(Node *call) {
                   !strcmp(name, "h_read_file_result") || !strcmp(name, "h_write_file_result") ||
                   !strcmp(name, "h_stream_read_line_result") ||
                   !strcmp(name, "h_stream_write_result") ||
-                  !strcmp(name, "h_stream_close_result")));
+                  !strcmp(name, "h_stream_close_result") ||
+                  !strcmp(name, "h_exists_result") || !strcmp(name, "h_is_file_result") ||
+                  !strcmp(name, "h_is_directory_result") ||
+                  !strcmp(name, "h_create_dir_result") || !strcmp(name, "h_create_dir_all_result") ||
+                  !strcmp(name, "h_remove_file_result") || !strcmp(name, "h_remove_dir_result") ||
+                  !strcmp(name, "h_rename_result")));
 }
 
 static bool automatic_owner(Node *owner) {

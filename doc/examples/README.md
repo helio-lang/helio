@@ -117,6 +117,7 @@ guided path, see the [cookbook](../cookbook/README.md).
 | [command_line_arguments.hlo](io/command_line_arguments.hlo) | `process.arg_count` and `process.arg_at`, including an explicitly empty argument. |
 | [copy_whole_file.hlo](io/copy_whole_file.hlo) | `read_file` and `write_file` with command-line paths and binary data. |
 | [recoverable_whole_file.hlo](io/recoverable_whole_file.hlo) | `read_file_result` and `write_file_result` with typed `io.IoError` failures instead of traps. |
+| [filesystem_operations.hlo](io/filesystem_operations.hlo) | Recoverable filesystem queries, directory creation, sorted `read_dir` listings, rename, removal, and arena-owned entry names. |
 | [streaming_files.hlo](io/streaming_files.hlo) | Legacy explicit integer file streams for line-by-line copying and incremental writes. |
 | [scoped_streams.hlo](io/scoped_streams.hlo) | Typed scoped read/write streams with guaranteed cleanup, line copying, and typed error reports. |
 | [record_reader.hlo](io/record_reader.hlo) | Validate records incrementally and report line-specific errors. |

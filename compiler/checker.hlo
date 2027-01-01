@@ -112,7 +112,12 @@ func native_text_use(native: string) -> int {
        native == "h_file_write" || native == "h_stream_open_read" ||
        native == "h_stream_open_write" || native == "h_stream_open_append" ||
        native == "h_stream_read_line_result" || native == "h_stream_write_result" ||
-       native == "h_stream_close_result" { return 0; }
+       native == "h_stream_close_result" ||
+       native == "h_exists_result" || native == "h_is_file_result" ||
+       native == "h_is_directory_result" || native == "h_read_dir_result" ||
+       native == "h_create_dir_result" || native == "h_create_dir_all_result" ||
+       native == "h_remove_file_result" || native == "h_remove_dir_result" ||
+       native == "h_rename_result" { return 0; }
     2;
 }
 
@@ -594,6 +599,7 @@ func check_tag_constructor(node: int, context: CheckContext) -> int {
         check_require_type(payload, check_value(payload, context, expected), expected);
         check_move(payload, expected, context);
         compiler_check_set_origin(node, compiler_check_origin(payload));
+        compiler_check_set_provenance(node, payload);
     }
     type;
 }
@@ -607,23 +613,27 @@ func check_match_subject(node: int, subject: int, type: int, context: CheckConte
     compiler_check_validate_match(node, type);
 }
 
-func check_pattern_bindings(pattern: int, origin: int, context: CheckContext, scope: int) {
+func check_pattern_bindings(pattern: int, origin: int, context: CheckContext, scope: int,
+                            subject: int = 0) {
     val binding = compiler_check_bind_span(pattern);
     if binding != 0 {
         val payload = compiler_check_type(pattern, false);
         check_declare(binding, payload, false, pattern, scope);
         compiler_check_lifetime(context.scope_depth, if compiler_check_is_scoped(payload) { origin; } else { 0; });
+        if subject != 0 {
+            compiler_check_bind_provenance(pattern, subject);
+        }
     }
     val child = if compiler_check_kind(pattern) == "arm" { compiler_check_child(pattern, 1); }
         else { compiler_check_child(pattern, 0); };
-    if child != 0 { check_pattern_bindings(child, origin, context, scope); }
+    if child != 0 { check_pattern_bindings(child, origin, context, scope, subject); }
 }
 
 func check_match_arm(arm: int, wants_value: bool, origin: int, context: CheckContext,
-                     expected: int = 0) -> int {
+                     expected: int = 0, subject: int = 0) -> int {
     val scope = compiler_check_scope();
     val inner = check_inner(context);
-    check_pattern_bindings(arm, origin, inner, scope);
+    check_pattern_bindings(arm, origin, inner, scope, subject);
     val type = check_block_contents(compiler_check_child(arm, 0), wants_value, inner, scope, expected);
     compiler_check_restore_scope(scope);
     type;
@@ -644,7 +654,7 @@ func check_match_conditional(node: int, wants_value: bool, context: CheckContext
     var max_depth = 0;
     for arm != 0 {
         compiler_check_restore_moves(before, false);
-        val arm_type = check_match_arm(arm, wants_value, origin, context, expected);
+        val arm_type = check_match_arm(arm, wants_value, origin, context, expected, subject);
         val body = compiler_check_child(arm, 0);
         val stops = compiler_check_stops(body);
         last_type = arm_type;
@@ -753,6 +763,9 @@ func check_value_type(node: int, context: CheckContext, expected: int) -> int {
         val subject = compiler_check_child(node, 0);
         check_move(subject, wrapped, context);
         compiler_check_set_origin(node, compiler_check_origin(subject));
+        if compiler_check_is_scoped(compiler_check_element(wrapped)) {
+            compiler_check_set_provenance(node, subject);
+        }
         val fallback = compiler_check_child(node, 1);
         if fallback != 0 {
             val fallback_type = check_value(fallback, context, context.result);

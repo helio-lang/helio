@@ -100,8 +100,9 @@ is captured at build time; rebuild if you move the checkout.
   capabilities, and zero-copy nested arena relocation. Direct `for value in
   collection` iteration reads fixed arrays, owned arrays, and views without
   moving the collection or allowing conflicting mutation during the loop.
-- Mutable byte/text buffers, standard streams, file I/O, local source modules,
-  and a small math library.
+- Mutable byte/text buffers, standard streams, file I/O, recoverable
+  filesystem queries and directory operations, local source modules, and a
+  small math library.
 - Compile-time function effect contracts: `@uses` declares the effects a
   function may exercise (`console`, `filesystem`, `process`, `clock`), callers
   cover their callees transitively, and `@provides` is restricted to trusted
@@ -210,7 +211,7 @@ core collections, file and process operations, TCP networking, and safe
 threads. See the [roadmap target](ROADMAP.md#v100-target) and
 [feature checklist](doc/features.md#v100-capability-workstream).
 
-The current compiler reports `Helio 0.3.13-dev (Luna)`; the latest release is `v0.2.0`.
+The current compiler reports `Helio 0.3.14-dev (Luna)`; the latest release is `v0.2.0`.
 See the [release notes](CHANGELOG.md) for changes since that tag. CI targets
 Ubuntu with GCC. macOS with Clang is tested locally.
 Other POSIX systems are unverified, and native Windows is unsupported.

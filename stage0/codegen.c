@@ -410,6 +410,68 @@ static const char *call(Code *code, Node *node) {
         return NULL;
     }
     if (record_get_native(record_get_function(node)) &&
+        (strcmp(name, "h_exists_result") == 0 || strcmp(name, "h_is_file_result") == 0 ||
+         strcmp(name, "h_is_directory_result") == 0 || strcmp(name, "h_create_dir_result") == 0 ||
+         strcmp(name, "h_create_dir_all_result") == 0 || strcmp(name, "h_remove_file_result") == 0 ||
+         strcmp(name, "h_remove_dir_result") == 0 || strcmp(name, "h_rename_result") == 0)) {
+        bool pair_arguments = strcmp(name, "h_rename_result") == 0;
+        const char *first = freeze(code, record_arguments_get(node, 0));
+        const char *second = pair_arguments ? freeze(code, record_arguments_get(node, 1)) : NULL;
+        const char *checked = temp(code);
+        const char *result = save(code, record_get_type(node), "{0}");
+        if (destination) {
+            if (pair_arguments)
+                line(code, "HIoResult %s = %s_in(%s, %s, %s);", checked, name, destination, first, second);
+            else
+                line(code, "HIoResult %s = %s_in(%s, %s);", checked, name, destination, first);
+        } else if (pair_arguments) {
+            line(code, "HIoResult %s = %s(%s, %s);", checked, name, first, second);
+        } else {
+            line(code, "HIoResult %s = %s(%s);", checked, name, first);
+        }
+        Buffer error_init = {0};
+        for (Field *field = record_get_fields(record_get_failure(record_get_type(node))); field; field = record_get_next(field)) {
+            const char *source = is(record_get_name(field), "operation") ? "operation" :
+                                 is(record_get_name(field), "kind") ? "kind" :
+                                 is(record_get_name(field), "message") ? "message" : NULL;
+            if (!source) h_fail("internal error: unexpected I/O error field");
+            append(&error_init, "%s.%s = %s.%s", error_init.len ? ", " : "",
+                   field_name(record_get_name(field)), checked, source);
+        }
+        line(code, "%s.tag = %s.ok ? H_TAG_FIRST : H_TAG_SECOND;", result, checked);
+        line(code, "if (%s.ok) {", checked);
+        line(code, "    %s.payload.first = %s.flag;", result, checked);
+        line(code, "} else {");
+        line(code, "    %s.payload.second = (%s){ %s };", result,
+             c_type(record_get_failure(record_get_type(node))), error_init.data);
+        line(code, "}");
+        return result;
+    }
+    if (record_get_native(record_get_function(node)) && strcmp(name, "h_read_dir_result") == 0) {
+        const char *path = freeze(code, record_arguments_get(node, 0));
+        const char *memory = freeze(code, record_arguments_get(node, 1));
+        const char *checked = temp(code);
+        const char *result = save(code, record_get_type(node), "{0}");
+        line(code, "HDirResult %s = h_read_dir_result(%s, %s);", checked, path, memory);
+        Buffer error_init = {0};
+        for (Field *field = record_get_fields(record_get_failure(record_get_type(node))); field; field = record_get_next(field)) {
+            const char *source = is(record_get_name(field), "operation") ? "operation" :
+                                 is(record_get_name(field), "kind") ? "kind" :
+                                 is(record_get_name(field), "message") ? "message" : NULL;
+            if (!source) h_fail("internal error: unexpected I/O error field");
+            append(&error_init, "%s.%s = %s.%s", error_init.len ? ", " : "",
+                   field_name(record_get_name(field)), checked, source);
+        }
+        line(code, "%s.tag = %s.ok ? H_TAG_FIRST : H_TAG_SECOND;", result, checked);
+        line(code, "if (%s.ok) {", checked);
+        line(code, "    %s.payload.first = %s.entries;", result, checked);
+        line(code, "} else {");
+        line(code, "    %s.payload.second = (%s){ %s };", result,
+             c_type(record_get_failure(record_get_type(node))), error_init.data);
+        line(code, "}");
+        return result;
+    }
+    if (record_get_native(record_get_function(node)) &&
         (strcmp(name, "h_read_file_result") == 0 || strcmp(name, "h_write_file_result") == 0)) {
         bool write = strcmp(name, "h_write_file_result") == 0;
         const char *first = freeze(code, record_arguments_get(node, 0));

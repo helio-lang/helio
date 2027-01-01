@@ -25,6 +25,26 @@ pub struct IoError {
 pub native func read_file_result(path: string) -> result[string, IoError];
 @provides filesystem
 pub native func write_file_result(path: string, text: string) -> result[int, IoError];
+// Recoverable filesystem queries and directory operations.  Directory entries
+// are copied into the explicit arena supplied to read_dir.
+@provides filesystem
+pub native func exists(path: string) -> result[bool, IoError];
+@provides filesystem
+pub native func is_file(path: string) -> result[bool, IoError];
+@provides filesystem
+pub native func is_directory(path: string) -> result[bool, IoError];
+@provides filesystem
+pub native func read_dir(path: string, memory: arena) -> result[owned[string], IoError];
+@provides filesystem
+pub native func create_dir(path: string) -> result[bool, IoError];
+@provides filesystem
+pub native func create_dir_all(path: string) -> result[bool, IoError];
+@provides filesystem
+pub native func remove_file(path: string) -> result[bool, IoError];
+@provides filesystem
+pub native func remove_dir(path: string) -> result[bool, IoError];
+@provides filesystem
+pub native func rename(from: string, to: string) -> result[bool, IoError];
 @provides filesystem
 pub native func file_open_read(path: string) -> int;
 @provides filesystem

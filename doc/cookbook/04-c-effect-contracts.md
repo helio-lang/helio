@@ -12,9 +12,10 @@ The full rules live in the
 ## Declare an effect with `@uses`
 
 The compiler already knows which standard-library operations have effects:
-`io.println` needs `console`, file operations need `filesystem`, and process
-queries need `process`. An ordinary function starts with no effects. Add
-`@uses` immediately before `func` to declare the effects its body may use.
+`io.println` needs `console`, file, filesystem-query, and directory operations
+need `filesystem`, and process queries need `process`. An ordinary function
+starts with no effects. Add `@uses` immediately before `func` to declare the
+effects its body may use.
 
 ```helio
 import io;

@@ -1,0 +1,87 @@
+// Execute: ./helio run doc/examples/io/filesystem_operations.hlo
+// Behavior: Query and manage a temporary directory tree, list sorted entries, rename, and clean up.
+// Expected stdout:
+// created: true
+// wrote: 6
+// wrote: 5
+// file exists: true
+// directory exists: true
+// entries: 3
+// notes
+// notes.txt
+// todo.txt
+// renamed: true
+// old exists: false
+// new is file: true
+// cleaned: true
+// Expected stderr: (empty)
+// Expected exit status: 0
+import io;
+
+@uses filesystem, console
+func main() {
+    val root = "/tmp/helio-example-filesystem";
+    match io.remove_file(root + "/notes.txt") { ok(_) {} err(_) {} }
+    match io.remove_file(root + "/todo.txt") { ok(_) {} err(_) {} }
+    match io.remove_file(root + "/moved.txt") { ok(_) {} err(_) {} }
+    match io.remove_dir(root + "/notes") { ok(_) {} err(_) {} }
+    match io.remove_dir(root) { ok(_) {} err(_) {} }
+
+    match io.create_dir_all(root + "/notes") {
+        ok(created) { io.println("created: $created"); }
+        err(error) { io.println("create failed: ${error.operation}/${error.kind}"); }
+    }
+    match io.write_file_result(root + "/notes.txt", "notes\n") {
+        ok(count) { io.println("wrote: $count"); }
+        err(error) { io.println("write failed: ${error.operation}/${error.kind}"); }
+    }
+    match io.write_file_result(root + "/todo.txt", "todo\n") {
+        ok(count) { io.println("wrote: $count"); }
+        err(error) { io.println("write failed: ${error.operation}/${error.kind}"); }
+    }
+    match io.exists(root + "/notes.txt") {
+        ok(found) { io.println("file exists: $found"); }
+        err(error) { io.println("query failed: ${error.kind}"); }
+    }
+    match io.is_directory(root + "/notes") {
+        ok(found) { io.println("directory exists: $found"); }
+        err(error) { io.println("query failed: ${error.kind}"); }
+    }
+    arena listing {
+        match io.read_dir(root, listing) {
+            ok(entries) {
+                io.println("entries: ${entries.len}");
+                for name in entries { io.println(name); }
+            }
+            err(error) { io.println("list failed: ${error.operation}/${error.kind}"); }
+        }
+    }
+    match io.rename(root + "/notes.txt", root + "/moved.txt") {
+        ok(renamed) { io.println("renamed: $renamed"); }
+        err(error) { io.println("rename failed: ${error.operation}/${error.kind}"); }
+    }
+    match io.exists(root + "/notes.txt") {
+        ok(found) { io.println("old exists: $found"); }
+        err(error) { io.println("query failed: ${error.kind}"); }
+    }
+    match io.is_file(root + "/moved.txt") {
+        ok(found) { io.println("new is file: $found"); }
+        err(error) { io.println("query failed: ${error.kind}"); }
+    }
+    match io.remove_file(root + "/moved.txt") {
+        ok(_) {}
+        err(_) {}
+    }
+    match io.remove_file(root + "/todo.txt") {
+        ok(_) {}
+        err(_) {}
+    }
+    match io.remove_dir(root + "/notes") {
+        ok(_) {}
+        err(_) {}
+    }
+    match io.remove_dir(root) {
+        ok(cleaned) { io.println("cleaned: $cleaned"); }
+        err(error) { io.println("cleanup failed: ${error.operation}/${error.kind}"); }
+    }
+}

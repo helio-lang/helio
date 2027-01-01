@@ -8,6 +8,7 @@
 #define _POSIX_C_SOURCE 200809L
 #endif
 
+#include <dirent.h>
 #include <inttypes.h>
 #include <errno.h>
 #include <float.h>
@@ -18,6 +19,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
+#include <unistd.h>
 
 typedef struct {
     const char *data;
@@ -33,6 +35,7 @@ typedef struct { bool ok; double value; } HCheckedFloat;
 // program converts it into the concrete tagged result and I/O error struct.
 typedef struct {
     bool ok;
+    bool flag;
     int64_t written;
     HString value;
     HString operation;
@@ -84,6 +87,16 @@ typedef struct {
     size_t capacity;
     HArena *arena;
 } HView;
+
+// Private lowering result for directory listings.  The generated program
+// converts it into result[owned[string], io.IoError].
+typedef struct {
+    bool ok;
+    HView entries;
+    HString operation;
+    HString kind;
+    HString message;
+} HDirResult;
 
 #ifdef HELIO_PROFILE
 /* Opt-in compiler memory/phase attribution.  Normal builds compile this block
@@ -1024,12 +1037,41 @@ static inline const char *h_io_kind(int code) {
 #ifdef ENAMETOOLONG
     if (code == ENAMETOOLONG) return "invalid_path";
 #endif
+#ifdef EEXIST
+    if (code == EEXIST) return "already_exists";
+#endif
+#ifdef ENOTEMPTY
+    if (code == ENOTEMPTY) return "not_empty";
+#endif
+#ifdef ENOTDIR
+    if (code == ENOTDIR) return "not_directory";
+#endif
     return "io";
+}
+
+static inline bool h_io_missing(int code) {
+#ifdef ENOENT
+    if (code == ENOENT) return true;
+#endif
+#ifdef ENOTDIR
+    if (code == ENOTDIR) return true;
+#endif
+    (void)code;
+    return false;
 }
 
 static inline HString h_io_copy(HArena *arena, const char *text) {
     return h_result_copy(arena, h_string(text, strlen(text)));
 }
+
+static inline HIoResult h_io_ok_flag(bool flag) {
+    HIoResult result = {0};
+    result.ok = true;
+    result.flag = flag;
+    return result;
+}
+
+static inline HIoResult h_io_ok(void) { return h_io_ok_flag(true); }
 
 static inline HIoResult h_io_error(HArena *arena, const char *operation,
                                    const char *kind, const char *detail) {
@@ -1162,6 +1204,227 @@ static inline HIoResult h_write_file_result_in(HArena *arena, HString path, HStr
 }
 static inline HIoResult h_write_file_result(HString path, HString content) {
     return h_write_file_result_in(NULL, path, content);
+}
+
+// Recoverable filesystem queries and directory operations.  Queries treat a
+// missing path (or a non-directory in the middle of a path) as a successful
+// false answer; unexpected host failures remain typed errors.  Mutation
+// success results carry true in their bool payload.
+static inline char *h_fs_path_in(HArena *arena, HString path) {
+    char *terminated = h_text_storage(arena, path.len);
+    if (path.len) memcpy(terminated, path.data, path.len);
+    return terminated;
+}
+
+static inline HIoResult h_fs_identity_result_in(HArena *arena, HString path, int kind) {
+    if (memchr(path.data, 0, path.len))
+        return h_io_error(arena, "path", "invalid_path", "path contains a NUL byte");
+    char *terminated = h_fs_path_in(arena, path);
+    struct stat info;
+    errno = 0;
+    if (stat(terminated, &info) == 0) {
+        if (kind == 0) return h_io_ok_flag(true);
+        if (kind == 1) return h_io_ok_flag(S_ISREG(info.st_mode) != 0);
+        return h_io_ok_flag(S_ISDIR(info.st_mode) != 0);
+    }
+    int code = errno;
+    if (h_io_missing(code)) return h_io_ok_flag(false);
+    return h_io_errno_error(arena, "stat", code);
+}
+
+static inline HIoResult h_exists_result_in(HArena *arena, HString path) {
+    return h_fs_identity_result_in(arena, path, 0);
+}
+static inline HIoResult h_exists_result(HString path) {
+    return h_exists_result_in(NULL, path);
+}
+
+static inline HIoResult h_is_file_result_in(HArena *arena, HString path) {
+    return h_fs_identity_result_in(arena, path, 1);
+}
+static inline HIoResult h_is_file_result(HString path) {
+    return h_is_file_result_in(NULL, path);
+}
+
+static inline HIoResult h_is_directory_result_in(HArena *arena, HString path) {
+    return h_fs_identity_result_in(arena, path, 2);
+}
+static inline HIoResult h_is_directory_result(HString path) {
+    return h_is_directory_result_in(NULL, path);
+}
+
+static inline HIoResult h_create_dir_result_in(HArena *arena, HString path) {
+    if (memchr(path.data, 0, path.len))
+        return h_io_error(arena, "path", "invalid_path", "path contains a NUL byte");
+    char *terminated = h_fs_path_in(arena, path);
+    errno = 0;
+    if (mkdir(terminated, 0777) != 0)
+        return h_io_errno_error(arena, "create_dir", errno);
+    return h_io_ok();
+}
+static inline HIoResult h_create_dir_result(HString path) {
+    return h_create_dir_result_in(NULL, path);
+}
+
+static inline HIoResult h_create_dir_all_result_in(HArena *arena, HString path) {
+    if (memchr(path.data, 0, path.len))
+        return h_io_error(arena, "path", "invalid_path", "path contains a NUL byte");
+    char *buffer = h_fs_path_in(arena, path);
+    size_t len = path.len;
+    while (len > 1 && buffer[len - 1] == '/') len--;
+    buffer[len] = '\0';
+    if (len == 0) {
+#ifdef ENOENT
+        return h_io_errno_error(arena, "create_dir", ENOENT);
+#else
+        return h_io_error(arena, "create_dir", "not_found",
+                          "create_dir: No such file or directory");
+#endif
+    }
+    size_t start = buffer[0] == '/' ? 1 : 0;
+    for (size_t i = start; i <= len; i++) {
+        if (i != len && buffer[i] != '/') continue;
+        if (i == 0) continue;
+        char saved = buffer[i];
+        buffer[i] = '\0';
+        errno = 0;
+        if (mkdir(buffer, 0777) != 0) {
+            int code = errno;
+            if (code != EEXIST) {
+                buffer[i] = saved;
+                return h_io_errno_error(arena, "create_dir", code);
+            }
+            struct stat info;
+            if (stat(buffer, &info) != 0) {
+                int stat_code = errno;
+                buffer[i] = saved;
+                return h_io_errno_error(arena, "create_dir", stat_code);
+            }
+            if (!S_ISDIR(info.st_mode)) {
+                buffer[i] = saved;
+                return h_io_error(arena, "create_dir", "not_directory",
+                                  "create_dir: path component is not a directory");
+            }
+        }
+        buffer[i] = saved;
+    }
+    return h_io_ok();
+}
+static inline HIoResult h_create_dir_all_result(HString path) {
+    return h_create_dir_all_result_in(NULL, path);
+}
+
+static inline HIoResult h_remove_file_result_in(HArena *arena, HString path) {
+    if (memchr(path.data, 0, path.len))
+        return h_io_error(arena, "path", "invalid_path", "path contains a NUL byte");
+    char *terminated = h_fs_path_in(arena, path);
+    errno = 0;
+    if (unlink(terminated) == 0) return h_io_ok();
+    int code = errno;
+#ifdef EPERM
+    if (code == EPERM) {
+        struct stat info;
+        if (stat(terminated, &info) == 0 && S_ISDIR(info.st_mode)) {
+#ifdef EISDIR
+            code = EISDIR;
+#else
+            return h_io_error(arena, "remove_file", "is_directory",
+                              "remove_file: path is a directory");
+#endif
+        }
+    }
+#endif
+    return h_io_errno_error(arena, "remove_file", code);
+}
+static inline HIoResult h_remove_file_result(HString path) {
+    return h_remove_file_result_in(NULL, path);
+}
+
+static inline HIoResult h_remove_dir_result_in(HArena *arena, HString path) {
+    if (memchr(path.data, 0, path.len))
+        return h_io_error(arena, "path", "invalid_path", "path contains a NUL byte");
+    char *terminated = h_fs_path_in(arena, path);
+    errno = 0;
+    if (rmdir(terminated) != 0)
+        return h_io_errno_error(arena, "remove_dir", errno);
+    return h_io_ok();
+}
+static inline HIoResult h_remove_dir_result(HString path) {
+    return h_remove_dir_result_in(NULL, path);
+}
+
+static inline HIoResult h_rename_result_in(HArena *arena, HString from, HString to) {
+    if (memchr(from.data, 0, from.len) || memchr(to.data, 0, to.len))
+        return h_io_error(arena, "path", "invalid_path", "path contains a NUL byte");
+    char *source = h_fs_path_in(arena, from);
+    char *destination = h_fs_path_in(arena, to);
+    errno = 0;
+    if (rename(source, destination) != 0)
+        return h_io_errno_error(arena, "rename", errno);
+    return h_io_ok();
+}
+static inline HIoResult h_rename_result(HString from, HString to) {
+    return h_rename_result_in(NULL, from, to);
+}
+
+static inline HDirResult h_dir_from_io(HIoResult error) {
+    HDirResult result = {0};
+    result.operation = error.operation;
+    result.kind = error.kind;
+    result.message = error.message;
+    return result;
+}
+
+static inline HDirResult h_dir_error(HArena *arena, const char *operation,
+                                     const char *kind, const char *detail) {
+    return h_dir_from_io(h_io_error(arena, operation, kind, detail));
+}
+
+static inline int h_dir_name_order(const void *left_value, const void *right_value) {
+    const HString *left = (const HString *)left_value;
+    const HString *right = (const HString *)right_value;
+    size_t common = left->len < right->len ? left->len : right->len;
+    int order = common ? memcmp(left->data, right->data, common) : 0;
+    if (order != 0) return order;
+    return (left->len > right->len) - (left->len < right->len);
+}
+
+static inline HDirResult h_read_dir_result(HString path, HArena *arena) {
+    if (memchr(path.data, 0, path.len))
+        return h_dir_error(arena, "path", "invalid_path", "path contains a NUL byte");
+    char *terminated = h_fs_path_in(arena, path);
+    errno = 0;
+    DIR *directory = opendir(terminated);
+    if (!directory)
+        return h_dir_from_io(h_io_errno_error(arena, "open", errno));
+    HView entries = {.data = NULL, .len = 0, .stride = sizeof(HString),
+                     .capacity = 0, .arena = arena};
+    int read_error = 0;
+    for (;;) {
+        errno = 0;
+        struct dirent *entry = readdir(directory);
+        if (!entry) {
+            read_error = errno;
+            break;
+        }
+        if (strcmp(entry->d_name, ".") == 0 || strcmp(entry->d_name, "..") == 0)
+            continue;
+        HString name = h_result_copy(arena,
+            h_string(entry->d_name, strlen(entry->d_name)));
+        h_array_push(&entries, &name, "directory listing too large");
+    }
+    errno = 0;
+    int close_error = closedir(directory) != 0 ? errno : 0;
+    if (read_error)
+        return h_dir_from_io(h_io_errno_error(arena, "read_dir", read_error));
+    if (close_error)
+        return h_dir_from_io(h_io_errno_error(arena, "close", close_error));
+    if (entries.len > 1)
+        qsort((unsigned char *)entries.data, entries.len, entries.stride, h_dir_name_order);
+    HDirResult result = {0};
+    result.ok = true;
+    result.entries = entries;
+    return result;
 }
 
 static inline HStreamStatus h_stream_error(HArena *arena, const char *operation,

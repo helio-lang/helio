@@ -5,6 +5,10 @@ path operations. Import it with `import path;`; the namespace is `path`.
 It reads no files and does not resolve `.` or `..`, symlinks, or repeated
 internal separators. Paths use `/` on every platform and are byte strings;
 an embedded NUL has no special meaning until a path is passed to an I/O API.
+Filesystem queries and directory operations live in the `io` library, require
+the `filesystem` effect, and return recoverable [`io.IoError`](../types/io-error.md)
+results: use `io.exists`, `io.is_file`, `io.is_directory`, `io.read_dir`, and
+the directory mutation functions after importing `io`.
 
 | Function | Result |
 | --- | --- |

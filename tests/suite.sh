@@ -2592,6 +2592,20 @@ true
 true
 true
 '
+positive filesystem-operations "$examples/io/filesystem_operations.hlo" 'created: true
+wrote: 6
+wrote: 5
+file exists: true
+directory exists: true
+entries: 3
+notes
+notes.txt
+todo.txt
+renamed: true
+old exists: false
+new is file: true
+cleaned: true
+'
 cat > "$suite/bundled-path.hlo" <<'PROGRAM'
 import io;
 import path;
@@ -4598,6 +4612,8 @@ sh "$root/tests/nested-match.sh" "$compiler" "$artifacts"
 pass nested-match-patterns
 sh "$root/tests/io.sh" "$compiler" "$artifacts"
 pass io-library
+sh "$root/tests/filesystem.sh" "$compiler" "$artifacts"
+pass filesystem-library
 sh "$root/tests/streams.sh" "$compiler" "$artifacts"
 pass scoped-streams
 sh "$root/tests/process.sh" "$compiler" "$artifacts"

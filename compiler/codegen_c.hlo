@@ -1176,6 +1176,72 @@ func cg_call(state: int, node: int) -> string {
         cg_line(state, "}");
         return result;
     }
+    if native && (name == "h_exists_result" || name == "h_is_file_result" ||
+                  name == "h_is_directory_result" || name == "h_create_dir_result" ||
+                  name == "h_create_dir_all_result" || name == "h_remove_file_result" ||
+                  name == "h_remove_dir_result" || name == "h_rename_result") {
+        val pair = name == "h_rename_result";
+        val first = cg_freeze(state, sem_argument_get(node, 0));
+        val second = if pair { cg_freeze(state, sem_argument_get(node, 1)); } else { ""; };
+        val passed = if pair { first + ", " + second; } else { first; };
+        val checked = cg_temp(state);
+        val result = cg_save(state, node_type(node), "{0}");
+        if destination != "" {
+            cg_line(state, "HIoResult " + checked + " = " + name + "_in(" +
+                destination + ", " + passed + ");");
+        } else {
+            cg_line(state, "HIoResult " + checked + " = " + name + "(" + passed + ");");
+        }
+        var error_init = "";
+        var field = type_fields(type_failure(node_type(node)));
+        for field != 0 {
+            val fname = cg_field_name_text(field);
+            val source = if fname == "operation" { "operation"; }
+                else if fname == "kind" { "kind"; }
+                else if fname == "message" { "message"; }
+                else { ""; };
+            if source == "" { compiler_fail("internal error: unexpected I/O error field"); }
+            if error_init != "" { error_init = error_init + ", "; }
+            error_init = error_init + "." + cg_field_name_of(field) + " = " + checked + "." + source;
+            field = field_next(field);
+        }
+        cg_line(state, result + ".tag = " + checked + ".ok ? H_TAG_FIRST : H_TAG_SECOND;");
+        cg_line(state, "if (" + checked + ".ok) {");
+        cg_line(state, "    " + result + ".payload.first = " + checked + ".flag;");
+        cg_line(state, "} else {");
+        cg_line(state, "    " + result + ".payload.second = (" +
+            cg_c_type(type_failure(node_type(node))) + "){ " + error_init + " };");
+        cg_line(state, "}");
+        return result;
+    }
+    if native && name == "h_read_dir_result" {
+        val path = cg_freeze(state, sem_argument_get(node, 0));
+        val memory = cg_freeze(state, sem_argument_get(node, 1));
+        val checked = cg_temp(state);
+        val result = cg_save(state, node_type(node), "{0}");
+        cg_line(state, "HDirResult " + checked + " = h_read_dir_result(" + path + ", " + memory + ");");
+        var error_init = "";
+        var field = type_fields(type_failure(node_type(node)));
+        for field != 0 {
+            val fname = cg_field_name_text(field);
+            val source = if fname == "operation" { "operation"; }
+                else if fname == "kind" { "kind"; }
+                else if fname == "message" { "message"; }
+                else { ""; };
+            if source == "" { compiler_fail("internal error: unexpected I/O error field"); }
+            if error_init != "" { error_init = error_init + ", "; }
+            error_init = error_init + "." + cg_field_name_of(field) + " = " + checked + "." + source;
+            field = field_next(field);
+        }
+        cg_line(state, result + ".tag = " + checked + ".ok ? H_TAG_FIRST : H_TAG_SECOND;");
+        cg_line(state, "if (" + checked + ".ok) {");
+        cg_line(state, "    " + result + ".payload.first = " + checked + ".entries;");
+        cg_line(state, "} else {");
+        cg_line(state, "    " + result + ".payload.second = (" +
+            cg_c_type(type_failure(node_type(node))) + "){ " + error_init + " };");
+        cg_line(state, "}");
+        return result;
+    }
     if native && (name == "h_read_file_result" || name == "h_write_file_result") {
         val write = name == "h_write_file_result";
         val first = cg_freeze(state, sem_argument_get(node, 0));

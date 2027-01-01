@@ -27,7 +27,7 @@ to find which module to import for each task and how to qualify its calls.
 | Core language | [02 · Control flow](02-control-flow.md) | Statements, expression-oriented conditionals, conditional and range loops, `break`, and `continue`. |
 | Core language | [03 · Functions and value data](03-functions-and-data.md) | Calls, recursion, named/default arguments, bounds-checked arrays, direct array iteration, length specialization, value copies, and structs. |
 | Programs | [04A · Recoverable errors](04-a-recoverable-errors.md) | Tagged outcomes, exhaustive matching, and `?` propagation. |
-| Programs | [04B · I/O and text parsing](04-b-io.md) | Standard streams, arguments, files, exit status, text parsing, and zero-argument receiver calls. |
+| Programs | [04B · I/O and text parsing](04-b-io.md) | Standard streams, arguments, files, filesystem queries and directory operations, exit status, text parsing, and zero-argument receiver calls. |
 | Programs | [04C · Function effect contracts](04-c-effect-contracts.md) | `@uses`, `@provides`, multiple effects, wrappers, recursion, generics, and implicit stream effects. |
 | Memory | [05A · Collections and automatic storage](05-arenas-and-ownership.md) | Choose storage, grow arrays and manage temporary text. |
 | Memory | [05B · Ownership and views](05-b-ownership.md) | Read slices, move handles and return collections safely. |
@@ -104,6 +104,7 @@ contracts; the book shows how to use them.
 | Compile-time function effect contracts | [Declare an effect with `@uses`](04-c-effect-contracts.md#declare-an-effect-with-uses), [propagate effects through wrappers](04-c-effect-contracts.md#propagate-effects-through-wrappers-recursion-and-generics), [implicit stream cleanup](04-c-effect-contracts.md#combine-effects-and-respect-implicit-cleanup) |
 | Standard streams and file I/O | [I/O and recoverable errors](04-b-io.md) |
 | Recoverable whole-file I/O and `io.IoError` | [Handle file errors without trapping](04-b-io.md#handle-file-errors-without-trapping) |
+| Filesystem queries and directory operations | [Inspect paths and manage directories](04-b-io.md#inspect-paths-and-manage-directories) |
 | Recoverable scoped streams and typed handles | [Use scoped streams with guaranteed cleanup](04-b-io.md#use-scoped-streams-with-guaranteed-cleanup) |
 | Lexical path manipulation | [Assemble a path](04-b-io.md#assemble-a-path-before-opening-a-file) |
 | Growable typed arrays (`array.push`, `array.pop`, `array.capacity`) | [Grow a typed array](05-arenas-and-ownership.md#grow-a-typed-array) |
@@ -124,7 +125,7 @@ their priorities; this book will teach them when implemented.
 | Missing capability | What you can use today |
 | --- | --- |
 | Generic scoped returns, maps and sets | [Owner transfer](05-d-advanced-arenas.md#move-an-arena-with-its-data) and [generic value structs](03-functions-and-data.md#make-a-reusable-value-struct); implement small lookup algorithms yourself |
-| Expanded filesystem, time, networking and serialization APIs | [Existing file operations](04-b-io.md#read-and-write-an-entire-file), [recoverable whole-file results](04-b-io.md#handle-file-errors-without-trapping), and [scoped streams](04-b-io.md#use-scoped-streams-with-guaranteed-cleanup) |
+| File metadata, time, networking and serialization APIs | [Existing file operations](04-b-io.md#read-and-write-an-entire-file), [filesystem queries and directory operations](04-b-io.md#inspect-paths-and-manage-directories), [recoverable whole-file results](04-b-io.md#handle-file-errors-without-trapping), and [scoped streams](04-b-io.md#use-scoped-streams-with-guaranteed-cleanup) |
 | Owned-resource and scoped-view tuple leaves | [Multiple returns with string leaves](03-functions-and-data.md#return-several-values) and [structs](03-functions-and-data.md#model-a-value-with-a-struct) for named structured data |
 | Payload-bearing enum variants | [Fieldless enums](03-functions-and-data.md#name-fixed-choices-with-an-enum) and [tagged `option`/`result` values](04-a-recoverable-errors.md#choose-option-or-result) |
 | User-defined extension declarations, explicit-argument collection receivers, chaining, and consuming receivers | Qualified library functions and the built-in receiver forms |
@@ -229,12 +230,17 @@ Use Find in your browser or editor to look up a name. Each row links to the less
 | `io.eprintln` | [Write diagnostics](04-b-io.md#read-input-one-line-at-a-time) | [`io.eprintln`](../reference/builtins/eprintln.md) |
 | `process.exit_code` | [Use arguments and status](04-b-io.md#pass-arguments-and-return-process-status) | [`process.exit_code`](../reference/builtins/exit-code.md) |
 | `math.fabs` | [Estimate materials](06-math-and-algorithms.md#estimate-materials-for-a-floor) | [`math.fabs`](../reference/builtins/fabs.md) |
+| `io.create_dir` | [Inspect paths and manage directories](04-b-io.md#inspect-paths-and-manage-directories) | [`io.create_dir`](../reference/builtins/create-dir.md) |
+| `io.create_dir_all` | [Inspect paths and manage directories](04-b-io.md#inspect-paths-and-manage-directories) | [`io.create_dir_all`](../reference/builtins/create-dir-all.md) |
+| `io.exists` | [Inspect paths and manage directories](04-b-io.md#inspect-paths-and-manage-directories) | [`io.exists`](../reference/builtins/exists.md) |
 | `io.file_close` | [Stream files](04-b-io.md#process-lines-and-append-output) | [`io.file_close`](../reference/builtins/file-close.md) |
 | `io.file_open_append` | [Stream files](04-b-io.md#process-lines-and-append-output) | [`io.file_open_append`](../reference/builtins/file-open-append.md) |
 | `io.file_open_read` | [Stream files](04-b-io.md#process-lines-and-append-output) | [`io.file_open_read`](../reference/builtins/file-open-read.md) |
 | `io.file_open_write` | [Stream files](04-b-io.md#process-lines-and-append-output) | [`io.file_open_write`](../reference/builtins/file-open-write.md) |
 | `io.file_read_line` | [Stream files](04-b-io.md#process-lines-and-append-output) | [`io.file_read_line`](../reference/builtins/file-read-line.md) |
 | `io.file_write` | [Stream files](04-b-io.md#process-lines-and-append-output) | [`io.file_write`](../reference/builtins/file-write.md) |
+| `io.is_directory` | [Inspect paths and manage directories](04-b-io.md#inspect-paths-and-manage-directories) | [`io.is_directory`](../reference/builtins/is-directory.md) |
+| `io.is_file` | [Inspect paths and manage directories](04-b-io.md#inspect-paths-and-manage-directories) | [`io.is_file`](../reference/builtins/is-file.md) |
 | `math.to_float` | [Convert numbers](01-basics-and-ergonomics.md#convert-between-integers-and-floats) | [`math.to_float`](../reference/builtins/float.md) |
 | `math.floor` | [Estimate materials](06-math-and-algorithms.md#estimate-materials-for-a-floor) | [`math.floor`](../reference/builtins/floor.md) |
 | `math.gcd` | [Pack and schedule deliveries](06-math-and-algorithms.md#pack-a-shipment-and-schedule-deliveries) | [`math.gcd`](../reference/builtins/gcd.md) |
@@ -251,9 +257,13 @@ Use Find in your browser or editor to look up a name. Each row links to the less
 | `io.open_write` | [Use scoped streams with guaranteed cleanup](04-b-io.md#use-scoped-streams-with-guaranteed-cleanup) | [`io.open_write`](../reference/builtins/open-write.md) |
 | `io.print` | [Choose an output stream](04-b-io.md#standard-output-and-standard-error) | [`io.print`](../reference/builtins/print.md) |
 | `io.println` | [Choose an output stream](04-b-io.md#standard-output-and-standard-error) | [`io.println`](../reference/builtins/println.md) |
+| `io.read_dir` | [Inspect paths and manage directories](04-b-io.md#inspect-paths-and-manage-directories) | [`io.read_dir`](../reference/builtins/read-dir.md) |
 | `io.read_file` | [Work with whole files](04-b-io.md#read-and-write-an-entire-file) | [`io.read_file`](../reference/builtins/read-file.md) |
 | `io.read_file_result` | [Handle file errors without trapping](04-b-io.md#handle-file-errors-without-trapping) | [`io.read_file_result`](../reference/builtins/read-file-result.md) |
 | `io.read_line` | [Read standard input](04-b-io.md#read-input-one-line-at-a-time) | [`io.read_line`](../reference/builtins/read-line.md) |
+| `io.remove_dir` | [Inspect paths and manage directories](04-b-io.md#inspect-paths-and-manage-directories) | [`io.remove_dir`](../reference/builtins/remove-dir.md) |
+| `io.remove_file` | [Inspect paths and manage directories](04-b-io.md#inspect-paths-and-manage-directories) | [`io.remove_file`](../reference/builtins/remove-file.md) |
+| `io.rename` | [Inspect paths and manage directories](04-b-io.md#inspect-paths-and-manage-directories) | [`io.rename`](../reference/builtins/rename.md) |
 | `io.stream_close` | [Use scoped streams with guaranteed cleanup](04-b-io.md#use-scoped-streams-with-guaranteed-cleanup) | [`io.stream_close`](../reference/builtins/stream-close.md) |
 | `io.stream_read_line` | [Use scoped streams with guaranteed cleanup](04-b-io.md#use-scoped-streams-with-guaranteed-cleanup) | [`io.stream_read_line`](../reference/builtins/stream-read-line.md) |
 | `io.stream_write` | [Use scoped streams with guaranteed cleanup](04-b-io.md#use-scoped-streams-with-guaranteed-cleanup) | [`io.stream_write`](../reference/builtins/stream-write.md) |

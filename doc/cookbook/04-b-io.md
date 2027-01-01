@@ -287,9 +287,8 @@ Bytes are identical.
 
 `io.write_file` replaces the destination contents, so do not experiment with a
 path containing data you wish to keep. Missing files and other I/O failures
-trap in the two calls above. The next section shows how to recover from them.
-The standard library does not yet offer a general filesystem API for listing
-directories, deleting files, or checking whether paths exist.
+trap in the two calls above. The next section shows how to recover from them;
+the section after that adds queries and directory operations.
 
 ### Handle file errors without trapping
 
@@ -355,6 +354,112 @@ error instead of ending the process. The complete
 [recoverable whole-file example](../examples/io/recoverable_whole_file.hlo)
 combines the two result calls into a copy program and reports missing inputs
 with exit status 1.
+
+### Inspect paths and manage directories
+
+The `path` library works on text only. When a program needs to ask the host
+about a real path or change a directory, use the `io` functions below. Each
+one requires the `filesystem` effect, because checking or changing the
+filesystem is an external effect just like reading a file.
+
+- `io.exists(path)` returns `result[bool, io.IoError]`: `ok(true)` for any
+  existing entry, `ok(false)` for a missing path, and `err(error)` when the
+  host cannot answer (for example a NUL path).
+- `io.is_file(path)` and `io.is_directory(path)` distinguish a regular file
+  and a directory. Missing paths also return `ok(false)`, not an error.
+- `io.create_dir(path)` creates one directory and fails with
+  `already_exists` if `path` is present. `io.create_dir_all(path)` creates
+  missing parents and succeeds when the directory already exists; it fails
+  with `not_directory` if an existing component is a file.
+- `io.rename(from, to)` moves or renames one entry. `io.remove_file(path)`
+  deletes a file, and `io.remove_dir(path)` deletes one empty directory.
+  A nonempty directory returns the stable kind `not_empty`, so remove its
+  entries first. These functions return `result[bool, io.IoError]` with
+  `ok(true)` on success.
+- `io.read_dir(path, memory)` returns `result[owned[string], io.IoError]`.
+  The array contains raw entry names (not joined to `path`), excludes `.` and
+  `..`, and is sorted by byte value for predictable output. The array and its
+  copied strings live in the explicit `memory` arena, so the result follows
+  the same move and lifetime rules as other `owned[string]` values. A regular
+  file path produces an error with kind `not_directory`.
+
+Errors use the same `io.IoError` fields you already saw: `operation` names the
+failed stage (`"stat"`, `"open"`, `"create_dir"`, `"remove_file"`,
+`"remove_dir"`, `"rename"`, or `"path"`), `kind` is a stable category such as
+`"not_found"`, `"already_exists"`, `"not_empty"`, or `"not_directory"`, and
+`message` is for people. `io.IoError` documents the full list. Always clean up
+temporary paths, and avoid experimenting with paths whose contents you want
+to keep.
+
+This recipe creates a directory under `/tmp`, writes two files, lists the
+entries in sorted order, renames one file, and removes everything it made:
+
+```helio
+import io;
+
+@uses console, filesystem
+func main() {
+    val root = "/tmp/helio-book-filesystem";
+    match io.remove_file(root + "/a.txt") { ok(_) {} err(_) {} }
+    match io.remove_file(root + "/b.txt") { ok(_) {} err(_) {} }
+    match io.remove_file(root + "/c.txt") { ok(_) {} err(_) {} }
+    match io.remove_dir(root) { ok(_) {} err(_) {} }
+
+    match io.create_dir_all(root) {
+        ok(created) { io.println("created: $created"); }
+        err(error) { io.println("create failed: ${error.operation}/${error.kind}"); }
+    }
+    match io.write_file_result(root + "/a.txt", "alpha") {
+        ok(_) {}
+        err(error) { io.println("write failed: ${error.operation}/${error.kind}"); }
+    }
+    match io.write_file_result(root + "/b.txt", "beta") {
+        ok(_) {}
+        err(error) { io.println("write failed: ${error.operation}/${error.kind}"); }
+    }
+    arena listing {
+        match io.read_dir(root, listing) {
+            ok(entries) {
+                io.println("entries: ${entries.len}");
+                for name in entries { io.println(name); }
+            }
+            err(error) { io.println("list failed: ${error.operation}/${error.kind}"); }
+        }
+    }
+    match io.rename(root + "/a.txt", root + "/c.txt") {
+        ok(renamed) { io.println("renamed: $renamed"); }
+        err(error) { io.println("rename failed: ${error.operation}/${error.kind}"); }
+    }
+    match io.remove_file(root + "/c.txt") { ok(_) {} err(_) {} }
+    match io.remove_file(root + "/b.txt") { ok(_) {} err(_) {} }
+    match io.remove_dir(root) {
+        ok(cleaned) { io.println("cleaned: $cleaned"); }
+        err(error) { io.println("cleanup failed: ${error.operation}/${error.kind}"); }
+    }
+}
+```
+
+```text
+created: true
+entries: 2
+a.txt
+b.txt
+renamed: true
+cleaned: true
+```
+
+The `arena listing` block supplies storage for the returned names. Because the
+match succeeds inside that block, all printed names remain valid until the
+block ends. If you need to return a listing from your own helper, give the
+helper an `in memory` result lifetime and return the `io.read_dir` result
+directly or after `?`; values from an inner arena cannot escape it.
+
+Common mistakes are forgetting `io.create_dir_all` before writing a file in a
+new directory, trying `io.remove_dir` while files remain (handle the
+`not_empty` kind or remove entries first), and using `io.read_file` on a
+directory instead of checking with `io.is_directory`. The complete
+[filesystem operations example](../examples/io/filesystem_operations.hlo)
+demonstrates all of these operations and their error kinds.
 
 ## Stream a file incrementally
 
@@ -1014,3 +1119,9 @@ and the [zero-argument receiver example](../examples/basics/zero_argument_receiv
 - Write a helper returning `result[string, io.IoError]` that reads a path with
   `io.read_file_result`, propagate it with `?`, and print the operation and
   kind when the path is missing or names a directory.
+- Write a helper that takes an arena and returns `result[owned[string], io.IoError]`
+  using `io.read_dir` and `?`, then print its sorted entries from `main`.
+- Create nested directories with `io.create_dir_all`, write a file in the
+  deepest one, move it with `io.rename`, and remove everything again. Print a
+  stable error kind when `io.remove_dir` is called before the directory is
+  empty.

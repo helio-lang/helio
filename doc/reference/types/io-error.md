@@ -2,8 +2,15 @@
 
 `io.IoError` is the public error struct returned by
 [`io.read_file_result`](../builtins/read-file-result.md),
-[`io.write_file_result`](../builtins/write-file-result.md), the typed stream
-operations [`io.stream_read_line`](../builtins/stream-read-line.md),
+[`io.write_file_result`](../builtins/write-file-result.md),
+[`io.exists`](../builtins/exists.md), [`io.is_file`](../builtins/is-file.md),
+[`io.is_directory`](../builtins/is-directory.md),
+[`io.read_dir`](../builtins/read-dir.md),
+[`io.create_dir`](../builtins/create-dir.md),
+[`io.create_dir_all`](../builtins/create-dir-all.md),
+[`io.remove_file`](../builtins/remove-file.md),
+[`io.remove_dir`](../builtins/remove-dir.md), [`io.rename`](../builtins/rename.md),
+the typed stream operations [`io.stream_read_line`](../builtins/stream-read-line.md),
 [`io.stream_write`](../builtins/stream-write.md),
 [`io.stream_close`](../builtins/stream-close.md), and the
 [`stream`](../keywords/stream.md) scope. Import `io` to name the type in
@@ -23,7 +30,7 @@ returned inside `result`. The fields are:
 
 | Field | Meaning |
 | --- | --- |
-| `operation` | The stage that failed: `"path"`, `"open"`, `"seek"`, `"size"`, `"read"`, `"write"`, or `"close"`. Scoped stream open failures use `"path"` or `"open"`; stream reads, writes, and closes use `"read"`, `"write"`, and `"close"`. |
+| `operation` | The stage that failed: `"path"`, `"open"`, `"seek"`, `"size"`, `"read"`, `"write"`, `"close"`, `"stat"`, `"read_dir"`, `"create_dir"`, `"remove_file"`, `"remove_dir"`, or `"rename"`. Scoped stream open failures use `"path"` or `"open"`; stream reads, writes, and closes use `"read"`, `"write"`, and `"close"`. Queries use `"stat"`; directory listing failures use `"open"`, `"read_dir"`, or `"close"`. |
 | `kind` | A stable category for program logic. |
 | `message` | A human-readable explanation, including the system message when available. Do not parse it for logic. |
 
@@ -32,17 +39,26 @@ returned inside `result`. The fields are:
 | Kind | Typical cause |
 | --- | --- |
 | `"invalid_path"` | The path contains a NUL byte or is too long for the host. |
-| `"not_found"` | Opening a missing path or a path below a missing directory. |
+| `"not_found"` | Opening or changing a missing path or a path below a missing directory. |
 | `"permission_denied"` | The process may not access the path. |
-| `"is_directory"` | The path names a directory, whether read as a whole file (`"read"`) or opened for writing (`"open"`). |
+| `"is_directory"` | The path names a directory, whether read as a whole file (`"read"`), opened for writing (`"open"`), or removed with `remove_file` where the host exposes that error. |
+| `"not_directory"` | A path or directory component names a regular file or other non-directory where a directory is required. |
+| `"already_exists"` | `create_dir` found an existing entry at the target path. |
+| `"not_empty"` | `remove_dir` found entries inside the directory, or `rename` could not replace a nonempty directory. |
 | `"read_only"` | Writing to a read-only filesystem. |
 | `"no_space"` | Writing or flushing ran out of storage. |
 | `"partial_write"` | The write reported a positive short count; the destination may contain a prefix. |
-| `"io"` | Another seek, size, read, write, flush, or close failure, or an unexpected short read. |
+| `"io"` | Another seek, size, read, write, flush, close, query, directory, or rename failure, or an unexpected short read. |
 
 Mapping from operating-system errors is conservative: recognized errors use
 the categories above and every other error uses `"io"`. The `message` text can
 vary by platform and locale.
+
+Query results use `ok(false)` rather than an error for missing paths and
+non-directory intermediate components. Directory mutation results return
+`ok(true)` on success, with the failure reported in `err(io.IoError)`.
+`io.read_dir` stores its result and error strings in the supplied explicit
+arena.
 
 ## Lifetimes and traps
 

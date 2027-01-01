@@ -7,7 +7,19 @@ snapshot. `v1.0.0` is the planned first stable release, gated on full
 self-hosting, core capabilities, and stability as defined in the
 [v1.0.0 target](ROADMAP.md#v100-target).
 
-## 0.3.13-dev (unreleased; after v0.2.0)
+## 0.3.14-dev (unreleased; after v0.2.0)
+
+- Filesystem queries and directory operations (S2): added recoverable
+  `io.exists`, `io.is_file`, `io.is_directory`, `io.create_dir`,
+  `io.create_dir_all`, `io.remove_file`, `io.remove_dir`, `io.rename`, and
+  `io.read_dir` with the `filesystem` effect and `io.IoError` results.
+  `io.read_dir(path, memory)` returns a sorted `owned[string]` array allocated
+  in the supplied arena, excluding `.` and `..`, with move and escape rules
+  preserved. Extended `io.IoError` with the `not_directory`, `already_exists`,
+  and `not_empty` kinds, updated both compiler catalogs and C99 emitters, and
+  added focused filesystem/ownership/diagnostic tests, reference pages,
+  cookbook lesson, runnable example, and ADR 0058. Verified with `make test`,
+  `make docs-check`, and `make bootstrap-check`.
 
 - CLBG benchmarks: added Helio implementations of the standard
   `fannkuch-redux` (default `N=10`) and `mandelbrot` (default `N=4000`, binary

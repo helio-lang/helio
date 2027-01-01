@@ -351,6 +351,20 @@ func program_install_builtins(p: int) {
     pb_install_typed(p, "stream_write", "h_stream_write_result", stream_write_result, [stream_type, string_type, 0, 0], 2);
     pb_install_typed(p, "stream_close", "h_stream_close_result", stream_close_result, [stream_type, 0, 0, 0], 1);
 
+    val owned_string = sem_type_scoped(p, tk_owned(), string_type);
+    val io_directory_result = sem_type_tagged(p, owned_string, io_error, 0, 0, 0, 0, 0, "io.read_dir");
+    val io_bool_result = sem_type_tagged(p, bool_type, io_error, 0, 0, 0, 0, 0, "io.stream_close");
+    pb_install_typed(p, "exists", "h_exists_result", io_bool_result, [string_type, 0, 0, 0], 1);
+    pb_install_typed(p, "is_file", "h_is_file_result", io_bool_result, [string_type, 0, 0, 0], 1);
+    pb_install_typed(p, "is_directory", "h_is_directory_result", io_bool_result, [string_type, 0, 0, 0], 1);
+    val read_dir_f = pb_install_typed(p, "read_dir", "h_read_dir_result", io_directory_result, [string_type, arena_type, 0, 0], 2);
+    mset(read_dir_f, rec_function(), mf_result_lifetime(), field_next(fn_params(read_dir_f)));
+    pb_install_typed(p, "create_dir", "h_create_dir_result", io_bool_result, [string_type, 0, 0, 0], 1);
+    pb_install_typed(p, "create_dir_all", "h_create_dir_all_result", io_bool_result, [string_type, 0, 0, 0], 1);
+    pb_install_typed(p, "remove_file", "h_remove_file_result", io_bool_result, [string_type, 0, 0, 0], 1);
+    pb_install_typed(p, "remove_dir", "h_remove_dir_result", io_bool_result, [string_type, 0, 0, 0], 1);
+    pb_install_typed(p, "rename", "h_rename_result", io_bool_result, [string_type, string_type, 0, 0], 2);
+
     val buffer_new_f = pb_install_exported(p, "buffer", "buffer.new", "new", "h_buffer_new", owned_buffer, [arena_type, 0, 0, 0], 1);
     mset(buffer_new_f, rec_function(), mf_result_lifetime(), fn_params(buffer_new_f));
     val buffer_capacity_f = pb_install_exported(p, "buffer", "buffer.with_capacity", "with_capacity", "h_buffer_with_capacity", owned_buffer, [arena_type, int_type, 0, 0], 2);
@@ -383,7 +397,11 @@ func program_builtin_effects(name: string) -> int {
        name == "file_write" || name == "file_close" ||
        name == "open_read" || name == "open_write" || name == "open_append" ||
        name == "stream_read_line" || name == "stream_write" ||
-       name == "stream_close" || name == "host_realpath" ||
+       name == "stream_close" ||
+       name == "exists" || name == "is_file" || name == "is_directory" ||
+       name == "read_dir" || name == "create_dir" || name == "create_dir_all" ||
+       name == "remove_file" || name == "remove_dir" || name == "rename" ||
+       name == "host_realpath" ||
        name == "host_cwd" || name == "host_same_file" ||
        name == "host_make_temp_dir" || name == "host_remove_file" ||
        name == "host_remove_dir" || name == "host_rename" {

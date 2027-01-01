@@ -28,6 +28,8 @@ This prints `Count: 3` and `Done` on separate lines.
 | Console input | [io.read_line](../builtins/read-line.md) |
 | Whole files | [io.read_file](../builtins/read-file.md), [io.write_file](../builtins/write-file.md) |
 | Recoverable whole files | [io.read_file_result](../builtins/read-file-result.md), [io.write_file_result](../builtins/write-file-result.md), and [`io.IoError`](../types/io-error.md) |
+| Filesystem queries | [io.exists](../builtins/exists.md), [io.is_file](../builtins/is-file.md), [io.is_directory](../builtins/is-directory.md) |
+| Directory operations | [io.read_dir](../builtins/read-dir.md), [io.create_dir](../builtins/create-dir.md), [io.create_dir_all](../builtins/create-dir-all.md), [io.remove_file](../builtins/remove-file.md), [io.remove_dir](../builtins/remove-dir.md), [io.rename](../builtins/rename.md) |
 | Scoped streams | [`stream`](../keywords/stream.md) (read, write, append) opening a checked [`io.Stream`](../types/io-stream.md) with guaranteed cleanup |
 | Open a typed stream | [io.open_read](../builtins/open-read.md), [io.open_write](../builtins/open-write.md), [io.open_append](../builtins/open-append.md) |
 | Use a typed stream | [io.stream_read_line](../builtins/stream-read-line.md), [io.stream_write](../builtins/stream-write.md), [io.stream_close](../builtins/stream-close.md) |
@@ -36,8 +38,8 @@ This prints `Count: 3` and `Done` on separate lines.
 ## Effects
 
 Console operations require the `console` effect: `io.print`, `io.println`,
-`io.eprint`, `io.eprintln`, and `io.read_line`. Every whole-file, legacy file,
-and typed stream operation requires `filesystem`, and a
+`io.eprint`, `io.eprintln`, and `io.read_line`. Every whole-file, filesystem
+query, directory, legacy file, and typed stream operation requires `filesystem`, and a
 [`stream`](../keywords/stream.md) scope requires `filesystem` even when it
 calls no explicit file function because it opens and closes the handle
 implicitly. A function that calls any of these operations declares a covering
@@ -58,6 +60,28 @@ flush, and close failures as `result` values carrying
 [`io.IoError`](../types/io-error.md); allocation failure still traps. See
 [recoverable whole-file I/O](../types/io-error.md) and the
 [recoverable file example](../../examples/io/recoverable_whole_file.hlo).
+
+Filesystem queries and directory operations are recoverable from the start.
+`io.exists`, `io.is_file`, and `io.is_directory` report `ok(false)` for a
+missing path and `err(io.IoError)` for unexpected failures. `io.create_dir`,
+`io.create_dir_all`, `io.remove_file`, `io.remove_dir`, and `io.rename` return
+`ok(true)` or a typed error. `io.read_dir(path, memory)` returns
+`result[owned[string], io.IoError]`: the array, its copied names, and error
+strings live in `memory`, names are sorted raw entry names excluding `.` and
+`..`, and the result follows normal scoped ownership rules. All of these
+operations require the `filesystem` effect. See the
+[filesystem example](../../examples/io/filesystem_operations.hlo).
+
+Filesystem queries and directory operations are recoverable from the start.
+`io.exists`, `io.is_file`, and `io.is_directory` report `ok(false)` for a
+missing path and `err(io.IoError)` for unexpected failures. `io.create_dir`,
+`io.create_dir_all`, `io.remove_file`, `io.remove_dir`, and `io.rename` return
+`ok(true)` or a typed error. `io.read_dir(path, memory)` returns
+`result[owned[string], io.IoError]`: the array, its copied names, and error
+strings live in `memory`, names are sorted raw entry names excluding `.` and
+`..`, and the result follows normal scoped ownership rules. All of these
+operations require the `filesystem` effect. See the
+[filesystem example](../../examples/io/filesystem_operations.hlo).
 
 For incremental streams, use the typed move-only [`io.Stream`](../types/io-stream.md)
 handle. A [`stream`](../keywords/stream.md) scope opens one of the read, write,
