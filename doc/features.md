@@ -633,9 +633,9 @@ Priority numbers rank unfinished chunks in the current suggested order; complete
 chunks and unscheduled design candidates have no rank. Complete
 [SH1–SH5](#self-hosting-workstream) as a `0.x` milestone (now complete),
 [SH6](#self-compilation-performance-workstream) (now complete), and
-[SH7](#self-compilation-memory-workstream) (now complete), then return to
-the [v1.0.0 capability work](#v100-capability-workstream); the next unfinished
-priority is S2. Neither SH6 nor SH7 adds language features;
+[SH7](#self-compilation-memory-workstream) (now complete), then complete the
+FX1 design review and, if accepted, FX2 implementation before returning to
+the [v1.0.0 capability work](#v100-capability-workstream), starting with S2. Neither SH6 nor SH7 adds language features;
 SH1 established
 the Helio-owned compiler data model using existing language facilities; EN1
 fieldless enums are now available for follow-up compiler-kind refactors. For all remaining work, implement in Helio as much as
@@ -660,37 +660,37 @@ Compiler and runtime changes also require bootstrap checks.
 | [x] | — | T0 | Primitive tuple patterns and multiple returns | 4/5 | — |
 | [x] | — | T1 | Text leaves in tuple literals and destructuring | 3/5 | — |
 | [x] | — | T2 | Text return shapes, forwarding and caller storage | 4/5 | T1 |
-| [ ] | 15 | T3 | Owned resource leaves and move tracking | 5/5 | — |
-| [ ] | 16 | T4 | Resource cleanup, wildcard disposal and parallel reassignment | 5/5 | T3 |
-| [ ] | 17 | T5 | Scoped view leaves and escape checks | 5/5 | — |
+| [ ] | 17 | T3 | Owned resource leaves and move tracking | 5/5 | — |
+| [ ] | 18 | T4 | Resource cleanup, wildcard disposal and parallel reassignment | 5/5 | T3 |
+| [ ] | 19 | T5 | Scoped view leaves and escape checks | 5/5 | — |
 | [x] | — | E0 | Built-in string parsing receiver forms | 2/5 | — |
 | [x] | — | E1 | Concrete receiver calls with explicit arguments | 3/5 | — |
 | [x] | — | E2 | Parenthesis-free zero argument calls | 2/5 | E1 |
 | [x] | — | I1 | Direct iteration over fixed arrays, owned arrays and views | 4/5 | — |
-| [ ] | 19 | E3 | User-defined declarations and overload resolution | 4/5 | E1 |
-| [ ] | 20 | E4 | Imports, visibility and name conflicts | 4/5 | E3 |
-| [ ] | 22 | E5 | Generic receiver extensions | 5/5 | E3 |
-| [ ] | 21 | E6 | Mutating and consuming receivers, allocation and lifetime checks | 5/5 | E3 |
-| [ ] | 23 | E7 | Chaining and migration of builtins with compatibility checks | 3/5 | E2, E3, E6 |
+| [ ] | 21 | E3 | User-defined declarations and overload resolution | 4/5 | E1 |
+| [ ] | 22 | E4 | Imports, visibility and name conflicts | 4/5 | E3 |
+| [ ] | 24 | E5 | Generic receiver extensions | 5/5 | E3 |
+| [ ] | 23 | E6 | Mutating and consuming receivers, allocation and lifetime checks | 5/5 | E3 |
+| [ ] | 25 | E7 | Chaining and migration of builtins with compatibility checks | 3/5 | E2, E3, E6 |
 | [x] | — | S1 | Path manipulation | 2/5 | — |
-| [ ] | 7 | S2 | Filesystem queries and directory operations | 3/5 | — |
-| [ ] | 8 | S3 | File metadata and richer file errors | 3/5 | — |
-| [ ] | 18 | S4 | Time, durations and timestamps | 3/5 | — |
-| [ ] | 24 | S5 | JSON parsing and serialization | 4/5 | — |
-| [ ] | 13 | S6 | TCP sockets and basic networking | 4/5 | — |
-| [ ] | 25 | S7 | Higher-level network protocols | 5/5 | S6 |
-| [ ] | 10 | M1 | Map key rules, hashing and ownership | 4/5 | — |
-| [ ] | 11 | M2 | Typed map implementation | 4/5 | M1 |
-| [ ] | 12 | M3 | Typed sets using the map implementation | 3/5 | M2 |
-| [ ] | 26 | G1 | Remaining generic constraints and scoped returns/defaults | 5/5 | — |
+| [ ] | 7 | FX1 | Review function effect contracts, trusted providers and migration cost | 5/5 | — |
+| [ ] | 8 | FX2 | Implement and migrate compile-time effect checking if the design is accepted | 5/5 | FX1 |
+| [ ] | 9 | S2 | Filesystem queries and directory operations | 3/5 | — |
+| [ ] | 10 | S3 | File metadata and richer file errors | 3/5 | — |
+| [ ] | 20 | S4 | Time, durations and timestamps | 3/5 | — |
+| [ ] | 26 | S5 | JSON parsing and serialization | 4/5 | — |
+| [ ] | 15 | S6 | TCP sockets and basic networking | 4/5 | — |
+| [ ] | 27 | S7 | Higher-level network protocols | 5/5 | S6 |
+| [ ] | 12 | M1 | Map key rules, hashing and ownership | 4/5 | — |
+| [ ] | 13 | M2 | Typed map implementation | 4/5 | M1 |
+| [ ] | 14 | M3 | Typed sets using the map implementation | 3/5 | M2 |
+| [ ] | 28 | G1 | Remaining generic constraints and scoped returns/defaults | 5/5 | — |
 | [ ] | — | A1 | Independently evictable arena-backed entries | 5/5 | — |
 | [ ] | — | F1 | Function expressions and callable values | 5/5 | — |
-| [ ] | 27 | C1 | Foreign declaration and ABI design | 4/5 | — |
-| [ ] | 28 | C2 | Checked C bindings and verification | 5/5 | C1 |
-| [ ] | 9 | PR1 | Public process execution with arguments, exit status, and recoverable launch errors | 4/5 | — |
-| [ ] | 14 | TH1 | Safe thread spawn, join, ownership transfer, and data sharing | 5/5 | — |
-| [ ] | 29 | FX1 | Review function effect contracts, trusted providers and migration cost | 5/5 | — |
-| [ ] | 30 | FX2 | Implement and migrate compile-time effect checking if the design is accepted | 5/5 | FX1 |
+| [ ] | 29 | C1 | Foreign declaration and ABI design | 4/5 | — |
+| [ ] | 30 | C2 | Checked C bindings and verification | 5/5 | C1 |
+| [ ] | 11 | PR1 | Public process execution with arguments, exit status, and recoverable launch errors | 4/5 | — |
+| [ ] | 16 | TH1 | Safe thread spawn, join, ownership transfer, and data sharing | 5/5 | — |
 | [x] | — | SH1 | Move compiler data model into Helio | 5/5 | — |
 | [x] | — | EN1 | Fieldless enums for compiler kinds | 3/5 | — |
 | [x] | 3 | SH2 | Move semantic and layout helpers into Helio | 5/5 | SH1 |
@@ -704,8 +704,8 @@ SH1, SH2, SH3, SH4, SH5, SH6, SH7, S0, T0, T1, T2, E0, E1, E2, H1, H2, H3a, H3b,
 complete.
 The numbered priorities put the `0.x` self-hosting milestone first, then
 SH6 self-compilation performance and SH7 self-compilation memory, then the
-v1.0.0 core capability gate. With SH6 and SH7 complete, the next unfinished
-priority is the v1.0.0 capability work starting with S2. SH4 added the narrow
+v1.0.0 core capability gate. With SH6 and SH7 complete, FX1 is next, followed
+by FX2 if the design is accepted, then S2. SH4 added the narrow
 OS bindings needed for hosted source and module loading; the broader public
 filesystem API remains S2. PR1 adds the public process API separately.
 SH5 completes the bootstrap-only Stage 0 seed, moves remaining model/codegen
@@ -723,9 +723,9 @@ choosing the JSON API. For networking, establish socket ownership and error
 contracts within S6. G1 is deferred until needed by a later milestone.
 Split chunks further if implementation reveals new dependencies.
 A1 and F1 are design candidates without a delivery order yet.
-FX1–FX2 are proposed after the currently ranked capability work. Review the
-design and migration cost before deciding whether to implement FX2 or move it
-earlier. This proposal does not change the current 1.0 release gates.
+FX1 precedes the remaining capability work. Review the design and migration
+cost before deciding whether to implement FX2. This proposal does not change
+the current 1.0 release gates.
 
 ### Feature milestones
 
