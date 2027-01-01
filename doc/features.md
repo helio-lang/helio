@@ -1,7 +1,7 @@
 # Helio feature checklist
 
-Helio aims to be a safe, readable, enjoyable language for people writing native
-command-line programs. A good test of that scope is a
+Helio aims to be a safe, readable, enjoyable general-purpose language for
+native programs. A useful early test of that goal is a
 multi-file program that reads input, validates it, processes it in bounded
 memory, and reports results or errors.
 

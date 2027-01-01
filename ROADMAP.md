@@ -1,7 +1,7 @@
 # Helio roadmap
 
 Helio is an experimental native language aimed at safe, readable, enjoyable
-programming for people building real command-line programs. The [feature checklist](doc/features.md)
+general-purpose programming. The [feature checklist](doc/features.md)
 tracks implementation status and priorities. The [release notes](CHANGELOG.md)
 distinguish development builds from tagged releases.
 
@@ -68,7 +68,7 @@ later evidence-backed slices.
 ### Core capability gate
 
 The `v1.0.0` standard library and language must support representative
-multi-file command-line programs that use the following capabilities. The
+multi-file programs that use the following capabilities. The
 [feature checklist](doc/features.md#v100-capability-workstream) tracks the
 remaining work.
 

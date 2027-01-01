@@ -1,21 +1,27 @@
 <div align="center">
     <img src="assets/helio-icon.svg" width="64" align="absmiddle" alt="" />
-    <h1>The Helio Progamming Language</h1>
+    <h1>The Helio Programming Language</h1>
 </div>
 
 [![CI](https://github.com/suvankar-mitra/helio/actions/workflows/ci.yml/badge.svg)](https://github.com/suvankar-mitra/helio/actions/workflows/ci.yml)
 [![License: Apache 2.0](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](LICENSE)
 
-Helio is a small, experimental, statically typed programming language that compiles to C99
-and then to native executables. Its goal is to be safe, readable, and enjoyable
-for people writing real programs. Common tasks should need little ceremony;
+Helio is a small, experimental, statically typed language aiming at
+general-purpose programming. It compiles to C99 and then to native executables.
+Its goal is to be safe, readable, and enjoyable for people writing real
+programs. Common tasks should need little ceremony;
 explicit control should remain available when a program needs it. Helio combines
 Kotlin-style bindings, explicit value semantics, structured control flow, and
 lexical arenas instead of a garbage collector.
 
-It is a hobby project exploring language design, memory management, and
-bootstrapping a compiler written increasingly in its own language. It was
-built primarily with AI coding agents under human direction.
+**Helio's compiler is self-hosted.** Its lexer, parser, checker, C99 emitter,
+CLI, and language server are written in Helio. A small C seed builds the first
+hosted stage; hosted stages use a C99 runtime and narrow host shim without
+linking seed compiler code. Stage 1 builds Stage 2 with byte-identical compiler
+C and matching hosted behavior. See the [self-hosting milestone](ROADMAP.md).
+
+Helio is a hobby project exploring language design and memory management. It
+was built primarily with AI coding agents under human direction.
 
 ```helio
 import io;
