@@ -689,6 +689,8 @@ Compiler and runtime changes also require bootstrap checks.
 | [ ] | 28 | C2 | Checked C bindings and verification | 5/5 | C1 |
 | [ ] | 9 | PR1 | Public process execution with arguments, exit status, and recoverable launch errors | 4/5 | — |
 | [ ] | 14 | TH1 | Safe thread spawn, join, ownership transfer, and data sharing | 5/5 | — |
+| [ ] | 29 | FX1 | Review function effect contracts, trusted providers and migration cost | 5/5 | — |
+| [ ] | 30 | FX2 | Implement and migrate compile-time effect checking if the design is accepted | 5/5 | FX1 |
 | [x] | — | SH1 | Move compiler data model into Helio | 5/5 | — |
 | [x] | — | EN1 | Fieldless enums for compiler kinds | 3/5 | — |
 | [x] | 3 | SH2 | Move semantic and layout helpers into Helio | 5/5 | SH1 |
@@ -721,6 +723,9 @@ choosing the JSON API. For networking, establish socket ownership and error
 contracts within S6. G1 is deferred until needed by a later milestone.
 Split chunks further if implementation reveals new dependencies.
 A1 and F1 are design candidates without a delivery order yet.
+FX1–FX2 are proposed after the currently ranked capability work. Review the
+design and migration cost before deciding whether to implement FX2 or move it
+earlier. This proposal does not change the current 1.0 release gates.
 
 ### Feature milestones
 
@@ -746,6 +751,17 @@ A1 and F1 are design candidates without a delivery order yet.
   `make docs-check` (132 canonical reference pages), and
   `make bootstrap-check` (582 cases per stage; compiler C, fixture C,
   diagnostics, and native behavior agree across Stages 0–2).
+
+- [ ] **FX1–FX2. Function effect contracts.** Review the
+  [proposal](internals/effect-contracts-proposal.md) and
+  [proposed ADR 0057](internals/decisions/0057-compile-time-effect-contracts.md).
+  `@uses` declares multiple effects on ordinary functions, and callers must
+  cover their callees' effects transitively. `@provides` is reserved for the
+  runtime and bundled standard library; user declarations are compilation
+  errors. Pure functions and imports need no annotation. Enforcement is
+  compile-time only. Inventory native effects and estimate the impact on the
+  self-hosted compiler before accepting the design. Implementation requires
+  migration, focused diagnostics and regression tests, and bootstrap checks.
 
 - [ ] **PR1. Public process execution.** Define a checked API to launch a
   program with arguments, obtain its exit status, and report launch failures.
