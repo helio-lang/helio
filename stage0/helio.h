@@ -758,21 +758,15 @@ bool type_forbids_copy(const Type *type);
 bool type_is_move_only(const Type *type);
 Field *find_field(Type *type, Span name);
 Function *find_function(Program *program, Span name);
-bool has_math_import(Program *program, const Source *source);
 void install_builtins(Program *program);
-void install_math_builtins(Program *program);
 void import_module(Program *program, Span name);
 void import_path(Program *program, Span path);
 void load_import_module(Program *program, Import *entry);
 Module *module_for_source(Program *program, const Source *source);
 Module *find_module(Program *program, Span name);
-bool local_module_import(Program *program, Span name);
-Type *module_type(Program *program, Span module, Span name);
 void require_new_function(Program *program, Span name);
 void native_begin(Program *program, Span name);
 void native_declaration(Program *program, Span name, Field *params, Type *result);
-const char *math_constant(Program *program, Span name);
-const char *math_constant_node(Program *program, Node *node);
 void parse(Program *program, const Source *source);
 void init_program(Program *program);
 Type *named_type(Program *program, Span name);
@@ -789,17 +783,9 @@ void check(Program *program);
 void check_module(Program *program);
 void generate(Program *program, Buffer *output);
 
-/* Request-local checking and host services (stage0/check.c). */
-char *helio_canonical_path(const char *path);
-int helio_check(const char *root_path, const HelioOverlay *overlays, size_t overlay_count,
-                HelioCheckResult *result);
-int helio_check_module(const char *root_path, const HelioOverlay *overlays, size_t overlay_count,
-                       HelioCheckResult *result);
-void helio_check_result_free(HelioCheckResult *result);
+/* Bootstrap-only source loading and emission (stage0/seed_compile.c). */
 HString helio_emit_source(HString path, bool internal);
 void h_compiler_reset_parser(void);
 void h_compiler_reset_checker(void);
-int64_t h_compiler_check_cli(HString path);
-int64_t h_compiler_language_server(void);
 
 #endif

@@ -164,6 +164,8 @@ static Type *return_type(Program *p) {
     Field **tail = &shape->fields;
     unsigned count = 0;
     do {
+        if (at(p, '('))
+            error(p, p->current.span, "nested tuple return shapes are outside the bootstrap seed subset");
         Type *part = return_type(p);
         Field *field = record_new_record(REC_FIELD);
         field->type = part;
@@ -177,23 +179,18 @@ static Type *return_type(Program *p) {
 }
 
 static void generic_parameters(Program *p) {
-    bool optional = false;
     do {
-        Type *param = declare_generic_type(p, expect(p, ID));
-        if (accept(p, '=')) {
-            optional = true;
-            param->default_type = parse_type(p);
-            if (type_has_generic(param->default_type))
-                error(p, param->name, "type parameter default must be concrete");
-            if (!generic_value_type(param->default_type, 0))
-                error(p, param->name, "type parameter default must be an unscoped value type");
-        } else if (optional) error(p, param->name, "required type parameter follows a default");
+        (void)declare_generic_type(p, expect(p, ID));
+        if (at(p, '='))
+            error(p, p->current.span, "generic type parameter defaults are outside the bootstrap seed subset");
     } while (accept(p, ','));
     expect(p, ']');
 }
 
 static Type *parse_named_type_suffix(Program *p, Span name) {
-    Type *base = accept(p, '.') ? module_type(p, name, expect(p, ID)) : named_type(p, name);
+    if (at(p, '.'))
+        error(p, p->current.span, "qualified type names are outside the bootstrap seed subset");
+    Type *base = named_type(p, name);
     if (!base->generic_params) return base;
     expect(p, '[');
     Type *arguments[8];
@@ -239,13 +236,8 @@ static Type *parse_type(Program *p) {
     Type *element = parse_type(p);
     if (element->kind == T_VOID) error(p, opener, "array element cannot be void");
     if (type_forbids_copy(element)) error(p, opener, "array element cannot be a scoped value");
-    /* A missing length denotes a parameter-only specialization slot. */
-    if (accept(p, ']')) {
-        p->depth--;
-        Type *type = array_type(p, element, 0);
-        if (!type->name.data) type->name = opener;
-        return type;
-    }
+    if (at(p, ']'))
+        error(p, p->current.span, "length-independent array types are outside the bootstrap seed subset");
     expect(p, ';');
     Span length_span = expect(p, INTEGER);
     int64_t length = (int64_t)integer(p, length_span, INT64_MAX);
@@ -340,41 +332,11 @@ static bool starts_struct_literal(Program *p) {
     return lex(&look).kind == ID && lex(&look).kind == ':';
 }
 
-static Node *tag_constructor(Program *p) {
-    Type *type = parse_type(p);
-    expect(p, '.');
-    Node *result = node(N_TAG, expect(p, ID));
-    result->annotation = type;
-    expect(p, '(');
-    if (!at(p, ')')) result->a = expression(p, 1);
-    expect(p, ')');
-    return result;
-}
-
-static void match_pattern_child(Node *owner, Node *child) {
-    if (owner->kind == N_ARM) owner->b = child;
-    else owner->a = child;
-}
-
-static bool starts_nested_variant(Program *p, Span name) {
-    return (is(name, "none") || is(name, "some") || is(name, "ok") || is(name, "err")) &&
-        at(p, '(');
-}
-
 static void match_payload_pattern(Program *p, Node *owner) {
-    enter(p);
     Span inner = expect(p, ID);
-    if (starts_nested_variant(p, inner)) {
-        Node *child = node(N_PATTERN, inner);
-        if (accept(p, '(')) {
-            match_payload_pattern(p, child);
-            expect(p, ')');
-        }
-        match_pattern_child(owner, child);
-    } else {
-        owner->name = inner;
-    }
-    p->depth--;
+    if (is(inner, "none") || is(inner, "some") || is(inner, "ok") || is(inner, "err"))
+        error(p, inner, "nested match patterns are outside the bootstrap seed subset");
+    owner->name = inner;
 }
 
 static Node *match_expression(Program *p, Span span) {
@@ -384,32 +346,12 @@ static Node *match_expression(Program *p, Span span) {
     Node **tail = &result->b;
     while (!at(p, '}')) {
         Span first = expect(p, ID);
-        Node *arm;
-        if (at(p, '.')) {
-            Node *qualifier = node(N_NAME, first);
-            Span case_span = first;
-            for (;;) {
-                expect(p, '.');
-                Span part = expect(p, ID);
-                if (at(p, '.')) {
-                    Node *step = node(N_FIELD, part);
-                    step->a = qualifier;
-                    qualifier = step;
-                } else {
-                    case_span = part;
-                    break;
-                }
-            }
-            arm = node(N_ARM, case_span);
-            arm->c = qualifier;
-            if (at(p, '('))
-                error(p, p->current.span, "enum match pattern does not accept a payload");
-        } else {
-            arm = node(N_ARM, first);
-            if (accept(p, '(')) {
-                match_payload_pattern(p, arm);
-                expect(p, ')');
-            }
+        if (at(p, '.'))
+            error(p, p->current.span, "qualified enum match patterns are outside the bootstrap seed subset");
+        Node *arm = node(N_ARM, first);
+        if (accept(p, '(')) {
+            match_payload_pattern(p, arm);
+            expect(p, ')');
         }
         arm->a = block(p);
         *tail = arm;
@@ -443,7 +385,8 @@ static Node *prefix(Program *p) {
         return result;
     case ARENA:
     case ID:
-        if (is(token.span, "tag") && at(p, ID)) return tag_constructor(p);
+        if (is(token.span, "tag") && at(p, ID))
+            error(p, token.span, "tag constructors are outside the bootstrap seed subset");
         if (at(p, '[') && find_generic_struct(p, token.span)) {
             Type *type = parse_named_type_suffix(p, token.span);
             expect(p, '{');
@@ -475,22 +418,9 @@ static Node *prefix(Program *p) {
         return conditional(p, token.span);
     case MATCH:
         return match_expression(p, token.span);
-    case STREAM: {
-        Span mode = expect(p, ID);
-        int op = is(mode, "read") ? 1 : is(mode, "write") ? 2 :
-                 is(mode, "append") ? 3 : 0;
-        if (!op) error(p, mode, "expected stream mode read, write, or append");
-        Node *path = expression(p, 1);
-        if (!at(p, ID)) error(p, p->current.span, "expected 'as' in stream scope");
-        Span as = expect(p, ID);
-        if (!is(as, "as")) error(p, as, "expected 'as' in stream scope");
-        Span binding = expect(p, ID);
-        result = node(N_STREAM, binding);
-        result->op = op;
-        result->a = path;
-        result->b = block(p);
-        return result;
-    }
+    case STREAM:
+        error(p, token.span, "stream scopes are outside the bootstrap seed subset");
+        return NULL;
     case '-':
         if (at(p, INTEGER) &&
             integer(p, p->current.span, (uint64_t)INT64_MAX + 1) == (uint64_t)INT64_MAX + 1) {
@@ -542,17 +472,6 @@ static bool bracket_call(Program *p) {
     return false;
 }
 
-static bool zero_argument_member(Span member) {
-    static const char *const members[] = {
-        "parse_int", "parse_float", "capacity", "pop", "len", "string", "clear",
-        "to_int", "to_float", "abs", "isqrt", "sqrt", "floor", "ceil", "round",
-        "sin", "cos"
-    };
-    for (size_t i = 0; i < sizeof(members) / sizeof(members[0]); i++)
-        if (is(member, members[i])) return true;
-    return false;
-}
-
 static Node *expression(Program *p, int minimum) {
     enter(p);
     Node *left = prefix(p);
@@ -592,73 +511,21 @@ static Node *expression(Program *p, int minimum) {
             Span member = expect(p, ID);
             if (left->kind == N_NAME &&
                 (is(left->span, "io") || is(left->span, "process") || is(left->span, "text") ||
-                 is(left->span, "array") || is(left->span, "buffer")) &&
-                !is(member, "byte") && !is(member, "slice") &&
+                 is(left->span, "array") || is(left->span, "buffer") ||
+                 is(left->span, "arena")) &&
                 accept(p, '(')) {
                 result = node(N_CALL, member);
                 result->name = left->span;
                 result->a = arguments(p, ')', false);
                 break;
             }
-            if (left->kind == N_NAME && (is(left->span, "int") || is(left->span, "float")) &&
-                (is(member, "max_value") || is(member, "min_value"))) {
-                result = node(is(left->span, "int") ? N_INT : N_REAL, member);
-                result->op = is(member, "min_value") ? '-' : '+';
-                left = result;
-                continue;
-            } else if (left->kind == N_NAME && is(left->span, "math") &&
-                       (is(member, "PI") || is(member, "E"))) {
-                result = node(N_NAME, member);
-                result->name = left->span;
-                break;
-            } else if ((is(member, "byte") || is(member, "slice")) &&
-                       !(left->kind == N_NAME && is(left->span, "array") && is(member, "slice")) &&
-                       !(left->kind == N_NAME && is(left->span, "text")) &&
-                       !(left->kind == N_NAME && local_module_import(p, left->span)) &&
-                       accept(p, '(')) {
-                Node *args = arguments(p, ')', false);
-                result = node(N_CALL, member);
-                result->parsing_receiver = true;
-                result->a = left;
-                if (args) {
-                    Node **tail = &result->a;
-                    while ((*tail)->next) tail = &(*tail)->next;
-                    (*tail)->next = args;
-                }
-            } else if (is(member, "parse_int") || is(member, "parse_float")) {
-                if (accept(p, '(')) {
-                    if (!at(p, ')')) error(p, p->current.span, "parsing extension takes no arguments");
-                    expect(p, ')');
-                }
-                result = node(N_CALL, member);
-                result->parsing_receiver = true;
-            } else if (zero_argument_member(member) &&
-                       !(left->kind == N_NAME &&
-                         (is(left->span, "io") || is(left->span, "process") ||
-                          is(left->span, "text") || is(left->span, "math"))) &&
-                       !(left->kind == N_NAME && local_module_import(p, left->span)) &&
-                       accept(p, '(')) {
-                Node *args = arguments(p, ')', false);
-                result = node(N_CALL, member);
-                result->parsing_receiver = true;
-                result->a = left;
-                if (args) {
-                    Node **tail = &result->a;
-                    while ((*tail)->next) tail = &(*tail)->next;
-                    (*tail)->next = args;
-                }
-            } else result = node(N_FIELD, member);
+            result = node(N_FIELD, member);
             result->a = left;
             break;
         }
         case '?':
-            result = node(N_TRY, op.span);
-            result->a = left;
-            if (accept(p, ELSE)) {
-                expect(p, RETURN);
-                result->b = expression(p, 1);
-            }
-            break;
+            error(p, op.span, "'?' propagation is outside the bootstrap seed subset");
+            return NULL;
         default:
             result = node(binding == 1 ? N_ASSIGN : N_BINARY, op.span);
             result->a = left;
@@ -680,8 +547,9 @@ static Node *tuple_pattern(Program *p) {
     Node **tail = &group->a;
     unsigned count = 0;
     do {
-        if (at(p, '(')) *tail = tuple_pattern(p);
-        else *tail = node(N_NAME, expect(p, ID));
+        if (at(p, '('))
+            error(p, p->current.span, "nested tuple patterns are outside the bootstrap seed subset");
+        *tail = node(N_NAME, expect(p, ID));
         tail = &(*tail)->next;
         count++;
     } while (accept(p, ','));
@@ -779,7 +647,9 @@ static Node *tuple_rhs(Program *p) {
     Node **tail = &group->a;
     unsigned count = 0;
     do {
-        *tail = at(p, '(') && starts_tuple_rhs(p) ? tuple_rhs(p) : expression(p, 1);
+        if (at(p, '(') && starts_tuple_rhs(p))
+            error(p, p->current.span, "nested tuple values are outside the bootstrap seed subset");
+        *tail = expression(p, 1);
         tail = &(*tail)->next;
         count++;
     } while (accept(p, ','));
@@ -819,11 +689,15 @@ static Node *statement(Program *p) {
     case VAL: case VAR:
         advance(p);
         if (at(p, '(')) {
+            if (start.kind == VAR)
+                error(p, start.span, "mutable tuple destructuring is outside the bootstrap seed subset");
             result = node(N_DESTRUCT, start.span);
             result->a = tuple_pattern(p);
-            result->mutable = start.kind == VAR;
+            result->mutable = false;
             expect(p, '=');
-            result->b = at(p, '(') && starts_tuple_rhs(p) ? tuple_rhs(p) : expression(p, 1);
+            if (at(p, '(') && starts_tuple_rhs(p))
+                error(p, p->current.span, "tuple literal destructuring is outside the bootstrap seed subset");
+            result->b = expression(p, 1);
             break;
         }
         result = node(N_BIND, expect(p, ID));
@@ -844,10 +718,10 @@ static Node *statement(Program *p) {
             result->name = expect(p, ID);
             expect(p, IN);
             result->a = expression(p, 1);
-            if (accept(p, RANGE)) {
-                result->kind = N_RANGE;
-                result->b = expression(p, 1);
-            }
+            if (!accept(p, RANGE))
+                error(p, result->name, "for iteration over collections is outside the bootstrap seed subset");
+            result->kind = N_RANGE;
+            result->b = expression(p, 1);
             result->c = block(p);
         } else {
             result = node(N_LOOP, start.span);
@@ -868,12 +742,8 @@ static Node *statement(Program *p) {
         break;
     case '(':
         if (!starts_tuple_assignment(p)) return NULL;
-        result = node(N_DESTRUCT, start.span);
-        result->a = tuple_pattern(p);
-        result->op = '=';
-        expect(p, '=');
-        result->b = at(p, '(') && starts_tuple_rhs(p) ? tuple_rhs(p) : expression(p, 1);
-        break;
+        error(p, start.span, "tuple assignment to existing bindings is outside the bootstrap seed subset");
+        return NULL;
     default:
         return NULL;
     }
@@ -989,30 +859,8 @@ void parse(Program *p, const Source *source) {
             if (!type->fields) error(p, name, "struct must have at least one field");
             finalize_generic_struct_instances(p, type);
             p->generic_params = NULL;
-        } else if (accept(p, ENUM)) {
-            Span name = expect(p, ID);
-            Type *type = named_type(p, name);
-            if (type->declared) error(p, name, "duplicate type");
-            type->kind = T_ENUM;
-            type->declared = true;
-            type->public = public;
-            type->name = name;
-            expect(p, '{');
-            Field *first = NULL, **tail = &first;
-            while (!at(p, '}')) {
-                Span case_name = expect(p, ID);
-                for (Field *item = first; item; item = item->next)
-                    if (same(item->name, case_name)) error(p, case_name, "duplicate enum case");
-                Field *item = record_new_record(REC_FIELD);
-                record_set_name(item, case_name);
-                record_set_type(item, type);
-                *tail = item;
-                tail = &item->next;
-                if (!accept(p, ',') && !accept(p, ';')) break;
-            }
-            expect(p, '}');
-            if (!first) error(p, name, "enum must have at least one case");
-            type->fields = first;
+        } else if (at(p, ENUM)) {
+            error(p, p->current.span, "enum declarations are outside the bootstrap seed subset");
         } else if (accept(p, FUNC)) {
             Span name = expect(p, ID);
             if (native) native_begin(p, name);

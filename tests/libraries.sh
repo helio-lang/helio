@@ -276,8 +276,7 @@ reject 'import array; func main() { val xs = array.alloc(1, 1); xs.pop(2); }' 'e
 reject 'import array; func main() { val xs = array.alloc(1, 1); xs.pop; }' 'array mutation requires a var binding'
 reject 'func main() { "A".parse_int(1); }' 'parsing extension takes no arguments'
 reject 'import buffer; import io; func take(value: owned[buffer]) -> int { value.len; } func main() { val b = buffer.new(); io.println(take(b).abs); io.println(b.len); }' 'use of moved owned handle'
-if [ "${HELIO_BOOTSTRAP_SEED:-0}" != 1 ]; then
-    cat > "$work/helper.hlo" <<'HLO'
+cat > "$work/helper.hlo" <<'HLO'
 import math;
 import text;
 pub func converted() -> int {
@@ -310,5 +309,4 @@ HLO
     "$compiler" run "$work/byte_module.hlo" > "$work/out"
     printf '6\n' > "$work/expected"
     cmp "$work/expected" "$work/out"
-fi
 printf 'PASS: qualified libraries, removed global aliases, conversions, parsing receivers\n'

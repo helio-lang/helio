@@ -9,7 +9,7 @@ but is not implemented; **Partial** means a more restricted facility exists.
 | Capability | Helio | C99 | Go | Rust | Zig | Odin |
 | --- | --- | --- | --- | --- | --- | --- |
 | Native compilation | Yes (via C99) | Yes | Yes | Yes | Yes | Yes |
-| Self-hosted compiler | Partial (lexer, parser, checker, semantic/layout helpers, builtin catalog, ordered C99 emission, diagnostics, source/module loading, overlays, request-local checking, CLI dispatch, and stdio LSP transport in Helio; hosted Stages 1 and 2 link only narrow internal runtime host bindings and no `stage0/` compiler support files; Stage 0 retains the compact C seed and seed parser/codegen until SH5) | Varies | Yes | Yes | Yes | Yes |
+| Self-hosted compiler | Yes (lexer, parser, checker, semantic/layout and context policy, builtin catalog, ordered C99 emission, diagnostics, source/module loading, overlays, request-local checking, CLI dispatch, and stdio LSP transport in Helio; hosted Stages 1–2 link only narrow internal runtime host bindings and no `stage0/` support files and form a byte-identical fixpoint; Stage 0 is an enforced bootstrap-only C seed for one root plus bundled compiler imports in internal mode) | Varies | Yes | Yes | Yes | Yes |
 | Static typing | Yes | Yes | Yes | Yes | Yes | Yes |
 | Integer limit constants | Yes (`int.min_value`, `int.max_value`) | Yes (limits macros) | Yes (math constants) | Yes (`i64::MIN`, `i64::MAX`) | Yes (`std.math`) | Yes (`core:math`) |
 | Floating-point limit constants | Yes (`float.min_value`, `float.max_value`) | Yes (`float.h`) | Yes (`math` constants) | Yes (`f64::MIN`, `f64::MAX`) | Yes (`std.math`) | Yes (floating-point constants) |

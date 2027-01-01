@@ -180,11 +180,9 @@ reject 'import io; func main() { io.println([1, 2]); }' 'print expects a primiti
 reject 'import io; func main() { io.println(value: 1); }' "unknown parameter 'value'"
 reject 'pub native func println(value: any); func main() {}' 'native declarations are restricted to bundled libraries'
 reject 'native func println(value: any); func main() {}' 'native declaration must be public'
-if [ "${HELIO_BOOTSTRAP_SEED:-0}" != 1 ]; then
-    mkdir "$work/local"
-    printf 'pub func value() -> int { 7; }\n' > "$work/local/io.hlo"
-    reject 'import "./local/io.hlo"; func main() { io.println(1); }' "unknown export 'println'"
-    reject 'import io; import "./local/io.hlo"; func main() {}' "ambiguous module name 'io'"
-    reject 'import "./local/io.hlo"; import io; func main() {}' "ambiguous module name 'io'"
-fi
+mkdir "$work/local"
+printf 'pub func value() -> int { 7; }\n' > "$work/local/io.hlo"
+reject 'import "./local/io.hlo"; func main() { io.println(1); }' "unknown export 'println'"
+reject 'import io; import "./local/io.hlo"; func main() {}' "ambiguous module name 'io'"
+reject 'import "./local/io.hlo"; import io; func main() {}' "ambiguous module name 'io'"
 printf 'PASS: qualified io, removed aliases, binary and streaming I/O, diagnostics\n'

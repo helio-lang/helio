@@ -3,40 +3,12 @@
 
 #include <stdarg.h>
 
-#ifdef HELIO_HOSTED
-static Buffer *codegen_output;
-
-void h_compiler_codegen_emit(HString text) {
-    if (!codegen_output) h_fail("internal error: missing codegen output buffer");
-    if (text.len) h_buffer_push((HBuffer *)codegen_output, text.data, text.len);
-}
-
-void h_compiler_codegen_line(int64_t indent, HString text) {
-    if (!codegen_output) h_fail("internal error: missing codegen output buffer");
-    if (indent < 0 || indent > 4096) h_fail("internal error: invalid codegen indent");
-    static const char spaces[] = "    ";
-    for (int64_t i = 0; i < indent; i++)
-        h_buffer_push((HBuffer *)codegen_output, spaces, 4);
-    if (text.len) h_buffer_push((HBuffer *)codegen_output, text.data, text.len);
-    h_buffer_push((HBuffer *)codegen_output, "\n", 1);
-}
-
-void h_f_codegen_program(int64_t program);
-
-void generate(Program *program, Buffer *output) {
-    if (codegen_output) h_fail("internal error: nested codegen session");
-    if (!program) h_fail("internal error: missing program");
-    codegen_output = output;
-    h_f_codegen_program(host_handle((void *)program, HANDLE_PROGRAM));
-    codegen_output = NULL;
-}
-#else
 
 typedef struct ArenaScope {
     const char *scope_name;
     Symbol *scope_symbol;
     struct ArenaScope *outer;
-    enum { CLEAN_LEXICAL, CLEAN_OWNER, CLEAN_FUNCTION, CLEAN_ITERATION, CLEAN_STREAM } cleanup;
+    enum { CLEAN_LEXICAL, CLEAN_OWNER, CLEAN_FUNCTION, CLEAN_ITERATION } cleanup;
     Node *iteration;
 } ArenaScope;
 
@@ -72,9 +44,6 @@ static void line(Code *code, const char *pattern, ...) {
     append(code->out, "%*s%s\n", (int)(code->indent * 4), "", content);
 }
 
-#ifdef HELIO_HOSTED
-HString h_f_emit_type(int64_t kind, HString name, int64_t id);
-#endif
 
 static void return_name_parts(Buffer *out, Type *shape) {
     if (record_get_kind(shape) != T_TUPLE) {
@@ -102,22 +71,15 @@ static const char *return_name(Type *shape) {
 
 static const char *c_type(Type *type) {
     if (record_get_kind(type) == T_TUPLE) return return_name(type);
-#ifdef HELIO_HOSTED
-    const char *name = record_get_kind(type) == T_STRUCT ? record_get_name(type).data : "";
-    size_t length = record_get_kind(type) == T_STRUCT ? record_get_name(type).len : 0;
-    return h_f_emit_type(record_get_kind(type), h_string(name, length), record_get_id(type)).data;
-#else
     static const char *names[] = {"void", "int64_t", "double", "bool", "HString"};
     if (type->kind < T_ARRAY) return names[type->kind];
     if (type->kind == T_STRUCT)
         return format("h_t_%.*s_%u", (int)type->name.len, type->name.data, type->id);
-    if (type->kind == T_ENUM) return format("h_enum_%u", type->id);
     if (type->kind == T_ARENA || type->kind == T_OWNER) return "HArena *";
     if (type->kind == T_STREAM) return "HStream *";
     if (type->kind == T_OWNED || type->kind == T_VIEW) return "HView";
     if (type->kind == T_OPTION || type->kind == T_RESULT) return format("h_tagged_%u", type->id);
     return format("h_array_%u", type->id);
-#endif
 }
 
 static const char *function_name(Function *function) {
@@ -288,129 +250,35 @@ static const char *variant_member(Node *node) {
     return first_variant(node) ? "first" : "second";
 }
 
-static const char *tag_constructor(Code *code, Node *node) {
-    const char *type = c_type(record_get_type(node));
-    const char *tag = variant_tag(node);
-    if (!record_get_a(node)) return format("(%s){.tag = %s}", type, tag);
-    const char *value = expression(code, record_get_a(node));
-    return format("(%s){.tag = %s, .payload = {.%s = %s}}", type, tag, variant_member(node), value);
-}
-
-typedef struct MatchItem {
-    Node *pattern;
-    Node *arm;
-    struct MatchItem *mi_next;
-} MatchItem;
-
-static Node *match_pattern_child(Node *pattern) {
-    return record_get_kind(pattern) == N_ARM ? record_get_b(pattern) : record_get_a(pattern);
-}
-
-static void match_terminal(Code *code, MatchItem *item, const char *value, const char *result) {
-    Node *pattern = item->pattern;
-    if (record_get_symbol(pattern)) {
-        const char *name = symbol_name(record_get_symbol(pattern));
-        line(code, "const %s %s = %s.payload.%s;", c_type(record_get_type(record_get_symbol(pattern))), name,
-             value, variant_member(pattern));
+static void match_arm(Code *code, Node *arm, const char *value, const char *result) {
+    if (record_get_symbol(arm)) {
+        const char *name = symbol_name(record_get_symbol(arm));
+        line(code, "const %s %s = %s.payload.%s;", c_type(record_get_type(record_get_symbol(arm))), name,
+             value, variant_member(arm));
         line(code, "(void)%s;", name);
     }
-    block(code, record_get_a(item->arm), result, false);
-}
-
-static void match_level(Code *code, MatchItem *items, const char *value, const char *result);
-
-static void match_group(Code *code, MatchItem *items, const char *value, const char *result) {
-    if (!items) return;
-    if (!match_pattern_child(items->pattern)) {
-        match_terminal(code, items, value, result);
-        return;
-    }
-    MatchItem *children = NULL, **tail = &children;
-    for (MatchItem *item = items; item; item = item->mi_next) {
-        Node *nested = match_pattern_child(item->pattern);
-        if (!nested) h_fail("internal error: mixed match pattern depth");
-        MatchItem *entry = allocate(sizeof(*entry));
-        *entry = (MatchItem){nested, item->arm, NULL};
-        *tail = entry;
-        tail = &entry->mi_next;
-    }
-    const char *payload = format("%s.payload.%s", value, variant_member(items->pattern));
-    match_level(code, children, payload, result);
-}
-
-static void match_level(Code *code, MatchItem *items, const char *value, const char *result) {
-    MatchItem *first = NULL, **first_tail = &first;
-    MatchItem *second = NULL, **second_tail = &second;
-    Node *first_pattern = NULL, *second_pattern = NULL;
-    for (MatchItem *item = items; item; item = item->mi_next) {
-        MatchItem *copy = allocate(sizeof(*copy));
-        *copy = (MatchItem){item->pattern, item->arm, NULL};
-        if (first_variant(item->pattern)) {
-            *first_tail = copy; first_tail = &copy->mi_next;
-            if (!first_pattern) first_pattern = item->pattern;
-        } else {
-            *second_tail = copy; second_tail = &copy->mi_next;
-            if (!second_pattern) second_pattern = item->pattern;
-        }
-    }
-    line(code, "if (%s.tag == %s) {", value, variant_tag(first_pattern ? first_pattern : second_pattern));
-    code->indent++;
-    match_group(code, first, value, result);
-    code->indent--;
-    line(code, "} else {");
-    code->indent++;
-    match_group(code, second, value, result);
-    code->indent--;
-    line(code, "}");
+    block(code, record_get_a(arm), result, false);
 }
 
 static void match(Code *code, Node *node, const char *result) {
     const char *subject = freeze(code, record_get_a(node));
-    if (record_get_kind(record_get_type(record_get_a(node))) == T_ENUM) {
-        Type *type = record_get_type(record_get_a(node));
-        bool first = true;
-        Node *arm = record_get_b(node);
-        while (arm) {
-            bool last = !record_get_next(arm);
-            if (first && last) {
-                line(code, "(void)%s;", subject);
-                block(code, record_get_a(arm), result, false);
-                return;
-            }
-            if (last)
-                line(code, "else {");
-            else
-                line(code, "%s (%s == H_ENUM_%u_%.*s) {", first ? "if" : "else if",
-                     subject, record_get_id(type), (int)record_get_span(arm).len, record_get_span(arm).data);
-            code->indent++;
-            block(code, record_get_a(arm), result, false);
-            code->indent--;
-            line(code, "}");
-            first = false;
-            arm = record_get_next(arm);
-        }
-        return;
-    }
-    MatchItem *items = NULL, **tail = &items;
+    Node *first = NULL, *second = NULL;
     for (Node *arm = record_get_b(node); arm; arm = record_get_next(arm)) {
-        MatchItem *item = allocate(sizeof(*item));
-        *item = (MatchItem){arm, arm, NULL};
-        *tail = item;
-        tail = &item->mi_next;
+        if (first_variant(arm)) first = arm;
+        else second = arm;
     }
-    match_level(code, items, subject, result);
+    Node *tag_pattern = first ? first : second;
+    line(code, "if (%s.tag == %s) {", subject, variant_tag(tag_pattern));
+    code->indent++;
+    if (first) match_arm(code, first, subject, result);
+    code->indent--;
+    line(code, "} else {");
+    code->indent++;
+    if (second) match_arm(code, second, subject, result);
+    code->indent--;
+    line(code, "}");
 }
 
-#ifdef HELIO_HOSTED
-HString h_f_emit_binary(HString op, int64_t type, HString left, HString right, HString message,
-                        HString arena);
-HString h_f_emit_unit(HString types, HString declarations, HString functions, bool entry_int,
-                      bool internal, bool math);
-HString h_f_emit_interpolation_part(int64_t kind, HString value, HString storage);
-HString h_f_emit_interpolation(HString parts, int64_t count, HString arena);
-HString h_f_emit_memory_call(HString name, HString first, HString second, HString third,
-                             HString element, HString message);
-#endif
 
 static const char *storage_destination(Code *code, Node *node) {
     // Explicit constructors already carry their destination as a source operand.
@@ -425,114 +293,6 @@ static const char *storage_destination(Code *code, Node *node) {
     return record_get_placement(node) == STORAGE_FUNCTION ? function_text : NULL;
 }
 
-static Field *error_field(Type *result_type, const char *name) {
-    for (Field *field = record_get_fields(record_get_failure(result_type)); field; field = record_get_next(field))
-        if (strlen(name) == record_get_name(field).len && memcmp(name, record_get_name(field).data, record_get_name(field).len) == 0)
-            return field;
-    h_fail("internal error: unexpected I/O error field layout");
-    return NULL;
-}
-
-static const char *tagged_error_from_status(Type *result_type, const char *status) {
-    Buffer init = {0};
-    Field *operation = error_field(result_type, "operation");
-    Field *kind = error_field(result_type, "kind");
-    Field *message = error_field(result_type, "message");
-    append(&init, ".%s = %s.operation, .%s = %s.kind, .%s = %s.message",
-           field_name(record_get_name(operation)), status, field_name(record_get_name(kind)), status,
-           field_name(record_get_name(message)), status);
-    return format("(%s){.tag = H_TAG_SECOND, .payload = {.second = (%s){ %s }}}",
-                  c_type(result_type), c_type(record_get_failure(result_type)), init.data);
-}
-
-static bool has_stream_scope(Code *code) {
-    for (ArenaScope *scope = code->cg_arena; scope; scope = scope->outer)
-        if (scope->cleanup == CLEAN_STREAM) return true;
-    return false;
-}
-
-static void return_teardown(Code *code, const char *value, Type *value_type) {
-    if (!has_stream_scope(code)) {
-        teardown(code, NULL);
-        return;
-    }
-    if (!value || !value_type || record_get_kind(value_type) != T_RESULT ||
-        record_get_kind(record_get_failure(value_type)) != T_STRUCT)
-        h_fail("internal error: stream early exit requires a result error");
-    const char *destination = record_get_result_arena(code->cg_function) ? result_text : NULL;
-    const char *closed = temp(code);
-    line(code, "HStreamStatus %s = h_stream_status_ok();", closed);
-    for (ArenaScope *scope = code->cg_arena; scope; scope = scope->outer) {
-        if (scope->cleanup == CLEAN_STREAM) {
-            const char *next = temp(code);
-            line(code, "HStreamStatus %s = h_stream_close_result_in(%s, %s);",
-                 next, destination ? destination : "NULL", scope->scope_name);
-            line(code, "%s = h_stream_combine(%s, %s, %s);", closed,
-                 destination ? destination : "NULL", closed, next);
-        } else if (scope->cleanup != CLEAN_LEXICAL ||
-                   (!record_get_borrow_source(scope->scope_symbol) && !record_get_moved(scope->scope_symbol))) {
-            line(code, "h_arena_destroy(%s);", scope->scope_name);
-        }
-    }
-    line(code, "if (!%s.ok) {", closed);
-    code->indent++;
-    line(code, "if (%s.tag == H_TAG_SECOND) {", value);
-    code->indent++;
-    Field *op = error_field(value_type, "operation");
-    Field *kind = error_field(value_type, "kind");
-    Field *msg = error_field(value_type, "message");
-    line(code, "%s = h_stream_merge_body(%s, %s, true, %s.payload.second.%s, %s.payload.second.%s, %s.payload.second.%s);",
-         closed, destination ? destination : "NULL", closed, value, field_name(record_get_name(op)),
-         value, field_name(record_get_name(kind)), value, field_name(record_get_name(msg)));
-    code->indent--;
-    line(code, "}");
-    line(code, "%s = %s;", value, tagged_error_from_status(value_type, closed));
-    code->indent--;
-    line(code, "}");
-}
-
-static const char *stream_scope(Code *code, Node *node) {
-    const char *destination = storage_destination(code, node);
-    const char *path = freeze(code, record_get_a(node));
-    const char *result = save(code, record_get_type(node), "{0}");
-    const char *open = temp(code);
-    const char *opener = record_get_op(node) == 1 ? "h_stream_open_read_result_in" :
-                         record_get_op(node) == 2 ? "h_stream_open_write_result_in" :
-                                         "h_stream_open_append_result_in";
-    line(code, "HStreamStatus %s = %s(%s, %s);", open, opener,
-         destination ? destination : "NULL", path);
-    line(code, "if (!%s.ok) {", open);
-    code->indent++;
-    line(code, "%s = %s;", result, tagged_error_from_status(record_get_type(node), open));
-    code->indent--;
-    line(code, "} else {");
-    code->indent++;
-    const char *name = symbol_name(record_get_symbol(node));
-    line(code, "%s %s = %s.stream;", c_type(record_get_type(record_get_symbol(node))), name, open);
-    line(code, "(void)%s;", name);
-    ArenaScope stream = {.scope_name = name, .scope_symbol = record_get_symbol(node), .outer = code->cg_arena,
-                         .cleanup = CLEAN_STREAM};
-    code->cg_arena = &stream;
-    block(code, record_get_b(node), NULL, false);
-    code->cg_arena = stream.outer;
-    const char *close = temp(code);
-    line(code, "HStreamStatus %s = h_stream_close_result_in(%s, %s);", close,
-         destination ? destination : "NULL", name);
-    line(code, "if (%s.ok) {", close);
-    code->indent++;
-    line(code, "%s = (%s){.tag = H_TAG_FIRST, .payload = {.first = true}};",
-         result, c_type(record_get_type(node)));
-    code->indent--;
-    line(code, "} else {");
-    code->indent++;
-    line(code, "%s = %s;", result, tagged_error_from_status(record_get_type(node), close));
-    code->indent--;
-    line(code, "}");
-    code->indent--;
-    line(code, "}");
-    return result;
-}
-
 static const char *binary(Code *code, Node *node, int op, Type *type,
                           const char *left, const char *right) {
     Span span = record_get_span(node);
@@ -544,12 +304,6 @@ static const char *binary(Code *code, Node *node, int op, Type *type,
         trap(code, span, op == '/' || op == '%' ? "integer division by zero or overflow" : "integer overflow") : "";
     const char *operator = spelling(op);
     const char *arena = storage_destination(code, node);
-#ifdef HELIO_HOSTED
-    return h_f_emit_binary(h_string(operator, strlen(operator)), record_get_kind(type),
-        h_string(left, strlen(left)), h_string(right, strlen(right)),
-        h_string(message, strlen(message)),
-        h_string(arena ? arena : "", arena ? strlen(arena) : 0)).data;
-#else
     if (type->kind == T_INT && arithmetic) {
         const char *helper = op == '+' ? "add" : op == '-' ? "sub" : op == '*' ? "mul" :
                              op == '/' ? "div" : "mod";
@@ -561,7 +315,6 @@ static const char *binary(Code *code, Node *node, int op, Type *type,
         return format("(h_compare(%s, %s) %s 0)", left, right, operator);
     }
     return format("(%s %s %s)", left, operator, right);
-#endif
 }
 
 static const char *index_expression(Code *code, Node *node, const char *array) {
@@ -615,16 +368,10 @@ static const char *memory_call(Code *code, Node *node, const char *name) {
     const char *element = allocates ? c_type(record_get_element(record_get_type(node))) : "";
     const char *message = trap(code, record_get_span(node),
         allocates ? "invalid arena allocation count" : "view slice out of bounds");
-#ifdef HELIO_HOSTED
-    const char *invocation = h_f_emit_memory_call(h_string(name, strlen(name)),
-        h_string(first, strlen(first)), h_string(second, strlen(second)), h_string(third, strlen(third)),
-        h_string(element, strlen(element)), h_string(message, strlen(message))).data;
-#else
     const char *invocation = allocates ?
         format("%s(%s, %s, &%s, sizeof(%s), %s)",
                name, first, second, third, element, message) :
         format("%s(%s, %s, %s, %s)", name, first, second, third, message);
-#endif
     return save(code, record_get_type(node), invocation);
 }
 
@@ -632,20 +379,6 @@ static const char *call(Code *code, Node *node) {
     Buffer args = {0};
     const char *destination = storage_destination(code, node);
     const char *name = function_name(record_get_function(node));
-    if (record_get_math_private(record_get_function(node))) {
-        line(code, "%s(%s);", name, trap(code, record_get_span(node), "isqrt requires a nonnegative integer"));
-        return NULL;
-    }
-    if (record_get_native(record_get_function(node)) && strcmp(name, "h_abs_int") == 0) {
-        const char *value = freeze(code, record_arguments_get(node, 0));
-        return save(code, record_get_type(node), format("h_abs_int(%s, %s)", value,
-            trap(code, record_get_span(node), "integer overflow")));
-    }
-    if (record_get_native(record_get_function(node)) && strcmp(name, "h_isqrt") == 0) {
-        const char *value = freeze(code, record_arguments_get(node, 0));
-        return save(code, record_get_type(node), format("h_isqrt(%s, %s)", value,
-            trap(code, record_get_span(node), "isqrt requires a nonnegative integer")));
-    }
     if (record_get_native(record_get_function(node)) && (strcmp(name, "h_arena_fill") == 0 || strcmp(name, "h_view_slice") == 0))
         return memory_call(code, node, name);
     if (record_get_collection_form(node) == COLLECTION_AUTOMATIC) {
@@ -675,50 +408,6 @@ static const char *call(Code *code, Node *node) {
         const char *destination = freeze(code, record_get_next(record_get_a(node)));
         line(code, "h_arena_relocate(%s, %s);", source, destination);
         return NULL;
-    }
-    if (record_get_native(record_get_function(node)) &&
-        (strcmp(name, "h_stream_read_line_result") == 0 ||
-         strcmp(name, "h_stream_write_result") == 0 ||
-         strcmp(name, "h_stream_close_result") == 0)) {
-        const char *stream = freeze(code, record_arguments_get(node, 0));
-        const char *text = strcmp(name, "h_stream_write_result") == 0 ?
-                           freeze(code, record_arguments_get(node, 1)) : NULL;
-        const char *destination = storage_destination(code, node);
-        const char *status = temp(code);
-        if (strcmp(name, "h_stream_write_result") == 0)
-            line(code, "HStreamStatus %s = h_stream_write_result_in(%s, %s, %s);",
-                 status, destination ? destination : "NULL", stream, text);
-        else if (strcmp(name, "h_stream_close_result") == 0)
-            line(code, "HStreamStatus %s = h_stream_close_result_in(%s, %s);",
-                 status, destination ? destination : "NULL", stream);
-        else
-            line(code, "HStreamStatus %s = h_stream_read_line_result_in(%s, %s);",
-                 status, destination ? destination : "NULL", stream);
-        const char *result = save(code, record_get_type(node), "{0}");
-        line(code, "%s.tag = %s.ok ? H_TAG_FIRST : H_TAG_SECOND;", result, status);
-        line(code, "if (%s.ok) {", status);
-        code->indent++;
-        if (strcmp(name, "h_stream_read_line_result") == 0) {
-            Type *option = record_get_element(record_get_type(node));
-            line(code, "%s.payload.first = (%s){.tag = %s.line.ok ? H_TAG_FIRST : H_TAG_SECOND, .payload = {.first = %s.line.value}};",
-                 result, c_type(option), status, status);
-        } else if (strcmp(name, "h_stream_write_result") == 0) {
-            line(code, "%s.payload.first = %s.written;", result, status);
-        } else {
-            line(code, "%s.payload.first = true;", result);
-        }
-        code->indent--;
-        line(code, "} else {");
-        code->indent++;
-        line(code, "%s.payload.second = (%s){ %s };", result,
-             c_type(record_get_failure(record_get_type(node))),
-             format(".%s = %s.operation, .%s = %s.kind, .%s = %s.message",
-                    field_name(record_get_name(error_field(record_get_type(node),"operation"))), status,
-                    field_name(record_get_name(error_field(record_get_type(node),"kind"))), status,
-                    field_name(record_get_name(error_field(record_get_type(node),"message"))), status));
-        code->indent--;
-        line(code, "}");
-        return result;
     }
     if (record_get_native(record_get_function(node)) &&
         (strcmp(name, "h_read_file_result") == 0 || strcmp(name, "h_write_file_result") == 0)) {
@@ -844,32 +533,20 @@ static const char *interpolation(Code *code, Node *node) {
             storage = temp(code);
             line(code, "char %s[H_FORMAT_SIZE];", storage);
         }
-#ifdef HELIO_HOSTED
-        value = h_f_emit_interpolation_part(kind, h_string(value, strlen(value)),
-                                           h_string(storage, strlen(storage))).data;
-#else
         if (kind == T_INT || kind == T_FLOAT)
             value = format("h_format_%s(%s, %s)", kind == T_INT ? "int" : "float", storage, value);
         else if (kind == T_BOOL)
             value = format("h_format_bool(%s)", value);
-#endif
         append(&parts, "%s%s", count++ ? ", " : "", save(code, record_get_type(node), value));
     }
-#ifdef HELIO_HOSTED
-    return h_f_emit_interpolation(h_string(parts.data, parts.len), count,
-        h_string(arena ? arena : "", arena ? strlen(arena) : 0)).data;
-#else
     return arena ? format("h_interpolate_in(%s, (HString[]){%s}, %" PRId64 ")", arena, parts.data, count) :
         format("h_interpolate((HString[]){%s}, %" PRId64 ")", parts.data, count);
-#endif
 }
 
 static void copy_tuple_text(Code *code, Type *shape, const char *slot, const char *destination,
                             unsigned *index) {
     for (Field *part = record_get_fields(shape); part; part = record_get_next(part)) {
-        if (record_get_kind(record_get_type(part)) == T_TUPLE)
-            copy_tuple_text(code, record_get_type(part), slot, destination, index);
-        else if (record_get_contains_text(record_get_type(part)))
+        if (record_get_contains_text(record_get_type(part)))
             copy_text(code, record_get_type(part), format("%s.f%u", slot, (*index)++), destination);
         else (*index)++;
     }
@@ -946,34 +623,8 @@ static const char *raw_expression(Code *code, Node *node) {
             return moved;
         }
         if (record_get_kind(record_get_type(node)) == T_OWNER) return format("h_arena_take(&%s)", symbol_name(record_get_symbol(node)));
-        return record_get_symbol(node) ? symbol_name(record_get_symbol(node)) : math_constant_node(code->program, node);
+        return symbol_name(record_get_symbol(node));
     case N_CALL: return call(code, node);
-    case N_TAG: return tag_constructor(code, node);
-    case N_TRY: {
-        const char *wrapped = freeze(code, record_get_a(node));
-        line(code, "if (%s.tag != H_TAG_FIRST) {", wrapped);
-        code->indent++;
-        const char *failure;
-        if (record_get_b(node)) failure = expression(code, record_get_b(node));
-        else {
-            Type *target = record_get_result(code->cg_function);
-            failure = record_get_kind(record_get_type(record_get_a(node))) == T_OPTION ?
-                format("(%s){.tag = H_TAG_SECOND}", c_type(target)) :
-                format("(%s){.tag = H_TAG_SECOND, .payload = {.second = %s.payload.second}}",
-                       c_type(target), wrapped);
-        }
-        Type *error = record_get_failure(record_get_result(code->cg_function));
-        if (!record_get_b(node) && record_get_result_arena(code->cg_function) && error && record_get_contains_text(error)) {
-            failure = save(code, record_get_result(code->cg_function), failure);
-            copy_text(code, error, format("%s.payload.second", failure), result_text);
-        } else if (code->cg_arena) failure = save(code, record_get_result(code->cg_function), failure);
-        if (has_stream_scope(code)) return_teardown(code, failure, record_get_result(code->cg_function));
-        else teardown(code, NULL);
-        line(code, "return %s;", failure);
-        code->indent--;
-        line(code, "}");
-        return format("%s.payload.first", wrapped);
-    }
     case N_UNARY: {
         const char *value = expression(code, record_get_a(node));
         if (record_get_op(node) == '-' && record_get_kind(record_get_type(node)) == T_INT)
@@ -1046,12 +697,6 @@ static const char *raw_expression(Code *code, Node *node) {
         return result;
     }
     case N_FIELD:
-        if (record_get_annotation(node) && record_get_kind(record_get_annotation(node)) == T_ENUM &&
-            record_get_kind(record_get_type(node)) == T_ENUM) {
-            Type *type = record_get_type(node);
-            return format("H_ENUM_%u_%.*s", record_get_id(type),
-                          (int)record_get_span(node).len, record_get_span(node).data);
-        }
         if (record_get_owner_field(record_get_type(record_get_a(node)))) return place(code, node);
         if (record_get_kind(record_get_type(record_get_a(node))) == T_ARRAY) {
             discard(code, record_get_a(node));
@@ -1070,8 +715,6 @@ static const char *raw_expression(Code *code, Node *node) {
     case N_MATCH_STMT:
         match(code, node, NULL);
         return NULL;
-    case N_STREAM:
-        return stream_scope(code, node);
     case N_MATCH_EXPR: case N_IF_EXPR: {
         const char *result = NULL;
         if (record_get_kind(record_get_type(node)) != T_VOID) result = save(code, record_get_type(node), "{0}");
@@ -1093,14 +736,12 @@ static Loop loop_labels(Code *code) {
 
 static void teardown(Code *code, ArenaScope *boundary) {
     for (ArenaScope *arena = code->cg_arena; arena != boundary; arena = arena->outer) {
-        if (arena->cleanup == CLEAN_STREAM)
-            h_fail("internal error: stream scope crossed by normal cleanup");
         if (arena->cleanup != CLEAN_LEXICAL || (!record_get_borrow_source(arena->scope_symbol) && !record_get_moved(arena->scope_symbol)))
             line(code, "h_arena_destroy(%s);", arena->scope_name);
     }
 }
 
-static void loop_body(Code *code, Node *node, const char *collection, const char *index) {
+static void loop_body(Code *code, Node *node) {
     Loop labels = loop_labels(code);
     ArenaScope iteration = {.outer = code->cg_arena, .cleanup = CLEAN_ITERATION, .iteration = node};
     if (record_get_needs_storage_arena(node)) {
@@ -1118,20 +759,6 @@ static void loop_body(Code *code, Node *node, const char *collection, const char
         line(code, "break;");
         code->indent--;
         line(code, "}");
-    }
-    if (record_get_kind(node) == N_FOREACH) {
-        Type *element = record_get_type(record_get_symbol(node));
-        const char *name = symbol_name(record_get_symbol(node));
-        if (record_get_kind(record_get_type(record_get_a(node))) == T_ARRAY) {
-            line(code, "%s %s = %s.items[%s];", c_type(element), name, collection, index);
-        } else {
-            line(code, "%s %s;", c_type(element), name);
-            line(code, "h_view_read(%s, %s, &%s, %s);", collection, index, name,
-                 trap(code, record_get_span(node), "view index out of bounds"));
-            if (record_get_copy_element(node) && record_get_contains_text(element))
-                copy_text(code, element, name, storage_destination(code, node));
-        }
-        line(code, "(void)%s;", name);
     }
     Loop *outer = code->loop;
     code->loop = &labels;
@@ -1151,26 +778,10 @@ typedef struct TupleSlot {
     struct TupleSlot *ts_next;
 } TupleSlot;
 
-static void snapshot_tuple(Code *code, Node *pattern, Node *rhs, TupleSlot ***tail) {
-    Node *target = record_get_a(pattern), *source = record_get_a(rhs);
-    for (; target && source; target = record_get_next(target), source = record_get_next(source)) {
-        if (record_get_kind(target) == N_TUPLE) { snapshot_tuple(code, target, source, tail); continue; }
-        TupleSlot *slot = allocate(sizeof(*slot));
-        slot->ts_target = target;
-        slot->ts_snapshot = freeze(code, source);
-        **tail = slot;
-        *tail = &slot->ts_next;
-    }
-}
-
 static void snapshot_shape(Code *code, Node *pattern, Type *shape, const char *record,
                            unsigned *index, TupleSlot ***tail) {
     Node *target = record_get_a(pattern);
     for (Field *part = record_get_fields(shape); part; part = record_get_next(part), target = record_get_next(target)) {
-        if (record_get_kind(record_get_type(part)) == T_TUPLE) {
-            snapshot_shape(code, target, record_get_type(part), record, index, tail);
-            continue;
-        }
         TupleSlot *slot = allocate(sizeof(*slot));
         slot->ts_target = target;
         slot->ts_snapshot = save(code, record_get_type(part), format("%s.f%u", record, (*index)++));
@@ -1181,7 +792,6 @@ static void snapshot_shape(Code *code, Node *pattern, Type *shape, const char *r
 
 static void snapshot_return(Code *code, Node *group, TupleSlot ***tail) {
     for (Node *item = record_get_a(group); item; item = record_get_next(item)) {
-        if (record_get_kind(item) == N_TUPLE) { snapshot_return(code, item, tail); continue; }
         TupleSlot *slot = allocate(sizeof(*slot));
         slot->ts_snapshot = freeze(code, item);
         **tail = slot;
@@ -1193,18 +803,14 @@ static void statement(Code *code, Node *node) {
     switch (record_get_kind(node)) {
     case N_DESTRUCT: {
         TupleSlot *slots = NULL, **tail = &slots;
-        if (record_get_kind(record_get_b(node)) == N_TUPLE) snapshot_tuple(code, record_get_a(node), record_get_b(node), &tail);
-        else {
-            const char *record = expression(code, record_get_b(node));
-            unsigned index = 0;
-            snapshot_shape(code, record_get_a(node), record_get_type(record_get_b(node)), record, &index, &tail);
-        }
+        const char *record = expression(code, record_get_b(node));
+        unsigned index = 0;
+        snapshot_shape(code, record_get_a(node), record_get_type(record_get_b(node)), record, &index, &tail);
         for (TupleSlot *slot = slots; slot; slot = slot->ts_next) {
             if (is(record_get_span(slot->ts_target), "_")) { line(code, "(void)%s;", slot->ts_snapshot); continue; }
             const char *name = symbol_name(record_get_symbol(slot->ts_target));
-            if (record_get_op(node) == '=') line(code, "%s = %s;", name, slot->ts_snapshot);
-            else line(code, "%s%s %s = %s;", record_get_mutable(node) ? "" : "const ",
-                      c_type(record_get_type(record_get_symbol(slot->ts_target))), name, slot->ts_snapshot);
+            line(code, "const %s %s = %s;", c_type(record_get_type(record_get_symbol(slot->ts_target))),
+                 name, slot->ts_snapshot);
             line(code, "(void)%s;", name);
         }
         break;
@@ -1213,9 +819,8 @@ static void statement(Code *code, Node *node) {
         const char *initial = expression(code, record_get_a(node));
         const char *name = symbol_name(record_get_symbol(node));
         bool owner = owns_arena(record_get_type(record_get_symbol(node)));
-        bool stream = record_get_kind(record_get_type(record_get_symbol(node))) == T_STREAM;
         if (owner) track_owner(code, owner_slot(record_get_type(record_get_symbol(node)), name), record_get_symbol(node));
-        line(code, "%s%s %s = %s;", record_get_mutable(node) || owner || stream ? "" : "const ", c_type(record_get_type(record_get_symbol(node))), name, initial);
+        line(code, "%s%s %s = %s;", record_get_mutable(node) || owner ? "" : "const ", c_type(record_get_type(record_get_symbol(node))), name, initial);
         line(code, "(void)%s;", name);
         break;
     }
@@ -1248,7 +853,7 @@ static void statement(Code *code, Node *node) {
     case N_LOOP: {
         line(code, "for (;;) {");
         code->indent++;
-        loop_body(code, node, NULL, NULL);
+        loop_body(code, node);
         break;
     }
     case N_RANGE: {
@@ -1257,20 +862,7 @@ static void statement(Code *code, Node *node) {
         const char *index = symbol_name(record_get_symbol(node));
         line(code, "for (int64_t %s = %s; %s < %s; ++%s) {", index, first, index, last, index);
         code->indent++;
-        loop_body(code, node, NULL, NULL);
-        break;
-    }
-    case N_FOREACH: {
-        const char *collection = freeze(code, record_get_a(node));
-        const char *index = temp(code);
-        if (record_get_kind(record_get_type(record_get_a(node))) == T_ARRAY)
-            line(code, "for (int64_t %s = 0; %s < %" PRId64 "; ++%s) {",
-                 index, index, record_get_length(record_get_type(record_get_a(node))), index);
-        else
-            line(code, "for (int64_t %s = 0; %s < (int64_t)(%s).len; ++%s) {",
-                 index, index, collection, index);
-        code->indent++;
-        loop_body(code, node, collection, index);
+        loop_body(code, node);
         break;
     }
     case N_BREAK:
@@ -1297,8 +889,7 @@ static void statement(Code *code, Node *node) {
         Type *value_type = record_get_a(node) && record_get_kind(record_get_a(node)) == N_TUPLE ?
             record_get_result(code->cg_function) : (record_get_a(node) ? record_get_type(record_get_a(node)) : NULL);
         if (value && code->cg_arena) value = save(code, value_type, value);
-        if (has_stream_scope(code)) return_teardown(code, value, record_get_result(code->cg_function));
-        else teardown(code, NULL);
+        teardown(code, NULL);
         if (value) line(code, "return %s;", value);
         else line(code, "return;");
         break;
@@ -1329,10 +920,8 @@ static void signature(Buffer *out, Function *function) {
 }
 
 static void emit_return_fields(Buffer *out, Type *shape, unsigned *index) {
-    for (Field *part = record_get_fields(shape); part; part = record_get_next(part)) {
-        if (record_get_kind(record_get_type(part)) == T_TUPLE) emit_return_fields(out, record_get_type(part), index);
-        else append(out, "    %s f%u;\n", c_type(record_get_type(part)), (*index)++);
-    }
+    for (Field *part = record_get_fields(shape); part; part = record_get_next(part))
+        append(out, "    %s f%u;\n", c_type(record_get_type(part)), (*index)++);
 }
 
 void generate(Program *program, Buffer *output) {
@@ -1342,22 +931,10 @@ void generate(Program *program, Buffer *output) {
     bool tag_enum = false;
     for (int i = 1; i <= record_get_order(program); i++) {
         Type *type = ordered[i];
-        /* `[T]` is a checker-only template marker, never a C type. */
-        if (record_get_kind(type) == T_ARRAY && record_get_length(type) == 0) continue;
         bool tagged = record_get_kind(type) == T_OPTION || record_get_kind(type) == T_RESULT;
         if (tagged && !tag_enum) {
             append(&types, "typedef enum { H_TAG_FIRST, H_TAG_SECOND } HTag;\n\n");
             tag_enum = true;
-        }
-        if (record_get_kind(type) == T_ENUM) {
-            append(&types, "typedef enum {\n");
-            unsigned ordinal = 0;
-            for (Field *item = record_get_fields(type); item; item = record_get_next(item))
-                append(&types, "    H_ENUM_%u_%.*s = %u%s\n", record_get_id(type),
-                       (int)record_get_name(item).len, record_get_name(item).data,
-                       ordinal++, record_get_next(item) ? "," : "");
-            append(&types, "} h_enum_%u;\n\n", record_get_id(type));
-            continue;
         }
         append(&types, "typedef struct {\n");
         if (record_get_kind(type) == T_ARRAY)
@@ -1409,20 +986,11 @@ void generate(Program *program, Buffer *output) {
         append(&functions, "}\n\n");
     }
     bool entry_int = record_get_kind(record_get_result(record_get_entry(program))) == T_INT;
-#ifdef HELIO_HOSTED
-    HString unit = h_f_emit_unit(h_string(types.data ? types.data : "", types.len),
-        h_string(declarations.data, declarations.len), h_string(functions.data, functions.len),
-        entry_int, record_get_internal(program), record_get_math_import(program).data != NULL);
-    append(output, "%s", unit.data);
-#else
     if (program->internal) append(output, "#include \"helio_host.h\"\n");
     else append(output, "#include \"helio_rt.h\"\n");
-    if (program->math_import.data) append(output, "#include \"helio_math.h\"\n");
     append(output, "\n%s%s\n%s", types.data ? types.data : "", declarations.data, functions.data);
     append(output, "int main(int argc, char **argv) {\n    h_start(argc, argv);\n");
     if (entry_int) append(output, "    return h_status(h_f_main());\n");
     else append(output, "    h_f_main();\n    return 0;\n");
     append(output, "}\n");
-#endif
 }
-#endif

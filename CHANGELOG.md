@@ -7,7 +7,32 @@ snapshot. `v1.0.0` is the planned first stable release, gated on full
 self-hosting, core capabilities, and stability as defined in the
 [v1.0.0 target](ROADMAP.md#v100-target).
 
-## 0.3.9-dev (unreleased; after v0.2.0)
+## 0.3.10-dev (unreleased; after v0.2.0)
+
+- Minimal seed and full hosted bootstrap fixpoint (SH5 complete): Stage 0 is
+  now a bootstrap-only C seed that builds the hosted compiler bundle from one
+  root compilation unit plus the bundled `arena`, `array`, `buffer`, `io`,
+  `process`, and `text` imports in internal mode. Local source modules,
+  overlays, public CLI builds, `check`, `lsp`, `run`, `math`/`path` imports,
+  and user-facing host services are rejected by the seed and live only in the
+  hosted compiler. Dead C bridge files (`stage0/check.c`, `lsp.c`, `parser.c`,
+  and `semantics.c`) were removed. Unused C language policy (enums, stream
+  scopes, `?`, tags, nested/qualified matches, collection `for`, tuple
+  assignment/literal destructuring, open arrays, generic defaults, qualified
+  types, stream API calls, math builtins, and local-module lookup) was removed
+  and is rejected by focused `tests/seed-subset.sh` negatives. Model
+  allocation/copy policy moved into `compiler/context.hlo`, and line
+  indentation moved into `compiler/codegen_c.hlo`; `runtime/helio_host.h` now
+  retains only narrow model-context marshalling primitives, the request-error
+  guard, the C99 output stream buffer, and OS/process/stdio/time bindings.
+  `tests/host-shim.sh` machine-checks exact host-header allowlists and the
+  hosted compiler C include/dependency closure, with its C-boundary verification
+  limit documented. The bootstrap oracle now
+  verifies Stage 1 -> Stage 2 byte-identical compiler C and runs the complete
+  hosted regression suite, including local modules, `check`, and LSP, on both
+  hosted stages without the old bootstrap-suite omissions. Stage 0–2 compiler C
+  emission remains byte-identical. See ADR 0055, which supersedes ADR 0009's
+  Stage 0–2 full-suite parity contract.
 
 - Host services, checking, and LSP in Helio (SH4 complete): source loading and
   overlays, module resolution and parsing orchestration, request-local check

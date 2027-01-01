@@ -280,10 +280,12 @@ their order in that chapter.
 `make test` extracts these pairs and uses the same checks as the runnable
 examples. It verifies `build`, `run`, and standalone compilation of `emit-c`
 output with strict C99 flags. Each path must exit successfully, match stdout,
-and leave stderr empty. `sh tests/bootstrap.sh` runs those checks with all
-three stages and compares their generated C. The
-[standalone examples](../examples/README.md) have their own assertions in
-[tests/suite.sh](../../tests/suite.sh).
+and leave stderr empty. `sh tests/bootstrap.sh` enforces the bootstrap-only
+Stage 0 seed subset and runs the complete hosted suite on Stages 1 and 2,
+including local modules, check, and LSP, while comparing generated compiler C
+byte for byte and machine-checking the retained C header/include surface. The
+[standalone examples](../examples/README.md) have their own
+assertions in [tests/suite.sh](../../tests/suite.sh).
 
 | Library | Lesson |
 | --- | --- |

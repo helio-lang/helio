@@ -13,7 +13,7 @@ These retrospective ADRs record durable decisions evidenced by the repository. T
 | [0006](0006-semicolons-and-tail-returns.md) | Accepted | Require statement terminators while allowing block tail values. |
 | [0007](0007-ergonomic-calls-and-strings.md) | Accepted | Support interpolation, named arguments, and constant defaults. |
 | [0008](0008-recoverable-errors.md) | Accepted | Model expected failures as tagged values and propagation. |
-| [0009](0009-bootstrap-parity.md) | Accepted | Treat Stage 0–2 parity as a compiler correctness invariant. |
+| [0009](0009-bootstrap-parity.md) | Superseded by [0055](0055-bootstrap-seed-subset-and-hosted-fixpoint.md) | Treat Stage 0–2 parity as a compiler correctness invariant. |
 | [0010](0010-minimal-dependency-portability.md) | Accepted | Keep build/runtime dependencies small and target POSIX hosts. |
 | [0011](0011-growable-owned-arrays.md) | Accepted | Grow owned arrays while preserving the storage captured by slices. |
 | [0012](0012-transferable-arena-owners.md) | Accepted | Separate movable arena ownership from scoped allocation access. |
@@ -59,5 +59,6 @@ These retrospective ADRs record durable decisions evidenced by the repository. T
 | [0052](0052-semantic-and-layout-helpers-in-helio.md) | Accepted | Move hosted semantic and layout helpers, move/borrow state, declaration/entry validation, name/match resolution, and placement analysis into Helio; completes SH2. |
 | [0053](0053-c99-emission-in-helio.md) | Accepted | Move ordered C99 lowering, declarations, control flow, temporaries, cleanup scopes, calls, diagnostics, and translation-unit assembly into Helio; completes SH3. |
 | [0054](0054-host-services-check-and-lsp-in-helio.md) | Accepted | Move builtin catalog, bridge policy, source/module loading, overlays, checking, temporary files, `cc` invocation, and LSP transport into Helio with narrow runtime host bindings; hosted Stages 1–2 link no stage0 support files; completes SH4. |
+| [0055](0055-bootstrap-seed-subset-and-hosted-fixpoint.md) | Accepted | Restrict Stage 0 to a bootstrap-only seed subset, move remaining model/codegen policy into Helio, and require full hosted Stage 1–2 fixpoint parity; supersedes ADR 0009 and completes SH5. |
 
 When a decision materially changes, add a new ADR that supersedes the old one; do not rewrite accepted history.

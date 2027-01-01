@@ -189,10 +189,14 @@ func program_install_internal_builtins(p: int) {
     pb_install(p, "compiler_float_literal_hex", "h_compiler_float_literal_hex", string_type, [string_type, 0, 0, 0], 1, false);
     pb_install(p, "compiler_codegen_reset", "h_compiler_codegen_reset", void_type, [0, 0, 0, 0], 0, false);
     pb_install(p, "compiler_codegen_emit", "h_compiler_codegen_emit", void_type, [string_type, 0, 0, 0], 1, false);
-    pb_install(p, "compiler_codegen_line", "h_compiler_codegen_line", void_type, [int_type, string_type, 0, 0], 2, false);
     pb_install(p, "compiler_codegen_take", "h_compiler_codegen_take", string_type, [0, 0, 0, 0], 0, false);
-    pb_install(p, "compiler_model_new", "h_compiler_model_new", int_type, [int_type, 0, 0, 0], 1, false);
-    pb_install(p, "compiler_model_copy", "h_compiler_model_copy", void_type, [int_type, int_type, int_type, int_type], 4, false);
+    pb_install(p, "host_model_active", "h_host_model_active", int_type, [0, 0, 0, 0], 0, false);
+    pb_install(p, "host_model_handles_count", "h_host_model_handles_count", int_type, [0, 0, 0, 0], 0, false);
+    pb_install(p, "host_model_handles_capacity", "h_host_model_handles_capacity", int_type, [0, 0, 0, 0], 0, false);
+    pb_install(p, "host_model_handles_grow", "h_host_model_handles_grow", int_type, [int_type, 0, 0, 0], 1, false);
+    pb_install(p, "host_model_record_new", "h_host_model_record_new", int_type, [int_type, 0, 0, 0], 1, false);
+    pb_install(p, "host_model_graph_grow", "h_host_model_graph_grow", int_type, [0, 0, 0, 0], 0, false);
+    pb_install(p, "host_model_record_copy", "h_host_model_record_copy", int_type, [int_type, int_type, 0, 0], 2, false);
     pb_install(p, "compiler_model_get", "h_compiler_model_get", int_type, [int_type, int_type, int_type, 0], 3, false);
     pb_install(p, "compiler_model_set", "h_compiler_model_set", void_type, [int_type, int_type, int_type, int_type], 4, false);
     pb_install(p, "compiler_model_string_get", "h_compiler_model_string_get", string_type, [int_type, int_type, int_type, 0], 3, false);

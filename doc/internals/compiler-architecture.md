@@ -23,26 +23,29 @@ process, temporary-file, stdio, and time services. Hosted Stages 1 and 2
 compile a single generated C translation unit against `runtime/` only and link
 no `stage0/` compiler support files.
 
-`stage0/helio.h` remains the compact seed ABI for `helio_stage0`, which keeps
-the seed parser, checker, codegen, check/lsp, and driver implementations needed
-to build Stage 1 while preserving Stage 0–2 bootstrap parity until SH5.
+`stage0/helio.h` remains the compact seed ABI for `helio_stage0`, whose
+bootstrap-only parser, checker, codegen, source loader, and driver build Stage
+1 from one root unit plus the bundled standard-library imports used by
+`compiler/*.hlo`. Local modules, check, LSP, public CLI commands, and overlays
+are hosted-only.
 
-Stage 0 is `helio_stage0`: C support files plus `stage0/seed_parser.c`. Stage 1
-(`helio`) is produced by compiling the concatenated `compiler/*.hlo` bundle
-with Stage 0. Stage 2 recompiles that same bundle with Stage 1. The order of
-the wildcard bundle is therefore part of the hosted compiler build contract.
+Stage 0 is `helio_stage0`: C support files plus `stage0/seed_parser.c` and
+`stage0/seed_compile.c`. Stage 1 (`helio`) is produced by compiling the
+concatenated `compiler/*.hlo` bundle with Stage 0. Stage 2 recompiles that same
+bundle with Stage 1. The order of the wildcard bundle is therefore part of the
+hosted compiler build contract.
 
 ## Component boundaries
 
 | Area | Primary source | Boundary / invariant |
 | --- | --- | --- |
-| Seed frontend and services | `stage0/*.c`, `stage0/seed_parser.c` | Only Stage 0 uses the compact C seed parser, checker, codegen traversal, check/LSP, and host services; these remain for bootstrap parity until SH5. |
-| Hosted model | `compiler/model.hlo` | Authoritative hosted record definitions, layout table, graph and string tables, `Program`/`Source` collections, runtime state record, links, record construction/mutation/copying, and typed handle registry across callbacks. |
+| Bootstrap seed | `stage0/common.c`, `seed_parser.c`, `checker.c`, `codegen.c`, `seed_compile.c`, `driver.c` | Bootstrap-only C parser/checker/codegen and single-root/bundled-import loader for the concrete compiler-input subset; internal build/emit-c only, enforced by `tests/seed-subset.sh` and the host-shim allowlist check. |
+| Hosted model and context | `compiler/model.hlo`, `compiler/context.hlo` | Authoritative hosted record definitions, layout table, graph and string tables, `Program`/`Source` collections, runtime state record, links, record construction/mutation/copying, typed handle registry across callbacks, and allocation/growth/origin/copy policy. |
 | Hosted frontend and bridge | `compiler/lexer.hlo`, `compiler/parser.hlo`, `compiler/bridge.hlo` | Makes token, grammar, span, AST-construction, and checker-bridge decisions in Helio over model primitives. |
 | Diagnostics | `compiler/diagnostics.hlo`, `compiler/bridge.hlo` | Every frontend failure retains a source span and caret diagnostic; structured check results carry byte offsets. |
 | Program and catalog | `compiler/program.hlo` | Builds primitive, buffer, tagged, and stream types and installs public and internal native intrinsic signatures in Helio. |
 | Semantic policy | `compiler/checker.hlo`, `compiler/semantics.hlo` | Applies language rules and owns type predicates/interning, generic specialization/cloning, aggregate ordering, move/borrow snapshots, declaration/entry validation, name/match resolution, and placement analysis over the model graph. |
-| C emission | `compiler/codegen_c.hlo` | Helio walks ordered ASTs and owns declarations, aggregates, control flow, temporaries, cleanup scopes, calls, diagnostics, and translation-unit assembly; runtime host streaming only appends text. |
+| C emission | `compiler/codegen_c.hlo` | Helio walks ordered ASTs and owns declarations, aggregates, control flow, temporaries, cleanup scopes, calls, indentation, diagnostics, and translation-unit assembly; runtime host streaming only appends text. |
 | Host services, check, and LSP | `compiler/compile.hlo`, `compiler/lsp.hlo`, `compiler/driver.hlo`, `runtime/helio_host.h` | Helio owns source/module loading, overlays, check recovery, temporary files, process/`cc` policy, CLI dispatch, and LSP JSON/framing/diagnostics policy; the runtime header supplies narrow native/OS bindings. |
 
 The hosted modules call narrow internal `compiler_*`, `compiler_model_*`, and
@@ -62,4 +65,15 @@ bootstrap parity.
 
 A grammar change generally touches lexer, parser, seed parser, references, syntax highlighting, fixtures, and bootstrap. A semantic rule usually touches Helio checker/bridge policy and negative diagnostics. A generated representation change also touches Helio C99 emission, the seed emitter where parity requires it, and `runtime/helio_rt.h`. Keep Stage 0 sufficient to build the hosted bundle; it is a seed, not an alternate product compiler.
 
-Known boundary: the project is partially self-hosted. The hosted data model, semantic/layout helpers, ordered C99 emission, native catalog, host services, request-local checking/overlays, and stdio LSP transport are Helio-owned (SH1–SH4 complete). Hosted Stages 1 and 2 link only `runtime/helio_host.h` (narrow model-context marshalling, error guard, output stream, and OS/process/stdio/time bindings) and no `stage0/` compiler support files. Stage 0 retains the compact C seed records, seed parser/checker/codegen, and seed host services only to bootstrap Stage 1 until SH5. See [ADR 0054](decisions/0054-host-services-check-and-lsp-in-helio.md), [bootstrap](bootstrap.md), and the [self-hosting milestone](../../ROADMAP.md#self-hosting-milestone-in-0x).
+Known boundary: the hosted compiler is self-hosted in Helio. The hosted data
+model, context allocation/copy policy, semantic/layout helpers, ordered C99
+emission, native catalog, host services, request-local checking/overlays, and
+stdio LSP transport are Helio-owned (SH1–SH5 complete). Hosted Stages 1 and 2
+link only `runtime/helio_host.h` (narrow model-context marshalling, request
+error guard, output stream buffer, and OS/process/stdio/time bindings) and no
+`stage0/` compiler support files. Stage 0 retains only the bootstrap-only C
+seed subset used to build Stage 1. See
+[ADR 0054](decisions/0054-host-services-check-and-lsp-in-helio.md),
+[ADR 0055](decisions/0055-bootstrap-seed-subset-and-hosted-fixpoint.md),
+[bootstrap](bootstrap.md), and the
+[self-hosting milestone](../../ROADMAP.md#self-hosting-milestone-in-0x).

@@ -5,8 +5,8 @@ trap 'rm -rf -- "$work"' EXIT
 export HELIO_REPORT_CC="${CC:-cc}"
 "$HELIO_REPORT_CC" -std=c99 -Wall -Wextra -Werror -pedantic -Iruntime \
     -DHELIO_TEXT_REPORT -DHELIO_RUNTIME_SHARED "-DHELIO_ROOT=\"$PWD\"" \
-    stage0/common.c stage0/semantics.c stage0/check.c stage0/lsp.c stage0/seed_parser.c \
-    stage0/checker.c stage0/codegen.c stage0/driver.c \
+    stage0/common.c stage0/seed_parser.c \
+    stage0/checker.c stage0/codegen.c stage0/seed_compile.c stage0/driver.c \
     -o "$work/stage0" -lm
 
 # Enable the same test-only report in the two hosted compilers.
@@ -128,13 +128,13 @@ func textReturnCopy(n: int) -> (int, string) {
     return (n, label + "!");
 }
 HLO
-for stage in 0 1 2; do
+for stage in 1 2; do
     "$work/stage$stage" emit-c "$work/input.hlo" >"$work/$stage.c" 2>"$work/$stage.report" ||
         { cat "$work/$stage.report" >&2; exit 1; }
-    diff -u "$work/0.report" "$work/$stage.report"
-    cmp "$work/0.c" "$work/$stage.c"
+    diff -u "$work/1.report" "$work/$stage.report"
+    cmp "$work/1.c" "$work/$stage.c"
 done
-report="$work/0.report"
+report="$work/1.report"
 grep -Fq 'binding view2 (producer 6:24)' "$report"
 grep -Fq 'binding view2 (producer 7:24)' "$report"
 grep -Fq 'binding previous (producer 6:24)' "$report"
@@ -164,4 +164,4 @@ if grep -q 'h_arena_init' "$work/arithmetic.c"; then
     echo 'unexpected arena in arithmetic-only program' >&2
     exit 1
 fi
-echo 'PASS: storage placement and producer reports agree across Stages 0–2'
+echo 'PASS: storage placement and producer reports agree across hosted Stages 1–2'

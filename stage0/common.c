@@ -2702,20 +2702,8 @@ const char *node_kind_name(NodeKind kind) {
 }
 
 /* Narrow model primitives exposed to Helio semantic code.  These validate
-   handles and forward to the Helio-owned graph; they contain no compiler
-   policy. */
-int64_t h_compiler_model_new(int64_t kind) {
-    void *record = record_new_record(kind);
-    return host_handle(record, (HandleKind)kind);
-}
-
-void h_compiler_model_copy(int64_t dst_kind, int64_t dst, int64_t src_kind, int64_t src) {
-    if (!dst || !src) return;
-    void *d = host_required(dst, (HandleKind)dst_kind);
-    void *s = host_required(src, (HandleKind)src_kind);
-    record_copy(d, s);
-}
-
+   handles and forward to the Helio-owned graph; record-allocation and copy
+   policy lives in compiler/context.hlo. */
 int64_t h_compiler_model_get(int64_t record, int64_t kind, int64_t field) {
     if (!record) return 0;
     (void)host_required(record, (HandleKind)kind);
@@ -2848,12 +2836,7 @@ Span function_export_name(const Function *function) {
 
 #ifndef HELIO_HOSTED
 bool is_specialization_template(Function *function) {
-    if (record_get_generic_params(function)) return true;
-    for (Field *param = record_get_params(function); param; param = record_get_next(param)) {
-        Type *type = record_get_type(param);
-        if (record_get_kind(type) == T_ARRAY && record_get_length(type) == 0) return true;
-    }
-    return false;
+    return record_get_generic_params(function) != NULL;
 }
 
 #endif
@@ -3153,15 +3136,10 @@ Type *instantiate_generic_struct(Program *p, Type *base, Type **arguments,
     if (record_get_declared(base) && record_get_fields(base) && !record_get_generic_params(base))
         error(p, site, "type is not generic");
     if (count > 8) error(p, site, "generic type supports at most 8 arguments");
-    unsigned supplied = count;
-    for (Type *param = record_get_generic_params(base); param; param = record_get_next(param)) {
-        if (record_get_id(param) < supplied) continue;
-        if (!record_get_default_type(param))
-            error(p, site, "missing type argument for '%.*s'", (int)record_get_name(param).len, record_get_name(param).data);
-        arguments[count++] = specialize_type(p, record_get_default_type(param), arguments);
-    }
-    if (count != supplied && !record_get_generic_params(base))
-        error(p, site, "type is not generic");
+    unsigned arity = 0;
+    for (Type *param = record_get_generic_params(base); param; param = record_get_next(param)) arity++;
+    if (count != arity)
+        error(p, site, "wrong number of type arguments: expected %u, got %u", arity, count);
     unsigned instances = 0;
     for (Type *type = record_get_types(p); type; type = record_get_next(type)) {
         if (record_get_template(type) != base) continue;
@@ -3218,38 +3196,6 @@ Module *find_module(Program *p, Span name) {
     if (!found) error(p, name, "unknown module '%.*s'", (int)name.len, name.data);
     return found;
 }
-
-// Local module basenames take qualified-call precedence over built-in text
-// receiver names when a source file imports them on the left of a dot.
-bool local_module_import(Program *p, Span name) {
-    for (Import *entry = record_get_imports(p); entry; entry = record_get_next(entry)) {
-        if (record_get_owner(entry) != name.source || !record_get_module(entry)) continue;
-        Span entry_path = record_get_import_path(entry);
-        if (entry_path.len == 0 || entry_path.data[0] != '"') continue;
-        Span alias = {.data = record_get_alias(record_get_module(entry)), .len = strlen(record_get_alias(record_get_module(entry)))};
-        if (same(alias, name)) return true;
-    }
-    return false;
-}
-
-#ifndef HELIO_HOSTED
-Type *module_type(Program *p, Span module_name, Span name) {
-    Module *module = find_module(p, module_name);
-    for (Type *type = record_get_types(p); type; type = record_get_next(type))
-        if ((record_get_kind(type) == T_STRUCT || record_get_kind(type) == T_STREAM || record_get_kind(type) == T_ENUM) && !record_get_template(type) &&
-            record_get_module(type) == module && same(record_get_name(type), name)) {
-            if (record_get_declared(type) && !record_get_public(type))
-                error(p, name, "private member '%.*s'", (int)name.len, name.data);
-            return type;
-        }
-    Type *type = new_type_record(p, T_STRUCT, name, true);
-    record_set_module(type, module);
-    record_set_next(type, record_get_types(p));
-    record_set_types(p, type);
-    return type;
-}
-
-#endif
 
 Span whole(Program *program) {
     HString text = record_get_text(record_get_input(program));
@@ -3421,8 +3367,7 @@ Field *find_field(Type *type, Span name) {
 
 Function *find_function(Program *program, Span name) {
     for (Function *function = record_get_functions(program); function; function = record_get_next(function))
-        if (same(record_get_name(function), name) && (!record_get_math_private(function) || (record_get_math(program) && name.source == record_get_math(program))))
-            return function;
+        if (same(record_get_name(function), name)) return function;
     return NULL;
 }
 
@@ -3438,8 +3383,8 @@ void import_path(Program *p, Span path) {
 }
 
 void import_module(Program *p, Span name) {
-    if (is(name, "path") || is(name, "io") || is(name, "process") ||
-        is(name, "arena") || is(name, "array") || is(name, "buffer") || is(name, "text")) {
+    if (is(name, "io") || is(name, "process") || is(name, "arena") ||
+        is(name, "array") || is(name, "buffer") || is(name, "text")) {
         Import *entry = record_new_record(REC_IMPORT);
         record_set_owner(entry, name.source);
         record_set_import_path(entry, name);
@@ -3448,44 +3393,15 @@ void import_module(Program *p, Span name) {
         load_import_module(p, entry);
         return;
     }
-    if (!is(name, "math")) error(p, name, "unknown module '%.*s'", (int)name.len, name.data);
-    if (has_math_import(p, name.source)) error(p, name, "duplicate math import");
-    for (Module *module = record_get_modules(p); module; module = record_get_next(module))
-        if (module != module_for_source(p, record_get_input(p)) && strcmp(record_get_alias(module), "math") == 0)
-            error(p, name, "ambiguous module name 'math'");
-    if (!record_get_math_import(p).data) record_set_math_import(p, name);
-    Import *entry = record_new_record(REC_IMPORT);
-    record_set_owner(entry, name.source);
-    record_set_import_path(entry, name);
-    record_set_next(entry, record_get_imports(p));
-    record_set_imports(p, entry);
-}
-
-bool has_math_import(Program *p, const Source *source) {
-    for (Import *entry = record_get_imports(p); entry; entry = record_get_next(entry))
-        if (record_get_owner(entry) == source && is(record_get_import_path(entry), "math")) return true;
-    return false;
+    if (is(name, "math") || is(name, "path"))
+        error(p, name, "import '%.*s' is outside the bootstrap seed subset",
+              (int)name.len, name.data);
+    error(p, name, "unknown module '%.*s'", (int)name.len, name.data);
 }
 
 void require_new_function(Program *p, Span name) {
-    Function *existing = find_function(p, name);
-    if (!existing) return;
-    if (record_get_math(p) && name.source == record_get_math(p) && record_get_name(existing).source == record_get_input(p)) name = record_get_name(existing);
+    if (!find_function(p, name)) return;
     error(p, name, "duplicate or reserved function name");
-}
-
-const char *math_constant(Program *p, Span name) {
-    if (!record_get_math_import(p).data) return NULL;
-    if (is(name, "PI")) return "H_MATH_PI";
-    if (is(name, "E")) return "H_MATH_E";
-    return NULL;
-}
-
-const char *math_constant_node(Program *p, Node *node) {
-    if (!record_get_name(node).data || !is(record_get_name(node), "math")) return NULL;
-    if (!has_math_import(p, record_get_name(node).source))
-        error(p, record_get_name(node), "unknown module 'math'");
-    return math_constant(p, record_get_span(node));
 }
 
 const char *spelling(int kind) {

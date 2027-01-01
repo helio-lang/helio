@@ -118,7 +118,7 @@ promote an entire scratch arena to rescue an escaping handle.
 ### 5A — Represent destinations without changing accepted programs
 
 The hosted placement planner lives in `compiler/semantics.hlo`; Stage 0
-retains the equivalent seed planner in `stage0/checker.c` until SH5. The
+retains the equivalent seed planner in `stage0/checker.c` for the bootstrap-only seed subset. The
 checked constructor form, lexical arena identity and chosen destination are
 separate. Each expression or binding can have
 several possible producers. An unknown arena alone never proves that a

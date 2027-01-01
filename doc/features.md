@@ -19,11 +19,11 @@ earlier in `0.x`, then finish the capability and stability work before 1.0.
 
 ### Self-hosting workstream
 
-The hosted compiler still relies on C for request-local checking/LSP
-transport, thin bridge adapters, module/source loading, and OS services
-([compiler architecture](internals/compiler-architecture.md)). Move that logic
-into Helio and shrink Stage 0 to a minimal bootstrap seed plus the shared C99
-runtime/host shim.
+The hosted compiler owns its data model, semantic and layout policy, C99
+emission, source/module loading, request-local checking/LSP transport, and CLI
+dispatch in Helio ([compiler architecture](internals/compiler-architecture.md)).
+Stage 0 is a minimal bootstrap-only C seed that builds Stage 1, plus the shared
+C99 runtime/host shim.
 
 - [x] **SH1. Compiler data model in Helio.** Implement compiler-owned AST,
       type, symbol, field, function, call-slot, scope, span, and module records
@@ -38,9 +38,9 @@ runtime/host shim.
       types and calls generated model accessors using borrowed graph
       capabilities; bridge, parser, checker, diagnostics, and codegen traversal
       use those accessors with zero/wrong-kind/invalid/stale validation before
-      access. Stage 0 keeps compact C value records only as a bootstrap seed;
-      Stages 1–2 use the Helio-owned graph and match Stage 0 on bootstrap
-      parity. See [ADR 0048](internals/decisions/0048-authoritative-helio-compiler-records.md).
+      access. Stages 1–2 use the Helio-owned graph; Stage 0 keeps compact C
+      value records only for the bootstrap seed subset. See
+      [ADR 0048](internals/decisions/0048-authoritative-helio-compiler-records.md).
 - [x] **SH2. Semantic and layout helpers in Helio.** Move float-literal
       validation, type interning and equality, generic specialization and
       cloning, aggregate layout, move/borrow snapshots, declaration validation,
@@ -57,9 +57,9 @@ runtime/host shim.
       `compiler/parser.hlo` over the bounded `runtime/helio_rt.h` primitive;
       Stage 0 seed parsing and emit-c value conversion use the same primitive.
       Hosted semantic and checker bridge policy moved into Helio
-      (`compiler/bridge.hlo`) during SH4; Stage 0 retains the compact C seed
-      implementations through SH5. Hosted C no longer implements
-      semantic/layout helper policy. Focused regression
+      (`compiler/bridge.hlo`) during SH4; Stage 0 retains compact C seed
+      implementations only for its bootstrap subset. Hosted C no longer
+      implements semantic/layout helper policy. Focused regression
       cases cover semantic helpers, borrow snapshots, and model layout kinds,
       and the full suite, placement report, and bootstrap parity pass.
 - [x] **SH3. C99 emission in Helio.** Implement ordered AST lowering,
@@ -76,9 +76,10 @@ runtime/host shim.
       `stage0/codegen.c` held only the output stream bridge and `generate`
       adapter; SH4 moved the stream binding into narrow
       `runtime/helio_host.h` bindings, and the original C traversal remains
-      compiled solely into the Stage 0 bootstrap seed until SH5. Narrow
+      compiled solely into the Stage 0 bootstrap seed. Narrow
       request-scoped bridge primitives provide durable graph string copies,
-      C99 hex float literal spelling, and streamed output.
+      C99 hex float literal spelling, and streamed output; SH5 moved line
+      indentation policy into `compiler/codegen_c.hlo`.
       Generated C, diagnostics, placement reports, and native behavior match
       Stage 0 byte for byte, and focused SH3 emission regression coverage
       covers the migrated traversal. Verified with `make test` (618 cases plus
@@ -107,16 +108,50 @@ runtime/host shim.
       OS/process/stdio/time services. Stage 1 and Stage 2 compile one generated
       C unit against `runtime/` only, link no `stage0/` compiler support files,
       and retain Stage 0–2 parity for compiler C, fixture C, diagnostics,
-      overlays, check, LSP, and native behavior. Stage 0 keeps compact C seed
-      implementations until SH5. See
+      overlays, check, LSP, and native behavior. See
       [ADR 0054](internals/decisions/0054-host-services-check-and-lsp-in-helio.md).
-- [ ] **SH5. Minimal seed and full bootstrap fixpoint.** Reduce Stage 0 to the
+- [x] **SH5. Minimal seed and full bootstrap fixpoint.** Reduce Stage 0 to the
       bootstrap-only subset needed to build Stage 1. Prove Stage 1 → Stage 2
       fixpoint with byte-identical compiler C and matching native behavior
       across the complete hosted suite, including local source modules,
       `helio check`, and LSP. Bootstrap output must report no retained C
       compiler logic beyond the runtime/host shim. Supersede ADR 0009 if the
       seed no longer runs the full language suite.
+
+      Stage 0 is now a bootstrap-only C seed (`stage0/common.c`,
+      `seed_parser.c`, `checker.c`, `codegen.c`, `seed_compile.c`, and
+      `driver.c`, plus `stage0/helio.h`). It accepts one root unit plus the
+      bundled `arena`, `array`, `buffer`, `io`, `process`, and `text` imports
+      in internal build/emit-c mode, and rejects public CLI commands, local
+      source modules, `math`/`path` imports, overlays, check, and LSP. Its
+      concrete language subset is limited to the syntax/semantics actually used
+      by the compiler bundle and bundled imports; unused C policy for enums,
+      stream scopes, `?`, tags, nested/qualified matches, collection `for`,
+      tuple assignment/literal destructuring, open arrays, generic defaults,
+      qualified types, stream API calls, math builtins, and local-module lookup
+      was removed. Dead C bridge and service files (`stage0/check.c`, `lsp.c`,
+      `parser.c`, and `semantics.c`) and hosted-only adapters were removed;
+      `tests/seed-subset.sh` enforces the import/CLI subset, bundled-import
+      acceptance, and focused negative examples for each rejected feature.
+      Model allocation/handle-growth/origin/copy policy moved to
+      `compiler/context.hlo`, and output-line indentation moved to
+      `compiler/codegen_c.hlo`; `runtime/helio_host.h` retains only narrow
+      context marshalling primitives, the request-error guard, the codegen
+      output stream buffer, and OS/process/stdio/time bindings.
+      `tests/host-shim.sh` machine-verifies exact allowlists for the retained
+      header surface and the hosted compiler C include/dependency closure; its
+      limit is the C header/translation-unit boundary, not semantic auditing of
+      Helio modules (covered by the fixpoint and full suite). The bootstrap
+      oracle (`tests/bootstrap.sh`) runs the complete hosted regression suite,
+      including local modules, check, and LSP, on Stages 1 and 2 with no
+      `HELIO_BOOTSTRAP_SEED` omissions, and compares compiler C, fixture C,
+      diagnostics, and native behavior. Stage 0–2 compiler C remains
+      byte-identical. Verified with `make test` (620 cases plus seed subset,
+      placement, model, book project, and book diagnostic checks),
+      `make docs-check` (132 canonical reference pages), and
+      `make bootstrap-check` (620 full hosted cases per stage). ADR 0009 is
+      superseded by
+      [ADR 0055](internals/decisions/0055-bootstrap-seed-subset-and-hosted-fixpoint.md).
 
 ### v1.0.0 capability workstream
 
@@ -207,10 +242,11 @@ user modules.
 
 - [x] Native builds through C99 with `build`, `run`, `emit-c`, and `--version`.
 - [x] Source-span diagnostics with caret underlines for frontend errors.
-- [x] Stage 0 → 1 → 2 bootstrap checks for generated C, diagnostics, and native
-  behavior. Hosted Stages 1 and 2 link no `stage0/` compiler support files;
-  they use Helio compiler modules plus the narrow internal runtime host header.
-  Stage 0 retains the compact C seed and seed parser/codegen until SH5.
+- [x] Bootstrap-only Stage 0 seed plus Stage 1 → 2 fixpoint checks for
+  byte-identical compiler C, fixture C, diagnostics, and native behavior across
+  the full hosted suite. Hosted Stages 1 and 2 link no `stage0/` compiler
+  support files; they use Helio compiler modules plus the narrow internal
+  runtime host header.
 - [x] Runnable examples, a regression suite, and VS Code syntax highlighting.
 - [x] Editor-facing checking and a diagnostics-first language server for VS Code.
   `helio check <file.hlo>` runs the shared frontend without C emission or
@@ -361,8 +397,8 @@ pulled forward when useful. Complexity is an estimate of engineering effort
 and risk on a scale of 1 (small) to 5 (cross-cutting ownership or compiler work).
 Priority numbers rank unfinished chunks in the current suggested order; completed
 chunks and unscheduled design candidates have no rank. Complete
-[SH1–SH5](#self-hosting-workstream) as a `0.x` milestone, then finish the
-[v1.0.0 capability work](#v100-capability-workstream). SH1 already established
+[SH1–SH5](#self-hosting-workstream) as a `0.x` milestone (now complete), then
+finish the [v1.0.0 capability work](#v100-capability-workstream). SH1 established
 the Helio-owned compiler data model using existing language facilities; EN1
 fieldless enums are now available for follow-up compiler-kind refactors. For all remaining work, implement in Helio as much as
 possible. Keep host
@@ -420,15 +456,15 @@ Compiler and runtime changes also require bootstrap checks.
 | [x] | 3 | SH2 | Move semantic and layout helpers into Helio | 5/5 | SH1 |
 | [x] | 4 | SH3 | Move ordered C99 emission into Helio | 5/5 | SH1 |
 | [x] | — | SH4 | Move host services, check, and LSP into Helio | 5/5 | SH1 |
-| [ ] | 6 | SH5 | Minimize the seed and verify the full hosted fixpoint | 5/5 | SH2, SH3, SH4 |
+| [x] | — | SH5 | Minimize the seed and verify the full hosted fixpoint | 5/5 | SH2, SH3, SH4 |
 
-SH1, SH2, SH3, SH4, S0, T0, T1, T2, E0, E1, E2, H1, H2, H3a, H3b, P1, I1, and EN1 are
+SH1, SH2, SH3, SH4, SH5, S0, T0, T1, T2, E0, E1, E2, H1, H2, H3a, H3b, P1, I1, and EN1 are
 complete.
 The numbered priorities put the `0.x` self-hosting milestone first, then the
 v1.0.0 core capability gate. SH4 added the narrow OS bindings needed for
 hosted source and module loading; the broader public filesystem API remains S2. PR1 adds the public process API separately.
-SH1, SH2, SH3, and SH4 are complete; SH5 reduces the Stage 0 seed to the
-bootstrap-only subset and proves the full hosted fixpoint. Reorder independent
+SH5 completes the bootstrap-only Stage 0 seed, moves remaining model/codegen
+policy into Helio, and proves the full hosted Stage 1–2 fixpoint. Reorder independent
 chunks when a concrete migration reveals a dependency. For S5,
 evaluate text ownership and collection needs when
 choosing the JSON API. For networking, establish socket ownership and error

@@ -27,14 +27,17 @@ Luna codename.
   `runtime/helio_host.h` bindings). They do not link `stage0/` compiler
   support files.
 - **The seed is minimal.** Stage 0 contains only the bootstrap path needed to
-  build the hosted compiler. C retains no independent semantic, lowering,
-  editor, or CLI policy. If the seed is reduced to a bootstrap-only language
-  subset, the replacement parity contract supersedes ADR 0009 before release.
+  build the hosted compiler: one root unit plus the bundled imports needed by
+  `compiler/*.hlo`, internal build/emit-c mode, and no local modules, check,
+  LSP, or public CLI. C retains no independent semantic, lowering, editor, or
+  CLI policy; the bootstrap-only seed contract is enforced by
+  `tests/seed-subset.sh` and supersedes ADR 0009 (see ADR 0055).
 - **Bootstrap is a verified fixpoint.** Stage 1 builds Stage 2 with
   byte-identical compiler C and matching diagnostics and native behavior. The
   hosted verification covers the complete regression suite, including local
-  source modules, `check`, and the language server. Bootstrap output reports
-  no retained C compiler logic beyond the documented runtime/host shim.
+  source modules, `check`, and the language server. Bootstrap output
+  machine-verifies the documented runtime/host header allowlists and the hosted
+  compiler C include/dependency closure, with the verification limits stated.
 
 The migration work and checkboxes are tracked under
 [self-hosting workstream](doc/features.md#self-hosting-workstream).
@@ -170,7 +173,8 @@ defined first (M1–M3). See the feature tracker for the full cross-track order.
 
 ## Bootstrap direction
 
-Move more compiler behavior into `compiler/*.hlo` while keeping Stage 0 a
-small, auditable seed. The [compiler architecture](doc/compiler.md) describes
-the current division between Helio and C. Preserve deterministic C99 output,
-diagnostics and native behavior across all three stages.
+The hosted compiler lives in `compiler/*.hlo`; Stage 0 is an enforced
+bootstrap-only seed that compiles the compiler bundle subset in internal mode.
+The [compiler architecture](doc/compiler.md) describes the current division
+between Helio and C. Preserve deterministic C99 output, fixture C, diagnostics,
+and native behavior across hosted Stages 1–2 and compiler C across Stages 0–2.

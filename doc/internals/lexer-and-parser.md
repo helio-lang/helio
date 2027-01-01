@@ -30,6 +30,6 @@ Return shapes use the ordinary type parser for each leaf and validate that leave
 
 ## Imports and parse order
 
-In hosted Stages 1 and 2, `compiler/compile.hlo` loads source bytes and overlays, resolves file-relative `.hlo` imports, rejects invalid, duplicate, ambiguous, and cyclic module relationships, and parses modules before semantic checking. `import math;` is special: it loads `stdlib/math.hlo` from the build-time checkout root and installs its builtin bridge from `compiler/program.hlo`. The Stage 0 seed retains equivalent C code until SH5. Public names and qualification rules are language semantics documented in the reference, not in this file.
+In hosted Stages 1 and 2, `compiler/compile.hlo` loads source bytes and overlays, resolves file-relative `.hlo` imports, rejects invalid, duplicate, ambiguous, and cyclic module relationships, and parses modules before semantic checking. `import math;` is special: it loads `stdlib/math.hlo` from the build-time checkout root and installs its builtin bridge from `compiler/program.hlo`. The bootstrap-only Stage 0 seed does not accept local or `math`/`path` imports; bundled compiler imports are handled by its compact C loader. Public names and qualification rules are language semantics documented in the reference, not in this file.
 
 When adding syntax, update `stage0/seed_parser.c`, hosted lexer/parser, `tests/suite.sh`, the reference, examples when useful, and `editors/vscode-helio`. Preserve source spans at every constructed node; a parse success with a bad later diagnostic is still a regression.

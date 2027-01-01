@@ -1,9 +1,9 @@
 # Editor-facing compiler foundation
 
 **Status:** Implemented. In hosted Stages 1 and 2 the contract below is
-realized by `compiler/compile.hlo` over narrow runtime host bindings (the
-Stage 0 seed retains `stage0/check.c` until SH5) and exposed through `helio
-check` and the language server; see the
+realized by `compiler/compile.hlo` over narrow runtime host bindings and
+exposed through `helio check` and the language server; the Stage 0
+bootstrap-only seed retains no check/LSP or overlay policy. See the
 [implementation notes](#implementation-notes) for the implemented details.
 
 ## Motivation
@@ -97,8 +97,8 @@ editor debounce if responsiveness is measured and acceptable.
 ## Implementation notes
 
 In hosted Stages 1 and 2, `compiler/compile.hlo` implements the request-local
-provider and structured result boundary; the Stage 0 seed retains
-`stage0/check.c` until SH5. Overlays are canonicalized with the same
+provider and structured result boundary; the Stage 0 bootstrap-only seed does
+not compile check or overlay services. Overlays are canonicalized with the same
 realpath-first/local-lexical normalization used for imports, bundled `stdlib/`
 paths ignore overlays, and source snapshots accompany the diagnostic result so
 the server converts byte offsets with the exact checked bytes. Frontend

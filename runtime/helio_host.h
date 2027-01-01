@@ -133,48 +133,39 @@ static inline void h_host_check_handle(int64_t token, int64_t kind) {
     if (bits <= 0) h_fail("internal error: stale or invalid compiler record identity");
 }
 
-static inline int64_t h_compiler_model_new(int64_t kind) {
-    if (!h_host_arena) h_fail("internal error: missing compiler graph session");
-    for (;;) {
-        if (h_f_model_handles_count(h_host_handles) >= h_f_model_handles_capacity(h_host_handles)) {
-            int64_t capacity = h_f_model_handles_capacity(h_host_handles);
-            if (capacity <= 0 || capacity > 0x3ffffff)
-                h_fail("internal error: compiler record handle table too large");
-            h_host_handles = h_f_model_handles_grow(h_host_arena, h_host_handles, capacity * 2);
-            if (!h_host_handles.data) h_fail("internal error: missing compiler record handle table");
-            continue;
-        }
-        int64_t token = h_f_model_record_new(h_host_graph, h_host_handles, kind);
-        if (token > 0) {
-            if (kind == 0 || kind == 4) { /* node, symbol */
-                int64_t origin = h_f_model_record_new(h_host_graph, h_host_handles, 9);
-                if (origin <= 0) {
-                    h_host_graph = h_f_model_graph_grow(h_host_arena, h_host_graph);
-                    if (!h_host_graph.data) h_fail("internal error: missing compiler graph storage");
-                    continue;
-                }
-                (void)h_f_model_field_set(h_host_graph, h_host_handles, token, 18, origin);
-            }
-            return token;
-        }
-        h_host_graph = h_f_model_graph_grow(h_host_arena, h_host_graph);
-        if (!h_host_graph.data) h_fail("internal error: missing compiler graph storage");
-    }
+/* Narrow marshalling primitives for Helio-owned model allocation and copy
+   policy in compiler/context.hlo.  Context storage and validation stay here;
+   handle growth, origin ownership, and record-copy semantics live in Helio. */
+static inline int64_t h_host_model_active(void) { return h_host_arena ? 1 : 0; }
+
+static inline int64_t h_host_model_handles_count(void) {
+    return h_f_model_handles_count(h_host_handles);
 }
 
-static inline void h_compiler_model_copy(int64_t dst_kind, int64_t dst, int64_t src_kind, int64_t src) {
-    if (!dst || !src) return;
-    h_host_check_handle(dst, dst_kind);
-    h_host_check_handle(src, src_kind);
-    bool origin_owner = dst_kind == 0 || dst_kind == 4;
-    int64_t dst_origin = origin_owner ? h_f_model_field_get(h_host_graph, h_host_handles, dst, 18) : 0;
-    int64_t src_origin = origin_owner ? h_f_model_field_get(h_host_graph, h_host_handles, src, 18) : 0;
-    if (!h_f_model_record_copy(h_host_graph, h_host_handles, dst, src))
-        h_fail("internal error: cannot copy compiler model record");
-    if (dst_origin > 0 && src_origin > 0) {
-        (void)h_f_model_field_set(h_host_graph, h_host_handles, dst, 18, dst_origin);
-        (void)h_f_model_record_copy(h_host_graph, h_host_handles, dst_origin, src_origin);
-    }
+static inline int64_t h_host_model_handles_capacity(void) {
+    return h_f_model_handles_capacity(h_host_handles);
+}
+
+static inline int64_t h_host_model_handles_grow(int64_t capacity) {
+    if (!h_host_arena) h_fail("internal error: missing compiler graph session");
+    h_host_handles = h_f_model_handles_grow(h_host_arena, h_host_handles, capacity);
+    return h_host_handles.data ? 1 : 0;
+}
+
+static inline int64_t h_host_model_record_new(int64_t kind) {
+    if (!h_host_arena) h_fail("internal error: missing compiler graph session");
+    return h_f_model_record_new(h_host_graph, h_host_handles, kind);
+}
+
+static inline int64_t h_host_model_graph_grow(void) {
+    if (!h_host_arena) h_fail("internal error: missing compiler graph session");
+    h_host_graph = h_f_model_graph_grow(h_host_arena, h_host_graph);
+    return h_host_graph.data ? 1 : 0;
+}
+
+static inline int64_t h_host_model_record_copy(int64_t dst, int64_t src) {
+    if (!h_host_arena) h_fail("internal error: missing compiler graph session");
+    return h_f_model_record_copy(h_host_graph, h_host_handles, dst, src);
 }
 
 /* Kept separate to avoid a kind lookup ambiguity in the copy helper. */
@@ -287,24 +278,8 @@ static inline void h_compiler_model_array_set(int64_t record, int64_t kind, int6
     (void)h_f_model_array_set(h_host_graph, h_host_handles, record, field, index, length, value);
 }
 
-static inline void h_compiler_copy_model_record(int64_t dst_kind, int64_t dst, int64_t src_kind, int64_t src) {
-    if (!dst || !src) return;
-    h_host_check_handle(dst, dst_kind);
-    h_host_check_handle(src, src_kind);
-    bool origin_owner = dst_kind == 0 || dst_kind == 4;
-    int64_t dst_origin = origin_owner ? h_f_model_field_get(h_host_graph, h_host_handles, dst, 18) : 0;
-    int64_t src_origin = origin_owner ? h_f_model_field_get(h_host_graph, h_host_handles, src, 18) : 0;
-    if (!h_f_model_record_copy(h_host_graph, h_host_handles, dst, src))
-        h_fail("internal error: cannot copy compiler model record");
-    if (dst_origin > 0 && src_origin > 0) {
-        (void)h_f_model_field_set(h_host_graph, h_host_handles, dst, 18, dst_origin);
-        (void)h_f_model_record_copy(h_host_graph, h_host_handles, dst_origin, src_origin);
-    }
-}
-
-
-
-/* Streamed C99 output for the Helio emitter (SH3). */
+/* Streamed C99 output for the Helio emitter.  Indentation and line layout
+   are compiler policy in compiler/codegen_c.hlo. */
 static HBuffer h_host_codegen;
 
 static inline void h_compiler_codegen_reset(void) {
@@ -313,15 +288,6 @@ static inline void h_compiler_codegen_reset(void) {
 
 static inline void h_compiler_codegen_emit(HString text) {
     if (text.len) h_buffer_push(&h_host_codegen, text.data, text.len);
-}
-
-static inline void h_compiler_codegen_line(int64_t indent, HString text) {
-    if (indent < 0 || indent > 4096) h_fail("internal error: invalid codegen indent");
-    static const char spaces[] = "    ";
-    for (int64_t i = 0; i < indent; i++)
-        h_buffer_push(&h_host_codegen, spaces, 4);
-    if (text.len) h_buffer_push(&h_host_codegen, text.data, text.len);
-    h_buffer_push(&h_host_codegen, "\n", 1);
 }
 
 static inline HString h_compiler_codegen_take(void) {

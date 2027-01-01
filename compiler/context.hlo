@@ -1,0 +1,66 @@
+// Hosted compiler model policy (SH5): record allocation, handle-table growth,
+// origin ownership, and record copying live over narrow context primitives in
+// runtime/helio_host.h.  The host marshals the active graph, string, and handle
+// views; these decisions stay in Helio.
+
+func compiler_model_new(kind: int) -> int {
+    if host_model_active() == 0 {
+        compiler_fail("internal error: missing compiler graph session");
+    }
+    for true {
+        val capacity = host_model_handles_capacity();
+        if host_model_handles_count() >= capacity {
+            if capacity <= 0 || capacity > 67108863 {
+                compiler_fail("internal error: compiler record handle table too large");
+            }
+            if host_model_handles_grow(capacity * 2) == 0 {
+                compiler_fail("internal error: missing compiler record handle table");
+            }
+            continue;
+        }
+        val token = host_model_record_new(kind);
+        if token > 0 {
+            if kind == rec_node() || kind == rec_symbol() {
+                val origin = host_model_record_new(rec_origin());
+                if origin <= 0 {
+                    if host_model_graph_grow() == 0 {
+                        compiler_fail("internal error: missing compiler graph storage");
+                    }
+                    continue;
+                }
+                compiler_model_set(token, kind, mf_origin(), origin);
+            }
+            return token;
+        }
+        if host_model_graph_grow() == 0 {
+            compiler_fail("internal error: missing compiler graph storage");
+        }
+    }
+    0;
+}
+
+func compiler_model_copy(dst_kind: int, dst: int, src_kind: int, src: int) {
+    if dst == 0 || src == 0 { return; }
+    compiler_model_get(dst, dst_kind, 0);
+    compiler_model_get(src, src_kind, 0);
+    val origin_owner = dst_kind == rec_node() || dst_kind == rec_symbol();
+    val dst_origin = if origin_owner {
+        compiler_model_get(dst, dst_kind, mf_origin());
+    } else {
+        0;
+    };
+    val src_origin = if origin_owner {
+        compiler_model_get(src, src_kind, mf_origin());
+    } else {
+        0;
+    };
+    if host_model_record_copy(dst, src) == 0 {
+        compiler_fail("internal error: cannot copy compiler model record");
+    }
+    if dst_origin > 0 && src_origin > 0 {
+        compiler_model_set(dst, dst_kind, mf_origin(), dst_origin);
+        if host_model_record_copy(dst_origin, src_origin) == 0 {
+            compiler_fail("internal error: cannot copy compiler model record");
+        }
+    }
+}

@@ -151,19 +151,21 @@ nested tagged match patterns.
 
 ## Bootstrap
 
-Helio is partially self-hosted. The lexer, parser, checker, semantic/layout
-helpers, builtin catalog, ordered C99 emission, source/module loading,
-request-local checking with overlays, CLI dispatch, and stdio LSP transport are
-implemented in Helio. Hosted Stage 1 and Stage 2 build as one generated C
-translation unit and link only the narrow internal runtime host header for
-borrowed model storage, OS/process services, stdio transport, and
+Helio is self-hosted. The hosted compiler implements the lexer, parser,
+checker, semantic/layout and context helpers, builtin catalog, ordered C99
+emission, source/module loading, request-local checking with overlays, CLI
+dispatch, and stdio LSP transport in Helio. Hosted Stage 1 and Stage 2 build as
+one generated C translation unit and link only the narrow internal runtime host
+header for borrowed model storage, OS/process services, stdio transport, and
 request-local error recovery; they link no `stage0/` compiler support files.
-Stage 0 retains the compact C seed and seed parser/codegen until SH5.
+Stage 0 is a bootstrap-only C seed: it compiles one root unit plus the bundled
+standard-library imports needed by `compiler/*.hlo` in internal mode, and
+rejects local modules, public CLI commands, check, and LSP.
 
 ```text
-Stage 0 (C seed)
+Stage 0 (bootstrap-only C seed)
     └── compiles compiler/*.hlo into Stage 1
-          └── recompiles compiler/*.hlo into Stage 2
+          └── recompiles compiler/*.hlo into Stage 2 (byte-identical fixpoint)
 ```
 
 To verify the compiler locally:
@@ -174,11 +176,14 @@ make bootstrap-check
 sh benchmarks/run.sh
 ```
 
-The bootstrap check compares compiler-generated C byte for byte and runs
-the shared regression suite across all three stages, checking fixture C,
-diagnostics and native behavior. Local source-module tests run with Stage 1.
-See the [pass-by-pass breakdown](doc/compiler.md)
-and [benchmark methodology](benchmarks/README.md).
+The bootstrap check enforces the Stage 0 seed subset, compares compiler C byte
+for byte (including Stage 0–2), machine-verifies the retained C host-header
+allowlists and hosted compiler include/dependency surface, and runs the complete
+hosted regression suite on Stages 1 and 2, including local source modules,
+`helio check`, and LSP, with matching fixture C, diagnostics, and native
+behavior. See the
+[pass-by-pass breakdown](doc/compiler.md) and
+[benchmark methodology](benchmarks/README.md).
 
 ## Status and limitations
 
@@ -189,7 +194,7 @@ core collections, file and process operations, TCP networking, and safe
 threads. See the [roadmap target](ROADMAP.md#v100-target) and
 [feature checklist](doc/features.md#v100-capability-workstream).
 
-The current compiler reports `Helio 0.3.9-dev (Luna)`; the latest release is `v0.2.0`.
+The current compiler reports `Helio 0.3.10-dev (Luna)`; the latest release is `v0.2.0`.
 See the [release notes](CHANGELOG.md) for changes since that tag. CI targets
 Ubuntu with GCC. macOS with Clang is tested locally.
 Other POSIX systems are unverified, and native Windows is unsupported.

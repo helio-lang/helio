@@ -1,6 +1,6 @@
 # ADR 0009: Bootstrap parity
 
-**Status:** Accepted
+**Status:** Superseded by [ADR 0055](0055-bootstrap-seed-subset-and-hosted-fixpoint.md) for the bootstrap-only seed subset and hosted Stage 1–2 fixpoint contract.
 
 ## Context
 

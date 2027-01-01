@@ -142,11 +142,18 @@ remains the authority on what is valid.
 
 ## Understand bootstrap stages
 
-Helio is partially self-hosted: the C Stage 0 seed builds a Helio Stage 1
-compiler, and Stage 1 builds Stage 2. The hosted compiler implements the lexer,
-parser, checking policy, and parts of emission and orchestration in Helio; C
-still provides internal storage, other lowering, and host services. Run
-`make test` for Stage 1 and `./helio bootstrap-check` (or `sh tests/bootstrap.sh`)
-to compare stages' generated C, diagnostics, and native behavior. See
+Helio is self-hosted: a bootstrap-only C Stage 0 seed builds a Helio Stage 1
+compiler, and Stage 1 builds an identical Stage 2. The hosted compiler
+implements the lexer, parser, checker, semantic/layout and context policy,
+ordered C99 emission, source/module loading, check, LSP, and CLI dispatch in
+Helio; the narrow C runtime host shim supplies storage marshalling, the
+output stream buffer, the request error guard, and OS services. Stage 0 accepts
+only the concrete language subset used by one root plus the bundled compiler
+imports in internal mode, and rejects local modules, public CLI commands, check,
+LSP, and unused language forms. The bootstrap script also machine-verifies the
+reviewed C header allowlists and hosted compiler include/dependency surface. Run
+`make test` for Stage 1
+and `./helio bootstrap-check` (or `sh tests/bootstrap.sh`) to compare hosted
+Stages 1 and 2 across the full suite and compiler C. See
 [Getting started](00-getting-started.md) for the build sequence and
 [compiler internals](../internals/README.md) if you want to understand the implementation.

@@ -121,7 +121,13 @@ func cg_set_loop(state: int, value: int) { cg_set(state, 5, value); }
 
 func cg_emit_text(text: string) { compiler_codegen_emit(text); }
 func cg_line(state: int, text: string) {
-    compiler_codegen_line(cg_indent(state), text);
+    val indent = cg_indent(state);
+    if indent < 0 || indent > 4096 {
+        compiler_fail("internal error: invalid codegen indent");
+    }
+    for i in 0..indent { compiler_codegen_emit("    "); }
+    compiler_codegen_emit(text);
+    compiler_codegen_emit("\n");
 }
 func cg_indent_more(state: int) { cg_set_indent(state, cg_indent(state) + 1); }
 func cg_indent_less(state: int) { cg_set_indent(state, cg_indent(state) - 1); }

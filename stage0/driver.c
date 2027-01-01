@@ -1,14 +1,14 @@
-/* glibc declares realpath only with an X/Open feature level enabled. */
+/* Bootstrap-only CLI driver for the Stage 0 C seed.
+   Stage 0 only builds/emits the hosted compiler bundle in internal mode.
+   Public check, LSP, run, and normal source builds live in the hosted CLI. */
 #ifndef _XOPEN_SOURCE
 #define _XOPEN_SOURCE 700
 #endif
 #define _POSIX_C_SOURCE 200809L
 #ifdef __APPLE__
-// Darwin's headers expose POSIX mkdtemp through this feature macro.
 #define _DARWIN_C_SOURCE
 #endif
 #define HELIO_RUNTIME_DEFINE
-#include "helio_host.h"
 #include "helio.h"
 #include "version.h"
 
@@ -56,28 +56,23 @@ static int run_process(const char *const command[]) {
     return WIFEXITED(status) ? WEXITSTATUS(status) : 128 + WTERMSIG(status);
 }
 
-static char *temp_directory(const char *path, const char *output, bool run) {
-    const char *base;
-    if (run) {
-        base = getenv("TMPDIR");
-        if (!base || !*base) base = "/tmp";
-    } else {
-        const char *slash = strrchr(output, '/');
-        base = slash ? format("%.*s/", (int)(slash - output), output) : "./";
-    }
+static char *temp_directory(const char *path, const char *output) {
+    const char *slash = strrchr(output, '/');
+    const char *base = slash ? format("%.*s/", (int)(slash - output), output) : "./";
     char *directory = format("%s/helio.XXXXXX", base);
     if (!mkdtemp(directory)) io_error(path, "cannot create temporary directory");
     return directory;
 }
 
 int64_t h_compiler_native(HString source, HString path, HString output, bool run, bool internal) {
+    (void)run;
     const char *filename = h_path(path);
     const char *destination = h_path(output);
     struct stat input_status, output_status;
-    if (!run && stat(filename, &input_status) == 0 && stat(destination, &output_status) == 0 &&
+    if (stat(filename, &input_status) == 0 && stat(destination, &output_status) == 0 &&
         input_status.st_dev == output_status.st_dev && input_status.st_ino == output_status.st_ino)
         io_error(filename, "output would overwrite the input source");
-    const char *directory = temp_directory(filename, destination, run);
+    const char *directory = temp_directory(filename, destination);
     const char *unit = format("%s/unit.c", directory);
     const char *executable = format("%s/program", directory);
     FILE *file = fopen(unit, "wb");
@@ -90,7 +85,7 @@ int64_t h_compiler_native(HString source, HString path, HString output, bool run
     if (written) {
         const char *cc = getenv("CC");
         if (!cc || !*cc) cc = "cc";
-        const char *command[20] = {
+        const char *command[16] = {
             cc, "-std=c99", "-Wall", "-Wextra", "-Werror", "-pedantic", "-I" HELIO_ROOT "/runtime",
             "-o", executable, unit
         };
@@ -104,10 +99,7 @@ int64_t h_compiler_native(HString source, HString path, HString output, bool run
         command[index++] = "-lm";
         command[index] = NULL;
         status = run_process(command);
-        if (status == 0 && run) {
-            const char *arguments[2] = {executable, NULL};
-            status = run_process(arguments);
-        } else if (status != 0) {
+        if (status != 0) {
             fprintf(stderr, "%s:1:1: error: C compiler failed (exit %d)\n\n^\n", filename, status);
             status = 1;
         } else if (rename(executable, destination) != 0) {
@@ -124,20 +116,13 @@ int64_t h_compiler_native(HString source, HString path, HString output, bool run
 }
 
 int64_t h_compiler_usage(void) {
-    fputs("usage: helio build <file.hlo> -o <out>\n"
-          "       helio run <file.hlo>\n"
-          "       helio emit-c <file.hlo>\n"
-          "       helio check <file.hlo>\n"
-          "       helio lsp\n"
-          "       helio bootstrap-check\n"
-          "       helio --version\n", stderr);
+    fputs("usage: helio_stage0 build <compiler-bundle.hlo> -o <out> --bootstrap-compiler\n"
+          "       helio_stage0 emit-c <compiler-bundle.hlo> --bootstrap-compiler\n"
+          "       helio_stage0 --version\n", stderr);
     return 2;
 }
 
-int64_t h_compiler_bootstrap(void) {
-    const char *command[] = {"sh", HELIO_ROOT "/tests/bootstrap.sh", NULL};
-    return run_process(command);
-}
+int64_t h_compiler_bootstrap(void) { return h_compiler_usage(); }
 
 HString h_compiler_version(void) {
     return string("Helio " HELIO_VERSION " (" HELIO_CODENAME ")");
@@ -151,23 +136,18 @@ int main(int argc, char **argv) {
         h_newline();
         return 0;
     }
-    if (argc == 2 && strcmp(argv[1], "bootstrap-check") == 0) return (int)h_compiler_bootstrap();
-    if (argc == 3 && strcmp(argv[1], "check") == 0) return (int)h_compiler_check_cli(string(argv[2]));
-    if (argc == 2 && strcmp(argv[1], "lsp") == 0) return (int)h_compiler_language_server();
-    bool build = argc >= 2 && strcmp(argv[1], "build") == 0;
-    bool emit = argc >= 2 && strcmp(argv[1], "emit-c") == 0;
-    bool run = argc >= 2 && strcmp(argv[1], "run") == 0;
-    bool internal_build = build && argc == 6 && strcmp(argv[5], "--bootstrap-compiler") == 0;
-    bool internal_emit = emit && argc == 4 && strcmp(argv[3], "--bootstrap-compiler") == 0;
-    bool internal = internal_build || internal_emit;
-    if (!(build && (argc == 5 || internal_build) && strcmp(argv[3], "-o") == 0) &&
-        !((emit || run) && argc == 3) && !internal_emit) return (int)h_compiler_usage();
+    bool build = argc == 6 && strcmp(argv[1], "build") == 0 &&
+                 strcmp(argv[3], "-o") == 0 &&
+                 strcmp(argv[5], "--bootstrap-compiler") == 0;
+    bool emit = argc == 4 && strcmp(argv[1], "emit-c") == 0 &&
+                strcmp(argv[3], "--bootstrap-compiler") == 0;
+    if (!build && !emit) return (int)h_compiler_usage();
     HString path = string(argv[2]);
-    HString source = h_compiler_emit(path, internal);
+    HString source = h_compiler_emit(path, true);
     if (emit) {
         h_print_string(source);
         return 0;
     }
-    return (int)h_compiler_native(source, path, string(build ? argv[4] : ""), run, internal);
+    return (int)h_compiler_native(source, path, string(argv[4]), false, true);
 }
 #endif

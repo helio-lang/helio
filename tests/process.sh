@@ -90,11 +90,9 @@ reject 'import process; func main() { process.arg_at(1.0); }' 'type mismatch: ex
 reject 'import process; func main() { process.exit_code(true); }' 'type mismatch: expected int, got bool'
 reject 'import process; func main() { process.arg_at(index: 0); }' "unknown parameter 'index'"
 reject 'import process; func main() -> int { process.exit_code(0); }' 'type mismatch: expected int, got void'
-if [ "${HELIO_BOOTSTRAP_SEED:-0}" != 1 ]; then
-    mkdir "$work/local"
-    printf 'pub func value() -> int { 7; }\n' > "$work/local/process.hlo"
-    reject 'import "./local/process.hlo"; func main() { process.arg_count(); }' "unknown export 'arg_count'"
-    reject 'import process; import "./local/process.hlo"; func main() {}' "ambiguous module name 'process'"
-    reject 'import "./local/process.hlo"; import process; func main() {}' "ambiguous module name 'process'"
-fi
+mkdir "$work/local"
+printf 'pub func value() -> int { 7; }\n' > "$work/local/process.hlo"
+reject 'import "./local/process.hlo"; func main() { process.arg_count(); }' "unknown export 'arg_count'"
+reject 'import process; import "./local/process.hlo"; func main() {}' "ambiguous module name 'process'"
+reject 'import "./local/process.hlo"; import process; func main() {}' "ambiguous module name 'process'"
 printf 'PASS: qualified process, removed aliases, arguments, exit status, diagnostics\n'
