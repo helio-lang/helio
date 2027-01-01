@@ -5,6 +5,7 @@ struct Bucket {
     total: int,
 }
 
+@uses console
 func main() {
     val empty = Bucket { count: 0, total: 0 };
     var buckets = [empty, empty, empty, empty, empty, empty, empty, empty];

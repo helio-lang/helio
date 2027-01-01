@@ -13,6 +13,7 @@ func escape_iterations(real: float, imag: float) -> int {
     steps;
 }
 
+@uses console
 func main() {
     var checksum = 0;
     var imag = -1.0;
