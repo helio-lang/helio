@@ -39,7 +39,10 @@ and the selected C compiler. Executables are built in a temporary directory.
 
 `benchmarks/clbg/` contains correctness-gated Helio implementations of the
 standard CLBG `fannkuch-redux` (`N=10`) and `mandelbrot` (`N=4000`, binary PBM
-P4) kernels with independently authored matched C baselines. The existing
+P4) kernels with independently authored matched C baselines. Optional Rust and
+Zig ports of the same two kernels are tracked alongside them and can be checked
+byte-for-byte against Helio with `sh benchmarks/clbg/verify-rust-zig.sh`; that
+runner is not part of `make test` and requires optional toolchains. The existing
 [`mandelbrot.hlo`](mandelbrot.hlo) checksum workload above is separate and is
 preserved unchanged.
 

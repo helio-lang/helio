@@ -89,16 +89,25 @@ work-array copying/reversal form and output buffering/formatting paths), so the
 small differences are not a statistical significance claim.
 
 The raw samples (`rust-zig-samples.tsv`), `measure-rust-zig.sh`, and temporary
-Rust/Zig sources and binaries were kept in the temporary directory
+binaries were kept in the temporary directory
 `/tmp/helio-language-compare.RFi18M` and are not tracked in this repository.
-That makes this run reproducible only while those temporary artifacts and the
-recorded toolchains are available; recreating them from the checkout alone is
-not guaranteed. This remains one host and one sample set, not a tuned benchmark
-leaderboard result.
+The measured Rust and Zig source implementations are now tracked as
+[`clbg/rust/fannkuch.rs`](clbg/rust/fannkuch.rs),
+[`clbg/zig/fannkuch.zig`](clbg/zig/fannkuch.zig),
+[`clbg/rust/mandelbrot.rs`](clbg/rust/mandelbrot.rs), and
+[`clbg/zig/mandelbrot.zig`](clbg/zig/mandelbrot.zig). The tracked Fannkuch-redux
+ports add an explicit `N < 2` guard so `N=0` and `N=1` match the Helio/C
+contract without changing the default-`N` algorithm or stdout. Exact build
+flags, manual comparison commands, and the optional
+[`clbg/verify-rust-zig.sh`](clbg/verify-rust-zig.sh) byte-parity runner are
+documented in [`clbg/README.md`](clbg/README.md). The measurement script and raw
+samples remain temporary artifacts, so reproducing this exact historical table
+from the checkout alone is still not guaranteed. This remains one host and one
+sample set, not a tuned benchmark leaderboard result.
 
 ## Updating the scoreboard
 
-Measure with the tracked runner, record the full host/compiler/flags header,
+Measure with the [tracked runner](clbg.sh), record the full host/compiler/flags header,
 and replace only rows actually measured on that run. Keep unmeasured kernels
 explicitly marked; never copy values from another implementation or machine.
 See [`benchmarks/clbg/README.md`](clbg/README.md) for the CLI contract and
