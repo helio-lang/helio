@@ -518,6 +518,39 @@ user modules.
   checking, overlays, source/module loading, and LSP transport lives in Helio
   (`compiler/compile.hlo` and `compiler/lsp.hlo`) over narrow runtime host
   bindings.
+- [ ] **Proposed (not yet accepted): function-level documentation and VS Code hover.**
+  Support adjacent `///` Markdown comments immediately before annotations and
+  declarations, with `@param`, `@typeparam`, `@returns`, and `@see` tags. For
+  example, in `stdlib/io.hlo`:
+
+  ```helio
+  /// Read a file as a string.
+  /// @param path filesystem path to read
+  /// @returns the file contents
+  /// @see write_file
+  @provides filesystem
+  pub native func read_file(path: string) -> string;
+  ```
+
+  `@see` takes plain symbol names, and `@typeparam` remains supported for
+  generic declarations.
+
+  Signatures, effects, and lifetimes are derived from declarations, not
+  duplicated in doc comments. Keep documentation in a separate index keyed to
+  resolved declaration origins rather than names or paths; generic
+  instantiations inherit their declaration's documentation. Validate with
+  `helio doc check`, offering optional strict public-coverage mode; ordinary
+  builds and diagnostics remain unaffected, and Stage 0 must accept or ignore
+  these comments compatibly. In a later slice, provide LSP hover from checked
+  symbols and request-local overlays using the negotiated position encoding.
+  The LSP server advertises `hoverProvider` and answers `textDocument/hover`;
+  the existing custom VS Code client registers a VS Code `HoverProvider` that
+  forwards `textDocument/hover` requests and renders the server's Markdown,
+  handling incomplete edits safely without disrupting diagnostics. Roll out
+  parsing/indexing, validation, then hover, with tests
+  for tag syntax, declaration-origin identity, generic inheritance, malformed
+  comments, incomplete overlays, UTF-16/UTF-8 positions, strict coverage, Stage
+  0–2 bootstrap compatibility, and a VS Code extension-host smoke test.
 
 ## Additional implemented features
 
