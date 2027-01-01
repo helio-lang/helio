@@ -16,10 +16,11 @@ baseline=
 candidate="$root/helio"
 runs=5
 verify=0
+profile=0
 outdir=
 
 usage() {
-    printf 'usage: sh benchmarks/self-compile.sh [--baseline PATH] [--candidate PATH] [--compiler PATH] [--runs COUNT] [--verify] [--output DIR]\n'
+    printf 'usage: sh benchmarks/self-compile.sh [--baseline PATH] [--candidate PATH] [--compiler PATH] [--runs COUNT] [--verify] [--profile] [--output DIR]\n'
 }
 
 need_value() {
@@ -52,6 +53,10 @@ while [ "$#" -gt 0 ]; do
             ;;
         --verify)
             verify=1
+            shift
+            ;;
+        --profile)
+            profile=1
             shift
             ;;
         --output)
@@ -147,6 +152,83 @@ median_column() (
         }
     ' "$samples"
 )
+
+hash_file() {
+    if command -v sha256sum > /dev/null 2>&1; then
+        sha256sum "$1" | awk '{ print $1 }'
+    elif command -v shasum > /dev/null 2>&1; then
+        shasum -a 256 "$1" | awk '{ print $1 }'
+    else
+        cksum "$1" | awk '{ print $1 "-" $2 }'
+    fi
+}
+
+version_value() {
+    sed -n 's/^#define HELIO_VERSION "\([^"]*\)"$/\1/p' "$root/stage0/version.h"
+}
+
+codename_value() {
+    sed -n 's/^#define HELIO_CODENAME "\([^"]*\)"$/\1/p' "$root/stage0/version.h"
+}
+
+build_profile_binary() {
+    prefix=$1
+    compiler_c="$work/$prefix.compiler.c"
+    profile_bin="$work/$prefix.profile"
+    version=$(version_value)
+    codename=$(codename_value)
+    "$cc" -std=c99 -Wall -Wextra -Werror -pedantic -O1 \
+        -DHELIO_HOSTED -DHELIO_PROFILE \
+        -DHELIO_ROOT="\"$root\"" \
+        -DHELIO_VERSION="\"$version\"" \
+        -DHELIO_CODENAME="\"$codename\"" \
+        -Iruntime "$compiler_c" -o "$profile_bin" -lm
+}
+
+profile_attribution() {
+    prefix=$1
+    profile_bin="$work/$prefix.profile"
+    report="$work/$prefix.profile.report"
+    raw="$work/$prefix.profile.raw"
+    : > "$raw"
+    sample=0
+    while [ "$sample" -lt "$runs" ]; do
+        HELIO_PROFILE=1 "$profile_bin" emit-c "$bundle_rel" --bootstrap-compiler \
+            > /dev/null 2>> "$raw"
+        sample=$((sample + 1))
+    done
+    awk -v runs="$runs" '
+        function median(key, n,    i, j, t, v, low, high) {
+            for (i = 1; i <= n; i++) v[i] = values[key SUBSEP i]
+            for (i = 1; i <= n; i++) {
+                for (j = i + 1; j <= n; j++) {
+                    if (v[j] < v[i]) { t = v[i]; v[i] = v[j]; v[j] = t }
+                }
+            }
+            low = v[int((n + 1) / 2)]
+            high = v[int(n / 2) + 1]
+            return (low + high) / 2
+        }
+        /^helio-profile: phase / {
+            split($0, parts, " ")
+            split(parts[3], kv, "=")
+            counts[kv[1]]++
+            values[kv[1] SUBSEP counts[kv[1]]] = kv[2] + 0
+            next
+        }
+        /^helio-profile: / {
+            if (!seen[$0]++) print
+        }
+        END {
+            split("load_parse_ms check_lower_ms emit_c_ms output_take_ms", order, " ")
+            for (i = 1; i <= 4; i++) {
+                key = order[i]
+                if (counts[key] > 0)
+                    printf "helio-profile: phase %s=%.1f\n", key, median(key, counts[key])
+            }
+        }
+    ' "$raw" > "$report"
+}
 
 profile() (
     label=$1
@@ -264,12 +346,44 @@ if [ -n "$baseline" ]; then
     capture_checks baseline "$baseline"
 fi
 
-printf '%s %s | CC=%s | median of %s samples | %s\n' \
-    "$(uname -s)" "$(uname -m)" "$cc" "$runs" \
+if [ "$profile" -eq 1 ]; then
+    build_profile_binary candidate
+    profile_attribution candidate
+fi
+
+revision=$(git -C "$root" rev-parse HEAD 2>/dev/null || true)
+if [ -z "$revision" ]; then revision=unknown; fi
+cpu_count=$(getconf _NPROCESSORS_ONLN 2>/dev/null || true)
+if [ -z "$cpu_count" ]; then cpu_count=unknown; fi
+cc_version=$("$cc" --version 2>/dev/null | sed -n '1p' || true)
+if [ -z "$cc_version" ]; then cc_version=$cc; fi
+
+printf '%s %s | CC=%s (%s) | CPUs=%s | revision=%s | median of %s samples | %s\n' \
+    "$(uname -s)" "$(uname -m)" "$cc" "$cc_version" "$cpu_count" "$revision" "$runs" \
     "same-host baseline-vs-candidate comparison"
+printf 'flags: internal=-std=c99 -Wall -Wextra -Werror -pedantic -O1 -DHELIO_HOSTED; public build=default; profile=-DHELIO_PROFILE\n'
+printf 'bundle: %s sha256=%s\n' "$bundle_rel" "$(hash_file "$bundle")"
+printf 'candidate binary: %s sha256=%s\n' "$candidate" "$(hash_file "$candidate")"
+if [ -n "$baseline" ]; then
+    printf 'baseline binary: %s sha256=%s\n' "$baseline" "$(hash_file "$baseline")"
+fi
+printf 'candidate emitted C: lines=%s bytes=%s sha256=%s\n' \
+    "$(wc -l < "$work/candidate.compiler.c" | tr -d ' ')" \
+    "$(wc -c < "$work/candidate.compiler.c" | tr -d ' ')" \
+    "$(hash_file "$work/candidate.compiler.c")"
+if [ -n "$baseline" ]; then
+    printf 'baseline emitted C: lines=%s bytes=%s sha256=%s\n' \
+        "$(wc -l < "$work/baseline.compiler.c" | tr -d ' ')" \
+        "$(wc -c < "$work/baseline.compiler.c" | tr -d ' ')" \
+        "$(hash_file "$work/baseline.compiler.c")"
+fi
 print_profile candidate "$candidate" candidate
 if [ -n "$baseline" ]; then
     print_profile baseline "$baseline" baseline
+fi
+if [ "$profile" -eq 1 ]; then
+    printf 'profile attribution (instrumented candidate emitted C, %s samples, emit-c):\n' "$runs"
+    sed 's/^/  /' "$work/candidate.profile.report"
 fi
 
 if [ -n "$baseline" ]; then
@@ -303,15 +417,34 @@ if [ -n "$baseline" ]; then
     cand_build=$(awk 'NR == 2 { print $1 }' "$work/candidate.metrics")
     base_rss=$(awk 'NR == 1 { print $3 }' "$work/baseline.metrics")
     cand_rss=$(awk 'NR == 1 { print $3 }' "$work/candidate.metrics")
+    base_emit_cpu=$(awk 'NR == 1 { print $2 }' "$work/baseline.metrics")
+    cand_emit_cpu=$(awk 'NR == 1 { print $2 }' "$work/candidate.metrics")
+    base_build_cpu=$(awk 'NR == 2 { print $2 }' "$work/baseline.metrics")
+    cand_build_cpu=$(awk 'NR == 2 { print $2 }' "$work/candidate.metrics")
+    base_build_rss=$(awk 'NR == 2 { print $3 }' "$work/baseline.metrics")
+    cand_build_rss=$(awk 'NR == 2 { print $3 }' "$work/candidate.metrics")
+    base_cc=$(awk 'NR == 3 { print $1 " " $2 " " $3 }' "$work/baseline.metrics")
+    cand_cc=$(awk 'NR == 3 { print $1 " " $2 " " $3 }' "$work/candidate.metrics")
     awk -v base="$base_emit" -v cand="$cand_emit" -v brss="$base_rss" -v crss="$cand_rss" 'BEGIN {
         speedup = cand > 0 ? base / cand : 0
-        printf "comparison: emit-c speedup=%.2fx (aspirational 2.00x target: %s, peak RSS %s -> %s KiB)\n",
-            speedup, (speedup >= 2.0) ? "PASS" : "NOT MET", brss, crss
+        rss_change = brss > 0 ? (crss - brss) * 100.0 / brss : 0
+        printf "comparison: emit-c speedup=%.2fx (aspirational 2.00x target: %s, peak RSS %s -> %s KiB, %.1f%% change)\n",
+            speedup, (speedup >= 2.0) ? "PASS" : "NOT MET", brss, crss, rss_change
     }'
-    awk -v base="$base_build" -v cand="$cand_build" 'BEGIN {
+    awk -v bw="$base_emit" -v cw="$cand_emit" -v bc="$base_emit_cpu" -v cc="$cand_emit_cpu" 'BEGIN {
+        printf "comparison: emit-c wall %s -> %s ms, CPU %s -> %s ms\n", bw, cw, bc, cc
+    }'
+    awk -v base="$base_build" -v cand="$cand_build" -v brss="$base_build_rss" -v crss="$cand_build_rss" 'BEGIN {
         speedup = cand > 0 ? base / cand : 0
-        printf "comparison: build speedup=%.2fx (child cc tracked separately)\n", speedup
+        rss_change = brss > 0 ? (crss - brss) * 100.0 / brss : 0
+        printf "comparison: build speedup=%.2fx (child cc tracked separately, peak RSS %s -> %s KiB, %.1f%% change)\n",
+            speedup, brss, crss, rss_change
     }'
+    awk -v bw="$base_build" -v cw="$cand_build" -v bc="$base_build_cpu" -v cc="$cand_build_cpu" 'BEGIN {
+        printf "comparison: build wall %s -> %s ms, CPU %s -> %s ms\n", bw, cw, bc, cc
+    }'
+    printf 'comparison: child cc baseline wall/cpu/rss %s -> candidate %s (separate process)\n' \
+        "$base_cc" "$cand_cc"
 fi
 
 if [ -n "$outdir" ]; then
@@ -333,5 +466,8 @@ if [ -n "$outdir" ]; then
             cp "$work/baseline.suite.log" "$outdir/baseline.suite.log"
             cp -R "$work/baseline.corpus" "$outdir/baseline.corpus"
         fi
+    fi
+    if [ "$profile" -eq 1 ]; then
+        cp "$work/candidate.profile.report" "$outdir/candidate.profile.report"
     fi
 fi

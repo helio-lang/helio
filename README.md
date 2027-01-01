@@ -195,7 +195,7 @@ core collections, file and process operations, TCP networking, and safe
 threads. See the [roadmap target](ROADMAP.md#v100-target) and
 [feature checklist](doc/features.md#v100-capability-workstream).
 
-The current compiler reports `Helio 0.3.11-dev (Luna)`; the latest release is `v0.2.0`.
+The current compiler reports `Helio 0.3.12-dev (Luna)`; the latest release is `v0.2.0`.
 See the [release notes](CHANGELOG.md) for changes since that tag. CI targets
 Ubuntu with GCC. macOS with Clang is tested locally.
 Other POSIX systems are unverified, and native Windows is unsupported.

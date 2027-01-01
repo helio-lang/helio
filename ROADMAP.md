@@ -40,16 +40,30 @@ Luna codename.
   compiler C include/dependency closure, with the verification limits stated.
 
 The migration work and checkboxes are tracked under
-[self-hosting workstream](doc/features.md#self-hosting-workstream). The next
-`0.x` compiler milestone,
+[self-hosting workstream](doc/features.md#self-hosting-workstream). The
 [self-compilation performance](doc/features.md#self-compilation-performance-workstream)
-(SH6), is complete: it added a reproducible benchmark/profiling gate and
-profile-driven optimizations (internal compiler `-O1`, model-handle hash
+(SH6) milestone is complete: it added a reproducible benchmark/profiling gate
+and profile-driven optimizations (internal compiler `-O1`, model-handle hash
 scattering, and lexer token dispatch) that preserved byte-identical bootstrap
 output and added no language features. The tracked same-host baseline-vs-
 candidate run measured a 12.10x median `emit-c` speedup, exceeding the
 aspirational at-least-2x target, with self-build time and peak RSS also
 recorded.
+
+The `0.x`
+[self-compilation memory investigation](doc/features.md#self-compilation-memory-workstream)
+(SH7) is complete. It added opt-in phase and allocation attribution to the
+tracked harness, measured the pre-SH7 baseline and candidate on the same Linux
+x86_64/GCC 15.2.0 host, and adopted the first evidence-ranked improvement:
+removing redundant model span-text snapshot copies. Peak RSS fell from
+516,140 KiB to 165,528 KiB for `emit-c` (-67.9%) and from 516,152 KiB to
+298,840 KiB for `build` (with the separate child `cc` at 298,840 KiB and the
+compiler process at 165,528 KiB), while `emit-c` and `build` wall/CPU medians
+improved. No language features were added, no memory target was predetermined,
+and the existing safety, performance-regression, and byte-identical bootstrap
+gates passed. Residual graph-growth, string-copy, handle-growth, and emission
+buffer candidates are recorded in the SH7 checklist and benchmark README for
+later evidence-backed slices.
 
 ### Core capability gate
 

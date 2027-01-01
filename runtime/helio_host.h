@@ -97,6 +97,10 @@ static inline void h_compiler_context_open(void) {
         h_fail("internal error: compiler record generation exhausted");
     HArena *arena = h_f_model_arena_create();
     if (!arena) h_fail("internal error: missing compiler graph arena");
+#ifdef HELIO_PROFILE
+    h_prof_reset();
+    h_prof_set_context(arena);
+#endif
     h_host_graph = h_f_model_graph_create(arena);
     h_host_strings = h_f_model_strings_create(arena);
     h_host_handles = h_f_model_handles_create(arena, ++h_host_generation);
@@ -109,17 +113,26 @@ static inline void h_compiler_context_open(void) {
     }
     h_host_arena = arena;
     h_host_program = 0;
+#ifdef HELIO_PROFILE
+    h_prof_note_context_init(h_host_graph, h_host_strings, h_host_handles);
+#endif
 }
 
 static inline void h_compiler_context_close(void) {
     if (!h_host_arena) h_fail("internal error: invalid compiler graph session");
     HArena *arena = h_host_arena;
+#ifdef HELIO_PROFILE
+    h_prof_report(h_host_graph, h_host_strings, h_host_handles, h_host_arena);
+#endif
     h_host_graph = (HView){0};
     h_host_strings = (HView){0};
     h_host_handles = (HView){0};
     h_host_arena = NULL;
     h_host_program = 0;
     h_f_model_arena_release(arena);
+#ifdef HELIO_PROFILE
+    h_prof_set_context(NULL);
+#endif
 }
 
 static inline int64_t h_compiler_context_program(void) { return h_host_program; }
@@ -148,7 +161,15 @@ static inline int64_t h_host_model_handles_capacity(void) {
 
 static inline int64_t h_host_model_handles_grow(int64_t capacity) {
     if (!h_host_arena) h_fail("internal error: missing compiler graph session");
+#ifdef HELIO_PROFILE
+    int64_t old_bytes = (int64_t)(h_host_handles.len * h_host_handles.stride);
+#endif
     h_host_handles = h_f_model_handles_grow(h_host_arena, h_host_handles, capacity);
+#ifdef HELIO_PROFILE
+    if (h_host_handles.data)
+        h_prof_note_handle_grow(old_bytes,
+                                (int64_t)(h_host_handles.len * h_host_handles.stride));
+#endif
     return h_host_handles.data ? 1 : 0;
 }
 
@@ -159,7 +180,15 @@ static inline int64_t h_host_model_record_new(int64_t kind) {
 
 static inline int64_t h_host_model_graph_grow(void) {
     if (!h_host_arena) h_fail("internal error: missing compiler graph session");
+#ifdef HELIO_PROFILE
+    int64_t old_bytes = (int64_t)(h_host_graph.len * h_host_graph.stride);
+#endif
     h_host_graph = h_f_model_graph_grow(h_host_arena, h_host_graph);
+#ifdef HELIO_PROFILE
+    if (h_host_graph.data)
+        h_prof_note_graph_grow(old_bytes,
+                               (int64_t)(h_host_graph.len * h_host_graph.stride));
+#endif
     return h_host_graph.data ? 1 : 0;
 }
 
@@ -190,9 +219,16 @@ static inline HString h_host_record_string(int64_t record, int64_t field) {
 }
 
 static inline void h_host_grow_strings(void) {
+#ifdef HELIO_PROFILE
+    int64_t old_bytes = (int64_t)(h_host_strings.len * h_host_strings.stride);
+#endif
     HView grown = h_f_model_strings_grow(h_host_arena, h_host_strings);
     if (!grown.data) h_fail("internal error: missing compiler model string table");
     h_host_strings = grown;
+#ifdef HELIO_PROFILE
+    h_prof_note_string_grow(old_bytes,
+                            (int64_t)(h_host_strings.len * h_host_strings.stride));
+#endif
 }
 
 static inline void h_host_store_string(int64_t record, int64_t field, HString value) {
@@ -227,6 +263,9 @@ static inline void h_compiler_model_string_set_copy(int64_t record, int64_t kind
     h_host_check_handle(record, kind);
     char *copy = h_text_storage(h_host_arena, value.len);
     if (value.len) memcpy(copy, value.data, value.len);
+#ifdef HELIO_PROFILE
+    h_prof_note_string_copy((int64_t)value.len + 1);
+#endif
     h_host_store_string(record, field, h_string(copy, value.len));
 }
 
@@ -240,7 +279,7 @@ static inline int64_t h_compiler_model_span_get(int64_t record, int64_t kind, in
 static inline HString h_compiler_model_span_text(int64_t record, int64_t kind, int64_t field) {
     if (!record) return h_string("", 0);
     h_host_check_handle(record, kind);
-    HString value = h_f_model_span_text(h_host_graph, h_host_handles, h_host_strings, record, field);
+    HString value = h_host_record_string(record, field);
     if (!value.data) return h_string("", 0);
     return value;
 }
@@ -284,16 +323,30 @@ static HBuffer h_host_codegen;
 
 static inline void h_compiler_codegen_reset(void) {
     h_host_codegen.len = 0;
+#ifdef HELIO_PROFILE
+    h_prof_codegen_begin();
+#endif
 }
 
 static inline void h_compiler_codegen_emit(HString text) {
+#ifdef HELIO_PROFILE
+    size_t old_capacity = h_host_codegen.capacity;
+#endif
     if (text.len) h_buffer_push(&h_host_codegen, text.data, text.len);
+#ifdef HELIO_PROFILE
+    if (h_host_codegen.capacity != old_capacity)
+        h_prof_note_emission_growth((int64_t)h_host_codegen.capacity);
+    h_prof_note_emission_written((int64_t)text.len);
+#endif
 }
 
 static inline HString h_compiler_codegen_take(void) {
     HString result = h_host_string_copy(h_host_codegen.data ? h_host_codegen.data : "",
                                         h_host_codegen.len);
     h_host_codegen.len = 0;
+#ifdef HELIO_PROFILE
+    h_prof_note_emission_output((int64_t)result.len);
+#endif
     return result;
 }
 

@@ -637,7 +637,21 @@ func compiler_check_cli(path: string) -> int {
 
 func compiler_check(path: string) -> int { compiler_check_cli(path); }
 
+// Opt-in phase attribution for the self-compilation benchmark.  Phase hooks
+// stay quiet and preserve emitted C/diagnostics unless HELIO_PROFILE is set;
+// runtime allocation counters are compiled in only for profile builds.
+func compile_profile_enabled() -> bool {
+    host_getenv("HELIO_PROFILE") != "";
+}
+
+func compile_profile_phase(label: string, elapsed: int) {
+    io.eprint("helio-profile: phase " + label + "_ms=" + compiler_int_text(elapsed) + "\n");
+}
+
 func compiler_emit(path: string, internal: bool) -> string {
+    val profiling = compile_profile_enabled();
+    var phase_start = 0;
+    if profiling { phase_start = host_now_ms(); }
     compiler_context_open();
     val program = compiler_model_new(rec_program());
     compiler_context_set_program(program);
@@ -653,11 +667,37 @@ func compiler_emit(path: string, internal: bool) -> string {
     compile_parse_source_record(program, state, input);
     compile_parse_modules(program, state);
     compile_parse_math(program, state);
+    var parse_ms = 0;
+    var check_start = 0;
+    if profiling {
+        check_start = host_now_ms();
+        parse_ms = check_start - phase_start;
+    }
     sem_check_program(program, true);
+    var check_ms = 0;
+    var emit_start = 0;
+    if profiling {
+        emit_start = host_now_ms();
+        check_ms = emit_start - check_start;
+    }
     compiler_codegen_reset();
     codegen_program(program);
+    var emit_ms = 0;
+    var take_start = 0;
+    if profiling {
+        take_start = host_now_ms();
+        emit_ms = take_start - emit_start;
+    }
     val output = compiler_codegen_take();
+    var take_ms = 0;
+    if profiling { take_ms = host_now_ms() - take_start; }
     compiler_context_close();
+    if profiling {
+        compile_profile_phase("load_parse", parse_ms);
+        compile_profile_phase("check_lower", check_ms);
+        compile_profile_phase("emit_c", emit_ms);
+        compile_profile_phase("output_take", take_ms);
+    }
     output;
 }
 

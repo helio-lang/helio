@@ -85,6 +85,189 @@ typedef struct {
     HArena *arena;
 } HView;
 
+#ifdef HELIO_PROFILE
+/* Opt-in compiler memory/phase attribution.  Normal builds compile this block
+   out entirely; profile builds compile emitted compiler C with
+   -DHELIO_PROFILE and enable reports with HELIO_PROFILE=1. */
+typedef struct {
+    int in_codegen;
+    int64_t frontend_global;
+    int64_t codegen_global;
+    int64_t frontend_allocs;
+    int64_t codegen_allocs;
+    int64_t source_buffers;
+    int64_t emission_buffers;
+    int64_t emission_output;
+    int64_t emission_written;
+    int64_t graph_arrays;
+    int64_t graph_grows;
+    int64_t handle_arrays;
+    int64_t handle_grows;
+    int64_t string_arrays;
+    int64_t string_grows;
+    int64_t string_copies;
+    int64_t context_copies;
+    int64_t context_live;
+    int64_t context_peak;
+    int64_t transient_live;
+    int64_t transient_peak;
+    int64_t transient_total;
+    int64_t transient_chunks;
+    int64_t arena_peak;
+    HArena *context_arena;
+} HProfile;
+
+static HProfile h_prof;
+
+static inline void h_prof_reset(void) {
+    h_prof = (HProfile){0};
+}
+
+static inline void h_prof_set_context(HArena *arena) {
+    h_prof.context_arena = arena;
+}
+
+static inline void h_prof_note_arena_chunk(HArena *arena, int64_t bytes) {
+    if (arena && arena == h_prof.context_arena) {
+        h_prof.context_live += bytes;
+        if (h_prof.context_live > h_prof.context_peak) h_prof.context_peak = h_prof.context_live;
+    } else {
+        h_prof.transient_live += bytes;
+        h_prof.transient_total += bytes;
+        h_prof.transient_chunks += 1;
+        if (h_prof.transient_live > h_prof.transient_peak)
+            h_prof.transient_peak = h_prof.transient_live;
+    }
+    int64_t total = h_prof.context_live + h_prof.transient_live;
+    if (total > h_prof.arena_peak) h_prof.arena_peak = total;
+}
+
+static inline void h_prof_release_arena_chunk(HArena *arena, int64_t bytes) {
+    if (arena && arena == h_prof.context_arena) h_prof.context_live -= bytes;
+    else h_prof.transient_live -= bytes;
+}
+
+static inline void h_prof_note_global(int64_t bytes) {
+    if (h_prof.in_codegen) {
+        h_prof.codegen_global += bytes;
+        h_prof.codegen_allocs += 1;
+    } else {
+        h_prof.frontend_global += bytes;
+        h_prof.frontend_allocs += 1;
+    }
+}
+
+static inline void h_prof_note_source(int64_t bytes) { h_prof.source_buffers += bytes; }
+static inline void h_prof_codegen_begin(void) { h_prof.in_codegen = 1; }
+static inline void h_prof_note_emission_growth(int64_t bytes) { h_prof.emission_buffers += bytes; }
+static inline void h_prof_note_emission_written(int64_t bytes) { h_prof.emission_written += bytes; }
+static inline void h_prof_note_emission_output(int64_t bytes) { h_prof.emission_output += bytes; }
+static inline void h_prof_note_graph(int64_t bytes) { h_prof.graph_arrays += bytes; }
+static inline void h_prof_note_graph_grow(int64_t old_bytes, int64_t new_bytes) {
+    (void)old_bytes;
+    h_prof.graph_arrays += new_bytes;
+    h_prof.graph_grows += 1;
+}
+static inline void h_prof_note_handle_init(int64_t bytes) { h_prof.handle_arrays += bytes; }
+static inline void h_prof_note_handle_grow(int64_t old_bytes, int64_t new_bytes) {
+    (void)old_bytes;
+    h_prof.handle_arrays += new_bytes;
+    h_prof.handle_grows += 1;
+}
+static inline void h_prof_note_string_init(int64_t bytes) { h_prof.string_arrays += bytes; }
+static inline void h_prof_note_string_grow(int64_t old_bytes, int64_t new_bytes) {
+    (void)old_bytes;
+    h_prof.string_arrays += new_bytes;
+    h_prof.string_grows += 1;
+}
+static inline void h_prof_note_string_copy(int64_t bytes) { h_prof.string_copies += bytes; }
+static inline void h_prof_note_result_copy(HArena *destination, int64_t bytes) {
+    if (destination && destination == h_prof.context_arena) h_prof.context_copies += bytes;
+}
+static inline void h_prof_note_context_init(HView graph, HView strings, HView handles) {
+    h_prof_note_graph((int64_t)(graph.len * graph.stride));
+    h_prof_note_handle_init((int64_t)(handles.len * handles.stride));
+    h_prof_note_string_init((int64_t)(strings.len * strings.stride));
+}
+
+static inline int64_t h_prof_arena_bytes(HArena *arena) {
+    int64_t total = 0;
+    if (!arena) return 0;
+    for (HArenaChunk *chunk = arena->chunks; chunk; chunk = chunk->next)
+        total += (int64_t)chunk->capacity;
+    return total;
+}
+
+static inline void h_prof_report(HView graph, HView strings, HView handles, HArena *arena) {
+    const char *enabled = getenv("HELIO_PROFILE");
+    if (!enabled || !*enabled) return;
+    int64_t graph_current = (int64_t)(graph.len * graph.stride);
+    int64_t string_current = (int64_t)(strings.len * strings.stride);
+    int64_t handle_current = (int64_t)(handles.len * handles.stride);
+    int64_t graph_used = 0, string_count = 0;
+    if (graph.data && graph.stride >= sizeof(int64_t)) {
+        const int64_t *header = (const int64_t *)(const void *)graph.data;
+        graph_used = header[0];
+        string_count = header[1];
+    }
+    int64_t handle_count = 0, handle_capacity = 0, handle_slots = 0;
+    if (handles.data && handles.stride >= sizeof(int64_t)) {
+        const int64_t *header = (const int64_t *)(const void *)handles.data;
+        handle_count = header[1];
+        handle_capacity = header[2];
+        handle_slots = header[3];
+    }
+    int64_t context_retained = h_prof_arena_bytes(arena);
+    int64_t global_total = h_prof.frontend_global + h_prof.codegen_global;
+    int64_t source_other = h_prof.frontend_global - h_prof.source_buffers;
+    if (source_other < 0) source_other = 0;
+    int64_t codegen_other = h_prof.codegen_global - h_prof.emission_buffers -
+                            h_prof.emission_output;
+    if (codegen_other < 0) codegen_other = 0;
+    int64_t accounted_context = h_prof.graph_arrays + h_prof.handle_arrays +
+                                h_prof.string_arrays + h_prof.string_copies +
+                                h_prof.context_copies;
+    int64_t other_context = context_retained - accounted_context;
+    if (other_context < 0) other_context = 0;
+    fprintf(stderr,
+            "helio-profile: memory global_total=%" PRId64 " payload_allocs=%" PRId64
+            " frontend=%" PRId64 " codegen=%" PRId64 " source_buffers=%" PRId64
+            " frontend_other=%" PRId64 " emission_buffers=%" PRId64
+            " emission_output=%" PRId64 " codegen_other=%" PRId64 "\n",
+            global_total, h_prof.frontend_allocs + h_prof.codegen_allocs,
+            h_prof.frontend_global, h_prof.codegen_global, h_prof.source_buffers,
+            source_other, h_prof.emission_buffers, h_prof.emission_output, codegen_other);
+    fprintf(stderr,
+            "helio-profile: graph arrays_allocated=%" PRId64 " current=%" PRId64
+            " used_ints=%" PRId64 " capacity_ints=%" PRId64 " grows=%" PRId64 "\n",
+            h_prof.graph_arrays, graph_current, graph_used, (int64_t)graph.len,
+            h_prof.graph_grows);
+    fprintf(stderr,
+            "helio-profile: handles arrays_allocated=%" PRId64 " current=%" PRId64
+            " count=%" PRId64 " capacity=%" PRId64 " slots=%" PRId64 " grows=%" PRId64 "\n",
+            h_prof.handle_arrays, handle_current, handle_count, handle_capacity,
+            handle_slots, h_prof.handle_grows);
+    fprintf(stderr,
+            "helio-profile: strings table_arrays=%" PRId64 " current=%" PRId64
+            " entries=%" PRId64 " capacity=%" PRId64 " grows=%" PRId64
+            " copied_bytes=%" PRId64 " owned_copied_bytes=%" PRId64 "\n",
+            h_prof.string_arrays, string_current, string_count, (int64_t)strings.len,
+            h_prof.string_grows, h_prof.string_copies, h_prof.context_copies);
+    fprintf(stderr,
+            "helio-profile: arena context_retained=%" PRId64 " context_peak=%" PRId64
+            " transient_peak=%" PRId64 " transient_total=%" PRId64
+            " transient_chunks=%" PRId64 " total_peak=%" PRId64 " other_context=%" PRId64
+            "\n",
+            context_retained, h_prof.context_peak, h_prof.transient_peak,
+            h_prof.transient_total, h_prof.transient_chunks, h_prof.arena_peak,
+            other_context);
+    fprintf(stderr,
+            "helio-profile: totals allocated_peak_approx=%" PRId64
+            " emission_written=%" PRId64 "\n",
+            global_total + h_prof.arena_peak, h_prof.emission_written);
+}
+#endif
+
 typedef struct HFileStream {
     struct HFileStream *next;
     FILE *file;
@@ -152,6 +335,9 @@ static inline void h_arena_reset(HArena *arena) {
     while (arena->chunks) {
         HArenaChunk *chunk = arena->chunks;
         arena->chunks = chunk->next;
+#ifdef HELIO_PROFILE
+        h_prof_release_arena_chunk(arena, (int64_t)chunk->capacity);
+#endif
         free(chunk->data);
         free(chunk);
     }
@@ -230,6 +416,9 @@ static inline void *h_arena_alloc(HArena *arena, size_t size, size_t alignment) 
     }
     *chunk = (HArenaChunk){arena->chunks, data, size, capacity};
     arena->chunks = chunk;
+#ifdef HELIO_PROFILE
+    h_prof_note_arena_chunk(arena, (int64_t)capacity);
+#endif
     return data;
 }
 
@@ -320,6 +509,9 @@ static inline char *h_allocate(size_t len) {
     h_allocations = allocation;
     char *data = (char *)(allocation + 1);
     data[len] = '\0';
+#ifdef HELIO_PROFILE
+    h_prof_note_global((int64_t)(sizeof(*allocation) + len + 1));
+#endif
     return data;
 }
 
@@ -476,6 +668,9 @@ static inline HString h_result_copy(HArena *destination, HString value) {
     if (!value.len) return h_string("", 0);
     char *data = h_text_storage(destination, value.len);
     memcpy(data, value.data, value.len);
+#ifdef HELIO_PROFILE
+    h_prof_note_result_copy(destination, (int64_t)value.len + 1);
+#endif
     return h_string(data, value.len);
 }
 
@@ -789,6 +984,9 @@ static inline HString h_read_file_in(HArena *arena, HString path) {
     char *data = h_text_storage(arena, (size_t)size);
     if (fread(data, 1, (size_t)size, file) != (size_t)size) h_fail("cannot read input file");
     if (fclose(file) != 0) h_fail("cannot close input file");
+#ifdef HELIO_PROFILE
+    h_prof_note_source((int64_t)size);
+#endif
     return h_string(data, (size_t)size);
 }
 static inline HString h_read_file(HString path) { return h_read_file_in(NULL, path); }
@@ -922,6 +1120,9 @@ static inline HIoResult h_read_file_result_in(HArena *arena, HString path) {
     HIoResult result = {0};
     result.ok = true;
     result.value = h_string(data, (size_t)size);
+#ifdef HELIO_PROFILE
+    h_prof_note_source((int64_t)size);
+#endif
     return result;
 }
 static inline HIoResult h_read_file_result(HString path) {

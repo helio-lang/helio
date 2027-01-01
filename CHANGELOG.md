@@ -7,7 +7,16 @@ snapshot. `v1.0.0` is the planned first stable release, gated on full
 self-hosting, core capabilities, and stability as defined in the
 [v1.0.0 target](ROADMAP.md#v100-target).
 
-## 0.3.11-dev (unreleased; after v0.2.0)
+## 0.3.12-dev (unreleased; after v0.2.0)
+
+- Self-compilation memory investigation (SH7 complete): added opt-in phase and
+  allocation profiling to the tracked benchmark and removed redundant
+  span-text snapshot copies through the existing validated model accessor.
+  On the recorded same-host five-run comparison, peak RSS fell 67.9% for
+  `emit-c` and 42.1% for `build`, while median wall and CPU times improved.
+  Stage 0–2 compiler C remained byte-identical, and the hosted regression
+  suite passed at both stages. Methodology and residual candidates are in
+  `benchmarks/README.md` and `doc/features.md`.
 
 - Self-compilation performance (SH6 complete): added
   `benchmarks/self-compile.sh`, a reproducible baseline/candidate benchmark and
