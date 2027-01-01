@@ -1,0 +1,102 @@
+// Helio CLBG mandelbrot benchmark.
+// Helio has one signed 64-bit integer type, so N and row sizing are computed
+// with signed `int` values.
+import buffer;
+import io;
+import math;
+import process;
+import text;
+
+func decimal_only(value: string) -> bool {
+    if value.len == 0 {
+        return false;
+    }
+    var index = 0;
+    for index < value.len {
+        match value.byte(index) {
+            some(byte) {
+                if byte < 48 || byte > 57 {
+                    return false;
+                }
+            }
+            none {
+                return false;
+            }
+        }
+        index += 1;
+    }
+    true;
+}
+
+func remains_bounded(real: float, imag: float) -> bool {
+    var z_real = 0.0;
+    var z_imag = 0.0;
+    var real_sq = 0.0;
+    var imag_sq = 0.0;
+    var step = 0;
+    for step < 50 && real_sq + imag_sq <= 4.0 {
+        z_imag = 2.0 * z_real * z_imag + imag;
+        z_real = real_sq - imag_sq + real;
+        real_sq = z_real * z_real;
+        imag_sq = z_imag * z_imag;
+        step += 1;
+    }
+    real_sq + imag_sq <= 4.0;
+}
+
+@uses console, process
+func main() -> int {
+    var size = 4000;
+    if process.arg_count() > 0 {
+        val raw = process.arg_at(0);
+        match text.parse_int(raw) {
+            some(parsed) {
+                if parsed < 0 {
+                    io.eprintln("error: invalid N: $raw");
+                    return 2;
+                }
+                size = parsed;
+            }
+            none {
+                if decimal_only(raw) {
+                    io.eprintln("error: N out of range: $raw");
+                } else {
+                    io.eprintln("error: invalid N: $raw");
+                }
+                return 2;
+            }
+        }
+    }
+
+    val header = "P4\n$size $size\n";
+    val row_bytes = (size + 7) >> 3;
+    val output = buffer.with_capacity(header.len + row_bytes * size);
+    buffer.append(output, header);
+
+    val scale = 2.0 / math.to_float(size);
+
+    for y in 0..size {
+        val imag = math.to_float(y) * scale - 1.0;
+        var current = 0;
+        var used = 0;
+        for x in 0..size {
+            val real = math.to_float(x) * scale - 1.5;
+            current = current << 1;
+            if remains_bounded(real, imag) {
+                current += 1;
+            }
+            used += 1;
+            if used == 8 {
+                buffer.push(output, current);
+                current = 0;
+                used = 0;
+            }
+        }
+        if used > 0 {
+            buffer.push(output, current << (8 - used));
+        }
+    }
+
+    io.print(buffer.string(output));
+    0;
+}

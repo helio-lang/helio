@@ -187,6 +187,7 @@ To verify the compiler locally:
 make test
 make bootstrap-check
 sh benchmarks/run.sh
+sh benchmarks/clbg.sh --verify-only
 sh benchmarks/self-compile.sh --candidate ./helio
 ```
 
@@ -196,8 +197,9 @@ allowlists and hosted compiler include/dependency surface, and runs the complete
 hosted regression suite on Stages 1 and 2, including local source modules,
 `helio check`, and LSP, with matching fixture C, diagnostics, and native
 behavior. See the
-[pass-by-pass breakdown](doc/compiler.md) and
-[benchmark methodology](benchmarks/README.md).
+[pass-by-pass breakdown](doc/compiler.md),
+[benchmark methodology](benchmarks/README.md), and the
+[CLBG kernel scoreboard](benchmarks/SCOREBOARD.md).
 
 ## Status and limitations
 

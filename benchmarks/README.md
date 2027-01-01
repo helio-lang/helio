@@ -35,6 +35,28 @@ The runner uses `helio build` with its default C compiler flags, which currently
 specify no optimization level. Results reflect the current Helio-to-C pipeline
 and the selected C compiler. Executables are built in a temporary directory.
 
+## CLBG kernels and scoreboard
+
+`benchmarks/clbg/` contains correctness-gated Helio implementations of the
+standard CLBG `fannkuch-redux` (`N=10`) and `mandelbrot` (`N=4000`, binary PBM
+P4) kernels with independently authored matched C baselines. The existing
+[`mandelbrot.hlo`](mandelbrot.hlo) checksum workload above is separate and is
+preserved unchanged.
+
+```sh
+make
+sh benchmarks/clbg.sh --verify-only
+sh benchmarks/clbg.sh --runs 5 --c-flags '-O3 -march=x86-64-v3'
+```
+
+`benchmarks/clbg.sh` compiles Helio's emitted C and the matched C baseline with
+identical strict C99 flags, runs default and explicit-`N` byte-parity and
+invalid-CLI gates against expected SHA-256 values, and only then measures
+median wall/CPU/RSS with [`timer.c`](timer.c). Mandelbrot always compiles both
+sides with `-ffp-contract=off`. Recorded results, host/compiler flags, and
+explicitly unmeasured kernels are in [`SCOREBOARD.md`](SCOREBOARD.md); contract
+details are in [`clbg/README.md`](clbg/README.md).
+
 ## Self-compilation benchmark and profiling gate
 
 `benchmarks/self-compile.sh` profiles the hosted compiler compiling its own

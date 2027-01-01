@@ -29,6 +29,7 @@ test: helio docs-check
 	sh tests/seed-subset.sh ./helio_stage0
 	CC="$(CC)" sh tests/placement.sh
 	CC="$(CC)" sh tests/suite.sh ./helio
+	CC="$(CC)" sh tests/clbg.sh ./helio
 	sh tests/model.sh ./helio
 	sh tests/lexer.sh ./helio
 	sh tests/profile.sh ./helio

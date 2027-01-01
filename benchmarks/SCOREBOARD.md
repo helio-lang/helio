@@ -1,0 +1,106 @@
+# Helio CLBG kernel scoreboard
+
+This scoreboard tracks correctness-gated CLBG kernel measurements for Helio.
+Rows without a recorded run are explicitly **unmeasured** and must not be read
+as zero or inferred from another implementation. The values below compare
+Helio's **emitted C** against the matched **C baseline** compiled with identical
+flags; they are not tuned CLBG leaderboard results.
+
+## Recorded measurement
+
+- **Date:** 2027-01-01
+- **Host:** Linux x86_64, Intel(R) Core(TM) i5-8300H CPU @ 2.30GHz, 8 logical
+  CPUs, kernel `7.0.0-48-generic`
+- **Helio:** `Helio 0.3.13-dev (Luna)`, repository base revision
+  `f2a39dfa71b9` with the uncommitted CLBG benchmark addition
+- **C compiler:** `cc` — `cc (Ubuntu 15.2.0-16ubuntu1) 15.2.0`
+- **Compile/link flags for both sides:**
+  - Fannkuch-redux: `-std=c99 -Wall -Wextra -Werror -pedantic -O3 -march=x86-64-v3 -I runtime ... -lm`
+  - Mandelbrot: `-std=c99 -Wall -Wextra -Werror -pedantic -O3 -march=x86-64-v3 -ffp-contract=off -I runtime ... -lm`
+- **Samples:** median of 5 timed runs per binary; correctness gates passed
+  before timing.
+- **Command:**
+
+  ```sh
+  make
+  sh benchmarks/clbg.sh --compiler ./helio --runs 5 --c-flags '-O3 -march=x86-64-v3'
+  ```
+
+| Kernel | Default `N` | Status | Helio emitted C (median wall / CPU / peak RSS) | Matched C baseline (median wall / CPU / peak RSS) | C/Helio wall |
+| --- | ---: | --- | --- | --- | ---: |
+| `fannkuch-redux` | 10 | **measured** | 265.371 ms / 265.285 ms / 1524 KiB | 174.755 ms / 174.676 ms / 1652 KiB | 0.659 |
+| `mandelbrot` | 4000 | **measured** | 1193.800 ms / 1193.373 ms / 5492 KiB | 1190.173 ms / 1190.000 ms / 3572 KiB | 0.997 |
+| `nbody` | — | **unmeasured** (not implemented) | — | — | — |
+| `spectral-norm` | — | **unmeasured** (not implemented) | — | — | — |
+| `binary-trees` | — | **unmeasured** (not implemented) | — | — | — |
+
+`C/Helio wall` is matched-C median wall divided by Helio-emitted-C median wall,
+using the convention that values above `1.0` mean the Helio side was faster on
+this host. On this run the matched C baseline was effectively tied on
+Mandelbrot (C/Helio wall 0.997) and faster on Fannkuch-redux. This is one host
+and one sample set, not a statistical significance claim.
+
+### Correctness gate evidence for this run
+
+| Kernel | Default stdout SHA-256 | Other checks |
+| --- | --- | --- |
+| `fannkuch-redux` | `26f4debed9b9f8db7609e17f35756a3f72c1d85d40977a4377a1ef34ffc4d4c8` | byte parity with C at `N=0` and `N=7`; invalid CLI exits 2 |
+| `mandelbrot` | `d7c903ec07c9bbbb7747b58cd1f174d7ba88b61ad172fb306288bd0fe9140a07` | binary PBM P4 byte parity with C at `N=0` and `N=200`; invalid CLI exits 2; `-ffp-contract=off` on both sides |
+
+Emitted C hashes from this run:
+`fannkuch_redux.hlo` emitted 21,931 bytes with SHA-256
+`7927df81538432b07f468f7ed120a49e5b37a73971c87ad73803836afc78fd80`;
+`mandelbrot.hlo` emitted 24,532 bytes with SHA-256
+`355e245146702b58abdd7d95a601aaec423af315117689f035f49c7cb55f9688`.
+
+## Same-machine Helio / Rust / Zig comparison
+
+This is a separate measurement from the matched-C comparison above. It uses
+different runtime/toolchain combinations and a 12-run protocol, so its ratios
+must not be combined or compared directly with the matched-C ratios.
+
+- **Date:** 2027-01-01
+- **Host:** Linux x86_64, Intel(R) Core(TM) i5-8300H CPU @ 2.30GHz; timed
+  processes pinned to logical core 0
+- **Helio side:** Helio-emitted C compiled with Clang 19.1.7, `-O3
+  -march=x86-64-v3`; Mandelbrot additionally used `-ffp-contract=off`
+- **Rust side:** Rust 1.93.1, `opt-level=3`, `target-cpu=x86-64-v3`,
+  `overflow-checks=yes`
+- **Zig side:** Zig 0.17.1, `ReleaseSafe`, `-mcpu=x86_64_v3 -lc`
+- **Samples:** median of 12 timed runs per binary per kernel; the six
+  permutations of `helio rust zig` were rotated twice to reduce ordering bias
+- **Correctness:** all three implementations produced byte-identical output at
+  the default sizes (`N=10` for Fannkuch-redux, `N=4000` for Mandelbrot) and at
+  `N=7`; the default stdout hashes matched the correctness-gate hashes above
+
+| Kernel | Default `N` | Helio emitted C median wall | Rust median wall | Zig median wall | Rust/Helio wall | Zig/Helio wall |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| `fannkuch-redux` | 10 | 250.176 ms | 251.838 ms | 246.747 ms | 1.007 | 0.986 |
+| `mandelbrot` | 4000 | 1226.816 ms | 1260.310 ms | 1207.483 ms | 1.027 | 0.984 |
+
+`Rust/Helio wall` is the Rust median wall time divided by the Helio-emitted-C
+median wall time; `Zig/Helio wall` is defined the same way. Using the same
+direction convention as the C table, values above `1.0` mean the Helio side was
+faster on this host, and values below `1.0` mean the Rust or Zig side was
+faster. On this run Helio was slightly faster than Rust on both kernels, while
+Zig was slightly faster than Helio on both. These are separately authored
+equivalent implementations with some algorithm-level differences (for example,
+work-array copying/reversal form and output buffering/formatting paths), so the
+small differences are not a statistical significance claim.
+
+The raw samples (`rust-zig-samples.tsv`), `measure-rust-zig.sh`, and temporary
+Rust/Zig sources and binaries were kept in the temporary directory
+`/tmp/helio-language-compare.RFi18M` and are not tracked in this repository.
+That makes this run reproducible only while those temporary artifacts and the
+recorded toolchains are available; recreating them from the checkout alone is
+not guaranteed. This remains one host and one sample set, not a tuned benchmark
+leaderboard result.
+
+## Updating the scoreboard
+
+Measure with the tracked runner, record the full host/compiler/flags header,
+and replace only rows actually measured on that run. Keep unmeasured kernels
+explicitly marked; never copy values from another implementation or machine.
+See [`benchmarks/clbg/README.md`](clbg/README.md) for the CLI contract and
+correctness gate details, and [`benchmarks/README.md`](README.md) for general
+benchmark methodology.

@@ -9,6 +9,15 @@ self-hosting, core capabilities, and stability as defined in the
 
 ## 0.3.13-dev (unreleased; after v0.2.0)
 
+- CLBG benchmarks: added Helio implementations of the standard
+  `fannkuch-redux` (default `N=10`) and `mandelbrot` (default `N=4000`, binary
+  PBM P4) kernels with independently authored matched C baselines, a
+  correctness-gated `benchmarks/clbg.sh` runner using `benchmarks/timer.c`,
+  expected SHA-256 stdout checks, CLI/parity gates, `-ffp-contract=off` for
+  Mandelbrot, and a measured-versus-unmeasured
+  [CLBG scoreboard](benchmarks/SCOREBOARD.md) with host/compiler/flags
+  recorded. Existing benchmark workloads are preserved.
+
 - Compile-time function effect contracts (FX1 and FX2 complete): added
   `@uses effect, ...` on ordinary functions and trusted `@provides effect` on
   bundled native declarations and standard-library wrappers, with the catalog

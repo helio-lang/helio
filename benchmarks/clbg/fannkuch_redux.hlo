@@ -1,0 +1,133 @@
+// Helio CLBG fannkuch-redux benchmark.
+// Helio has one signed 64-bit integer type, so N and permutation indices are
+// signed `int` values.
+import array;
+import io;
+import process;
+import text;
+
+struct FlipSummary {
+    checksum: int,
+    longest: int,
+}
+
+func analyze(n: int) -> FlipSummary {
+    if n < 2 {
+        return FlipSummary { checksum: 0, longest: 0 };
+    }
+
+    var stack = array.alloc(n, 0);
+    var permutation = array.alloc(n, 0);
+    var factoradic = array.alloc(n, 0);
+    for i in 0..n {
+        permutation[i] = i;
+    }
+
+    var checksum = 0;
+    var longest = 0;
+    var sign = 1;
+    var active = n;
+
+    for true {
+        for active > 1 {
+            factoradic[active - 1] = active;
+            active -= 1;
+        }
+        for i in 0..n {
+            stack[i] = permutation[i];
+        }
+
+        var flips = 0;
+        for true {
+            val top = stack[0];
+            if top == 0 {
+                break;
+            }
+            var left = 0;
+            var right = top;
+            for left < right {
+                val saved = stack[left];
+                stack[left] = stack[right];
+                stack[right] = saved;
+                left += 1;
+                right -= 1;
+            }
+            flips += 1;
+        }
+
+        if flips > longest {
+            longest = flips;
+        }
+        checksum += sign * flips;
+        sign = -sign;
+
+        for true {
+            if active == n {
+                return FlipSummary { checksum: checksum, longest: longest };
+            }
+            val first = permutation[0];
+            for i in 0..active {
+                permutation[i] = permutation[i + 1];
+            }
+            permutation[active] = first;
+            factoradic[active] -= 1;
+            if factoradic[active] > 0 {
+                break;
+            }
+            active += 1;
+        }
+    }
+
+    FlipSummary { checksum: checksum, longest: longest };
+}
+
+func decimal_only(value: string) -> bool {
+    if value.len == 0 {
+        return false;
+    }
+    var index = 0;
+    for index < value.len {
+        match value.byte(index) {
+            some(byte) {
+                if byte < 48 || byte > 57 {
+                    return false;
+                }
+            }
+            none {
+                return false;
+            }
+        }
+        index += 1;
+    }
+    true;
+}
+
+@uses console, process
+func main() -> int {
+    var limit = 10;
+    if process.arg_count() > 0 {
+        val raw = process.arg_at(0);
+        match text.parse_int(raw) {
+            some(parsed) {
+                if parsed < 0 {
+                    io.eprintln("error: invalid N: $raw");
+                    return 2;
+                }
+                limit = parsed;
+            }
+            none {
+                if decimal_only(raw) {
+                    io.eprintln("error: N out of range: $raw");
+                } else {
+                    io.eprintln("error: invalid N: $raw");
+                }
+                return 2;
+            }
+        }
+    }
+
+    val summary = analyze(limit);
+    io.println(summary.checksum);
+    io.println("Pfannkuchen($limit) = ${summary.longest}");
+    0;
+}
