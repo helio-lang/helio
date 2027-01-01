@@ -1053,6 +1053,62 @@ implementation does not change the current 1.0 release gates.
   implementations where practical, use thin host bridges where needed, and
   preserve structured recoverable errors.
 
+### Follow-up design candidates
+
+These are unnumbered design candidates. None is accepted or planned for
+delivery; both are deferred for later review with no delivery commitment. They
+do not change numbered priorities or delivery order.
+
+- [ ] **Implicit storage for snapshot results (`result[owned[T], Error]`).**
+  **Not accepted; deferred for later review, with no delivery commitment.**
+  Extend `read_dir`-like APIs so the arena argument may be omitted when the
+  compiler can infer a safe lexical lifetime for the owned payload and error
+  text, while keeping the explicit arena signature and behavior unchanged.
+  Reuse automatic storage and cleanup scopes: result bindings, moves through
+  `ok`/`err` patterns, and error messages remain valid while the inferred scope
+  is live. Escape analysis must reject retaining payloads or error text past
+  that scope, and returning the result from a function requires the explicit
+  arena/`in` lifetime form (or a future caller-destination contract), not
+  implicit promotion. Existing move rules apply to payloads: no copying,
+  post-move use, or double cleanup. Start with recoverable snapshot APIs that
+  return one owned payload plus a typed error, not mutable handles or streams.
+  Trade-offs: less arena boilerplate versus lifetime-inference complexity,
+  longer retention until scope exit, and migration guidance for callers that
+  return results. Acceptance criteria: local `io.read_dir(path)` use succeeds
+  on both success and error paths with readable error text; all escape and
+  return cases are rejected before `cc` with span diagnostics; explicit arena
+  calls are unchanged; moves and cleanup are verified across loops, matches,
+  early exits, and nested scopes; tests and Stage 0–2 parity pass; reference,
+  cookbook, example, and capability docs describe the new form.
+
+- [ ] **Require closing explicitly opened resources.**
+  **Not accepted; deferred for later review, with no delivery commitment.**
+  Prefer compile-time errors when a closable handle acquired from
+  `io.open_read`, `io.open_write`, or `io.open_append` (and equivalent future
+  APIs) can reach any non-trapping normal exit without consumption by
+  `io.stream_close`.
+  Flow-sensitive definite-close analysis must prove every control-flow path
+  through conditionals, loops, early returns, and `?` propagation closes or
+  explicitly transfers the handle. Moving the handle to a new owner transfers
+  the obligation; `io.stream_close` consumes it and its typed close result
+  must still be bound, matched, returned, or propagated. Preserve scoped
+  `stream` blocks unchanged: the compiler still closes them once on every exit
+  with existing close-error precedence and result-use rules. Do not add
+  implicit close for explicit handles in this slice, because close failures are
+  recoverable values and hidden cleanup would obscure precedence and change
+  behavior. On failure paths, read/write errors still leave closing required
+  before returning the error; failed opens acquire no obligation, and traps or
+  process exit sit outside the guarantee. Limit the check to typed handles;
+  legacy integer file APIs and foreign resources need separate ownership
+  contracts. Trade-offs: fewer resource leaks and missed close errors versus
+  conservative diagnostics, explicit ownership-transfer contracts, and code
+  churn for conditional acquisition. Acceptance criteria: every unconsumed
+  path is rejected with file/line/caret diagnostics; close-on-all-paths,
+  explicit transfer, nested scopes, and scoped close-error tests remain
+  green; existing scoped cleanup semantics and tests are unchanged; migration
+  guidance, reference, cookbook, and capability docs are updated; bootstrap
+  and Stage 0–2 parity pass.
+
 ### Extensions
 Extensions are ordinary functions associated with a receiver type, providing
 receiver-oriented syntax without requiring classes, inheritance, or dynamic
