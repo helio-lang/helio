@@ -2505,7 +2505,7 @@ func sem_produces_text(call: int) -> bool {
         name == "h_stream_close_result" ||
         name == "h_exists_result" || name == "h_is_file_result" ||
         name == "h_is_directory_result" || name == "h_metadata_result" ||
-        name == "h_process_run_result" ||
+        name == "h_process_run_result" || name == "h_process_env" ||
         name == "h_create_dir_result" || name == "h_create_dir_all_result" ||
         name == "h_remove_file_result" || name == "h_remove_dir_result" ||
         name == "h_rename_result");

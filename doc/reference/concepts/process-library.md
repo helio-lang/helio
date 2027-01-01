@@ -1,8 +1,8 @@
 # Process library
 
-`import process;` exposes the running program's arguments and exit status plus
-checked child-process execution through the `process` namespace from any source
-directory. Imports precede declarations.
+`import process;` exposes the running program's arguments, environment lookup,
+and exit status plus checked child-process execution through the `process`
+namespace from any source directory. Imports precede declarations.
 Its signatures and public exports are declared in
 [`stdlib/process.hlo`](../../../stdlib/process.hlo) and bind to compiler
 intrinsics.
@@ -32,6 +32,7 @@ supplies no program arguments.
 | [`process.arg_count() -> int`](../builtins/arg-count.md) | Number of arguments, excluding the executable name. |
 | [`process.arg_at(index: int) -> string`](../builtins/arg-at.md) | Zero-based argument; preserves empty strings and spaces. Invalid indices trap. |
 | [`process.exit_code(code: int) -> void`](../builtins/exit-code.md) | Immediately terminates the process with the status reduced modulo 256. |
+| [`process.env(name: string) -> option[string]`](../builtins/process-env.md) | Reads one inherited environment variable as an independent managed copy; returns `none` for unset or invalid names. |
 | [`process.run(program: string, arguments: view[string]) -> result[process.ProcessStatus, process.ProcessError]`](../builtins/process-run.md) | Launches a child with exact arguments, inherits standard streams, waits for and reaps the direct child, and reports recoverable launch failures. |
 
 `process.ProcessStatus` ([reference](../types/process-status.md)) carries
@@ -40,6 +41,22 @@ supplies no program arguments.
 `process.ProcessError` ([reference](../types/process-error.md)) carries
 `operation`, `kind`, `message`, and host `code` for validation, spawn, exec,
 and wait failures.
+
+## Environment lookup
+
+`process.env(name)` requires a non-empty name without an embedded NUL byte or
+`=`. Valid names that are present return `some(value)`, including an explicit
+empty value `some("")`; unset variables and invalid names return `none` without
+trapping. The returned bytes are an independent runtime-managed copy, never a
+borrowed pointer into the host environment. They follow the same automatic
+text storage rules as `io.read_line` and other native text results: local uses
+can share function, iteration, or caller result storage, and retained or
+uncertain lifetimes use process storage. `process.env` does not mutate the
+environment and does not provide a full environment listing yet. Listing all
+environment entries as a typed map is planned as PC3 after typed maps exist;
+import and effect rules match the rest of the library. See the
+[environment example](../../examples/io/process_env.hlo) and the
+[`process.env` reference](../builtins/process-env.md).
 
 ## Input, streams, and cleanup
 
@@ -62,7 +79,7 @@ failure remains a runtime trap.
 
 ## Effects
 
-All four operations access process state or launch a child process and require
+All five operations access process state or launch a child process and require
 the `process` effect. A caller must declare `@uses process` (and
 `@uses console` as well when it also prints), so the example above declares
 `@uses console, process`. See
@@ -107,11 +124,12 @@ This prints `status: 5 0` and `exec/not_found`. See the
 Unqualified calls are rejected. Import `process` and qualify each call. Existing builtin reference URLs remain valid.
 
 Console and file operations belong to [`io`](io-library.md), and lexical paths
-to [`path`](path-library.md). Reading environment variables, changing the
-working directory or environment of a child, capturing output, feeding
-standard input, asynchronous children, timeouts, cancellation, and signal
-forwarding are not provided. The compiler's internal `cc` and bootstrap
-process invocation remains a separate compiler-host bridge, not part of this
-public API. A missing `process` import, an unknown export, a duplicate import,
-or a module-name conflict produces a compile-time error under the existing
-[module rules](modules.md).
+to [`path`](path-library.md). Environment mutation, a full environment listing
+before typed maps and PC3, changing the working directory or environment of a
+child, capturing output, feeding standard input, asynchronous children,
+timeouts, cancellation, and signal forwarding are not provided. The compiler's
+internal `cc` and bootstrap process invocation remains a separate compiler-host
+bridge, not part of this public API; its private `host_getenv` helper is not
+the public `process.env` implementation. A missing `process` import, an
+unknown export, a duplicate import, or a module-name conflict produces a
+compile-time error under the existing [module rules](modules.md).

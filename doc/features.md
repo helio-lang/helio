@@ -416,8 +416,27 @@ I/O, and path operations, plus these unfinished chunks:
       excluded; compiler-internal `cc` invocation remains the separate SH4
       `host_process_run` bridge. Verified with focused process-run tests,
       `make test`, `make docs-check`, and `make bootstrap-check`.
+- [x] **PR2. Environment lookup.** Added `process.env(name) -> option[string]`
+      in the bundled `process` module with the `process` effect. Valid names
+      return `some(value)` with an independent managed string copy (including
+      `some("")` for explicitly empty values); unset variables and invalid
+      names (empty, embedded NUL, or `=`) return `none` without trapping. The
+      result follows automatic result-text storage and process fallback, and
+      public lowering uses `runtime/helio_rt.h` helpers separate from the
+      compiler-internal `host_getenv` bridge. Verified with focused
+      process-env tests, `make test`, `make docs-check`, and
+      `make bootstrap-check`.
 - [ ] **M1–M3. Typed maps and sets.** Define key equality, hashing, ownership,
       and iteration, then implement maps and sets using Helio where practical.
+- [ ] **PC3. Environment snapshot after Maps.** Pending until typed maps exist
+      (M2). Intended public contract: `process.list_env()` requiring the
+      `process` effect and returning a new typed map from environment names to
+      values, captured as a point-in-time snapshot at call time. Names and
+      values will be independent managed copies, explicitly empty values will
+      be preserved, and malformed entries without a valid name will be
+      excluded; duplicate-name precedence and iteration order will follow the
+      final map contract. This remains a documented pending design and is not
+      implemented by PR2.
 - [ ] **S6. Basic TCP networking.** Provide client and server sockets with
       explicit ownership, cleanup, and recoverable errors. S7 protocols remain
       optional for 1.0.
@@ -477,9 +496,11 @@ user modules.
 - [x] Bundled `io` module with qualified console, whole-file, and streaming I/O.
   Calls require `import io;` and the `io.` prefix. Native bindings preserve type and storage rules.
 - [x] Bundled `process` module with qualified `arg_count`, `arg_at`,
-  `exit_code`, and `run` calls, including `process.ProcessStatus` and
-  `process.ProcessError`. Calls require `import process;` and the `process.`
-  prefix.
+  `exit_code`, `env`, and `run` calls, including `process.ProcessStatus` and
+  `process.ProcessError`. `process.env` returns managed copied values or
+  `none` for unset/invalid names. Calls require `import process;` and the
+  `process.` prefix; a full environment snapshot remains pending PC3 after
+  typed maps.
 - [x] Bundled `arena`, `array`, `buffer`, `text`, `io`, and `process` declare their native exports and signatures
   in `.hlo` files; the compiler validates them against runtime intrinsics.
 - [x] Concise module-qualified builtin names follow ADR 0042: `arena.new`/
@@ -713,8 +734,8 @@ chunks and unscheduled design candidates have no rank. Complete
 [SH6](#self-compilation-performance-workstream) (now complete), and
 [SH7](#self-compilation-memory-workstream) (now complete), then FX1 design
 review and FX2 implementation (now complete), then return to
-the [v1.0.0 capability work](#v100-capability-workstream), where PR1 is now
-complete.
+the [v1.0.0 capability work](#v100-capability-workstream), where PR1 and PR2
+are complete and PC3 remains pending until typed maps exist.
 CG1 backend output quality is implemented per
 [ADR 0060](internals/decisions/0060-c99-backend-output-quality.md). It filters C
 emission to reachable functions/types, uses stable collision-free identifiers,
@@ -778,6 +799,8 @@ Compiler and runtime changes also require bootstrap checks.
 | [ ] | 30 | C1 | Foreign declaration and ABI design | 4/5 | — |
 | [ ] | 31 | C2 | Checked C bindings and verification | 5/5 | C1 |
 | [x] | 11 | PR1 | Public process execution with arguments, exit status, and recoverable launch errors | 4/5 | — |
+| [x] | — | PR2 | Public environment lookup with managed copied values and invalid-name rejection | 2/5 | — |
+| [ ] | 32 | PC3 | Environment snapshot as a typed map after Maps | 3/5 | M2 |
 | [ ] | 16 | TH1 | Safe thread spawn, join, ownership transfer, and data sharing | 5/5 | — |
 | [x] | — | SH1 | Move compiler data model into Helio | 5/5 | — |
 | [x] | — | EN1 | Fieldless enums for compiler kinds | 3/5 | — |
@@ -788,15 +811,16 @@ Compiler and runtime changes also require bootstrap checks.
 | [x] | — | SH6 | Profile and optimize hosted self-compilation while preserving byte-identical bootstrap output | 4/5 | SH5 |
 | [x] | — | SH7 | Investigate hosted self-compilation memory with reproducible phase/allocation attribution, evidence-ranked optimizations, and measured improvements under safety, performance-regression, and byte-identical bootstrap gates | 4/5 | SH6 |
 
-SH1, SH2, SH3, SH4, SH5, SH6, SH7, S0, S1, S2, S3, T0, T1, T2, E0, E1, E2, H1, H2, H3a, H3b, P1, I1, EN1, FX1, FX2, and PR1 are
+SH1, SH2, SH3, SH4, SH5, SH6, SH7, S0, S1, S2, S3, T0, T1, T2, E0, E1, E2, H1, H2, H3a, H3b, P1, I1, EN1, FX1, FX2, PR1, and PR2 are
 complete.
 The numbered priorities put the `0.x` self-hosting milestone first, then
 SH6 self-compilation performance and SH7 self-compilation memory, then the
-v1.0.0 core capability gate. FX1 accepted the effect-contract design and FX2 is complete; PR1 is complete and the remaining v1.0.0 work starts with the maps/sets, networking, and thread milestones. SH4 added the narrow
+v1.0.0 core capability gate. FX1 accepted the effect-contract design and FX2 is complete; PR1 and PR2 are complete; PC3 is pending until typed maps exist, and the remaining v1.0.0 work starts with the maps/sets, networking, and thread milestones. SH4 added the narrow
 OS bindings needed for hosted source and module loading; public filesystem
 queries and directory operations are in S2, S3 adds metadata and richer file
-errors, and PR1 adds the public process API separately from compiler-internal
-`cc` invocation.
+errors, PR1 adds the public process API separately from compiler-internal
+`cc` invocation, and PR2 adds `process.env` with managed copies separate from
+the compiler-internal `host_getenv` bridge.
 SH5 completes the bootstrap-only Stage 0 seed, moves remaining model/codegen
 policy into Helio, and proves the full hosted Stage 1–2 fixpoint. SH6 added the
 tracked profiling gate, internal compiler build profile, model-handle hash
@@ -922,6 +946,30 @@ implementation does not change the current 1.0 release gates.
   `make docs-check` (149 pages), and `make bootstrap-check` (665 cases per
   stage with byte-identical compiler C and matching fixture C, diagnostics,
   and native behavior).
+
+- [x] **PR2. Environment lookup.** Added bundled
+  `process.env(name) -> option[string]` with the `process` effect. A valid
+  non-empty name without embedded NUL or `=` returns `some(value)` containing
+  an independent runtime-managed copy, including `some("")` for explicitly
+  empty values; unset variables and invalid names return `none` without
+  trapping. Results follow automatic result-text storage and process-storage
+  fallback. Stage 0 and hosted catalogs, `HCheckedString` C99 lowering, and
+  runtime `h_process_env` helpers agree; the compiler-internal
+  `host_getenv` binding remains separate and is not used by public programs.
+  Added `process.env` reference and process-library docs, cookbook lesson and
+  runnable example, ADR 0062, and focused `process-env` tests. Verified with
+  `make test` (668 cases plus seed subset, storage placement, model, lexer,
+  profile, CLBG, book project, and book diagnostic checks), `make docs-check`
+  (150 canonical reference pages), and `make bootstrap-check` (668 cases per
+  stage with byte-identical compiler C and matching fixture C, diagnostics,
+  and native behavior).
+- [ ] **PC3. Environment snapshot after Maps.** Pending until typed maps exist
+  (M2). Intended contract: `process.list_env()` with the `process` effect
+  returns a new typed map snapshot of the current inherited environment at
+  call time. Names and values are copied into managed storage, explicitly empty
+  values are preserved, malformed entries without a valid name are excluded,
+  and duplicate/iteration rules align with the final map API. Not implemented
+  by PR2; `process.env` remains the only public environment operation.
 
 - [ ] **TH1. Safe threads.** Define spawn and join, ownership transfer to and
   from a thread, and at least one safe mechanism for shared data. Specify

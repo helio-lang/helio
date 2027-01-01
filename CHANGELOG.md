@@ -7,6 +7,20 @@ snapshot. `v1.0.0` is the planned first stable release, gated on full
 self-hosting, core capabilities, and stability as defined in the
 [v1.0.0 target](ROADMAP.md#v100-target).
 
+## 0.3.18-dev (unreleased; after v0.2.0)
+
+- Environment lookup (PR2): added bundled
+  `process.env(name: string) -> option[string]` with the `process` effect.
+  Valid names return `some(value)` containing an independent managed string
+  copy, preserving explicitly empty values as `some("")`; unset variables and
+  invalid names (empty, embedded NUL, or `=`) return `none` without trapping.
+  Results follow automatic result-text storage and process-storage fallback.
+  Stage 0 and hosted catalogs, runtime `h_process_env` helpers, and C99
+  lowering agree, while the compiler-internal `host_getenv` bridge stays
+  private and separate. Added reference pages, cookbook lesson, runnable
+  example, ADR 0062, and focused `process-env` tests. The full environment
+  snapshot as a typed map remains pending as PC3 until maps exist.
+
 ## 0.3.17-dev (unreleased; after v0.2.0)
 
 - Public process execution (PR1): added bundled `process.run(program,

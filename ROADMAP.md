@@ -75,8 +75,9 @@ remaining work.
 - **Collections.** Growable arrays and buffers, typed maps and sets, with
   documented key equality, hashing, ownership, and iteration rules.
 - **Files and processes.** Recoverable whole-file and streaming I/O, path and
-  directory operations, file queries and metadata, and public process
-  execution with recoverable failures.
+  directory operations, file queries and metadata, public environment lookup,
+  and public process execution with recoverable failures. A full environment
+  snapshot as a typed map is pending PC3 after maps exist.
 - **Networking.** TCP client and server sockets with explicit resource
   ownership, cleanup, and recoverable errors.
 - **Threads.** Spawn and join threads with checked ownership transfer and a
@@ -192,7 +193,10 @@ arguments and concrete defaults within the documented limits. G1 covers
 remaining constraints, generic scoped returns and scoped defaults and is
 deferred until a later milestone needs it. Maps and sets can build on existing
 generics and `owned[T]` handles, with key equality, hashing and ownership rules
-defined first (M1–M3). See the feature tracker for the full cross-track order.
+defined first (M1–M3). PR2 adds one-variable `process.env` lookup; a full
+environment snapshot as a typed map is planned as PC3 after M2, remaining
+pending until maps exist. See the feature tracker for the full cross-track
+order.
 
 ## Bootstrap direction
 

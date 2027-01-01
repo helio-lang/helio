@@ -362,7 +362,8 @@ static unsigned builtin_effect_contract(const char *name) {
     if (!strcmp(name, "host_guard_check"))
         return HELIO_EFFECT_CONSOLE | HELIO_EFFECT_FILESYSTEM;
     if (!strcmp(name, "arg_count") || !strcmp(name, "arg_at") ||
-        !strcmp(name, "exit_code") || !strcmp(name, "run") ||
+        !strcmp(name, "exit_code") || !strcmp(name, "env") ||
+        !strcmp(name, "process.env") || !strcmp(name, "run") ||
         !strcmp(name, "process.run") ||
         !strcmp(name, "host_getenv") || !strcmp(name, "host_process_run"))
         return HELIO_EFFECT_PROCESS;
@@ -661,6 +662,8 @@ void install_builtins(Program *p) {
         (Span){.data = "process.run", .len = 11});
     Type *process_run_args[] = {string, view_string};
     install_exported_builtin(p, "process", "process.run", "run", "h_process_run_result", process_run_result, 2, process_run_args);
+    Type *process_env_args[] = {string};
+    install_exported_builtin(p, "process", "process.env", "env", "h_process_env", option_string, 1, process_env_args);
     Type *io_directory_result = tagged_type(p, owned_string, io_error,
         (Span){.data = "io.read_dir", .len = 11});
     Type *io_metadata_result = tagged_type(p, file_metadata, io_error,
@@ -1832,7 +1835,7 @@ static unsigned native_text_use(const char *name) {
         "h_stream_open_write", "h_stream_open_append", "h_stream_read_line_result",
         "h_stream_write_result", "h_stream_close_result",
         "h_exists_result", "h_is_file_result", "h_is_directory_result",
-        "h_metadata_result", "h_process_run_result", "h_read_dir_result", "h_create_dir_result",
+        "h_metadata_result", "h_process_run_result", "h_process_env", "h_read_dir_result", "h_create_dir_result",
         "h_create_dir_all_result", "h_remove_file_result", "h_remove_dir_result",
         "h_rename_result"
     };
@@ -2154,7 +2157,7 @@ static bool produces_text(Node *call) {
                   !strcmp(name, "h_stream_close_result") ||
                   !strcmp(name, "h_exists_result") || !strcmp(name, "h_is_file_result") ||
                   !strcmp(name, "h_is_directory_result") || !strcmp(name, "h_metadata_result") ||
-                  !strcmp(name, "h_process_run_result") ||
+                  !strcmp(name, "h_process_run_result") || !strcmp(name, "h_process_env") ||
                   !strcmp(name, "h_create_dir_result") || !strcmp(name, "h_create_dir_all_result") ||
                   !strcmp(name, "h_remove_file_result") || !strcmp(name, "h_remove_dir_result") ||
                   !strcmp(name, "h_rename_result")));

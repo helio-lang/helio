@@ -1,0 +1,30 @@
+// Execute: ./helio run doc/examples/io/process_env.hlo
+// Behavior: Look up an inherited environment variable and invalid names; an unset variable and invalid names yield none, while an explicit empty value yields some("").
+// Expected output:
+// greeting=none
+// empty-name=none
+// equals-name=none
+// Expected exit status: 0.
+//
+// Run the built executable with HELIO_EXAMPLE_GREETING='hello world' to see
+// some(<hello world>) and len=11, or with HELIO_EXAMPLE_GREETING='' to see
+// some(<>) and len=0.
+
+import io;
+import process;
+
+@uses console, process
+func main() {
+    match process.env("HELIO_EXAMPLE_GREETING") {
+        some(greeting) { io.println("greeting=<$greeting> len=${greeting.len}"); }
+        none { io.println("greeting=none"); }
+    }
+    match process.env("") {
+        some(_) { io.println("empty-name=some"); }
+        none { io.println("empty-name=none"); }
+    }
+    match process.env("NAME=VALUE") {
+        some(_) { io.println("equals-name=some"); }
+        none { io.println("equals-name=none"); }
+    }
+}

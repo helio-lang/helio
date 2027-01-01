@@ -2684,6 +2684,10 @@ for executable in "$suite/native output" "$suite/from-c"; do
 done
 pass process-exit-status-immediate
 
+positive process-env-example "$examples/io/process_env.hlo" 'greeting=none
+empty-name=none
+equals-name=none
+'
 positive process-run-example "$examples/io/process_run.hlo" 'child: <two words>|<>
 status: 7 signal: 0
 missing: exec/not_found
@@ -4640,6 +4644,8 @@ sh "$root/tests/process.sh" "$compiler" "$artifacts"
 pass process-library
 sh "$root/tests/process-run.sh" "$compiler" "$artifacts"
 pass process-run
+sh "$root/tests/process-env.sh" "$compiler" "$artifacts"
+pass process-env
 sh "$root/tests/libraries.sh" "$compiler" "$artifacts"
 pass qualified-standard-libraries
 sh "$root/tests/module-collisions.sh" "$compiler"

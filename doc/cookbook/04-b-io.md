@@ -13,7 +13,7 @@ Write `import io;` before your declarations, then call `io.println`,
 `io.read_file`, or another function through the `io.` prefix. The library
 works from any source directory. Console input, output, and file operations
 share this namespace; path manipulation stays in `path`. Process functions
-`process.arg_count`, `process.arg_at`, `process.exit_code`, and
+`process.arg_count`, `process.arg_at`, `process.exit_code`, `process.env`, and
 `process.run` belong to a separate `process` library; add `import process;`
 when using them.
 
@@ -205,7 +205,8 @@ or a name searched in `PATH`. `process.run` never invokes a shell: quotes,
 launch a shell such as `/bin/sh`.
 
 The child inherits your standard input, standard output, standard error,
-environment, and working directory. There is no output capture, stdin piping,
+environment, and working directory. Use `process.env(name)` when the parent
+needs to read an environment value itself. There is no output capture, stdin piping,
 redirection, timeout, cancellation, or background mode yet. The call blocks
 until the child exits or is terminated by a signal. A normal exit fills
 `status.exit_code` with `0..255` and `status.signal` with `0`; a signal
@@ -271,6 +272,84 @@ Practice: change the script to exit with status `0`, then replace `exit 7` with
 `kill -TERM $$` and predict `exit_code` and `signal`. Try passing an empty
 argument and a second argument containing `$HOME; echo changed` and check that
 the child sees the literal text rather than a shell expansion.
+
+## Read environment variables
+
+Operating systems pass small pieces of configuration to programs in the
+environment: named string values inherited from the shell. `process.env(name)`
+returns an `option[string]`. It returns `some(value)` when the variable exists,
+including `some("")` when it is explicitly set to an empty value. It returns
+`none` when the variable is unset or the name is invalid. A valid environment
+name is non-empty and cannot contain `=` or an embedded NUL byte. Invalid names
+return `none` instead of trapping, so check the result with `match` just as you
+do for `io.read_line()` and `text.parse_int()`.
+
+Environment lookup requires `import process;`, the `process` effect, and the
+`process.` prefix. The returned string is an independent runtime-managed copy,
+not a view into the host environment. It follows the same automatic storage
+rules as other native text results: a local use can live in function or loop
+storage, a retained value can use process storage, and returning it can copy
+into the caller's result storage. There is no environment mutation or complete
+environment listing yet.
+
+```helio
+import io;
+import process;
+
+@uses console, process
+func main() {
+    match process.env("HELIO_BOOK_ENV_DEMO") {
+        some(value) { io.println("value: $value"); }
+        none { io.println("value: none"); }
+    }
+    match process.env("") {
+        some(_) { io.println("empty name: unexpected"); }
+        none { io.println("empty name: none"); }
+    }
+}
+```
+
+```text
+value: none
+empty name: none
+```
+
+The shell controls the environment before a program starts. Build the
+[environment example](../examples/io/process_env.hlo), then run it once with a
+space-containing value and once with an explicitly empty value. The unset form
+is the output above; the example also demonstrates the invalid `=` name.
+
+```sh
+(
+    set -eu
+    work=$(mktemp -d)
+    trap 'rm -rf -- "$work"' EXIT
+    ./helio build doc/examples/io/process_env.hlo -o "$work/process-env"
+    HELIO_EXAMPLE_GREETING='hello world' "$work/process-env"
+    HELIO_EXAMPLE_GREETING='' "$work/process-env"
+)
+```
+
+```text
+greeting=<hello world> len=11
+empty-name=none
+equals-name=none
+greeting=<> len=0
+empty-name=none
+equals-name=none
+```
+
+Notice that both `some` cases print a greeting line while `none` never does:
+an empty environment value is present and has length `0`. The standalone
+recipe uses a distinct variable name from the example so its output stays
+deterministic when unset. See the
+[`process.env` reference](../reference/builtins/process-env.md) for the exact
+name rules and storage contract.
+
+Practice: change the variable name in the example to one set in your shell,
+predict whether `process.env` returns `some` or `none`, then test an unset
+name, an empty value, and a name containing `=`. Remember that the `process`
+effect is required even though the lookup looks harmless.
 
 ## Read and write an entire file
 

@@ -1634,7 +1634,8 @@ func cg_call(state: int, node: int) -> string {
     }
     if native && (name == "h_text_byte_checked" || name == "h_text_slice_checked" ||
                   name == "h_parse_int" || name == "h_parse_float" ||
-                  name == "h_read_line" || name == "h_file_read_line") {
+                  name == "h_read_line" || name == "h_file_read_line" ||
+                  name == "h_process_env") {
         val no_argument = name == "h_read_line";
         val first = if no_argument { ""; } else { cg_freeze(state, sem_argument_get(node, 0)); };
         val checked = cg_temp(state);
@@ -1652,6 +1653,14 @@ func cg_call(state: int, node: int) -> string {
                     destination + ", " + first + ");");
             } else {
                 cg_line(state, "HCheckedString " + checked + " = h_file_read_line(" +
+                    first + ");");
+            }
+        } else if name == "h_process_env" {
+            if destination != "" {
+                cg_line(state, "HCheckedString " + checked + " = h_process_env_in(" +
+                    destination + ", " + first + ");");
+            } else {
+                cg_line(state, "HCheckedString " + checked + " = h_process_env(" +
                     first + ");");
             }
         } else if name == "h_text_byte_checked" {

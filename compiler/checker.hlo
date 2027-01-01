@@ -115,7 +115,8 @@ func native_text_use(native: string) -> int {
        native == "h_stream_close_result" ||
        native == "h_exists_result" || native == "h_is_file_result" ||
        native == "h_is_directory_result" || native == "h_metadata_result" ||
-       native == "h_process_run_result" || native == "h_read_dir_result" ||
+       native == "h_process_run_result" || native == "h_process_env" ||
+       native == "h_read_dir_result" ||
        native == "h_create_dir_result" || native == "h_create_dir_all_result" ||
        native == "h_remove_file_result" || native == "h_remove_dir_result" ||
        native == "h_rename_result" { return 0; }

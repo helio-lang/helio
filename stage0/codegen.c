@@ -806,7 +806,8 @@ static const char *call(Code *code, Node *node) {
     if (record_get_native(record_get_function(node)) &&
         (strcmp(name, "h_text_byte_checked") == 0 || strcmp(name, "h_text_slice_checked") == 0 ||
          strcmp(name, "h_parse_int") == 0 || strcmp(name, "h_parse_float") == 0 ||
-         strcmp(name, "h_read_line") == 0 || strcmp(name, "h_file_read_line") == 0)) {
+         strcmp(name, "h_read_line") == 0 || strcmp(name, "h_file_read_line") == 0 ||
+         strcmp(name, "h_process_env") == 0)) {
         bool no_argument = strcmp(name, "h_read_line") == 0;
         const char *first = no_argument ? NULL : freeze(code, record_arguments_get(node, 0));
         const char *checked = temp(code);
@@ -819,6 +820,10 @@ static const char *call(Code *code, Node *node) {
             if (destination)
                 line(code, "HCheckedString %s = h_file_read_line_in(%s, %s);", checked, destination, first);
             else line(code, "HCheckedString %s = h_file_read_line(%s);", checked, first);
+        } else if (strcmp(name, "h_process_env") == 0) {
+            if (destination)
+                line(code, "HCheckedString %s = h_process_env_in(%s, %s);", checked, destination, first);
+            else line(code, "HCheckedString %s = h_process_env(%s);", checked, first);
         } else if (strcmp(name, "h_text_byte_checked") == 0) {
             const char *second = freeze(code, record_arguments_get(node, 1));
             line(code, "HCheckedInt %s = h_text_byte_checked(%s, %s);", checked, first, second);

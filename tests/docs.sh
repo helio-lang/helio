@@ -33,7 +33,7 @@ for name in int float relocate print println eprint eprintln read-line read-file
     metadata exists is-file is-directory read-dir create-dir create-dir-all remove-file remove-dir rename \
     file-open-read file-open-write file-open-append file-read-line file-write file-close \
     open-read open-write open-append stream-read-line stream-write stream-close \
-    arg-count arg-at exit-code process-run text-byte text-slice parse-int parse-float arena-new arena-destroy alloc slice array-push array-pop array-capacity \
+    arg-count arg-at exit-code process-env process-run text-byte text-slice parse-int parse-float arena-new arena-destroy alloc slice array-push array-pop array-capacity \
     buffer-new buffer-with-capacity buffer-len buffer-capacity buffer-clear buffer-pop \
     buffer-push buffer-append buffer-string sqrt floor ceil round sin cos pow fabs abs-int \
     min-int max-int clamp-int gcd lcm isqrt clamp-float; do

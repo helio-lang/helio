@@ -71,6 +71,20 @@ status=0
 ./helio emit-c "$work/private.hlo" > "$work/out" 2> "$work/err" || status=$?
 [ "$status" -eq 1 ] && [ ! -s "$work/out" ] && grep -F "private member 'in_range'" "$work/err" > /dev/null || exit 1
 
+./helio build doc/examples/io/process_env.hlo -o "$work/process-env"
+check 0 'greeting=none
+empty-name=none
+equals-name=none
+' '' env -u HELIO_EXAMPLE_GREETING "$work/process-env"
+check 0 'greeting=<hello world> len=11
+empty-name=none
+equals-name=none
+' '' env HELIO_EXAMPLE_GREETING='hello world' "$work/process-env"
+check 0 'greeting=<> len=0
+empty-name=none
+equals-name=none
+' '' env HELIO_EXAMPLE_GREETING='' "$work/process-env"
+
 ./helio build doc/cookbook/projects/tic-tac-toe/main.hlo -o "$work/tic-tac-toe"
 run_ttt() {
     printf '%b' "$1" > "$work/input"

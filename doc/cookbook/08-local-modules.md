@@ -159,7 +159,7 @@ Import each module you use in the source file that calls it.
 | Import | Use it for | Example calls |
 | --- | --- | --- |
 | `import io;` | Print to standard streams, read input and files, inspect metadata, or manage directories | `io.println("Hello")`, `io.read_line()`, `io.metadata("data")` |
-| `import process;` | Read command-line arguments, set exit status, or run a child process | `process.arg_count()`, `process.arg_at(0)`, `process.run` |
+| `import process;` | Read command-line arguments or environment variables, set exit status, or run a child process | `process.arg_count()`, `process.arg_at(0)`, `process.env("HOME")`, `process.run` |
 | `import path;` | Join paths and inspect their components without opening files | `path.join("data", "sales.txt")`, `path.extension("sales.txt")` |
 | `import math;` | Calculate with numeric helpers and conversions | `math.gcd(12, 18)`, `math.to_float(3)` |
 | `import text;` | Inspect string bytes, slice text and parse numbers when using qualified calls | `text.byte("abc", 0)`, `text.parse_int("42")` |
@@ -205,9 +205,10 @@ This form is reserved for the bundled sources; ordinary local modules use
 
 - Imports precede declarations. Bundled libraries use their names as prefixes:
   `math.sqrt(4.0)`, `path.join("a", "b")`, `io.println("Hello")`, and
-  `process.arg_count()` work from any directory; `process.run` is also
-  available after `import process;` for child programs with inherited streams
-  and recoverable launch errors.
+  `process.arg_count()` work from any directory; `process.env` reads one
+  inherited environment variable, and `process.run` is also available after
+  `import process;` for child programs with inherited streams and recoverable
+  launch errors.
   The `arena`, `array`, `buffer`, and `text` libraries use the same rule. Unqualified library calls are rejected.
 - Local paths start with `./` or `../`, end in `.hlo`, and resolve from the
   importing file. Their basenames must be Helio identifiers and become module

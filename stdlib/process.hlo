@@ -6,6 +6,12 @@ pub native func arg_at(index: int) -> string;
 @provides process
 pub native func exit_code(code: int);
 
+// Read an environment variable.  Returns some(value) with an independent copy
+// of the bytes, including an explicit empty value; unset or invalid names
+// (empty, embedded NUL, or '=') return none.
+@provides process
+pub native func env(name: string) -> option[string];
+
 // Recoverable launch failure.  Operation, kind, message, and host code retain
 // the same diagnostic shape as other standard-library errors.
 pub struct ProcessError {

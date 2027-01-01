@@ -1261,6 +1261,23 @@ static inline char *h_process_cstr(HString text) {
     return result;
 }
 
+// Look up a valid environment name and copy its value into destination storage
+// (or process storage when arena is NULL).  Empty values remain present.
+static inline HCheckedString h_process_env_in(HArena *arena, HString name) {
+    if (!name.len) return (HCheckedString){false, h_string("", 0)};
+    if (memchr(name.data, '\0', name.len) || memchr(name.data, '=', name.len))
+        return (HCheckedString){false, h_string("", 0)};
+    char *key = h_process_cstr(name);
+    const char *value = getenv(key);
+    free(key);
+    if (!value) return (HCheckedString){false, h_string("", 0)};
+    return (HCheckedString){true, h_result_copy(arena, h_string(value, strlen(value)))};
+}
+
+static inline HCheckedString h_process_env(HString name) {
+    return h_process_env_in(NULL, name);
+}
+
 static inline void h_process_free_argv(char **argv, size_t count) {
     for (size_t i = 0; i < count; i++) free(argv[i]);
     free(argv);
