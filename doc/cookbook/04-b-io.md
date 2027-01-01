@@ -13,8 +13,9 @@ Write `import io;` before your declarations, then call `io.println`,
 `io.read_file`, or another function through the `io.` prefix. The library
 works from any source directory. Console input, output, and file operations
 share this namespace; path manipulation stays in `path`. Process functions
-`process.arg_count`, `process.arg_at`, and `process.exit_code` belong to a separate
-`process` library; add `import process;` when using them.
+`process.arg_count`, `process.arg_at`, `process.exit_code`, and
+`process.run` belong to a separate `process` library; add `import process;`
+when using them.
 
 Unqualified I/O calls are rejected. Import the library and use the `io.` prefix.
 These operations have compile-time effects, so callers declare `@uses console`
@@ -185,6 +186,91 @@ Returning an integer from `main` finishes normally; `process.exit_code(n)` exits
 immediately. Validate argument counts before indexing; for example, a program
 requiring exactly one argument can print usage to stderr and return a nonzero
 status if `process.arg_count() != 1`.
+
+### Run a child process
+
+Sometimes a program should run another executable instead of reimplementing
+its work. `process.run(program, arguments)` launches one child synchronously,
+passes an exact list of argument strings, waits for the child to finish,
+reaps it, and reports either a status or a recoverable launch failure. It
+requires `import process;` and the `process` effect.
+
+Arguments are a read-only `view[string]`, not an owned array. Make an owned
+string array with `array.alloc`, fill it with `var` bindings, and pass
+`array.slice(arguments)`. The view borrows the array, so the owner and view
+remain usable after the call; the child receives one argv entry per element,
+preserving spaces and empty strings. `program` is either a path containing `/`
+or a name searched in `PATH`. `process.run` never invokes a shell: quotes,
+`$variables`, wildcards, and `;` are ordinary characters unless you explicitly
+launch a shell such as `/bin/sh`.
+
+The child inherits your standard input, standard output, standard error,
+environment, and working directory. There is no output capture, stdin piping,
+redirection, timeout, cancellation, or background mode yet. The call blocks
+until the child exits or is terminated by a signal. A normal exit fills
+`status.exit_code` with `0..255` and `status.signal` with `0`; a signal
+termination fills `status.signal` with the signal number and `status.exit_code`
+with `128 + signal`. If the program cannot be launched, the result is
+`err(error)` with `error.operation` (`"program"`, `"arguments"`, `"spawn"`,
+`"exec"`, or `"wait"`), a stable `error.kind` such as `"not_found"`,
+`"permission_denied"`, `"not_executable"`, or `"invalid_input"`, a readable
+`error.message`, and the host error number in `error.code` (or `0` when Helio
+rejected the input). The two process structs are `process.ProcessStatus` and
+`process.ProcessError`; match them like any other `result`.
+
+The next program explicitly runs `/bin/sh` to run a tiny script with one
+space-containing argument, prints the child status, and then reports a missing
+executable without ending the parent. The shell is used here only because a
+small POSIX script avoids needing a second compiled program.
+
+```helio
+import array;
+import io;
+import process;
+
+@uses console, process
+func main() {
+    var arguments = array.alloc(4, "");
+    arguments[0] = "-c";
+    arguments[1] = "printf 'child: <%s>\\n' \"\$1\"; exit 7";
+    arguments[2] = "sh";
+    arguments[3] = "two words";
+    match process.run("/bin/sh", array.slice(arguments)) {
+        ok(status) {
+            io.println("status: ${status.exit_code} ${status.signal}");
+        }
+        err(error) {
+            io.println("failed: ${error.operation}/${error.kind}");
+        }
+    }
+    val empty = array.alloc(0, "");
+    match process.run("/definitely/missing/helio-program", array.slice(empty)) {
+        ok(status) { io.println("unexpected"); }
+        err(error) { io.println("missing: ${error.operation}/${error.kind}"); }
+    }
+    io.println("parent continues");
+}
+```
+
+```text
+child: <two words>
+status: 7 0
+missing: exec/not_found
+parent continues
+```
+
+The shell script receives `"two words"` as one argument because array elements
+are passed directly. The missing executable returns `err` instead of trapping,
+and the parent continues to its final print. If the child could not start at
+all, for example because of a bad path, `process.run` still waits for and reaps
+that child before returning the error. The complete
+[process execution example](../examples/io/process_run.hlo) covers both
+outcomes.
+
+Practice: change the script to exit with status `0`, then replace `exit 7` with
+`kill -TERM $$` and predict `exit_code` and `signal`. Try passing an empty
+argument and a second argument containing `$HOME; echo changed` and check that
+the child sees the literal text rather than a shell expansion.
 
 ## Read and write an entire file
 

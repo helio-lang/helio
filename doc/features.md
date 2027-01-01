@@ -407,10 +407,15 @@ I/O, and path operations, plus these unfinished chunks:
       `invalid_input`, `busy`, `too_many_open_files`, and `file_too_large`
       kinds. Verified with focused metadata/error/effect tests, `make test`,
       `make docs-check`, and `make bootstrap-check`.
-- [ ] **PR1. Public process execution.** Launch a child process, pass arguments,
-      collect exit status, and report launch failures through a documented
-      recoverable API. Keep compiler-internal `cc` invocation in SH4 separate
-      from the public contract.
+- [x] **PR1. Public process execution.** Added checked synchronous
+      `process.run(program, arguments)` with exact `view[string]` arguments,
+      inherited standard streams/environment/working directory, waited and
+      reaped direct-child cleanup, exit/signal status via `process.ProcessStatus`,
+      and recoverable validation/spawn/exec/wait errors via
+      `process.ProcessError`. Shell parsing and `execvp` shell fallback are
+      excluded; compiler-internal `cc` invocation remains the separate SH4
+      `host_process_run` bridge. Verified with focused process-run tests,
+      `make test`, `make docs-check`, and `make bootstrap-check`.
 - [ ] **M1–M3. Typed maps and sets.** Define key equality, hashing, ownership,
       and iteration, then implement maps and sets using Helio where practical.
 - [ ] **S6. Basic TCP networking.** Provide client and server sockets with
@@ -465,13 +470,16 @@ user modules.
 - [x] Reusable `owned[buffer]` byte/text buffers with checked byte pushes,
   arena-local growth, clear-and-reuse, and immutable copied string results.
 - [x] Standard input/output/error, command-line arguments, exit status,
-  whole-file I/O (trapping and recoverable), and line-oriented streaming files.
+  whole-file I/O (trapping and recoverable), line-oriented streaming files,
+  and checked synchronous child process execution with recoverable launch errors.
 - [x] `import math;` with qualified integer helpers, floating-point math, and
   constants `math.PI` and `math.E`, plus `math.to_int` and `math.to_float`.
 - [x] Bundled `io` module with qualified console, whole-file, and streaming I/O.
   Calls require `import io;` and the `io.` prefix. Native bindings preserve type and storage rules.
-- [x] Bundled `process` module with qualified `arg_count`, `arg_at`, and
-  `exit_code` calls. Calls require `import process;` and the `process.` prefix.
+- [x] Bundled `process` module with qualified `arg_count`, `arg_at`,
+  `exit_code`, and `run` calls, including `process.ProcessStatus` and
+  `process.ProcessError`. Calls require `import process;` and the `process.`
+  prefix.
 - [x] Bundled `arena`, `array`, `buffer`, `text`, `io`, and `process` declare their native exports and signatures
   in `.hlo` files; the compiler validates them against runtime intrinsics.
 - [x] Concise module-qualified builtin names follow ADR 0042: `arena.new`/
@@ -705,7 +713,8 @@ chunks and unscheduled design candidates have no rank. Complete
 [SH6](#self-compilation-performance-workstream) (now complete), and
 [SH7](#self-compilation-memory-workstream) (now complete), then FX1 design
 review and FX2 implementation (now complete), then return to
-the [v1.0.0 capability work](#v100-capability-workstream), starting with PR1.
+the [v1.0.0 capability work](#v100-capability-workstream), where PR1 is now
+complete.
 CG1 backend output quality is implemented per
 [ADR 0060](internals/decisions/0060-c99-backend-output-quality.md). It filters C
 emission to reachable functions/types, uses stable collision-free identifiers,
@@ -768,7 +777,7 @@ Compiler and runtime changes also require bootstrap checks.
 | [ ] | — | F1 | Function expressions and callable values | 5/5 | — |
 | [ ] | 30 | C1 | Foreign declaration and ABI design | 4/5 | — |
 | [ ] | 31 | C2 | Checked C bindings and verification | 5/5 | C1 |
-| [ ] | 11 | PR1 | Public process execution with arguments, exit status, and recoverable launch errors | 4/5 | — |
+| [x] | 11 | PR1 | Public process execution with arguments, exit status, and recoverable launch errors | 4/5 | — |
 | [ ] | 16 | TH1 | Safe thread spawn, join, ownership transfer, and data sharing | 5/5 | — |
 | [x] | — | SH1 | Move compiler data model into Helio | 5/5 | — |
 | [x] | — | EN1 | Fieldless enums for compiler kinds | 3/5 | — |
@@ -779,14 +788,15 @@ Compiler and runtime changes also require bootstrap checks.
 | [x] | — | SH6 | Profile and optimize hosted self-compilation while preserving byte-identical bootstrap output | 4/5 | SH5 |
 | [x] | — | SH7 | Investigate hosted self-compilation memory with reproducible phase/allocation attribution, evidence-ranked optimizations, and measured improvements under safety, performance-regression, and byte-identical bootstrap gates | 4/5 | SH6 |
 
-SH1, SH2, SH3, SH4, SH5, SH6, SH7, S0, S1, S2, S3, T0, T1, T2, E0, E1, E2, H1, H2, H3a, H3b, P1, I1, EN1, FX1, and FX2 are
+SH1, SH2, SH3, SH4, SH5, SH6, SH7, S0, S1, S2, S3, T0, T1, T2, E0, E1, E2, H1, H2, H3a, H3b, P1, I1, EN1, FX1, FX2, and PR1 are
 complete.
 The numbered priorities put the `0.x` self-hosting milestone first, then
 SH6 self-compilation performance and SH7 self-compilation memory, then the
-v1.0.0 core capability gate. FX1 accepted the effect-contract design and FX2 is complete; PR1 is next. SH4 added the narrow
+v1.0.0 core capability gate. FX1 accepted the effect-contract design and FX2 is complete; PR1 is complete and the remaining v1.0.0 work starts with the maps/sets, networking, and thread milestones. SH4 added the narrow
 OS bindings needed for hosted source and module loading; public filesystem
-queries and directory operations are in S2, and S3 adds metadata and richer
-file errors. PR1 adds the public process API separately.
+queries and directory operations are in S2, S3 adds metadata and richer file
+errors, and PR1 adds the public process API separately from compiler-internal
+`cc` invocation.
 SH5 completes the bootstrap-only Stage 0 seed, moves remaining model/codegen
 policy into Helio, and proves the full hosted Stage 1–2 fixpoint. SH6 added the
 tracked profiling gate, internal compiler build profile, model-handle hash
@@ -893,10 +903,25 @@ implementation does not change the current 1.0 release gates.
   `make bootstrap-check` (653 hosted suite cases per stage with byte-identical
   compiler C and matching fixture C, diagnostics, and native behavior).
 
-- [ ] **PR1. Public process execution.** Define a checked API to launch a
-  program with arguments, obtain its exit status, and report launch failures.
-  Specify the initial input/output handling and child cleanup contract before
-  implementation; keep compiler-internal `cc` invocation separate.
+- [x] **PR1. Public process execution.** Added bundled
+  `process.run(program, arguments) -> result[process.ProcessStatus,
+  process.ProcessError]` plus public `ProcessStatus` (`exit_code`, `signal`)
+  and `ProcessError` (`operation`, `kind`, `message`, `code`) structs. The
+  contract checks non-empty/NUL-free program and NUL-free `view[string]`
+  arguments, passes exact arguments with no shell parsing or `execvp`
+  `ENOEXEC` fallback, inherits standard streams/environment/working directory,
+  flushes parent stdio, and synchronously waits/reaps the direct child
+  (`waitpid` retried on `EINTR`); exec failures cross a close-on-exec pipe and
+  the parent reaps that child before returning `err`. Standard input/output
+  capture, piping, redirection, environment/cwd overrides, timeouts,
+  cancellation, and background children remain outside PR1. Stage 0 and
+  hosted catalogs, runtime `HProcessResult` helpers, and C99 emitters agree;
+  the compiler-internal SH4 `host_process_run` bridge remains separate.
+  Added reference pages, cookbook lesson, runnable example, ADR 0061, and
+  focused process-run tests. Verified with `make test` (665 cases),
+  `make docs-check` (149 pages), and `make bootstrap-check` (665 cases per
+  stage with byte-identical compiler C and matching fixture C, diagnostics,
+  and native behavior).
 
 - [ ] **TH1. Safe threads.** Define spawn and join, ownership transfer to and
   from a thread, and at least one safe mechanism for shared data. Specify

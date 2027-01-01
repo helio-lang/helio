@@ -105,6 +105,18 @@ static Module *load_module(Program *p, Import *entry) {
         record_set_declared(stream, true);
         record_set_public(stream, true);
     }
+    if (record_get_process_error_type(p) && strcmp(path, HELIO_ROOT "/stdlib/process.hlo") == 0) {
+        Type *error = record_get_process_error_type(p);
+        record_set_module(error, module);
+        record_set_declared(error, false);
+        record_set_public(error, false);
+        record_set_fields(error, NULL);
+        Type *status = record_get_process_status_type(p);
+        record_set_module(status, module);
+        record_set_declared(status, false);
+        record_set_public(status, false);
+        record_set_fields(status, NULL);
+    }
     return module;
 }
 

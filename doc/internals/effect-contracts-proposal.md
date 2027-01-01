@@ -107,7 +107,7 @@ binding inventory and naming rules are recorded below in the FX1 review.
 | --- | --- | --- | --- | --- |
 | `console` | Read from standard input or write to standard output or error. | `io` and compiler stdio host bindings | `print`, `println`, `eprint`, `eprintln`, `read_line`, LSP/reporting bindings | Implemented |
 | `filesystem` | Open, read, write, close, create, list, rename, remove, inspect, or read metadata for files and directories. | `io`, `stream` scopes, and compiler host bindings | `read_file`, `write_file`, result variants, metadata queries, filesystem query/directory operations, file-handle/stream operations, implicit stream open/close, host path/temp operations | Implemented |
-| `process` | Access process arguments, environment, process launch, or change process exit status. | `process` and compiler host bindings | `arg_count`, `arg_at`, `exit_code`, environment/launch services | Implemented |
+| `process` | Access process arguments, environment, process launch, or change process exit status. | `process` and compiler host bindings | `arg_count`, `arg_at`, `exit_code`, `run`, environment/launch services | Implemented |
 | `clock` | Read the host clock or elapsed time. | compiler host binding; future public time module | internal `host_now_ms`; public timestamp/timer APIs planned S4 | Implemented runtime binding |
 | `network` | Open or communicate over network connections. | Future networking module | Socket creation, connection, send and receive | Future candidate |
 | `random` | Obtain nondeterministic randomness from the host. | Future randomness module | Entropy or random-byte reads | Future candidate |
@@ -209,7 +209,7 @@ the public time module remains pending S4. Other proposed names (`network`,
 effect names until their capabilities exist.
 
 Public bundled native declarations in `stdlib/io.hlo` (31 declarations) and
-`stdlib/process.hlo` (3 declarations) carry `@provides` matching the intrinsic
+`stdlib/process.hlo` (4 declarations) carry `@provides` matching the intrinsic
 table in `compiler/program.hlo` and the Stage 0 catalog in
 `stage0/checker.c`. Pure `arena`, `array`, `buffer`, `text`, `math`, and `path`
 operations have empty contracts. Internal compiler bindings are also

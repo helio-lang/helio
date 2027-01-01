@@ -18,14 +18,18 @@ and stream operations require `filesystem`, and process operations require
 For console and file operations, use `import io;` with qualified calls such
 as `io.println` and `io.read_file`. Global aliases have been removed. See the [I/O library](../concepts/io-library.md).
 
-For command-line arguments and exit status, use `import process;` with
-`process.arg_count`, `process.arg_at`, and `process.exit_code`. Global aliases have been removed. See the
-[process library](../concepts/process-library.md).
+For command-line arguments, exit status, and child process execution, use
+`import process;` with `process.arg_count`, `process.arg_at`,
+`process.exit_code`, and `process.run`. Global aliases have been removed. See
+the [process library](../concepts/process-library.md).
 
 ## Output and process
 
 [io.print](print.md), [io.println](println.md), [io.eprint](eprint.md), [io.eprintln](eprintln.md),
-[process.arg_count](arg-count.md), [process.arg_at](arg-at.md), [process.exit_code](exit-code.md).
+[process.arg_count](arg-count.md), [process.arg_at](arg-at.md), [process.exit_code](exit-code.md),
+[process.run](process-run.md). The child result uses
+[`process.ProcessStatus`](../types/process-status.md) and
+[`process.ProcessError`](../types/process-error.md).
 
 ## Input and files
 

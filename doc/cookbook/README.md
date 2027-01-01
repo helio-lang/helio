@@ -27,7 +27,7 @@ to find which module to import for each task and how to qualify its calls.
 | Core language | [02 · Control flow](02-control-flow.md) | Statements, expression-oriented conditionals, conditional and range loops, `break`, and `continue`. |
 | Core language | [03 · Functions and value data](03-functions-and-data.md) | Calls, recursion, named/default arguments, bounds-checked arrays, direct array iteration, length specialization, value copies, and structs. |
 | Programs | [04A · Recoverable errors](04-a-recoverable-errors.md) | Tagged outcomes, exhaustive matching, and `?` propagation. |
-| Programs | [04B · I/O and text parsing](04-b-io.md) | Standard streams, arguments, files, filesystem queries and directory operations, exit status, text parsing, and zero-argument receiver calls. |
+| Programs | [04B · I/O and text parsing](04-b-io.md) | Standard streams, arguments, files, filesystem queries and directory operations, exit status, child process execution, text parsing, and zero-argument receiver calls. |
 | Programs | [04C · Function effect contracts](04-c-effect-contracts.md) | `@uses`, `@provides`, multiple effects, wrappers, recursion, generics, and implicit stream effects. |
 | Memory | [05A · Collections and automatic storage](05-arenas-and-ownership.md) | Choose storage, grow arrays and manage temporary text. |
 | Memory | [05B · Ownership and views](05-b-ownership.md) | Read slices, move handles and return collections safely. |
@@ -52,6 +52,8 @@ to find which module to import for each task and how to qualify its calls.
 | `io.IoError` | [Handle file errors without trapping](04-b-io.md#handle-file-errors-without-trapping) | [I/O errors](../reference/types/io-error.md) |
 | `io.FileMetadata` | [Inspect file metadata and richer errors](04-b-io.md#inspect-file-metadata-and-richer-errors) | [File metadata](../reference/types/file-metadata.md) |
 | `io.Stream` | [Use scoped streams with guaranteed cleanup](04-b-io.md#use-scoped-streams-with-guaranteed-cleanup) | [Stream handle](../reference/types/io-stream.md) |
+| `process.ProcessStatus` | [Run a child process](04-b-io.md#run-a-child-process) | [Process status](../reference/types/process-status.md) |
+| `process.ProcessError` | [Run a child process](04-b-io.md#run-a-child-process) | [Process error](../reference/types/process-error.md) |
 | `arena`, `owned[T]`, `view[T]` | [Choose between an array, an owned handle, and a view](05-arenas-and-ownership.md#choose-between-an-array-an-owned-handle-and-a-view) | [Scoped handles](../reference/types/scoped-handles.md) |
 | `owned[buffer]` | [Build text incrementally](05-c-buffers.md#build-text-incrementally) | [Scoped handles](../reference/types/scoped-handles.md) |
 | `arena_owner`, `arena.new`, `arena.destroy` | [Transfer an arena between functions](05-d-advanced-arenas.md#transfer-an-arena-between-functions) | [Arena owners](../reference/types/arena-owner.md) |
@@ -104,6 +106,7 @@ contracts; the book shows how to use them.
 | Math | [Packing and schedules](06-math-and-algorithms.md#pack-a-shipment-and-schedule-deliveries), [materials](06-math-and-algorithms.md#estimate-materials-for-a-floor), [coordinates](06-math-and-algorithms.md#locate-a-point-on-a-circle) |
 | Compile-time function effect contracts | [Declare an effect with `@uses`](04-c-effect-contracts.md#declare-an-effect-with-uses), [propagate effects through wrappers](04-c-effect-contracts.md#propagate-effects-through-wrappers-recursion-and-generics), [implicit stream cleanup](04-c-effect-contracts.md#combine-effects-and-respect-implicit-cleanup) |
 | Standard streams and file I/O | [I/O and recoverable errors](04-b-io.md) |
+| Child process execution and recoverable launch errors | [Run a child process](04-b-io.md#run-a-child-process) |
 | Recoverable whole-file I/O and `io.IoError` | [Handle file errors without trapping](04-b-io.md#handle-file-errors-without-trapping) |
 | Filesystem queries and directory operations | [Inspect paths and manage directories](04-b-io.md#inspect-paths-and-manage-directories) |
 | File metadata and richer file errors | [Inspect file metadata and richer errors](04-b-io.md#inspect-file-metadata-and-richer-errors) |
@@ -161,7 +164,7 @@ their priorities; this book will teach them when implemented.
 | [Math library](../reference/concepts/math-library.md) | [Choose integer helpers](06-math-and-algorithms.md#choose-integer-helpers-for-exact-whole-numbers) |
 | [Path library](../reference/concepts/path-library.md) | [Assemble a path](04-b-io.md#assemble-a-path-before-opening-a-file) |
 | [I/O library](../reference/concepts/io-library.md) | [Import the I/O library](04-b-io.md#import-the-io-library) |
-| [Process library](../reference/concepts/process-library.md) | [Use arguments and status](04-b-io.md#pass-arguments-and-return-process-status) |
+| [Process library](../reference/concepts/process-library.md) | [Use arguments and status](04-b-io.md#pass-arguments-and-return-process-status), [run a child process](04-b-io.md#run-a-child-process) |
 | [Version](../reference/cli/version.md), [build](../reference/cli/build.md), [run](../reference/cli/run.md) | [Build and run](00-getting-started.md#build-and-run) |
 | [Emit C](../reference/cli/emit-c.md) | [Look behind a native executable](07-c99-and-debugging.md#look-behind-a-native-executable) |
 | [Check](../reference/cli/check.md) | [Check a program without building](07-c99-and-debugging.md#check-a-program-without-building) |
@@ -232,6 +235,7 @@ Use Find in your browser or editor to look up a name. Each row links to the less
 | `io.eprint` | [Write diagnostics](04-b-io.md#read-input-one-line-at-a-time) | [`io.eprint`](../reference/builtins/eprint.md) |
 | `io.eprintln` | [Write diagnostics](04-b-io.md#read-input-one-line-at-a-time) | [`io.eprintln`](../reference/builtins/eprintln.md) |
 | `process.exit_code` | [Use arguments and status](04-b-io.md#pass-arguments-and-return-process-status) | [`process.exit_code`](../reference/builtins/exit-code.md) |
+| `process.run` | [Run a child process](04-b-io.md#run-a-child-process) | [`process.run`](../reference/builtins/process-run.md) |
 | `math.fabs` | [Estimate materials](06-math-and-algorithms.md#estimate-materials-for-a-floor) | [`math.fabs`](../reference/builtins/fabs.md) |
 | `io.create_dir` | [Inspect paths and manage directories](04-b-io.md#inspect-paths-and-manage-directories) | [`io.create_dir`](../reference/builtins/create-dir.md) |
 | `io.create_dir_all` | [Inspect paths and manage directories](04-b-io.md#inspect-paths-and-manage-directories) | [`io.create_dir_all`](../reference/builtins/create-dir-all.md) |

@@ -362,8 +362,10 @@ static unsigned builtin_effect_contract(const char *name) {
     if (!strcmp(name, "host_guard_check"))
         return HELIO_EFFECT_CONSOLE | HELIO_EFFECT_FILESYSTEM;
     if (!strcmp(name, "arg_count") || !strcmp(name, "arg_at") ||
-        !strcmp(name, "exit_code") || !strcmp(name, "host_getenv") ||
-        !strcmp(name, "host_process_run")) return HELIO_EFFECT_PROCESS;
+        !strcmp(name, "exit_code") || !strcmp(name, "run") ||
+        !strcmp(name, "process.run") ||
+        !strcmp(name, "host_getenv") || !strcmp(name, "host_process_run"))
+        return HELIO_EFFECT_PROCESS;
     if (!strcmp(name, "host_now_ms")) return HELIO_EFFECT_CLOCK;
     if (!strcmp(name, "compiler_context_close"))
         return HELIO_EFFECT_CONSOLE | HELIO_EFFECT_PROCESS;
@@ -562,6 +564,48 @@ void install_builtins(Program *p) {
     record_set_next(file_metadata, record_get_types(p));
     record_set_types(p, file_metadata);
     record_set_file_metadata_type(p, file_metadata);
+    Field *process_operation = record_new_record(REC_FIELD);
+    Field *process_kind = record_new_record(REC_FIELD);
+    Field *process_message = record_new_record(REC_FIELD);
+    Field *process_code = record_new_record(REC_FIELD);
+    record_set_name(process_operation, (Span){(char *)"operation", 9, 0, 0, NULL});
+    record_set_type(process_operation, string);
+    record_set_name(process_kind, (Span){(char *)"kind", 4, 0, 0, NULL});
+    record_set_type(process_kind, string);
+    record_set_name(process_message, (Span){(char *)"message", 7, 0, 0, NULL});
+    record_set_type(process_message, string);
+    record_set_name(process_code, (Span){(char *)"code", 4, 0, 0, NULL});
+    record_set_type(process_code, integer);
+    record_set_next(process_operation, process_kind);
+    record_set_next(process_kind, process_message);
+    record_set_next(process_message, process_code);
+    Type *process_error = record_new_record(REC_TYPE);
+    record_set_kind(process_error, T_STRUCT);
+    record_set_id(process_error, record_bump_type_id(p));
+    record_set_name(process_error, (Span){(char *)"ProcessError", 12, 0, 0, NULL});
+    record_set_fields(process_error, process_operation);
+    record_set_declared(process_error, true);
+    record_set_public(process_error, true);
+    record_set_next(process_error, record_get_types(p));
+    record_set_types(p, process_error);
+    record_set_process_error_type(p, process_error);
+    Field *process_exit = record_new_record(REC_FIELD);
+    Field *process_signal = record_new_record(REC_FIELD);
+    record_set_name(process_exit, (Span){(char *)"exit_code", 9, 0, 0, NULL});
+    record_set_type(process_exit, integer);
+    record_set_name(process_signal, (Span){(char *)"signal", 6, 0, 0, NULL});
+    record_set_type(process_signal, integer);
+    record_set_next(process_exit, process_signal);
+    Type *process_status = record_new_record(REC_TYPE);
+    record_set_kind(process_status, T_STRUCT);
+    record_set_id(process_status, record_bump_type_id(p));
+    record_set_name(process_status, (Span){(char *)"ProcessStatus", 13, 0, 0, NULL});
+    record_set_fields(process_status, process_exit);
+    record_set_declared(process_status, true);
+    record_set_public(process_status, true);
+    record_set_next(process_status, record_get_types(p));
+    record_set_types(p, process_status);
+    record_set_process_status_type(p, process_status);
     Type *stream = record_new_record(REC_TYPE);
     record_set_kind(stream, T_STREAM);
     record_set_id(stream, record_bump_type_id(p));
@@ -612,6 +656,11 @@ void install_builtins(Program *p) {
     install_typed_builtin(p, "stream_write", "h_stream_write_result", stream_write_result, 2, stream_write_args);
     install_typed_builtin(p, "stream_close", "h_stream_close_result", stream_close_result, 1, stream_line_args);
     Type *owned_string = scoped_type(p, T_OWNED, string);
+    Type *view_string = scoped_type(p, T_VIEW, string);
+    Type *process_run_result = tagged_type(p, process_status, process_error,
+        (Span){.data = "process.run", .len = 11});
+    Type *process_run_args[] = {string, view_string};
+    install_exported_builtin(p, "process", "process.run", "run", "h_process_run_result", process_run_result, 2, process_run_args);
     Type *io_directory_result = tagged_type(p, owned_string, io_error,
         (Span){.data = "io.read_dir", .len = 11});
     Type *io_metadata_result = tagged_type(p, file_metadata, io_error,
@@ -1783,7 +1832,7 @@ static unsigned native_text_use(const char *name) {
         "h_stream_open_write", "h_stream_open_append", "h_stream_read_line_result",
         "h_stream_write_result", "h_stream_close_result",
         "h_exists_result", "h_is_file_result", "h_is_directory_result",
-        "h_metadata_result", "h_read_dir_result", "h_create_dir_result",
+        "h_metadata_result", "h_process_run_result", "h_read_dir_result", "h_create_dir_result",
         "h_create_dir_all_result", "h_remove_file_result", "h_remove_dir_result",
         "h_rename_result"
     };
@@ -2105,6 +2154,7 @@ static bool produces_text(Node *call) {
                   !strcmp(name, "h_stream_close_result") ||
                   !strcmp(name, "h_exists_result") || !strcmp(name, "h_is_file_result") ||
                   !strcmp(name, "h_is_directory_result") || !strcmp(name, "h_metadata_result") ||
+                  !strcmp(name, "h_process_run_result") ||
                   !strcmp(name, "h_create_dir_result") || !strcmp(name, "h_create_dir_all_result") ||
                   !strcmp(name, "h_remove_file_result") || !strcmp(name, "h_remove_dir_result") ||
                   !strcmp(name, "h_rename_result")));

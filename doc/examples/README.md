@@ -123,6 +123,7 @@ guided path, see the [cookbook](../cookbook/README.md).
 | [scoped_streams.hlo](io/scoped_streams.hlo) | Typed scoped read/write streams with guaranteed cleanup, line copying, and typed error reports. |
 | [record_reader.hlo](io/record_reader.hlo) | Validate records incrementally and report line-specific errors. |
 | [process_exit_status.hlo](io/process_exit_status.hlo) | Integer return from `main`, immediate exit with `process.exit_code`, and status reduction modulo 256. |
+| [process_run.hlo](io/process_run.hlo) | `process.run` with exact arguments, inherited streams, child exit status, and a recoverable missing-program error. |
 
 `helio run` invokes the program without arguments. Build an executable to pass
 arguments. This session uses a temporary directory because the copy program

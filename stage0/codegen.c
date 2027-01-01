@@ -682,6 +682,45 @@ static const char *call(Code *code, Node *node) {
         line(code, "}");
         return result;
     }
+    if (record_get_native(record_get_function(node)) && strcmp(name, "h_process_run_result") == 0) {
+        const char *program = freeze(code, record_arguments_get(node, 0));
+        const char *arguments = freeze(code, record_arguments_get(node, 1));
+        const char *checked = temp(code);
+        const char *result = save(code, record_get_type(node), "{0}");
+        if (destination)
+            line(code, "HProcessResult %s = h_process_run_result_in(%s, %s, %s);",
+                 checked, destination, program, arguments);
+        else line(code, "HProcessResult %s = h_process_run_result(%s, %s);",
+                  checked, program, arguments);
+        Type *status = record_get_element(record_get_type(node));
+        Buffer status_init = {0};
+        for (Field *field = record_get_fields(status); field; field = record_get_next(field)) {
+            const char *source = is(record_get_name(field), "exit_code") ? "exit_code" :
+                                 is(record_get_name(field), "signal") ? "signal" : NULL;
+            if (!source) h_fail("internal error: unexpected process status field");
+            append(&status_init, "%s.%s = %s.%s", status_init.len ? ", " : "",
+                   field_name(record_get_name(field)), checked, source);
+        }
+        Buffer error_init = {0};
+        for (Field *field = record_get_fields(record_get_failure(record_get_type(node))); field; field = record_get_next(field)) {
+            const char *source = is(record_get_name(field), "operation") ? "operation" :
+                                 is(record_get_name(field), "kind") ? "kind" :
+                                 is(record_get_name(field), "message") ? "message" :
+                                 is(record_get_name(field), "code") ? "code" : NULL;
+            if (!source) h_fail("internal error: unexpected process error field");
+            append(&error_init, "%s.%s = %s.%s", error_init.len ? ", " : "",
+                   field_name(record_get_name(field)), checked, source);
+        }
+        line(code, "%s.tag = %s.ok ? H_TAG_FIRST : H_TAG_SECOND;", result, checked);
+        line(code, "if (%s.ok) {", checked);
+        line(code, "    %s.payload.first = (%s){ %s };", result,
+             c_type(status), status_init.data);
+        line(code, "} else {");
+        line(code, "    %s.payload.second = (%s){ %s };", result,
+             c_type(record_get_failure(record_get_type(node))), error_init.data);
+        line(code, "}");
+        return result;
+    }
     if (record_get_native(record_get_function(node)) && strcmp(name, "h_metadata_result") == 0) {
         const char *path = freeze(code, record_arguments_get(node, 0));
         const char *checked = temp(code);

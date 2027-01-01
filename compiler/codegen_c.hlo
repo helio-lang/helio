@@ -1504,6 +1504,42 @@ func cg_call(state: int, node: int) -> string {
         cg_line(state, "}");
         return result;
     }
+    if native && name == "h_process_run_result" {
+        val program = cg_freeze(state, sem_argument_get(node, 0));
+        val arguments = cg_freeze(state, sem_argument_get(node, 1));
+        val checked = cg_temp(state);
+        val result = cg_save(state, node_type(node), "{0}");
+        if destination != "" {
+            cg_line(state, "HProcessResult " + checked + " = h_process_run_result_in(" +
+                destination + ", " + program + ", " + arguments + ");");
+        } else {
+            cg_line(state, "HProcessResult " + checked + " = h_process_run_result(" +
+                program + ", " + arguments + ");");
+        }
+        var status_init = "";
+        var field = type_fields(type_element(node_type(node)));
+        for field != 0 {
+            val fname = cg_field_name_text(field);
+            val source = if fname == "exit_code" { "exit_code"; }
+                else if fname == "signal" { "signal"; }
+                else { ""; };
+            if source == "" { compiler_fail("internal error: unexpected process status field"); }
+            if status_init != "" { status_init = status_init + ", "; }
+            status_init = status_init + "." + cg_field_name_of(field) + " = " +
+                checked + "." + source;
+            field = field_next(field);
+        }
+        val error_init = cg_error_init(node_type(node), checked);
+        cg_line(state, result + ".tag = " + checked + ".ok ? H_TAG_FIRST : H_TAG_SECOND;");
+        cg_line(state, "if (" + checked + ".ok) {");
+        cg_line(state, "    " + result + ".payload.first = (" +
+            cg_c_type(type_element(node_type(node))) + "){ " + status_init + " };");
+        cg_line(state, "} else {");
+        cg_line(state, "    " + result + ".payload.second = (" +
+            cg_c_type(type_failure(node_type(node))) + "){ " + error_init + " };");
+        cg_line(state, "}");
+        return result;
+    }
     if native && name == "h_metadata_result" {
         val path = cg_freeze(state, sem_argument_get(node, 0));
         val checked = cg_temp(state);

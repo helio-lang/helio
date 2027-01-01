@@ -13,7 +13,8 @@ The full rules live in the
 
 The compiler already knows which standard-library operations have effects:
 `io.println` needs `console`, file, metadata, filesystem-query, and directory
-operations need `filesystem`, and process queries need `process`. An ordinary function
+operations need `filesystem`, and process queries or child launches need
+`process`. An ordinary function
 starts with no effects. Add `@uses` immediately before `func` to declare the
 effects its body may use.
 

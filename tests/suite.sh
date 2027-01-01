@@ -2684,6 +2684,11 @@ for executable in "$suite/native output" "$suite/from-c"; do
 done
 pass process-exit-status-immediate
 
+positive process-run-example "$examples/io/process_run.hlo" 'child: <two words>|<>
+status: 7 signal: 0
+missing: exec/not_found
+'
+
 positive integer-math-helpers "$examples/math/integer_math_helpers.hlo" 'abs: 7
 min: -4, max: 7
 clamp: 20
@@ -4633,6 +4638,8 @@ sh "$root/tests/streams.sh" "$compiler" "$artifacts"
 pass scoped-streams
 sh "$root/tests/process.sh" "$compiler" "$artifacts"
 pass process-library
+sh "$root/tests/process-run.sh" "$compiler" "$artifacts"
+pass process-run
 sh "$root/tests/libraries.sh" "$compiler" "$artifacts"
 pass qualified-standard-libraries
 sh "$root/tests/module-collisions.sh" "$compiler"

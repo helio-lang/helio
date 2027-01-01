@@ -52,7 +52,7 @@ They are independent of the module that provides the operation.
 | --- | --- | --- |
 | `console` | Read standard input or write standard output or standard error. | `io.print`, `io.println`, `io.eprint`, `io.eprintln`, `io.read_line` |
 | `filesystem` | Open, read, write, close, rename, remove, create, list, inspect, or query metadata for files and directories. | Whole-file, metadata, query, directory, and streaming `io` operations and a `stream` scope's implicit open and close |
-| `process` | Access process arguments, environment, child process launch, or exit status. | `process.arg_count`, `process.arg_at`, `process.exit_code`, and the compiler's host process services |
+| `process` | Access process arguments, environment, child process launch, or exit status. | `process.arg_count`, `process.arg_at`, `process.exit_code`, `process.run`, and the compiler's host process services |
 | `clock` | Read the host clock or elapsed time. | The compiler runtime's internal time binding; public time APIs are pending S4 |
 
 Other catalog candidates (`network`, `random`, `threads`, and `async`) are not

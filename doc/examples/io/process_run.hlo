@@ -1,0 +1,43 @@
+// Execute: ./helio run doc/examples/io/process_run.hlo
+// Behavior: Launch /bin/sh with exact arguments, print its exit status, then report a missing program as a recoverable launch error.
+// Expected output:
+// child: <two words>|<>
+// status: 7 signal: 0
+// missing: exec/not_found
+// Expected exit status: 0.
+//
+// process.run inherits standard streams, so the child line appears on stdout.
+// The program invokes /bin/sh explicitly to run a small script; process.run
+// itself never invokes a shell.
+
+import array;
+import io;
+import process;
+
+@uses console, process
+func main() {
+    var arguments = array.alloc(6, "");
+    arguments[0] = "-c";
+    arguments[1] = "code=\$1; first=\$2; second=\$3; printf 'child: <%s>|<%s>\\n' \"\$first\" \"\$second\"; exit \"\$code\"";
+    arguments[2] = "sh";
+    arguments[3] = "7";
+    arguments[4] = "two words";
+    arguments[5] = "";
+    match process.run("/bin/sh", array.slice(arguments)) {
+        ok(status) {
+            io.println("status: ${status.exit_code} signal: ${status.signal}");
+        }
+        err(error) {
+            io.println("child failed: ${error.operation}/${error.kind}");
+        }
+    }
+    val no_arguments = array.alloc(0, "");
+    match process.run("/definitely/missing/helio-program", array.slice(no_arguments)) {
+        ok(status) {
+            io.println("unexpected child status ${status.exit_code}");
+        }
+        err(error) {
+            io.println("missing: ${error.operation}/${error.kind}");
+        }
+    }
+}

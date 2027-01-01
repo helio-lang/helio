@@ -382,6 +382,19 @@ func compile_load_module(program: int, state: int, entry: int) -> int {
         mset(stream_type, rec_type(), mf_declared(), 1);
         mset(stream_type, rec_type(), mf_public(), 1);
     }
+    val process_path = host_root() + "/stdlib/process.hlo";
+    if prog_process_error_type(program) != 0 && path == process_path {
+        val error_type = prog_process_error_type(program);
+        mset(error_type, rec_type(), mf_module(), created);
+        mset(error_type, rec_type(), mf_declared(), 0);
+        mset(error_type, rec_type(), mf_public(), 0);
+        mset(error_type, rec_type(), mf_fields(), 0);
+        val status_type = prog_process_status_type(program);
+        mset(status_type, rec_type(), mf_module(), created);
+        mset(status_type, rec_type(), mf_declared(), 0);
+        mset(status_type, rec_type(), mf_public(), 0);
+        mset(status_type, rec_type(), mf_fields(), 0);
+    }
     if loaded.has_nul { compile_reject_nul(program, source, loaded.nul_offset); }
     created;
 }

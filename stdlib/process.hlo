@@ -1,7 +1,28 @@
-// Native process arguments and exit status.
+// Native process arguments, exit status, and checked child execution.
 @provides process
 pub native func arg_count() -> int;
 @provides process
 pub native func arg_at(index: int) -> string;
 @provides process
 pub native func exit_code(code: int);
+
+// Recoverable launch failure.  Operation, kind, message, and host code retain
+// the same diagnostic shape as other standard-library errors.
+pub struct ProcessError {
+    operation: string;
+    kind: string;
+    message: string;
+    code: int;
+}
+
+// Synchronous child outcome.  exit_code is 0..255 for a normal exit or
+// 128+signal when signaled; signal is 0 for a normal exit.
+pub struct ProcessStatus {
+    exit_code: int;
+    signal: int;
+}
+
+// Launch program with exact arguments, inherited standard streams,
+// environment, and working directory, then wait for and reap the child.
+@provides process
+pub native func run(program: string, arguments: view[string]) -> result[ProcessStatus, ProcessError];

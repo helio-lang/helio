@@ -8,6 +8,8 @@ func prog_set_owner_type(p: int, v: int) { mset(p, rec_program(), mf_owner_type(
 func prog_set_buffer_type(p: int, v: int) { mset(p, rec_program(), mf_buffer_type(), v); }
 func prog_set_io_error_type(p: int, v: int) { mset(p, rec_program(), mf_io_error_type(), v); }
 func prog_set_file_metadata_type(p: int, v: int) { mset(p, rec_program(), mf_file_metadata_type(), v); }
+func prog_set_process_error_type(p: int, v: int) { mset(p, rec_program(), mf_process_error_type(), v); }
+func prog_set_process_status_type(p: int, v: int) { mset(p, rec_program(), mf_process_status_type(), v); }
 func prog_set_stream_type(p: int, v: int) { mset(p, rec_program(), mf_stream_type(), v); }
 func prog_set_internal(p: int, v: bool) { mset(p, rec_program(), mf_internal(), if v { 1; } else { 0; }); }
 
@@ -357,6 +359,50 @@ func program_install_builtins(p: int) {
     prog_set_types(p, file_metadata);
     prog_set_file_metadata_type(p, file_metadata);
 
+    val process_operation = compiler_model_new(rec_field());
+    val process_kind = compiler_model_new(rec_field());
+    val process_message = compiler_model_new(rec_field());
+    val process_code = compiler_model_new(rec_field());
+    span_set_components(process_operation, rec_field(), mf_name(), 0, 0, 9, 0, 0, "operation");
+    mset(process_operation, rec_field(), mf_type(), string_type);
+    span_set_components(process_kind, rec_field(), mf_name(), 0, 0, 4, 0, 0, "kind");
+    mset(process_kind, rec_field(), mf_type(), string_type);
+    span_set_components(process_message, rec_field(), mf_name(), 0, 0, 7, 0, 0, "message");
+    mset(process_message, rec_field(), mf_type(), string_type);
+    span_set_components(process_code, rec_field(), mf_name(), 0, 0, 4, 0, 0, "code");
+    mset(process_code, rec_field(), mf_type(), int_type);
+    mset(process_operation, rec_field(), mf_next(), process_kind);
+    mset(process_kind, rec_field(), mf_next(), process_message);
+    mset(process_message, rec_field(), mf_next(), process_code);
+    val process_error = compiler_model_new(rec_type());
+    mset(process_error, rec_type(), mf_kind(), tk_struct());
+    mset(process_error, rec_type(), mf_id(), program_bump_type_id(p));
+    span_set_components(process_error, rec_type(), mf_name(), 0, 0, 12, 0, 0, "ProcessError");
+    mset(process_error, rec_type(), mf_fields(), process_operation);
+    mset(process_error, rec_type(), mf_declared(), 1);
+    mset(process_error, rec_type(), mf_public(), 1);
+    mset(process_error, rec_type(), mf_next(), prog_types(p));
+    prog_set_types(p, process_error);
+    prog_set_process_error_type(p, process_error);
+
+    val process_exit = compiler_model_new(rec_field());
+    val process_signal = compiler_model_new(rec_field());
+    span_set_components(process_exit, rec_field(), mf_name(), 0, 0, 9, 0, 0, "exit_code");
+    mset(process_exit, rec_field(), mf_type(), int_type);
+    span_set_components(process_signal, rec_field(), mf_name(), 0, 0, 6, 0, 0, "signal");
+    mset(process_signal, rec_field(), mf_type(), int_type);
+    mset(process_exit, rec_field(), mf_next(), process_signal);
+    val process_status = compiler_model_new(rec_type());
+    mset(process_status, rec_type(), mf_kind(), tk_struct());
+    mset(process_status, rec_type(), mf_id(), program_bump_type_id(p));
+    span_set_components(process_status, rec_type(), mf_name(), 0, 0, 13, 0, 0, "ProcessStatus");
+    mset(process_status, rec_type(), mf_fields(), process_exit);
+    mset(process_status, rec_type(), mf_declared(), 1);
+    mset(process_status, rec_type(), mf_public(), 1);
+    mset(process_status, rec_type(), mf_next(), prog_types(p));
+    prog_set_types(p, process_status);
+    prog_set_process_status_type(p, process_status);
+
     val stream_type = compiler_model_new(rec_type());
     mset(stream_type, rec_type(), mf_kind(), tk_stream());
     mset(stream_type, rec_type(), mf_id(), program_bump_type_id(p));
@@ -395,6 +441,11 @@ func program_install_builtins(p: int) {
     pb_install_typed(p, "stream_close", "h_stream_close_result", stream_close_result, [stream_type, 0, 0, 0], 1);
 
     val owned_string = sem_type_scoped(p, tk_owned(), string_type);
+    val view_string = sem_type_scoped(p, tk_view(), string_type);
+    val process_run_result = sem_type_tagged(p, process_status, process_error,
+        0, 0, 0, 0, 0, "process.run");
+    pb_install_exported(p, "process", "process.run", "run", "h_process_run_result",
+        process_run_result, [string_type, view_string, 0, 0], 2);
     val io_directory_result = sem_type_tagged(p, owned_string, io_error, 0, 0, 0, 0, 0, "io.read_dir");
     val io_metadata_result = sem_type_tagged(p, file_metadata, io_error, 0, 0, 0, 0, 0, "io.metadata");
     val io_bool_result = sem_type_tagged(p, bool_type, io_error, 0, 0, 0, 0, 0, "io.stream_close");
@@ -455,6 +506,7 @@ func program_builtin_effects(name: string) -> int {
     }
     if name == "host_guard_check" { return console | filesystem; }
     if name == "arg_count" || name == "arg_at" || name == "exit_code" ||
+       name == "run" || name == "process.run" ||
        name == "host_getenv" || name == "host_process_run" {
         return process;
     }

@@ -42,9 +42,10 @@ Hello, Helio!
 
 Console and file I/O use the bundled `io` library, including `io.println` and
 `io.read_file`. Global I/O aliases have been removed; import the library and qualify each call.  See the [I/O reference](doc/reference/concepts/io-library.md).
-Use `import process;` for `process.arg_count`, `process.arg_at`, and
-`process.exit_code`; their global spellings have been removed.
-See the [process reference](doc/reference/concepts/process-library.md).
+Use `import process;` for `process.arg_count`, `process.arg_at`,
+`process.exit_code`, and checked synchronous `process.run`; their global
+spellings have been removed. See the
+[process reference](doc/reference/concepts/process-library.md).
 
 ## Website
 
@@ -102,7 +103,8 @@ is captured at build time; rebuild if you move the checkout.
   moving the collection or allowing conflicting mutation during the loop.
 - Mutable byte/text buffers, standard streams, file I/O, recoverable
   file metadata, filesystem queries and directory operations, detailed
-  `io.IoError` failures, local source modules, and a small math library.
+  `io.IoError` failures, local source modules, checked synchronous child
+  process execution with recoverable launch errors, and a small math library.
 - Compile-time function effect contracts: `@uses` declares the effects a
   function may exercise (`console`, `filesystem`, `process`, `clock`), callers
   cover their callees transitively, and `@provides` is restricted to trusted
@@ -211,7 +213,7 @@ core collections, file and process operations, TCP networking, and safe
 threads. See the [roadmap target](ROADMAP.md#v100-target) and
 [feature checklist](doc/features.md#v100-capability-workstream).
 
-The current compiler reports `Helio 0.3.16-dev (Luna)`; the latest release is `v0.2.0`.
+The current compiler reports `Helio 0.3.17-dev (Luna)`; the latest release is `v0.2.0`.
 See the [release notes](CHANGELOG.md) for changes since that tag. CI targets
 Ubuntu with GCC. macOS with Clang is tested locally.
 Other POSIX systems are unverified, and native Windows is unsupported.

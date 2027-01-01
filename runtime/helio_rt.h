@@ -16,6 +16,7 @@
 #endif
 
 #include <dirent.h>
+#include <fcntl.h>
 #include <inttypes.h>
 #include <errno.h>
 #include <float.h>
@@ -26,6 +27,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
+#include <sys/wait.h>
 #include <time.h>
 #include <unistd.h>
 
@@ -124,6 +126,18 @@ typedef struct {
     HString message;
     int64_t code;
 } HMetadataResult;
+
+// Private lowering result for public process launch.  The generated program
+// converts it into result[process.ProcessStatus, process.ProcessError].
+typedef struct {
+    bool ok;
+    int64_t exit_code;
+    int64_t signal;
+    HString operation;
+    HString kind;
+    HString message;
+    int64_t code;
+} HProcessResult;
 
 #ifdef HELIO_PROFILE
 /* Opt-in compiler memory/phase attribution.  Normal builds compile this block
@@ -1163,6 +1177,297 @@ static inline HIoResult h_io_partial_write(HArena *arena, size_t written, size_t
     result.message = h_result_copy(arena, h_string(buffer, (size_t)length));
     result.code = code;
     return result;
+}
+
+// Recoverable public process launch.  The child inherits standard streams and
+// reports exec failures through a close-on-exec pipe; the parent always waits
+// for the direct child before returning.
+static inline const char *h_process_kind(int code) {
+#ifdef ENOENT
+    if (code == ENOENT) return "not_found";
+#endif
+#ifdef ENOTDIR
+    if (code == ENOTDIR) return "not_found";
+#endif
+#ifdef EACCES
+    if (code == EACCES) return "permission_denied";
+#endif
+#ifdef EPERM
+    if (code == EPERM) return "permission_denied";
+#endif
+#ifdef ENOEXEC
+    if (code == ENOEXEC) return "not_executable";
+#endif
+#ifdef EISDIR
+    if (code == EISDIR) return "is_directory";
+#endif
+#ifdef ETXTBSY
+    if (code == ETXTBSY) return "busy";
+#endif
+#ifdef EBUSY
+    if (code == EBUSY) return "busy";
+#endif
+#ifdef EMFILE
+    if (code == EMFILE) return "too_many_open_files";
+#endif
+#ifdef ENFILE
+    if (code == ENFILE) return "too_many_open_files";
+#endif
+#ifdef EAGAIN
+    if (code == EAGAIN) return "resource_limit";
+#endif
+#ifdef ENOMEM
+    if (code == ENOMEM) return "resource_limit";
+#endif
+#ifdef ENAMETOOLONG
+    if (code == ENAMETOOLONG) return "invalid_input";
+#endif
+#ifdef E2BIG
+    if (code == E2BIG) return "invalid_input";
+#endif
+#ifdef EINVAL
+    if (code == EINVAL) return "invalid_input";
+#endif
+    return "io";
+}
+
+static inline HProcessResult h_process_error(HArena *arena, const char *operation,
+                                             const char *kind, const char *message) {
+    HProcessResult result = {0};
+    result.operation = h_string(operation, strlen(operation));
+    result.kind = h_string(kind, strlen(kind));
+    result.message = h_result_copy(arena, h_string(message, strlen(message)));
+    return result;
+}
+
+static inline HProcessResult h_process_errno_error(HArena *arena, const char *operation, int code) {
+    char buffer[512];
+    const char *reason = code ? strerror(code) : "I/O error";
+    if (!reason) reason = "I/O error";
+    int length = snprintf(buffer, sizeof(buffer), "%s: %s", operation, reason);
+    if (length < 0) h_fail("cannot format process error");
+    if ((size_t)length >= sizeof(buffer)) length = (int)sizeof(buffer) - 1;
+    HProcessResult result = h_process_error(arena, operation, h_process_kind(code), buffer);
+    result.code = code;
+    return result;
+}
+
+static inline char *h_process_cstr(HString text) {
+    if (text.len == SIZE_MAX) h_fail("string too large");
+    char *result = (char *)malloc(text.len + 1);
+    if (!result) h_fail("out of memory");
+    if (text.len) memcpy(result, text.data, text.len);
+    result[text.len] = '\0';
+    return result;
+}
+
+static inline void h_process_free_argv(char **argv, size_t count) {
+    for (size_t i = 0; i < count; i++) free(argv[i]);
+    free(argv);
+}
+
+/* Runs in the child after fork and never returns on success.  A program name
+   without '/' is searched directly in PATH without the host execvp shell
+   fallback for ENOEXEC. */
+static inline int h_process_exec_child(const char *program, char *const argv[],
+                                       const char *path_env) {
+    if (strchr(program, '/') != NULL) {
+        execv(program, argv);
+        return errno ? errno : EINVAL;
+    }
+    int denied = 0;
+    int other = 0;
+    int other_code = 0;
+    const char *cursor = path_env;
+    for (;;) {
+        const char *end = strchr(cursor, ':');
+        size_t dir_len = end ? (size_t)(end - cursor) : strlen(cursor);
+        size_t program_len = strlen(program);
+        size_t needed = dir_len ? dir_len + 1 + program_len : program_len;
+        if (needed >= 4096) {
+            other = 1;
+            other_code = ENAMETOOLONG;
+        } else {
+            char candidate[4096];
+            size_t position = 0;
+            if (dir_len) {
+                memcpy(candidate, cursor, dir_len);
+                position = dir_len;
+                if (candidate[position - 1] != '/') candidate[position++] = '/';
+            }
+            memcpy(candidate + position, program, program_len);
+            position += program_len;
+            candidate[position] = '\0';
+            execv(candidate, argv);
+            int code = errno ? errno : EINVAL;
+            if (code == EACCES) {
+                denied = code;
+            } else if (code == ENOENT || code == ENOTDIR) {
+                /* Continue searching. */
+            } else {
+                return code;
+            }
+        }
+        if (!end) break;
+        cursor = end + 1;
+    }
+    if (denied) return denied;
+    if (other) return other_code;
+#ifdef ENOENT
+    return ENOENT;
+#else
+    return EINVAL;
+#endif
+}
+
+static inline HProcessResult h_process_run_result_in(HArena *arena, HString program,
+                                                     HView arguments) {
+    if (program.len == 0)
+        return h_process_error(arena, "program", "invalid_input", "program is empty");
+    if (memchr(program.data, '\0', program.len))
+        return h_process_error(arena, "program", "invalid_input", "program contains a NUL byte");
+    if (arguments.stride != sizeof(HString) || (arguments.len && !arguments.data))
+        h_fail("invalid process arguments");
+    if (arguments.len > SIZE_MAX / sizeof(char *) - 2)
+        return h_process_error(arena, "arguments", "invalid_input", "too many arguments");
+    const HString *entries = (const HString *)arguments.data;
+    for (size_t i = 0; i < arguments.len; i++) {
+        if (memchr(entries[i].data, '\0', entries[i].len))
+            return h_process_error(arena, "arguments", "invalid_input",
+                                   "argument contains a NUL byte");
+    }
+    size_t count = arguments.len;
+    char **exec_argv = (char **)calloc(count + 2, sizeof(char *));
+    if (!exec_argv) h_fail("out of memory");
+    exec_argv[0] = h_process_cstr(program);
+    for (size_t i = 0; i < count; i++) exec_argv[i + 1] = h_process_cstr(entries[i]);
+    exec_argv[count + 1] = NULL;
+    const char *program_cstr = exec_argv[0];
+
+    int pipefd[2];
+    errno = 0;
+    if (pipe(pipefd) != 0) {
+        int code = errno;
+        h_process_free_argv(exec_argv, count + 1);
+        return h_process_errno_error(arena, "spawn", code);
+    }
+    bool cloexec_failed = false;
+    int cloexec_code = 0;
+    errno = 0;
+    int flags = fcntl(pipefd[1], F_GETFD);
+    if (flags < 0) {
+        cloexec_failed = true;
+        cloexec_code = errno;
+    } else if (fcntl(pipefd[1], F_SETFD, flags | FD_CLOEXEC) < 0) {
+        cloexec_failed = true;
+        cloexec_code = errno;
+    }
+    if (cloexec_failed) {
+        close(pipefd[0]);
+        close(pipefd[1]);
+        h_process_free_argv(exec_argv, count + 1);
+        return h_process_errno_error(arena, "spawn", cloexec_code);
+    }
+    const char *path_env = getenv("PATH");
+    if (!path_env) path_env = "/bin:/usr/bin";
+    fflush(NULL);
+    errno = 0;
+    pid_t child = fork();
+    if (child < 0) {
+        int code = errno;
+        close(pipefd[0]);
+        close(pipefd[1]);
+        h_process_free_argv(exec_argv, count + 1);
+        return h_process_errno_error(arena, "spawn", code);
+    }
+    if (child == 0) {
+        close(pipefd[0]);
+        int exec_error = h_process_exec_child(program_cstr, exec_argv, path_env);
+        const unsigned char *bytes = (const unsigned char *)&exec_error;
+        size_t offset = 0;
+        while (offset < sizeof(exec_error)) {
+            ssize_t written = write(pipefd[1], bytes + offset, sizeof(exec_error) - offset);
+            if (written > 0) {
+                offset += (size_t)written;
+            } else if (written < 0 && errno == EINTR) {
+                continue;
+            } else {
+                break;
+            }
+        }
+        close(pipefd[1]);
+        _exit(127);
+    }
+
+    close(pipefd[1]);
+    unsigned char buffer[sizeof(int)];
+    size_t got = 0;
+    int channel_code = 0;
+    while (got < sizeof(buffer)) {
+        ssize_t received = read(pipefd[0], buffer + got, sizeof(buffer) - got);
+        if (received > 0) {
+            got += (size_t)received;
+        } else if (received == 0) {
+            break;
+        } else if (errno != EINTR) {
+            channel_code = errno;
+            break;
+        }
+    }
+    close(pipefd[0]);
+
+    int status = 0;
+    int wait_code = 0;
+    bool waited = false;
+    for (;;) {
+        pid_t waited_child = waitpid(child, &status, 0);
+        if (waited_child == child) {
+            waited = true;
+            break;
+        }
+        if (waited_child < 0 && errno == EINTR) continue;
+        if (waited_child < 0) wait_code = errno ? errno : EINVAL;
+        break;
+    }
+    h_process_free_argv(exec_argv, count + 1);
+
+    if (!waited) {
+        if (wait_code)
+            return h_process_errno_error(arena, "wait", wait_code);
+        return h_process_error(arena, "wait", "io", "wait: child status is unavailable");
+    }
+    int exec_error = 0;
+    bool exec_failed = got == sizeof(buffer);
+    if (exec_failed) memcpy(&exec_error, buffer, sizeof(exec_error));
+    if (exec_failed) {
+        if (exec_error)
+            return h_process_errno_error(arena, "exec", exec_error);
+        return h_process_error(arena, "exec", "io", "exec: failed without a host error");
+    }
+    if (channel_code)
+        return h_process_errno_error(arena, "spawn", channel_code);
+    if (got != 0)
+        return h_process_error(arena, "spawn", "io", "spawn: incomplete child status");
+
+    HProcessResult result = {0};
+    if (WIFEXITED(status)) {
+        result.ok = true;
+        result.exit_code = WEXITSTATUS(status);
+        result.signal = 0;
+        return result;
+    }
+    if (WIFSIGNALED(status)) {
+        int signal_number = WTERMSIG(status);
+        result.ok = true;
+        result.exit_code = 128 + signal_number;
+        result.signal = signal_number;
+        return result;
+    }
+    return h_process_error(arena, "wait", "io", "wait: unexpected child status");
+}
+
+static inline HProcessResult h_process_run_result(HString program, HView arguments) {
+    return h_process_run_result_in(NULL, program, arguments);
 }
 
 static inline HIoResult h_read_file_result_in(HArena *arena, HString path) {

@@ -7,6 +7,24 @@ snapshot. `v1.0.0` is the planned first stable release, gated on full
 self-hosting, core capabilities, and stability as defined in the
 [v1.0.0 target](ROADMAP.md#v100-target).
 
+## 0.3.17-dev (unreleased; after v0.2.0)
+
+- Public process execution (PR1): added bundled `process.run(program,
+  arguments) -> result[process.ProcessStatus, process.ProcessError]` with
+  public `ProcessStatus` (`exit_code`, `signal`) and `ProcessError`
+  (`operation`, `kind`, `message`, `code`) structs. The API checks non-empty
+  and NUL-free program/argument strings, passes exact `view[string]`
+  arguments without shell parsing or `execvp` `ENOEXEC` fallback, inherits
+  standard streams/environment/working directory, flushes parent stdio, and
+  synchronously waits for and reaps the direct child. Launch failures are
+  recoverable validation, spawn, exec, and wait errors; exec failures are
+  reported through a close-on-exec pipe and the child is reaped before `err`
+  returns. Compiler-internal `cc` invocation remains the separate
+  `host_process_run` host bridge. Added Stage 0 and hosted catalog/emitter
+  support, runtime `HProcessResult` helpers, focused process-run tests,
+  reference pages, cookbook lesson, runnable example, and ADR 0061. Verified
+  with `make test`, `make docs-check`, and `make bootstrap-check`.
+
 ## 0.3.16-dev (unreleased; after v0.2.0)
 
 - macOS strict-C99 build fix: `runtime/helio_rt.h` now defines
