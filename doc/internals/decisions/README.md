@@ -64,5 +64,6 @@ These ADRs record architectural decisions and proposed decisions. Retrospective 
 | [0057](0057-compile-time-effect-contracts.md) | Accepted | Check function-level effect contracts at compile time and restrict effect providers to the runtime and bundled standard library. |
 | [0058](0058-filesystem-queries-and-directory-operations.md) | Accepted | Add recoverable `io` filesystem queries and directory operations with an explicit arena for sorted directory listings. |
 | [0059](0059-file-metadata-and-richer-io-errors.md) | Accepted | Add `io.metadata`/`io.FileMetadata` and extend `io.IoError` with a host `code` and finer stable error kinds. |
+| [0060](0060-c99-backend-output-quality.md) | Proposed | Improve C99 reachability, naming, path handling and emission hygiene while preserving checked arithmetic. |
 
 When a decision materially changes, add a new ADR that supersedes the old one; do not rewrite accepted history.

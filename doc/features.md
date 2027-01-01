@@ -673,6 +673,9 @@ chunks and unscheduled design candidates have no rank. Complete
 [SH7](#self-compilation-memory-workstream) (now complete), then FX1 design
 review and FX2 implementation (now complete), then return to
 the [v1.0.0 capability work](#v100-capability-workstream), starting with PR1.
+The proposed CG1 backend output work is queued at priority 17, after TH1 and
+before T3. It is not accepted or implemented and does not change the 1.0
+release gate. See [ADR 0060](internals/decisions/0060-c99-backend-output-quality.md).
 Neither SH6 nor SH7 adds language features;
 SH1 established
 the Helio-owned compiler data model using existing language facilities; EN1
@@ -698,35 +701,36 @@ Compiler and runtime changes also require bootstrap checks.
 | [x] | — | T0 | Primitive tuple patterns and multiple returns | 4/5 | — |
 | [x] | — | T1 | Text leaves in tuple literals and destructuring | 3/5 | — |
 | [x] | — | T2 | Text return shapes, forwarding and caller storage | 4/5 | T1 |
-| [ ] | 17 | T3 | Owned resource leaves and move tracking | 5/5 | — |
-| [ ] | 18 | T4 | Resource cleanup, wildcard disposal and parallel reassignment | 5/5 | T3 |
-| [ ] | 19 | T5 | Scoped view leaves and escape checks | 5/5 | — |
+| [ ] | 17 | CG1 | Proposed C99 backend reachability, stable naming, path stripping and emission hygiene | 4/5 | — |
+| [ ] | 18 | T3 | Owned resource leaves and move tracking | 5/5 | — |
+| [ ] | 19 | T4 | Resource cleanup, wildcard disposal and parallel reassignment | 5/5 | T3 |
+| [ ] | 20 | T5 | Scoped view leaves and escape checks | 5/5 | — |
 | [x] | — | E0 | Built-in string parsing receiver forms | 2/5 | — |
 | [x] | — | E1 | Concrete receiver calls with explicit arguments | 3/5 | — |
 | [x] | — | E2 | Parenthesis-free zero argument calls | 2/5 | E1 |
 | [x] | — | I1 | Direct iteration over fixed arrays, owned arrays and views | 4/5 | — |
-| [ ] | 21 | E3 | User-defined declarations and overload resolution | 4/5 | E1 |
-| [ ] | 22 | E4 | Imports, visibility and name conflicts | 4/5 | E3 |
-| [ ] | 24 | E5 | Generic receiver extensions | 5/5 | E3 |
-| [ ] | 23 | E6 | Mutating and consuming receivers, allocation and lifetime checks | 5/5 | E3 |
-| [ ] | 25 | E7 | Chaining and migration of builtins with compatibility checks | 3/5 | E2, E3, E6 |
+| [ ] | 22 | E3 | User-defined declarations and overload resolution | 4/5 | E1 |
+| [ ] | 23 | E4 | Imports, visibility and name conflicts | 4/5 | E3 |
+| [ ] | 25 | E5 | Generic receiver extensions | 5/5 | E3 |
+| [ ] | 24 | E6 | Mutating and consuming receivers, allocation and lifetime checks | 5/5 | E3 |
+| [ ] | 26 | E7 | Chaining and migration of builtins with compatibility checks | 3/5 | E2, E3, E6 |
 | [x] | — | S1 | Path manipulation | 2/5 | — |
 | [x] | 7 | FX1 | Review function effect contracts, trusted providers and migration cost | 5/5 | — |
 | [x] | 8 | FX2 | Implement and migrate compile-time effect checking if the design is accepted | 5/5 | FX1 |
 | [x] | — | S2 | Filesystem queries and directory operations | 3/5 | — |
 | [x] | — | S3 | File metadata and richer file errors | 3/5 | — |
-| [ ] | 20 | S4 | Time, durations and timestamps | 3/5 | — |
-| [ ] | 26 | S5 | JSON parsing and serialization | 4/5 | — |
+| [ ] | 21 | S4 | Time, durations and timestamps | 3/5 | — |
+| [ ] | 27 | S5 | JSON parsing and serialization | 4/5 | — |
 | [ ] | 15 | S6 | TCP sockets and basic networking | 4/5 | — |
-| [ ] | 27 | S7 | Higher-level network protocols | 5/5 | S6 |
+| [ ] | 28 | S7 | Higher-level network protocols | 5/5 | S6 |
 | [ ] | 12 | M1 | Map key rules, hashing and ownership | 4/5 | — |
 | [ ] | 13 | M2 | Typed map implementation | 4/5 | M1 |
 | [ ] | 14 | M3 | Typed sets using the map implementation | 3/5 | M2 |
-| [ ] | 28 | G1 | Remaining generic constraints and scoped returns/defaults | 5/5 | — |
+| [ ] | 29 | G1 | Remaining generic constraints and scoped returns/defaults | 5/5 | — |
 | [ ] | — | A1 | Independently evictable arena-backed entries | 5/5 | — |
 | [ ] | — | F1 | Function expressions and callable values | 5/5 | — |
-| [ ] | 29 | C1 | Foreign declaration and ABI design | 4/5 | — |
-| [ ] | 30 | C2 | Checked C bindings and verification | 5/5 | C1 |
+| [ ] | 30 | C1 | Foreign declaration and ABI design | 4/5 | — |
+| [ ] | 31 | C2 | Checked C bindings and verification | 5/5 | C1 |
 | [ ] | 11 | PR1 | Public process execution with arguments, exit status, and recoverable launch errors | 4/5 | — |
 | [ ] | 16 | TH1 | Safe thread spawn, join, ownership transfer, and data sharing | 5/5 | — |
 | [x] | — | SH1 | Move compiler data model into Helio | 5/5 | — |
@@ -861,6 +865,14 @@ implementation does not change the current 1.0 release gates.
   which values can cross thread boundaries, how failures are reported, and
   how resources are cleaned up. Verify concurrent programs and rejection of
   unsafe transfers across Stage 0 and the hosted compiler.
+
+- [ ] **CG1. C99 backend output quality.** Proposed, not accepted or
+  implemented. Plan reachable function and type emission, stable
+  module-qualified symbols, function-local temporaries, optional path
+  stripping, and safe initialization and discarded-store cleanup. Preserve
+  checked arithmetic, float lowering, runtime APIs and bootstrap parity.
+  Consider proven-safe check elimination separately from any `@unchecked`
+  language feature. See [ADR 0060](internals/decisions/0060-c99-backend-output-quality.md).
 
 - [x] **I1. Direct array iteration.** Support `for value in collection` for
   fixed arrays, owned arrays and views. Bind elements immutably, evaluate the
