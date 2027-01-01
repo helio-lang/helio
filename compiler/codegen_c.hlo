@@ -560,13 +560,26 @@ func cg_error_field(result_type: int, name: string) -> int {
     0;
 }
 
+func cg_error_init(result_type: int, checked: string) -> string {
+    var init = "";
+    var field = type_fields(type_failure(result_type));
+    for field != 0 {
+        val fname = cg_field_name_text(field);
+        val source = if fname == "operation" { "operation"; }
+            else if fname == "kind" { "kind"; }
+            else if fname == "message" { "message"; }
+            else if fname == "code" { "code"; }
+            else { ""; };
+        if source == "" { compiler_fail("internal error: unexpected I/O error field"); }
+        if init != "" { init = init + ", "; }
+        init = init + "." + cg_field_name_of(field) + " = " + checked + "." + source;
+        field = field_next(field);
+    }
+    init;
+}
+
 func cg_tagged_error_from_status(result_type: int, status: string) -> string {
-    val operation = cg_error_field(result_type, "operation");
-    val kind = cg_error_field(result_type, "kind");
-    val message = cg_error_field(result_type, "message");
-    val init = "." + cg_field_name_of(operation) + " = " + status +
-        ".operation, ." + cg_field_name_of(kind) + " = " + status +
-        ".kind, ." + cg_field_name_of(message) + " = " + status + ".message";
+    val init = cg_error_init(result_type, status);
     "(" + cg_c_type(result_type) + "){.tag = H_TAG_SECOND, .payload = {.second = (" +
         cg_c_type(type_failure(result_type)) + "){ " + init + " }}}";
 }
@@ -1165,13 +1178,9 @@ func cg_call(state: int, node: int) -> string {
         cg_indent_less(state);
         cg_line(state, "} else {");
         cg_indent_more(state);
-        val op = cg_error_field(node_type(node), "operation");
-        val kind = cg_error_field(node_type(node), "kind");
-        val msg = cg_error_field(node_type(node), "message");
+        val error_init = cg_error_init(node_type(node), status);
         cg_line(state, result + ".payload.second = (" +
-            cg_c_type(type_failure(node_type(node))) + "){ ." + cg_field_name_of(op) +
-            " = " + status + ".operation, ." + cg_field_name_of(kind) + " = " +
-            status + ".kind, ." + cg_field_name_of(msg) + " = " + status + ".message };");
+            cg_c_type(type_failure(node_type(node))) + "){ " + error_init + " };");
         cg_indent_less(state);
         cg_line(state, "}");
         return result;
@@ -1192,22 +1201,49 @@ func cg_call(state: int, node: int) -> string {
         } else {
             cg_line(state, "HIoResult " + checked + " = " + name + "(" + passed + ");");
         }
-        var error_init = "";
-        var field = type_fields(type_failure(node_type(node)));
-        for field != 0 {
-            val fname = cg_field_name_text(field);
-            val source = if fname == "operation" { "operation"; }
-                else if fname == "kind" { "kind"; }
-                else if fname == "message" { "message"; }
-                else { ""; };
-            if source == "" { compiler_fail("internal error: unexpected I/O error field"); }
-            if error_init != "" { error_init = error_init + ", "; }
-            error_init = error_init + "." + cg_field_name_of(field) + " = " + checked + "." + source;
-            field = field_next(field);
-        }
+        val error_init = cg_error_init(node_type(node), checked);
         cg_line(state, result + ".tag = " + checked + ".ok ? H_TAG_FIRST : H_TAG_SECOND;");
         cg_line(state, "if (" + checked + ".ok) {");
         cg_line(state, "    " + result + ".payload.first = " + checked + ".flag;");
+        cg_line(state, "} else {");
+        cg_line(state, "    " + result + ".payload.second = (" +
+            cg_c_type(type_failure(node_type(node))) + "){ " + error_init + " };");
+        cg_line(state, "}");
+        return result;
+    }
+    if native && name == "h_metadata_result" {
+        val path = cg_freeze(state, sem_argument_get(node, 0));
+        val checked = cg_temp(state);
+        val result = cg_save(state, node_type(node), "{0}");
+        if destination != "" {
+            cg_line(state, "HMetadataResult " + checked + " = h_metadata_result_in(" +
+                destination + ", " + path + ");");
+        } else {
+            cg_line(state, "HMetadataResult " + checked + " = h_metadata_result(" + path + ");");
+        }
+        var metadata_init = "";
+        var field = type_fields(type_element(node_type(node)));
+        for field != 0 {
+            val fname = cg_field_name_text(field);
+            val source = if fname == "size" { "size"; }
+                else if fname == "permissions" { "permissions"; }
+                else if fname == "is_file" { "is_file"; }
+                else if fname == "is_directory" { "is_directory"; }
+                else if fname == "modified_time_ms" { "modified_time_ms"; }
+                else if fname == "accessed_time_ms" { "accessed_time_ms"; }
+                else if fname == "changed_time_ms" { "changed_time_ms"; }
+                else { ""; };
+            if source == "" { compiler_fail("internal error: unexpected file metadata field"); }
+            if metadata_init != "" { metadata_init = metadata_init + ", "; }
+            metadata_init = metadata_init + "." + cg_field_name_of(field) + " = " +
+                checked + "." + source;
+            field = field_next(field);
+        }
+        val error_init = cg_error_init(node_type(node), checked);
+        cg_line(state, result + ".tag = " + checked + ".ok ? H_TAG_FIRST : H_TAG_SECOND;");
+        cg_line(state, "if (" + checked + ".ok) {");
+        cg_line(state, "    " + result + ".payload.first = (" +
+            cg_c_type(type_element(node_type(node))) + "){ " + metadata_init + " };");
         cg_line(state, "} else {");
         cg_line(state, "    " + result + ".payload.second = (" +
             cg_c_type(type_failure(node_type(node))) + "){ " + error_init + " };");
@@ -1220,19 +1256,7 @@ func cg_call(state: int, node: int) -> string {
         val checked = cg_temp(state);
         val result = cg_save(state, node_type(node), "{0}");
         cg_line(state, "HDirResult " + checked + " = h_read_dir_result(" + path + ", " + memory + ");");
-        var error_init = "";
-        var field = type_fields(type_failure(node_type(node)));
-        for field != 0 {
-            val fname = cg_field_name_text(field);
-            val source = if fname == "operation" { "operation"; }
-                else if fname == "kind" { "kind"; }
-                else if fname == "message" { "message"; }
-                else { ""; };
-            if source == "" { compiler_fail("internal error: unexpected I/O error field"); }
-            if error_init != "" { error_init = error_init + ", "; }
-            error_init = error_init + "." + cg_field_name_of(field) + " = " + checked + "." + source;
-            field = field_next(field);
-        }
+        val error_init = cg_error_init(node_type(node), checked);
         cg_line(state, result + ".tag = " + checked + ".ok ? H_TAG_FIRST : H_TAG_SECOND;");
         cg_line(state, "if (" + checked + ".ok) {");
         cg_line(state, "    " + result + ".payload.first = " + checked + ".entries;");
@@ -1265,19 +1289,7 @@ func cg_call(state: int, node: int) -> string {
                     first + ");");
             }
         }
-        var error_init = "";
-        var field = type_fields(type_failure(node_type(node)));
-        for field != 0 {
-            val fname = cg_field_name_text(field);
-            val source = if fname == "operation" { "operation"; }
-                else if fname == "kind" { "kind"; }
-                else if fname == "message" { "message"; }
-                else { ""; };
-            if source == "" { compiler_fail("internal error: unexpected I/O error field"); }
-            if error_init != "" { error_init = error_init + ", "; }
-            error_init = error_init + "." + cg_field_name_of(field) + " = " + checked + "." + source;
-            field = field_next(field);
-        }
+        val error_init = cg_error_init(node_type(node), checked);
         cg_line(state, result + ".tag = " + checked + ".ok ? H_TAG_FIRST : H_TAG_SECOND;");
         cg_line(state, "if (" + checked + ".ok) {");
         if write {

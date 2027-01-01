@@ -15,11 +15,25 @@ pub native func read_file(path: string) -> string;
 @provides filesystem
 pub native func write_file(path: string, text: string);
 // Recoverable whole-file operations report expected I/O failures in a typed
-// result.  The operation, kind and message fields remain valid with the result.
+// result.  The operation, kind, message and host error code fields remain
+// valid with the result.
 pub struct IoError {
     operation: string;
     kind: string;
     message: string;
+    code: int;
+}
+// Metadata for a filesystem entry, following symbolic links.  Sizes are in
+// bytes, permissions are POSIX mode bits (07777), and times are milliseconds
+// since the Unix epoch.
+pub struct FileMetadata {
+    size: int;
+    permissions: int;
+    is_file: bool;
+    is_directory: bool;
+    modified_time_ms: int;
+    accessed_time_ms: int;
+    changed_time_ms: int;
 }
 @provides filesystem
 pub native func read_file_result(path: string) -> result[string, IoError];
@@ -27,6 +41,8 @@ pub native func read_file_result(path: string) -> result[string, IoError];
 pub native func write_file_result(path: string, text: string) -> result[int, IoError];
 // Recoverable filesystem queries and directory operations.  Directory entries
 // are copied into the explicit arena supplied to read_dir.
+@provides filesystem
+pub native func metadata(path: string) -> result[FileMetadata, IoError];
 @provides filesystem
 pub native func exists(path: string) -> result[bool, IoError];
 @provides filesystem

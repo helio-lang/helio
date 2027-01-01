@@ -349,7 +349,8 @@ static unsigned builtin_effect_contract(const char *name) {
         !strcmp(name, "open_append") || !strcmp(name, "stream_read_line") ||
         !strcmp(name, "stream_write") || !strcmp(name, "stream_close") ||
         !strcmp(name, "exists") || !strcmp(name, "is_file") ||
-        !strcmp(name, "is_directory") || !strcmp(name, "read_dir") ||
+        !strcmp(name, "is_directory") || !strcmp(name, "metadata") ||
+        !strcmp(name, "read_dir") ||
         !strcmp(name, "create_dir") || !strcmp(name, "create_dir_all") ||
         !strcmp(name, "remove_file") || !strcmp(name, "remove_dir") ||
         !strcmp(name, "rename") ||
@@ -502,14 +503,18 @@ void install_builtins(Program *p) {
     Field *io_operation = record_new_record(REC_FIELD);
     Field *io_kind = record_new_record(REC_FIELD);
     Field *io_message = record_new_record(REC_FIELD);
+    Field *io_code = record_new_record(REC_FIELD);
     record_set_name(io_operation, (Span){(char *)"operation", 9, 0, 0, NULL});
     record_set_type(io_operation, string);
     record_set_name(io_kind, (Span){(char *)"kind", 4, 0, 0, NULL});
     record_set_type(io_kind, string);
     record_set_name(io_message, (Span){(char *)"message", 7, 0, 0, NULL});
     record_set_type(io_message, string);
+    record_set_name(io_code, (Span){(char *)"code", 4, 0, 0, NULL});
+    record_set_type(io_code, integer);
     record_set_next(io_operation, io_kind);
     record_set_next(io_kind, io_message);
+    record_set_next(io_message, io_code);
     Type *io_error = record_new_record(REC_TYPE);
     record_set_kind(io_error, T_STRUCT);
     record_set_id(io_error, record_bump_type_id(p));
@@ -520,6 +525,43 @@ void install_builtins(Program *p) {
     record_set_next(io_error, record_get_types(p));
     record_set_types(p, io_error);
     record_set_io_error_type(p, io_error);
+    Field *metadata_size = record_new_record(REC_FIELD);
+    Field *metadata_permissions = record_new_record(REC_FIELD);
+    Field *metadata_is_file = record_new_record(REC_FIELD);
+    Field *metadata_is_directory = record_new_record(REC_FIELD);
+    Field *metadata_modified = record_new_record(REC_FIELD);
+    Field *metadata_accessed = record_new_record(REC_FIELD);
+    Field *metadata_changed = record_new_record(REC_FIELD);
+    record_set_name(metadata_size, (Span){(char *)"size", 4, 0, 0, NULL});
+    record_set_type(metadata_size, integer);
+    record_set_name(metadata_permissions, (Span){(char *)"permissions", 11, 0, 0, NULL});
+    record_set_type(metadata_permissions, integer);
+    record_set_name(metadata_is_file, (Span){(char *)"is_file", 7, 0, 0, NULL});
+    record_set_type(metadata_is_file, primitive(p, T_BOOL));
+    record_set_name(metadata_is_directory, (Span){(char *)"is_directory", 12, 0, 0, NULL});
+    record_set_type(metadata_is_directory, primitive(p, T_BOOL));
+    record_set_name(metadata_modified, (Span){(char *)"modified_time_ms", 16, 0, 0, NULL});
+    record_set_type(metadata_modified, integer);
+    record_set_name(metadata_accessed, (Span){(char *)"accessed_time_ms", 16, 0, 0, NULL});
+    record_set_type(metadata_accessed, integer);
+    record_set_name(metadata_changed, (Span){(char *)"changed_time_ms", 15, 0, 0, NULL});
+    record_set_type(metadata_changed, integer);
+    record_set_next(metadata_size, metadata_permissions);
+    record_set_next(metadata_permissions, metadata_is_file);
+    record_set_next(metadata_is_file, metadata_is_directory);
+    record_set_next(metadata_is_directory, metadata_modified);
+    record_set_next(metadata_modified, metadata_accessed);
+    record_set_next(metadata_accessed, metadata_changed);
+    Type *file_metadata = record_new_record(REC_TYPE);
+    record_set_kind(file_metadata, T_STRUCT);
+    record_set_id(file_metadata, record_bump_type_id(p));
+    record_set_name(file_metadata, (Span){(char *)"FileMetadata", 12, 0, 0, NULL});
+    record_set_fields(file_metadata, metadata_size);
+    record_set_declared(file_metadata, true);
+    record_set_public(file_metadata, true);
+    record_set_next(file_metadata, record_get_types(p));
+    record_set_types(p, file_metadata);
+    record_set_file_metadata_type(p, file_metadata);
     Type *stream = record_new_record(REC_TYPE);
     record_set_kind(stream, T_STREAM);
     record_set_id(stream, record_bump_type_id(p));
@@ -572,11 +614,14 @@ void install_builtins(Program *p) {
     Type *owned_string = scoped_type(p, T_OWNED, string);
     Type *io_directory_result = tagged_type(p, owned_string, io_error,
         (Span){.data = "io.read_dir", .len = 11});
+    Type *io_metadata_result = tagged_type(p, file_metadata, io_error,
+        (Span){.data = "io.metadata", .len = 11});
     Type *io_bool_result = tagged_type(p, primitive(p, T_BOOL), io_error,
         (Span){.data = "io.stream_close", .len = 16});
     Type *io_path_args[] = {string};
     Type *io_rename_args[] = {string, string};
     Type *io_read_dir_args[] = {string, arena};
+    install_typed_builtin(p, "metadata", "h_metadata_result", io_metadata_result, 1, io_path_args);
     install_typed_builtin(p, "exists", "h_exists_result", io_bool_result, 1, io_path_args);
     install_typed_builtin(p, "is_file", "h_is_file_result", io_bool_result, 1, io_path_args);
     install_typed_builtin(p, "is_directory", "h_is_directory_result", io_bool_result, 1, io_path_args);
@@ -1738,8 +1783,9 @@ static unsigned native_text_use(const char *name) {
         "h_stream_open_write", "h_stream_open_append", "h_stream_read_line_result",
         "h_stream_write_result", "h_stream_close_result",
         "h_exists_result", "h_is_file_result", "h_is_directory_result",
-        "h_read_dir_result", "h_create_dir_result", "h_create_dir_all_result",
-        "h_remove_file_result", "h_remove_dir_result", "h_rename_result"
+        "h_metadata_result", "h_read_dir_result", "h_create_dir_result",
+        "h_create_dir_all_result", "h_remove_file_result", "h_remove_dir_result",
+        "h_rename_result"
     };
     for (size_t i = 0; i < sizeof(readers) / sizeof(*readers); i++)
         if (!strcmp(name, readers[i])) return TEXT_LOCAL;
@@ -2058,7 +2104,7 @@ static bool produces_text(Node *call) {
                   !strcmp(name, "h_stream_write_result") ||
                   !strcmp(name, "h_stream_close_result") ||
                   !strcmp(name, "h_exists_result") || !strcmp(name, "h_is_file_result") ||
-                  !strcmp(name, "h_is_directory_result") ||
+                  !strcmp(name, "h_is_directory_result") || !strcmp(name, "h_metadata_result") ||
                   !strcmp(name, "h_create_dir_result") || !strcmp(name, "h_create_dir_all_result") ||
                   !strcmp(name, "h_remove_file_result") || !strcmp(name, "h_remove_dir_result") ||
                   !strcmp(name, "h_rename_result")));

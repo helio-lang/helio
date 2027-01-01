@@ -10,8 +10,9 @@ zero-argument calls such as `.parse_int`, `.capacity`, `.pop`, `.len`,
 [receiver calls](../concepts/functions-and-calls.md#receiver-calls).
 
 Every I/O and process builtin has a compile-time effect contract: console
-operations require `console`, file, filesystem-query, directory, and stream
-operations require `filesystem`, and process operations require `process`. Callers must declare a covering
+operations require `console`, file, metadata, filesystem-query, directory,
+and stream operations require `filesystem`, and process operations require
+`process`. Callers must declare a covering
 [`@uses`](../keywords/uses.md) annotation; see
 [function effect contracts](../concepts/effect-contracts.md).
 For console and file operations, use `import io;` with qualified calls such
@@ -30,17 +31,19 @@ For command-line arguments and exit status, use `import process;` with
 
 [io.read_line](read-line.md), [io.read_file](read-file.md), [io.write_file](write-file.md),
 [io.read_file_result](read-file-result.md), [io.write_file_result](write-file-result.md),
-[io.exists](exists.md), [io.is_file](is-file.md), [io.is_directory](is-directory.md),
+[io.metadata](metadata.md), [io.exists](exists.md), [io.is_file](is-file.md), [io.is_directory](is-directory.md),
 [io.read_dir](read-dir.md), [io.create_dir](create-dir.md),
 [io.create_dir_all](create-dir-all.md), [io.remove_file](remove-file.md),
 [io.remove_dir](remove-dir.md), [io.rename](rename.md),
 [io.file_open_read](file-open-read.md), [io.file_open_write](file-open-write.md),
 [io.file_open_append](file-open-append.md), [io.file_read_line](file-read-line.md),
 [io.file_write](file-write.md), [io.file_close](file-close.md). The recoverable
-whole-file, query, and directory results carry the public
-[`io.IoError`](../types/io-error.md) struct. Directory listings use
+whole-file, metadata, query, and directory results carry the public
+[`io.IoError`](../types/io-error.md) struct. `io.metadata` returns
+[`io.FileMetadata`](../types/file-metadata.md) details (size, permissions,
+kind flags, and millisecond timestamps). Directory listings use
 `io.read_dir(path, memory)`, which allocates a sorted `owned[string]` array in
-the supplied arena. Every query and directory operation requires the
+the supplied arena. Every query, metadata, and directory operation requires the
 `filesystem` effect.
 
 Typed scoped streams use the opaque [`io.Stream`](../types/io-stream.md):

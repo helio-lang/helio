@@ -50,6 +50,7 @@ to find which module to import for each task and how to qualify its calls.
 | Fieldless enums | [Name fixed choices with an enum](03-functions-and-data.md#name-fixed-choices-with-an-enum) | [Enums](../reference/keywords/enum.md) |
 | `option[T]`, `result[T, E]` | [Expected absence or failure](04-a-recoverable-errors.md#represent-an-expected-absence-or-failure) | [Options and results](../reference/types/tagged-types.md) |
 | `io.IoError` | [Handle file errors without trapping](04-b-io.md#handle-file-errors-without-trapping) | [I/O errors](../reference/types/io-error.md) |
+| `io.FileMetadata` | [Inspect file metadata and richer errors](04-b-io.md#inspect-file-metadata-and-richer-errors) | [File metadata](../reference/types/file-metadata.md) |
 | `io.Stream` | [Use scoped streams with guaranteed cleanup](04-b-io.md#use-scoped-streams-with-guaranteed-cleanup) | [Stream handle](../reference/types/io-stream.md) |
 | `arena`, `owned[T]`, `view[T]` | [Choose between an array, an owned handle, and a view](05-arenas-and-ownership.md#choose-between-an-array-an-owned-handle-and-a-view) | [Scoped handles](../reference/types/scoped-handles.md) |
 | `owned[buffer]` | [Build text incrementally](05-c-buffers.md#build-text-incrementally) | [Scoped handles](../reference/types/scoped-handles.md) |
@@ -105,6 +106,7 @@ contracts; the book shows how to use them.
 | Standard streams and file I/O | [I/O and recoverable errors](04-b-io.md) |
 | Recoverable whole-file I/O and `io.IoError` | [Handle file errors without trapping](04-b-io.md#handle-file-errors-without-trapping) |
 | Filesystem queries and directory operations | [Inspect paths and manage directories](04-b-io.md#inspect-paths-and-manage-directories) |
+| File metadata and richer file errors | [Inspect file metadata and richer errors](04-b-io.md#inspect-file-metadata-and-richer-errors) |
 | Recoverable scoped streams and typed handles | [Use scoped streams with guaranteed cleanup](04-b-io.md#use-scoped-streams-with-guaranteed-cleanup) |
 | Lexical path manipulation | [Assemble a path](04-b-io.md#assemble-a-path-before-opening-a-file) |
 | Growable typed arrays (`array.push`, `array.pop`, `array.capacity`) | [Grow a typed array](05-arenas-and-ownership.md#grow-a-typed-array) |
@@ -125,7 +127,7 @@ their priorities; this book will teach them when implemented.
 | Missing capability | What you can use today |
 | --- | --- |
 | Generic scoped returns, maps and sets | [Owner transfer](05-d-advanced-arenas.md#move-an-arena-with-its-data) and [generic value structs](03-functions-and-data.md#make-a-reusable-value-struct); implement small lookup algorithms yourself |
-| File metadata, time, networking and serialization APIs | [Existing file operations](04-b-io.md#read-and-write-an-entire-file), [filesystem queries and directory operations](04-b-io.md#inspect-paths-and-manage-directories), [recoverable whole-file results](04-b-io.md#handle-file-errors-without-trapping), and [scoped streams](04-b-io.md#use-scoped-streams-with-guaranteed-cleanup) |
+| Time, networking and serialization APIs | [File metadata and richer errors](04-b-io.md#inspect-file-metadata-and-richer-errors), [filesystem queries and directory operations](04-b-io.md#inspect-paths-and-manage-directories), [recoverable whole-file results](04-b-io.md#handle-file-errors-without-trapping), and [scoped streams](04-b-io.md#use-scoped-streams-with-guaranteed-cleanup) |
 | Owned-resource and scoped-view tuple leaves | [Multiple returns with string leaves](03-functions-and-data.md#return-several-values) and [structs](03-functions-and-data.md#model-a-value-with-a-struct) for named structured data |
 | Payload-bearing enum variants | [Fieldless enums](03-functions-and-data.md#name-fixed-choices-with-an-enum) and [tagged `option`/`result` values](04-a-recoverable-errors.md#choose-option-or-result) |
 | User-defined extension declarations, explicit-argument collection receivers, chaining, and consuming receivers | Qualified library functions and the built-in receiver forms |
@@ -241,6 +243,7 @@ Use Find in your browser or editor to look up a name. Each row links to the less
 | `io.file_write` | [Stream files](04-b-io.md#process-lines-and-append-output) | [`io.file_write`](../reference/builtins/file-write.md) |
 | `io.is_directory` | [Inspect paths and manage directories](04-b-io.md#inspect-paths-and-manage-directories) | [`io.is_directory`](../reference/builtins/is-directory.md) |
 | `io.is_file` | [Inspect paths and manage directories](04-b-io.md#inspect-paths-and-manage-directories) | [`io.is_file`](../reference/builtins/is-file.md) |
+| `io.metadata` | [Inspect file metadata and richer errors](04-b-io.md#inspect-file-metadata-and-richer-errors) | [`io.metadata`](../reference/builtins/metadata.md) |
 | `math.to_float` | [Convert numbers](01-basics-and-ergonomics.md#convert-between-integers-and-floats) | [`math.to_float`](../reference/builtins/float.md) |
 | `math.floor` | [Estimate materials](06-math-and-algorithms.md#estimate-materials-for-a-floor) | [`math.floor`](../reference/builtins/floor.md) |
 | `math.gcd` | [Pack and schedule deliveries](06-math-and-algorithms.md#pack-a-shipment-and-schedule-deliveries) | [`math.gcd`](../reference/builtins/gcd.md) |

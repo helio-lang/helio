@@ -239,7 +239,7 @@ struct Program {
     int line, col;
     Token current, previous;
     Type *primitives[5], *arena_type, *owner_type, *buffer_type, *types;
-    Type *io_error_type, *stream_type;
+    Type *io_error_type, *file_metadata_type, *stream_type;
     Function *functions, *entry;
     Type *generic_params;
     unsigned type_id, symbol_id, temp_id;
@@ -365,7 +365,7 @@ enum ModelField {
     MF_NATIVE_DECL = 110,
     MF_MATH_IMPORT = 111,
     MF_DEPTH = 112,
-    MF_MODIFIERS = 113,
+    MF_FILE_METADATA_TYPE = 113,
     MF_TARGET_LIST = 114,
     MF_STORAGE_TYPE = 115,
     MF_STORAGE_DEPTH = 116,
@@ -723,6 +723,8 @@ void * record_get_buffer_type(const void *record);
 void record_set_buffer_type(void *record, const void * value);
 void * record_get_io_error_type(const void *record);
 void record_set_io_error_type(void *record, const void * value);
+void * record_get_file_metadata_type(const void *record);
+void record_set_file_metadata_type(void *record, const void * value);
 void * record_get_stream_type(const void *record);
 void record_set_stream_type(void *record, const void * value);
 int64_t record_get_type_id(const void *record);

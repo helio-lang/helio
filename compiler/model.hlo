@@ -155,6 +155,7 @@ struct Program {
     owner_type: int,
     buffer_type: int,
     io_error_type: int,
+    file_metadata_type: int,
     stream_type: int,
     type_id: int,
     symbol_id: int,
@@ -276,7 +277,7 @@ func empty_program() -> Program {
         math_import: Span { source: 0, start: 0, width: 0, line: 0, column: 0 },
         types: 0, functions: 0, entry: 0, generic_params: 0,
         primitives: [0, 0, 0, 0, 0], arena_type: 0, owner_type: 0,
-        buffer_type: 0, io_error_type: 0, stream_type: 0,
+        buffer_type: 0, io_error_type: 0, file_metadata_type: 0, stream_type: 0,
         type_id: 0, symbol_id: 0, temp_id: 0, order: 0, depth: 0,
         internal: false, native_decl: false, borrow_head: 0, borrow_frames: 0 };
 }
@@ -604,8 +605,8 @@ func model_graph_create(m: arena) -> owned[int] in m {
     out[model_layout_cell(12, 85)] = 1; // arg_index
     out[model_layout_cell(12, 86)] = 2; // arg_value
     out[model_layout_cell(12, 6)] = 3; // next
-    // PROGRAM stride 35
-    out[model_layout_cell(13, 0)] = 35;
+    // PROGRAM stride 36
+    out[model_layout_cell(13, 0)] = 36;
     out[model_layout_cell(13, 94)] = 1; // input
     out[model_layout_cell(13, 95)] = 2; // math
     out[model_layout_cell(13, 96)] = 3; // modules
@@ -631,6 +632,7 @@ func model_graph_create(m: arena) -> owned[int] in m {
     out[model_layout_cell(13, 123)] = 32; // borrow_head
     out[model_layout_cell(13, 124)] = 33; // borrow_frames
     out[model_layout_cell(13, 125)] = 34; // parse/check state
+    out[model_layout_cell(13, 113)] = 35; // file_metadata_type
     // STORAGE PLAN stride 9 (internal placement scratch)
     out[model_layout_cell(14, 0)] = 9;
     out[model_layout_cell(14, 94)] = 1; // program

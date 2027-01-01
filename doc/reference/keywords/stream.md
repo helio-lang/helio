@@ -27,10 +27,11 @@ The scope is an expression of type `result[bool, io.IoError]`:
   body exits with `return` or `?`, the enclosing function must return
   `result[..., io.IoError]`. Every active scoped stream is closed once in
   reverse order. A close failure replaces the returned result with its close
-  error; if the body was already returning an error, `message` keeps the close
-  error and appends `; body: operation/kind: message`. With nested close
-  failures, the first close failure's operation and kind are kept and later
-  failures are appended to `message`.
+  error; if the body was already returning an error, `operation`, `kind`, and
+  `code` keep the close error and `message` appends
+  `; body: operation/kind: message`. With nested close failures, the first
+  close failure's operation, kind, and code are kept and later failures are
+  appended to `message`.
 - `break` and `continue` cannot leave an active stream scope. Loops inside the
   block may use them normally. Leaving a loop does not close the stream; the
   scope closes once when the block itself finishes.

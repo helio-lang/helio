@@ -11,6 +11,7 @@ operation defines another rule; there are no implicit coercions.
 | Fieldless enums | Named value types with a finite set of cases | [Enums](../keywords/enum.md) |
 | Tagged outcomes | `option[T]`, `result[T, E]` | [Options and results](tagged-types.md) |
 | File and directory I/O error | `io.IoError` from bundled `io` | [I/O errors](io-error.md) |
+| File metadata | `io.FileMetadata` from bundled `io` | [File metadata](file-metadata.md) |
 | Typed file stream | `io.Stream` from bundled `io` | [Stream handle](io-stream.md) |
 | Transferable ownership | `arena_owner` | [Arena owners](arena-owner.md) |
 | Arena-backed storage | `owned[T]`, `view[T]`, `owned[buffer]`, `arena` (capability parameter) | [Scoped handles](scoped-handles.md) |

@@ -2606,6 +2606,19 @@ old exists: false
 new is file: true
 cleaned: true
 '
+positive file-metadata "$examples/io/file_metadata.hlo" 'size: 5
+file: true
+directory: false
+permissions known: true
+timestamps: true true true
+dir file: false
+dir directory: true
+missing: stat/not_found
+missing code: true
+invalid: path/invalid_path
+invalid code zero: true
+cleaned: true
+'
 cat > "$suite/bundled-path.hlo" <<'PROGRAM'
 import io;
 import path;
@@ -4614,6 +4627,8 @@ sh "$root/tests/io.sh" "$compiler" "$artifacts"
 pass io-library
 sh "$root/tests/filesystem.sh" "$compiler" "$artifacts"
 pass filesystem-library
+sh "$root/tests/metadata.sh" "$compiler" "$artifacts"
+pass file-metadata-library
 sh "$root/tests/streams.sh" "$compiler" "$artifacts"
 pass scoped-streams
 sh "$root/tests/process.sh" "$compiler" "$artifacts"

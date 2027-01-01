@@ -158,7 +158,7 @@ Import each module you use in the source file that calls it.
 
 | Import | Use it for | Example calls |
 | --- | --- | --- |
-| `import io;` | Print to standard streams, read input and files, or write files | `io.println("Hello")`, `io.read_line()` |
+| `import io;` | Print to standard streams, read input and files, inspect metadata, or manage directories | `io.println("Hello")`, `io.read_line()`, `io.metadata("data")` |
 | `import process;` | Read command-line arguments or set exit status | `process.arg_count()`, `process.arg_at(0)` |
 | `import path;` | Join paths and inspect their components without opening files | `path.join("data", "sales.txt")`, `path.extension("sales.txt")` |
 | `import math;` | Calculate with numeric helpers and conversions | `math.gcd(12, 18)`, `math.to_float(3)` |

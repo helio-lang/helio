@@ -13,8 +13,8 @@ directory returns `ok(false)`. Other host query failures return
 `operation: "path"`, `kind: "invalid_path"`.
 
 `ok(true)` includes files, directories, and other filesystem entries; use
-[`io.is_file`](is-file.md) or [`io.is_directory`](is-directory.md) to
-distinguish them. The query is a check at one moment and does not reserve the
+[`io.is_file`](is-file.md), [`io.is_directory`](is-directory.md), or
+[`io.metadata`](metadata.md) to distinguish them. The query is a check at one moment and does not reserve the
 path against later changes. Requires the `filesystem` effect.
 
 ## Example

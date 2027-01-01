@@ -12,9 +12,10 @@ symbolic link, or a path whose parent is not a directory returns `ok(false)`.
 Other host query failures return `err(io.IoError)` with operation `"stat"`; a
 NUL path returns `operation: "path"`, `kind: "invalid_path"`.
 
-Use [`io.exists`](exists.md) to test any entry and
-[`io.is_directory`](is-directory.md) to test directories. Requires the
-`filesystem` effect.
+Use [`io.exists`](exists.md) to test any entry,
+[`io.is_directory`](is-directory.md) to test directories, and
+[`io.metadata`](metadata.md) for size, permissions, and timestamps. Requires
+the `filesystem` effect.
 
 ## Example
 

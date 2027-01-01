@@ -13,9 +13,10 @@ permits it, directories move without recursion, and replacing a nonempty
 directory can fail with `not_empty`. Missing sources report operation
 `"rename"` with `kind: "not_found"`; non-directory intermediate components
 report `not_directory`; NUL in either path reports operation `"path"` with
-`invalid_path`. Other failures use the documented
-[`io.IoError` kinds](../types/io-error.md), with `io` for unmapped errors such
-as a cross-device move.
+`invalid_path`. A move across filesystems reports `cross_device`. Other
+failures use the documented [`io.IoError` kinds](../types/io-error.md), with
+`io` for unmapped errors and `code` carrying the host error number when
+available.
 
 The operation does not copy entries and does not clean up a partially failed
 move. Requires the `filesystem` effect.

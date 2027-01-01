@@ -12,9 +12,10 @@ returns `ok(false)`. Other host query failures return `err(io.IoError)` with
 operation `"stat"`; a NUL path returns `operation: "path"`,
 `kind: "invalid_path"`.
 
-Use [`io.exists`](exists.md) to test any entry and
-[`io.is_file`](is-file.md) to test regular files. Requires the `filesystem`
-effect.
+Use [`io.exists`](exists.md) to test any entry,
+[`io.is_file`](is-file.md) to test regular files, and
+[`io.metadata`](metadata.md) for size, permissions, and timestamps. Requires
+the `filesystem` effect.
 
 ## Example
 

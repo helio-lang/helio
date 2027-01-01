@@ -28,6 +28,7 @@ This prints `Count: 3` and `Done` on separate lines.
 | Console input | [io.read_line](../builtins/read-line.md) |
 | Whole files | [io.read_file](../builtins/read-file.md), [io.write_file](../builtins/write-file.md) |
 | Recoverable whole files | [io.read_file_result](../builtins/read-file-result.md), [io.write_file_result](../builtins/write-file-result.md), and [`io.IoError`](../types/io-error.md) |
+| File metadata | [io.metadata](../builtins/metadata.md) and [`io.FileMetadata`](../types/file-metadata.md) |
 | Filesystem queries | [io.exists](../builtins/exists.md), [io.is_file](../builtins/is-file.md), [io.is_directory](../builtins/is-directory.md) |
 | Directory operations | [io.read_dir](../builtins/read-dir.md), [io.create_dir](../builtins/create-dir.md), [io.create_dir_all](../builtins/create-dir-all.md), [io.remove_file](../builtins/remove-file.md), [io.remove_dir](../builtins/remove-dir.md), [io.rename](../builtins/rename.md) |
 | Scoped streams | [`stream`](../keywords/stream.md) (read, write, append) opening a checked [`io.Stream`](../types/io-stream.md) with guaranteed cleanup |
@@ -61,26 +62,25 @@ flush, and close failures as `result` values carrying
 [recoverable whole-file I/O](../types/io-error.md) and the
 [recoverable file example](../../examples/io/recoverable_whole_file.hlo).
 
-Filesystem queries and directory operations are recoverable from the start.
-`io.exists`, `io.is_file`, and `io.is_directory` report `ok(false)` for a
-missing path and `err(io.IoError)` for unexpected failures. `io.create_dir`,
-`io.create_dir_all`, `io.remove_file`, `io.remove_dir`, and `io.rename` return
-`ok(true)` or a typed error. `io.read_dir(path, memory)` returns
-`result[owned[string], io.IoError]`: the array, its copied names, and error
-strings live in `memory`, names are sorted raw entry names excluding `.` and
-`..`, and the result follows normal scoped ownership rules. All of these
-operations require the `filesystem` effect. See the
-[filesystem example](../../examples/io/filesystem_operations.hlo).
+Metadata and filesystem queries are recoverable. `io.metadata(path)` follows
+symbolic links and returns `result[io.FileMetadata, io.IoError]` with size,
+POSIX permission bits, regular-file and directory flags, and millisecond
+access/change/modification timestamps; missing paths are `stat`/`not_found`
+errors. `io.exists`, `io.is_file`, and `io.is_directory` report `ok(false)` for
+a missing path and `err(io.IoError)` for unexpected failures.
 
-Filesystem queries and directory operations are recoverable from the start.
-`io.exists`, `io.is_file`, and `io.is_directory` report `ok(false)` for a
-missing path and `err(io.IoError)` for unexpected failures. `io.create_dir`,
-`io.create_dir_all`, `io.remove_file`, `io.remove_dir`, and `io.rename` return
-`ok(true)` or a typed error. `io.read_dir(path, memory)` returns
-`result[owned[string], io.IoError]`: the array, its copied names, and error
-strings live in `memory`, names are sorted raw entry names excluding `.` and
-`..`, and the result follows normal scoped ownership rules. All of these
-operations require the `filesystem` effect. See the
+Directory operations are recoverable from the start.
+`io.create_dir`, `io.create_dir_all`, `io.remove_file`, `io.remove_dir`, and
+`io.rename` return `ok(true)` or a typed error. `io.read_dir(path, memory)`
+returns `result[owned[string], io.IoError]`: the array, its copied names, and
+error strings live in `memory`, names are sorted raw entry names excluding `.`
+and `..`, and the result follows normal scoped ownership rules. All of these
+operations require the `filesystem` effect. `io.IoError` keeps stable
+`operation`/`kind` categories for program logic, adds a host `code` integer
+when a system error was mapped, and includes finer kinds such as
+`cross_device`, `symlink_loop`, `invalid_input`, `busy`,
+`too_many_open_files`, and `file_too_large`. See the
+[metadata example](../../examples/io/file_metadata.hlo) and the
 [filesystem example](../../examples/io/filesystem_operations.hlo).
 
 For incremental streams, use the typed move-only [`io.Stream`](../types/io-stream.md)

@@ -126,6 +126,7 @@ func mf_owner_type() -> int { 102; }
 func mf_buffer_type() -> int { 103; }
 func mf_io_error_type() -> int { 104; }
 func mf_stream_type() -> int { 105; }
+func mf_file_metadata_type() -> int { 113; }
 func mf_type_id() -> int { 106; }
 func mf_symbol_id() -> int { 107; }
 func mf_temp_id() -> int { 108; }
@@ -526,6 +527,7 @@ func prog_arena_type(p: int) -> int { mget(p, rec_program(), mf_arena_type()); }
 func prog_owner_type(p: int) -> int { mget(p, rec_program(), mf_owner_type()); }
 func prog_buffer_type(p: int) -> int { mget(p, rec_program(), mf_buffer_type()); }
 func prog_io_error_type(p: int) -> int { mget(p, rec_program(), mf_io_error_type()); }
+func prog_file_metadata_type(p: int) -> int { mget(p, rec_program(), mf_file_metadata_type()); }
 func prog_stream_type(p: int) -> int { mget(p, rec_program(), mf_stream_type()); }
 func prog_type_id(p: int) -> int { mget(p, rec_program(), mf_type_id()); }
 func prog_symbol_id(p: int) -> int { mget(p, rec_program(), mf_symbol_id()); }
@@ -2498,7 +2500,7 @@ func sem_produces_text(call: int) -> bool {
         name == "h_stream_write_result" ||
         name == "h_stream_close_result" ||
         name == "h_exists_result" || name == "h_is_file_result" ||
-        name == "h_is_directory_result" ||
+        name == "h_is_directory_result" || name == "h_metadata_result" ||
         name == "h_create_dir_result" || name == "h_create_dir_all_result" ||
         name == "h_remove_file_result" || name == "h_remove_dir_result" ||
         name == "h_rename_result");

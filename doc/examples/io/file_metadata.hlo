@@ -1,0 +1,73 @@
+// Execute: ./helio run doc/examples/io/file_metadata.hlo
+// Behavior: Inspect file and directory metadata, report typed failures, clean up a temporary tree.
+// Expected stdout:
+// size: 5
+// file: true
+// directory: false
+// permissions known: true
+// timestamps: true true true
+// dir file: false
+// dir directory: true
+// missing: stat/not_found
+// missing code: true
+// invalid: path/invalid_path
+// invalid code zero: true
+// cleaned: true
+// Expected stderr: (empty)
+// Expected exit status: 0
+import io;
+
+func describe(error: io.IoError) -> string {
+    "${error.operation}/${error.kind}";
+}
+
+@uses console, filesystem
+func main() {
+    val root = "/tmp/helio-example-metadata";
+    match io.remove_file(root + "/sample.txt") { ok(_) {} err(_) {} }
+    match io.remove_dir(root) { ok(_) {} err(_) {} }
+    match io.create_dir_all(root) {
+        ok(_) {}
+        err(error) { io.println("create failed: ${error.operation}/${error.kind}"); }
+    }
+    match io.write_file_result(root + "/sample.txt", "helio") {
+        ok(_) {}
+        err(error) { io.println("write failed: ${error.operation}/${error.kind}"); }
+    }
+    match io.metadata(root + "/sample.txt") {
+        ok(info) {
+            io.println("size: ${info.size}");
+            io.println("file: ${info.is_file}");
+            io.println("directory: ${info.is_directory}");
+            io.println("permissions known: ${info.permissions >= 0}");
+            io.println("timestamps: ${info.modified_time_ms > 0} ${info.accessed_time_ms > 0} ${info.changed_time_ms > 0}");
+        }
+        err(error) { io.println("metadata failed: ${describe(error)}"); }
+    }
+    match io.metadata(root) {
+        ok(info) {
+            io.println("dir file: ${info.is_file}");
+            io.println("dir directory: ${info.is_directory}");
+        }
+        err(error) { io.println("metadata failed: ${describe(error)}"); }
+    }
+    match io.metadata(root + "/missing.txt") {
+        ok(_) { io.println("unexpected"); }
+        err(error) {
+            io.println("missing: ${error.operation}/${error.kind}");
+            io.println("missing code: ${error.code != 0}");
+        }
+    }
+    match io.metadata("bad\0path") {
+        ok(_) { io.println("unexpected"); }
+        err(error) {
+            io.println("invalid: ${error.operation}/${error.kind}");
+            io.println("invalid code zero: ${error.code == 0}");
+        }
+    }
+    match io.remove_file(root + "/sample.txt") { ok(_) {} err(_) {} }
+    match io.remove_dir(root) {
+        ok(cleaned) { io.println("cleaned: $cleaned"); }
+        err(error) { io.println("cleanup failed: ${error.operation}/${error.kind}"); }
+    }
+}

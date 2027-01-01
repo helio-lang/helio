@@ -30,7 +30,7 @@ done
 
 for name in int float relocate print println eprint eprintln read-line read-file write-file \
     read-file-result write-file-result \
-    exists is-file is-directory read-dir create-dir create-dir-all remove-file remove-dir rename \
+    metadata exists is-file is-directory read-dir create-dir create-dir-all remove-file remove-dir rename \
     file-open-read file-open-write file-open-append file-read-line file-write file-close \
     open-read open-write open-append stream-read-line stream-write stream-close \
     arg-count arg-at exit-code text-byte text-slice parse-int parse-float arena-new arena-destroy alloc slice array-push array-pop array-capacity \
@@ -40,7 +40,7 @@ for name in int float relocate print println eprint eprintln read-line read-file
     require_page "builtins/$name.md"
 done
 
-for name in primitive-values arrays structs tagged-types io-error io-stream arena-owner scoped-handles; do
+for name in primitive-values arrays structs tagged-types io-error file-metadata io-stream arena-owner scoped-handles; do
     require_page "types/$name.md"
 done
 

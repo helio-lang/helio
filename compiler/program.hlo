@@ -7,6 +7,7 @@ func prog_set_arena_type(p: int, v: int) { mset(p, rec_program(), mf_arena_type(
 func prog_set_owner_type(p: int, v: int) { mset(p, rec_program(), mf_owner_type(), v); }
 func prog_set_buffer_type(p: int, v: int) { mset(p, rec_program(), mf_buffer_type(), v); }
 func prog_set_io_error_type(p: int, v: int) { mset(p, rec_program(), mf_io_error_type(), v); }
+func prog_set_file_metadata_type(p: int, v: int) { mset(p, rec_program(), mf_file_metadata_type(), v); }
 func prog_set_stream_type(p: int, v: int) { mset(p, rec_program(), mf_stream_type(), v); }
 func prog_set_internal(p: int, v: bool) { mset(p, rec_program(), mf_internal(), if v { 1; } else { 0; }); }
 
@@ -295,14 +296,18 @@ func program_install_builtins(p: int) {
     val io_operation = compiler_model_new(rec_field());
     val io_kind = compiler_model_new(rec_field());
     val io_message = compiler_model_new(rec_field());
+    val io_code = compiler_model_new(rec_field());
     span_set_components(io_operation, rec_field(), mf_name(), 0, 0, 9, 0, 0, "operation");
     mset(io_operation, rec_field(), mf_type(), string_type);
     span_set_components(io_kind, rec_field(), mf_name(), 0, 0, 4, 0, 0, "kind");
     mset(io_kind, rec_field(), mf_type(), string_type);
     span_set_components(io_message, rec_field(), mf_name(), 0, 0, 7, 0, 0, "message");
     mset(io_message, rec_field(), mf_type(), string_type);
+    span_set_components(io_code, rec_field(), mf_name(), 0, 0, 4, 0, 0, "code");
+    mset(io_code, rec_field(), mf_type(), int_type);
     mset(io_operation, rec_field(), mf_next(), io_kind);
     mset(io_kind, rec_field(), mf_next(), io_message);
+    mset(io_message, rec_field(), mf_next(), io_code);
     val io_error = compiler_model_new(rec_type());
     mset(io_error, rec_type(), mf_kind(), tk_struct());
     mset(io_error, rec_type(), mf_id(), program_bump_type_id(p));
@@ -313,6 +318,44 @@ func program_install_builtins(p: int) {
     mset(io_error, rec_type(), mf_next(), prog_types(p));
     prog_set_types(p, io_error);
     prog_set_io_error_type(p, io_error);
+
+    val metadata_size = compiler_model_new(rec_field());
+    val metadata_permissions = compiler_model_new(rec_field());
+    val metadata_is_file = compiler_model_new(rec_field());
+    val metadata_is_directory = compiler_model_new(rec_field());
+    val metadata_modified = compiler_model_new(rec_field());
+    val metadata_accessed = compiler_model_new(rec_field());
+    val metadata_changed = compiler_model_new(rec_field());
+    span_set_components(metadata_size, rec_field(), mf_name(), 0, 0, 4, 0, 0, "size");
+    mset(metadata_size, rec_field(), mf_type(), int_type);
+    span_set_components(metadata_permissions, rec_field(), mf_name(), 0, 0, 11, 0, 0, "permissions");
+    mset(metadata_permissions, rec_field(), mf_type(), int_type);
+    span_set_components(metadata_is_file, rec_field(), mf_name(), 0, 0, 7, 0, 0, "is_file");
+    mset(metadata_is_file, rec_field(), mf_type(), bool_type);
+    span_set_components(metadata_is_directory, rec_field(), mf_name(), 0, 0, 12, 0, 0, "is_directory");
+    mset(metadata_is_directory, rec_field(), mf_type(), bool_type);
+    span_set_components(metadata_modified, rec_field(), mf_name(), 0, 0, 16, 0, 0, "modified_time_ms");
+    mset(metadata_modified, rec_field(), mf_type(), int_type);
+    span_set_components(metadata_accessed, rec_field(), mf_name(), 0, 0, 16, 0, 0, "accessed_time_ms");
+    mset(metadata_accessed, rec_field(), mf_type(), int_type);
+    span_set_components(metadata_changed, rec_field(), mf_name(), 0, 0, 15, 0, 0, "changed_time_ms");
+    mset(metadata_changed, rec_field(), mf_type(), int_type);
+    mset(metadata_size, rec_field(), mf_next(), metadata_permissions);
+    mset(metadata_permissions, rec_field(), mf_next(), metadata_is_file);
+    mset(metadata_is_file, rec_field(), mf_next(), metadata_is_directory);
+    mset(metadata_is_directory, rec_field(), mf_next(), metadata_modified);
+    mset(metadata_modified, rec_field(), mf_next(), metadata_accessed);
+    mset(metadata_accessed, rec_field(), mf_next(), metadata_changed);
+    val file_metadata = compiler_model_new(rec_type());
+    mset(file_metadata, rec_type(), mf_kind(), tk_struct());
+    mset(file_metadata, rec_type(), mf_id(), program_bump_type_id(p));
+    span_set_components(file_metadata, rec_type(), mf_name(), 0, 0, 12, 0, 0, "FileMetadata");
+    mset(file_metadata, rec_type(), mf_fields(), metadata_size);
+    mset(file_metadata, rec_type(), mf_declared(), 1);
+    mset(file_metadata, rec_type(), mf_public(), 1);
+    mset(file_metadata, rec_type(), mf_next(), prog_types(p));
+    prog_set_types(p, file_metadata);
+    prog_set_file_metadata_type(p, file_metadata);
 
     val stream_type = compiler_model_new(rec_type());
     mset(stream_type, rec_type(), mf_kind(), tk_stream());
@@ -353,7 +396,9 @@ func program_install_builtins(p: int) {
 
     val owned_string = sem_type_scoped(p, tk_owned(), string_type);
     val io_directory_result = sem_type_tagged(p, owned_string, io_error, 0, 0, 0, 0, 0, "io.read_dir");
+    val io_metadata_result = sem_type_tagged(p, file_metadata, io_error, 0, 0, 0, 0, 0, "io.metadata");
     val io_bool_result = sem_type_tagged(p, bool_type, io_error, 0, 0, 0, 0, 0, "io.stream_close");
+    pb_install_typed(p, "metadata", "h_metadata_result", io_metadata_result, [string_type, 0, 0, 0], 1);
     pb_install_typed(p, "exists", "h_exists_result", io_bool_result, [string_type, 0, 0, 0], 1);
     pb_install_typed(p, "is_file", "h_is_file_result", io_bool_result, [string_type, 0, 0, 0], 1);
     pb_install_typed(p, "is_directory", "h_is_directory_result", io_bool_result, [string_type, 0, 0, 0], 1);
@@ -398,8 +443,9 @@ func program_builtin_effects(name: string) -> int {
        name == "open_read" || name == "open_write" || name == "open_append" ||
        name == "stream_read_line" || name == "stream_write" ||
        name == "stream_close" ||
-       name == "exists" || name == "is_file" || name == "is_directory" ||
-       name == "read_dir" || name == "create_dir" || name == "create_dir_all" ||
+       name == "metadata" || name == "exists" || name == "is_file" ||
+       name == "is_directory" || name == "read_dir" || name == "create_dir" ||
+       name == "create_dir_all" ||
        name == "remove_file" || name == "remove_dir" || name == "rename" ||
        name == "host_realpath" ||
        name == "host_cwd" || name == "host_same_file" ||

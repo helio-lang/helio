@@ -7,7 +7,18 @@ snapshot. `v1.0.0` is the planned first stable release, gated on full
 self-hosting, core capabilities, and stability as defined in the
 [v1.0.0 target](ROADMAP.md#v100-target).
 
-## 0.3.14-dev (unreleased; after v0.2.0)
+## 0.3.15-dev (unreleased; after v0.2.0)
+
+- File metadata and richer errors (S3): added recoverable `io.metadata(path)`
+  returning `result[io.FileMetadata, io.IoError]` with byte size, low POSIX
+  permission bits, regular-file/directory flags, and millisecond
+  modification/access/change timestamps. Extended `io.IoError` with a host
+  error `code` integer and added stable kinds `cross_device`, `symlink_loop`,
+  `invalid_input`, `busy`, `too_many_open_files`, and `file_too_large`, with
+  matching hosted and Stage 0 catalogs, runtime helpers, and C99 lowering.
+  Added focused metadata/error/effect/diagnostic tests, reference pages,
+  cookbook lesson, runnable example, and ADR 0059. Verified with `make test`,
+  `make docs-check`, and `make bootstrap-check`.
 
 - Filesystem queries and directory operations (S2): added recoverable
   `io.exists`, `io.is_file`, `io.is_directory`, `io.create_dir`,

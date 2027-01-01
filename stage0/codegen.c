@@ -433,7 +433,8 @@ static const char *call(Code *code, Node *node) {
         for (Field *field = record_get_fields(record_get_failure(record_get_type(node))); field; field = record_get_next(field)) {
             const char *source = is(record_get_name(field), "operation") ? "operation" :
                                  is(record_get_name(field), "kind") ? "kind" :
-                                 is(record_get_name(field), "message") ? "message" : NULL;
+                                 is(record_get_name(field), "message") ? "message" :
+                                 is(record_get_name(field), "code") ? "code" : NULL;
             if (!source) h_fail("internal error: unexpected I/O error field");
             append(&error_init, "%s.%s = %s.%s", error_init.len ? ", " : "",
                    field_name(record_get_name(field)), checked, source);
@@ -457,7 +458,8 @@ static const char *call(Code *code, Node *node) {
         for (Field *field = record_get_fields(record_get_failure(record_get_type(node))); field; field = record_get_next(field)) {
             const char *source = is(record_get_name(field), "operation") ? "operation" :
                                  is(record_get_name(field), "kind") ? "kind" :
-                                 is(record_get_name(field), "message") ? "message" : NULL;
+                                 is(record_get_name(field), "message") ? "message" :
+                                 is(record_get_name(field), "code") ? "code" : NULL;
             if (!source) h_fail("internal error: unexpected I/O error field");
             append(&error_init, "%s.%s = %s.%s", error_init.len ? ", " : "",
                    field_name(record_get_name(field)), checked, source);
@@ -465,6 +467,48 @@ static const char *call(Code *code, Node *node) {
         line(code, "%s.tag = %s.ok ? H_TAG_FIRST : H_TAG_SECOND;", result, checked);
         line(code, "if (%s.ok) {", checked);
         line(code, "    %s.payload.first = %s.entries;", result, checked);
+        line(code, "} else {");
+        line(code, "    %s.payload.second = (%s){ %s };", result,
+             c_type(record_get_failure(record_get_type(node))), error_init.data);
+        line(code, "}");
+        return result;
+    }
+    if (record_get_native(record_get_function(node)) && strcmp(name, "h_metadata_result") == 0) {
+        const char *path = freeze(code, record_arguments_get(node, 0));
+        const char *checked = temp(code);
+        const char *result = save(code, record_get_type(node), "{0}");
+        if (destination)
+            line(code, "HMetadataResult %s = h_metadata_result_in(%s, %s);",
+                 checked, destination, path);
+        else line(code, "HMetadataResult %s = h_metadata_result(%s);", checked, path);
+        Type *metadata = record_get_element(record_get_type(node));
+        Buffer metadata_init = {0};
+        for (Field *field = record_get_fields(metadata); field; field = record_get_next(field)) {
+            const char *source = is(record_get_name(field), "size") ? "size" :
+                                 is(record_get_name(field), "permissions") ? "permissions" :
+                                 is(record_get_name(field), "is_file") ? "is_file" :
+                                 is(record_get_name(field), "is_directory") ? "is_directory" :
+                                 is(record_get_name(field), "modified_time_ms") ? "modified_time_ms" :
+                                 is(record_get_name(field), "accessed_time_ms") ? "accessed_time_ms" :
+                                 is(record_get_name(field), "changed_time_ms") ? "changed_time_ms" : NULL;
+            if (!source) h_fail("internal error: unexpected file metadata field");
+            append(&metadata_init, "%s.%s = %s.%s", metadata_init.len ? ", " : "",
+                   field_name(record_get_name(field)), checked, source);
+        }
+        Buffer error_init = {0};
+        for (Field *field = record_get_fields(record_get_failure(record_get_type(node))); field; field = record_get_next(field)) {
+            const char *source = is(record_get_name(field), "operation") ? "operation" :
+                                 is(record_get_name(field), "kind") ? "kind" :
+                                 is(record_get_name(field), "message") ? "message" :
+                                 is(record_get_name(field), "code") ? "code" : NULL;
+            if (!source) h_fail("internal error: unexpected I/O error field");
+            append(&error_init, "%s.%s = %s.%s", error_init.len ? ", " : "",
+                   field_name(record_get_name(field)), checked, source);
+        }
+        line(code, "%s.tag = %s.ok ? H_TAG_FIRST : H_TAG_SECOND;", result, checked);
+        line(code, "if (%s.ok) {", checked);
+        line(code, "    %s.payload.first = (%s){ %s };", result,
+             c_type(metadata), metadata_init.data);
         line(code, "} else {");
         line(code, "    %s.payload.second = (%s){ %s };", result,
              c_type(record_get_failure(record_get_type(node))), error_init.data);
@@ -493,7 +537,8 @@ static const char *call(Code *code, Node *node) {
         for (Field *field = record_get_fields(record_get_failure(record_get_type(node))); field; field = record_get_next(field)) {
             const char *source = is(record_get_name(field), "operation") ? "operation" :
                                  is(record_get_name(field), "kind") ? "kind" :
-                                 is(record_get_name(field), "message") ? "message" : NULL;
+                                 is(record_get_name(field), "message") ? "message" :
+                                 is(record_get_name(field), "code") ? "code" : NULL;
             if (!source) h_fail("internal error: unexpected I/O error field");
             append(&error_init, "%s.%s = %s.%s", error_init.len ? ", " : "",
                    field_name(record_get_name(field)), checked, source);

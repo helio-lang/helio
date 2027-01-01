@@ -19,6 +19,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
+#include <time.h>
 #include <unistd.h>
 
 typedef struct {
@@ -41,6 +42,7 @@ typedef struct {
     HString operation;
     HString kind;
     HString message;
+    int64_t code;
 } HIoResult;
 
 typedef union HAllocation {
@@ -96,7 +98,25 @@ typedef struct {
     HString operation;
     HString kind;
     HString message;
+    int64_t code;
 } HDirResult;
+
+// Private lowering result for file metadata queries.  The generated program
+// converts it into result[io.FileMetadata, io.IoError].
+typedef struct {
+    bool ok;
+    int64_t size;
+    int64_t permissions;
+    bool is_file;
+    bool is_directory;
+    int64_t modified_time_ms;
+    int64_t accessed_time_ms;
+    int64_t changed_time_ms;
+    HString operation;
+    HString kind;
+    HString message;
+    int64_t code;
+} HMetadataResult;
 
 #ifdef HELIO_PROFILE
 /* Opt-in compiler memory/phase attribution.  Normal builds compile this block
@@ -299,6 +319,7 @@ typedef struct {
     HCheckedString line;
     int64_t written;
     HString operation, kind, message;
+    int64_t code;
 } HStreamStatus;
 
 typedef void (*HFailHook)(const char *message);
@@ -1046,6 +1067,30 @@ static inline const char *h_io_kind(int code) {
 #ifdef ENOTDIR
     if (code == ENOTDIR) return "not_directory";
 #endif
+#ifdef EXDEV
+    if (code == EXDEV) return "cross_device";
+#endif
+#ifdef ELOOP
+    if (code == ELOOP) return "symlink_loop";
+#endif
+#ifdef EINVAL
+    if (code == EINVAL) return "invalid_input";
+#endif
+#ifdef EBUSY
+    if (code == EBUSY) return "busy";
+#endif
+#ifdef ETXTBSY
+    if (code == ETXTBSY) return "busy";
+#endif
+#ifdef EMFILE
+    if (code == EMFILE) return "too_many_open_files";
+#endif
+#ifdef ENFILE
+    if (code == ENFILE) return "too_many_open_files";
+#endif
+#ifdef EFBIG
+    if (code == EFBIG) return "file_too_large";
+#endif
     return "io";
 }
 
@@ -1093,6 +1138,7 @@ static inline HIoResult h_io_errno_error(HArena *arena, const char *operation, i
     result.operation = h_string(operation, strlen(operation));
     result.kind = h_string(h_io_kind(code), strlen(h_io_kind(code)));
     result.message = h_result_copy(arena, h_string(buffer, (size_t)length));
+    result.code = code;
     return result;
 }
 
@@ -1108,6 +1154,7 @@ static inline HIoResult h_io_partial_write(HArena *arena, size_t written, size_t
     result.operation = h_string("write", 5);
     result.kind = h_string("partial_write", 13);
     result.message = h_result_copy(arena, h_string(buffer, (size_t)length));
+    result.code = code;
     return result;
 }
 
@@ -1253,6 +1300,52 @@ static inline HIoResult h_is_directory_result(HString path) {
     return h_is_directory_result_in(NULL, path);
 }
 
+static inline int64_t h_stat_time_ms(struct timespec time) {
+    if (time.tv_sec > (INT64_MAX - 999) / 1000) return INT64_MAX;
+    if (time.tv_sec < INT64_MIN / 1000) return INT64_MIN;
+    return (int64_t)time.tv_sec * 1000 + (int64_t)time.tv_nsec / 1000000;
+}
+
+static inline HMetadataResult h_metadata_from_io(HIoResult error) {
+    HMetadataResult result = {0};
+    result.operation = error.operation;
+    result.kind = error.kind;
+    result.message = error.message;
+    result.code = error.code;
+    return result;
+}
+
+static inline HMetadataResult h_metadata_result_in(HArena *arena, HString path) {
+    if (memchr(path.data, 0, path.len))
+        return h_metadata_from_io(
+            h_io_error(arena, "path", "invalid_path", "path contains a NUL byte"));
+    char *terminated = h_fs_path_in(arena, path);
+    struct stat info;
+    errno = 0;
+    if (stat(terminated, &info) != 0)
+        return h_metadata_from_io(h_io_errno_error(arena, "stat", errno));
+    HMetadataResult result = {0};
+    result.ok = true;
+    result.size = (int64_t)info.st_size;
+    result.permissions = (int64_t)(info.st_mode & 07777);
+    result.is_file = S_ISREG(info.st_mode) != 0;
+    result.is_directory = S_ISDIR(info.st_mode) != 0;
+#if defined(__APPLE__)
+    result.modified_time_ms = h_stat_time_ms(info.st_mtimespec);
+    result.accessed_time_ms = h_stat_time_ms(info.st_atimespec);
+    result.changed_time_ms = h_stat_time_ms(info.st_ctimespec);
+#else
+    result.modified_time_ms = h_stat_time_ms(info.st_mtim);
+    result.accessed_time_ms = h_stat_time_ms(info.st_atim);
+    result.changed_time_ms = h_stat_time_ms(info.st_ctim);
+#endif
+    return result;
+}
+
+static inline HMetadataResult h_metadata_result(HString path) {
+    return h_metadata_result_in(NULL, path);
+}
+
 static inline HIoResult h_create_dir_result_in(HArena *arena, HString path) {
     if (memchr(path.data, 0, path.len))
         return h_io_error(arena, "path", "invalid_path", "path contains a NUL byte");
@@ -1372,6 +1465,7 @@ static inline HDirResult h_dir_from_io(HIoResult error) {
     result.operation = error.operation;
     result.kind = error.kind;
     result.message = error.message;
+    result.code = error.code;
     return result;
 }
 
@@ -1441,6 +1535,7 @@ static inline HStreamStatus h_stream_from_io(HArena *arena, HIoResult error) {
     result.operation = h_result_copy(arena, error.operation);
     result.kind = h_result_copy(arena, error.kind);
     result.message = h_result_copy(arena, error.message);
+    result.code = error.code;
     return result;
 }
 

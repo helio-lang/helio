@@ -296,9 +296,12 @@ When a missing or unusable file is an expected possibility, call
 `io.read_file_result(path)` or `io.write_file_result(path, text)` instead. Both
 return a `result` whose error payload is the public `io.IoError` struct:
 `operation` names the failing stage, `kind` is a stable category for program
-logic, and `message` is human-readable text that may vary by platform. Reading
-returns `ok(contents)` with the file bytes; writing returns `ok(count)` with
-the number of bytes written.
+logic, `message` is human-readable text that may vary by platform, and `code`
+is the numeric host system error (`errno` on POSIX) when a host call failed or
+`0` when no host code applies (for example a NUL path). Keep using `kind` for
+portable decisions; `code` is extra diagnostic detail. Reading returns
+`ok(contents)` with the file bytes; writing returns `ok(count)` with the number
+of bytes written.
 
 Whole-file operations report a NUL or overlong path, open, seek, size, read,
 write, flush, and close failures as errors. A write that reports a positive
@@ -386,10 +389,11 @@ filesystem is an external effect just like reading a file.
 Errors use the same `io.IoError` fields you already saw: `operation` names the
 failed stage (`"stat"`, `"open"`, `"create_dir"`, `"remove_file"`,
 `"remove_dir"`, `"rename"`, or `"path"`), `kind` is a stable category such as
-`"not_found"`, `"already_exists"`, `"not_empty"`, or `"not_directory"`, and
-`message` is for people. `io.IoError` documents the full list. Always clean up
-temporary paths, and avoid experimenting with paths whose contents you want
-to keep.
+`"not_found"`, `"already_exists"`, `"not_empty"`, `"not_directory"`,
+`"symlink_loop"`, or `"cross_device"`, `message` is for people, and `code`
+holds the host error number when one is available. `io.IoError` documents the
+full list. Always clean up temporary paths, and avoid experimenting with paths
+whose contents you want to keep.
 
 This recipe creates a directory under `/tmp`, writes two files, lists the
 entries in sorted order, renames one file, and removes everything it made:
@@ -460,6 +464,96 @@ new directory, trying `io.remove_dir` while files remain (handle the
 directory instead of checking with `io.is_directory`. The complete
 [filesystem operations example](../examples/io/filesystem_operations.hlo)
 demonstrates all of these operations and their error kinds.
+
+### Inspect file metadata and richer errors
+
+`io.metadata(path)` answers questions about one existing entry in a single
+call. It returns `result[io.FileMetadata, io.IoError]` and follows symbolic
+links, so a link reports its target. The `FileMetadata` value has `size` in
+bytes, `permissions` as low POSIX mode bits (`07777`), boolean `is_file` and
+`is_directory` flags (both false for devices, pipes, and other entry types),
+and `modified_time_ms`, `accessed_time_ms`, and `changed_time_ms` timestamps
+in milliseconds since the Unix epoch. These are raw snapshot values; checking
+them again later can give different results because the filesystem may change.
+
+Unlike `io.exists`, a missing path is an error here: `io.metadata` returns
+`err(io.IoError)` with operation `"stat"` and kind `"not_found"`, and a NUL
+path returns `"path"`/`"invalid_path"`. The error also carries `code`, the
+host error number when a system call failed and `0` for a path-validation
+failure. Use `code` only as diagnostic detail; `kind` remains the portable
+category. The same fields are available on whole-file, directory, and stream
+errors.
+
+This recipe writes a small file, inspects it and its directory, reports a
+missing path and an invalid NUL path, and cleans up. Save and run it as a
+standalone program; it uses a fixed `/tmp` path and removes it before and
+afterward:
+
+```helio
+import io;
+
+@uses console, filesystem
+func main() {
+    val root = "/tmp/helio-book-metadata";
+    match io.remove_file(root + "/note.txt") { ok(_) {} err(_) {} }
+    match io.remove_dir(root) { ok(_) {} err(_) {} }
+    match io.create_dir_all(root) {
+        ok(_) {}
+        err(error) { io.println("create: ${error.operation}/${error.kind}"); }
+    }
+    match io.write_file_result(root + "/note.txt", "hello") {
+        ok(_) {}
+        err(error) { io.println("write: ${error.operation}/${error.kind}"); }
+    }
+    match io.metadata(root + "/note.txt") {
+        ok(info) {
+            io.println("size: ${info.size}");
+            io.println("file: ${info.is_file} directory: ${info.is_directory}");
+            io.println("permissions known: ${info.permissions >= 0}");
+            io.println("modified known: ${info.modified_time_ms > 0}");
+        }
+        err(error) { io.println("metadata: ${error.operation}/${error.kind}"); }
+    }
+    match io.metadata(root + "/missing.txt") {
+        ok(_) { io.println("unexpected"); }
+        err(error) {
+            io.println("missing: ${error.operation}/${error.kind}");
+            io.println("missing has code: ${error.code != 0}");
+        }
+    }
+    match io.metadata("bad\0path") {
+        ok(_) { io.println("unexpected"); }
+        err(error) {
+            io.println("invalid: ${error.operation}/${error.kind}");
+            io.println("invalid code is zero: ${error.code == 0}");
+        }
+    }
+    match io.remove_file(root + "/note.txt") { ok(_) {} err(_) {} }
+    match io.remove_dir(root) {
+        ok(cleaned) { io.println("cleaned: $cleaned"); }
+        err(error) { io.println("cleanup: ${error.operation}/${error.kind}"); }
+    }
+}
+```
+
+```text
+size: 5
+file: true directory: false
+permissions known: true
+modified known: true
+missing: stat/not_found
+missing has code: true
+invalid: path/invalid_path
+invalid code is zero: true
+cleaned: true
+```
+
+The `permissions` value depends on the host and umask, so the recipe checks
+that it is nonnegative instead of printing a platform-specific number. The
+`code` field is nonzero for an operating-system failure such as `ENOENT`, but
+a NUL path is rejected before the host call, so its `code` is `0`. The
+complete [file metadata example](../examples/io/file_metadata.hlo) also prints
+the exact mode bits on POSIX and checks the `symlink_loop` kind.
 
 ## Stream a file incrementally
 

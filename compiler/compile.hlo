@@ -351,6 +351,11 @@ func compile_load_module(program: int, state: int, entry: int) -> int {
         mset(error_type, rec_type(), mf_declared(), 0);
         mset(error_type, rec_type(), mf_public(), 0);
         mset(error_type, rec_type(), mf_fields(), 0);
+        val metadata_type = prog_file_metadata_type(program);
+        mset(metadata_type, rec_type(), mf_module(), created);
+        mset(metadata_type, rec_type(), mf_declared(), 0);
+        mset(metadata_type, rec_type(), mf_public(), 0);
+        mset(metadata_type, rec_type(), mf_fields(), 0);
         val stream_type = prog_stream_type(program);
         mset(stream_type, rec_type(), mf_module(), created);
         mset(stream_type, rec_type(), mf_declared(), 1);

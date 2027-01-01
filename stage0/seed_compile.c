@@ -95,6 +95,11 @@ static Module *load_module(Program *p, Import *entry) {
         record_set_declared(error, false);
         record_set_public(error, false);
         record_set_fields(error, NULL);
+        Type *metadata = record_get_file_metadata_type(p);
+        record_set_module(metadata, module);
+        record_set_declared(metadata, false);
+        record_set_public(metadata, false);
+        record_set_fields(metadata, NULL);
         Type *stream = record_get_stream_type(p);
         record_set_module(stream, module);
         record_set_declared(stream, true);

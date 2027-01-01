@@ -1268,6 +1268,16 @@ void record_set_io_error_type(void *record, const void * value) {
     (((Program *)record)->io_error_type) = (void *)value;
 }
 
+void * record_get_file_metadata_type(const void *record) {
+    if (!record) return NULL;
+    return (((Program *)record)->file_metadata_type);
+}
+
+void record_set_file_metadata_type(void *record, const void * value) {
+    if (!record) return;
+    (((Program *)record)->file_metadata_type) = (void *)value;
+}
+
 void * record_get_stream_type(const void *record) {
     if (!record) return NULL;
     return (((Program *)record)->stream_type);
@@ -2414,6 +2424,15 @@ void * record_get_io_error_type(const void *record) {
 void record_set_io_error_type(void *record, const void *value) {
     if (!record) return;
     (void)h_f_model_field_set(active_graph, active_handles, REC_TOK(record), MF_IO_ERROR_TYPE, (int64_t)(intptr_t)value);
+}
+
+void * record_get_file_metadata_type(const void *record) {
+    if (!record) return NULL;
+    return REC_PTR(h_f_model_field_get(active_graph, active_handles, REC_TOK(record), MF_FILE_METADATA_TYPE));
+}
+void record_set_file_metadata_type(void *record, const void *value) {
+    if (!record) return;
+    (void)h_f_model_field_set(active_graph, active_handles, REC_TOK(record), MF_FILE_METADATA_TYPE, (int64_t)(intptr_t)value);
 }
 
 void * record_get_stream_type(const void *record) {

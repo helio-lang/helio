@@ -28,6 +28,12 @@ Examples of deliberate lowering choices:
   teardown, combines close statuses, and replaces result-error returns only when
   close fails. Typed read/write/close calls lower `HStreamStatus` to concrete
   tagged results and `io.IoError`; explicit opens use `HStream *` values.
+- Recoverable file, query, directory, and metadata calls lower through
+  runtime result records (`HIoResult`, `HDirResult`, `HMetadataResult`) into
+  concrete tagged results. Error initializers copy `operation`, `kind`,
+  `message`, and host `code` by public field name; metadata success
+  initializers copy `io.FileMetadata` fields by public field name, so layout
+  changes stay checked without hard-coded field ordering.
 
 The entry wrapper invokes `h_start(argc, argv)`, calls `h_f_main`, and maps an integer result with `h_status`. C output is an implementation artifact, but it is tested under strict C99 warnings. Changes here must preserve deterministic output because bootstrap compares compiler-generated C byte-for-byte across stages, including byte-identical output between the Stage 0 C seed emitter and the hosted Helio emitter. Run `./helio emit-c` for inspection, but test through `make test` and `make bootstrap-check`.
 
