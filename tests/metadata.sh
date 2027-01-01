@@ -119,6 +119,31 @@ func main() {
 HLO
 "$compiler" emit-c "$work/metadata.hlo" > "$work/metadata.c"
 "${CC:-cc}" -std=c99 -Wall -Wextra -Werror -pedantic -I"$root/runtime" "$work/metadata.c" -o "$work/metadata" -lm
+# Strict C99 on Darwin hides st_*timespec unless _DARWIN_C_SOURCE is defined
+# before system headers.  On non-Apple hosts, exercise the Apple branch with a
+# wrapper that mirrors that conditional member exposure.
+printf '#include "helio_rt.h"\nint main(void) { return 0; }\n' > "$work/darwin-probe.c"
+if [ "$(uname -s)" = Darwin ]; then
+    "${CC:-cc}" -std=c99 -Wall -Wextra -Werror -pedantic -I"$root/runtime" \
+        "$work/darwin-probe.c" -o "$work/darwin-probe" -lm
+else
+    mkdir -p "$work/darwin-fake/sys"
+    cat > "$work/darwin-fake/sys/stat.h" <<'HDR'
+#pragma GCC system_header
+#ifndef HELIO_TEST_FAKE_SYS_STAT_H
+#define HELIO_TEST_FAKE_SYS_STAT_H
+#include_next <sys/stat.h>
+#if defined(__APPLE__) && defined(_DARWIN_C_SOURCE)
+#define st_atimespec st_atim
+#define st_mtimespec st_mtim
+#define st_ctimespec st_ctim
+#endif
+#endif
+HDR
+    "${CC:-cc}" -std=c99 -Wall -Wextra -Werror -pedantic -D__APPLE__ \
+        -I"$root/runtime" -I"$work/darwin-fake" \
+        "$work/darwin-probe.c" -o "$work/darwin-probe" -lm
+fi
 "$work/metadata" "$work" > "$work/out" 2> "$work/err"
 cat > "$work/expected" <<'EOF'
 file file 5

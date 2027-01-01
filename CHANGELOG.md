@@ -9,6 +9,12 @@ self-hosting, core capabilities, and stability as defined in the
 
 ## 0.3.16-dev (unreleased; after v0.2.0)
 
+- macOS strict-C99 build fix: `runtime/helio_rt.h` now defines
+  `_DARWIN_C_SOURCE` before system includes so Apple Clang exposes the
+  `st_*timespec` fields used by `io.metadata` during Stage 0 and hosted builds,
+  preserving Linux and macOS timestamp behavior. Added a compile regression
+  check for the Darwin `struct stat` field selection.
+
 - C99 backend output quality (CG1): generated C now emits only functions and
 types reachable from `main` (plus checked internal compiler host ABI roots),
 uses stable collision-free identifiers derived from module identity,

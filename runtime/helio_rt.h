@@ -7,6 +7,13 @@
 #ifndef _POSIX_C_SOURCE
 #define _POSIX_C_SOURCE 200809L
 #endif
+#ifdef __APPLE__
+/* Darwin hides st_*timespec in struct stat when only _POSIX_C_SOURCE is set,
+   so request the full Darwin declarations before including system headers. */
+#ifndef _DARWIN_C_SOURCE
+#define _DARWIN_C_SOURCE
+#endif
+#endif
 
 #include <dirent.h>
 #include <inttypes.h>
