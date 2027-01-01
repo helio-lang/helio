@@ -2,13 +2,72 @@
 struct LexToken { kind: int, start: int, width: int }
 
 func lex_kind(label: string) -> int {
-    if compiler_text_size(label) == 1 { return compiler_text_byte(label, 0); }
-    val labels = ["end of file", "identifier", "integer", "float", "string",
-                  "val", "var", "func", "struct", "if", "else", "for", "in",
-                  "break", "continue", "return", "true", "false", "->", "..",
-                  "==", "!=", "<=", ">=", "&&", "||", "+=", "-=", "string part", "arena", "match", "<<", ">>", "stream", "enum"];
-    for i in 0..labels.len {
-        if label == labels[i] { return 256 + i; }
+    val size = compiler_text_size(label);
+    if size == 1 { return compiler_text_byte(label, 0); }
+    // Dispatch by length before comparing the few same-length labels. Token
+    // numbers and the seed ABI stay unchanged.
+    if size == 2 {
+        if label == "if" { return 265; }
+        if label == "in" { return 268; }
+        val first = compiler_text_byte(label, 0);
+        val second = compiler_text_byte(label, 1);
+        if first == 45 {
+            if second == 62 { return 274; }
+            if second == 61 { return 283; }
+        } else if first == 46 {
+            if second == 46 { return 275; }
+        } else if first == 61 {
+            if second == 61 { return 276; }
+        } else if first == 33 {
+            if second == 61 { return 277; }
+        } else if first == 60 {
+            if second == 61 { return 278; }
+            if second == 60 { return 287; }
+        } else if first == 62 {
+            if second == 61 { return 279; }
+            if second == 62 { return 288; }
+        } else if first == 38 {
+            if second == 38 { return 280; }
+        } else if first == 124 {
+            if second == 124 { return 281; }
+        } else if first == 43 {
+            if second == 61 { return 282; }
+        }
+        return 257;
+    }
+    if size == 3 {
+        if label == "val" { return 261; }
+        if label == "var" { return 262; }
+        if label == "for" { return 267; }
+        return 257;
+    }
+    if size == 4 {
+        if label == "func" { return 263; }
+        if label == "else" { return 266; }
+        if label == "true" { return 272; }
+        if label == "enum" { return 290; }
+        return 257;
+    }
+    if size == 5 {
+        if label == "float" { return 259; }
+        if label == "break" { return 269; }
+        if label == "false" { return 273; }
+        if label == "arena" { return 285; }
+        if label == "match" { return 286; }
+        return 257;
+    }
+    if size == 6 {
+        if label == "string" { return 260; }
+        if label == "struct" { return 264; }
+        if label == "return" { return 271; }
+        if label == "stream" { return 289; }
+        return 257;
+    }
+    if size == 7 { if label == "integer" { return 258; } }
+    if size == 8 { if label == "continue" { return 270; } }
+    if size == 11 {
+        if label == "end of file" { return 256; }
+        if label == "string part" { return 284; }
     }
     257;
 }
@@ -92,7 +151,7 @@ func lex_next(source: string, offset: int) -> LexToken {
         pos = lex_ident_end(source, pos);
         val keyword = lex_kind(compiler_text_slice(source, start, pos));
         // Among identifiers, only the reserved words have special token kinds.
-        kind = if (keyword >= 261 && keyword <= 273) || keyword == lex_kind("arena") || keyword == lex_kind("match") || keyword == lex_kind("stream") || keyword == lex_kind("enum") { keyword; } else { 257; };
+        kind = if (keyword >= 261 && keyword <= 273) || keyword == 285 || keyword == 286 || keyword == 289 || keyword == 290 { keyword; } else { 257; };
     } else if lex_digit(byte) {
         kind = 258;
         for lex_digit(lex_byte(source, pos)) { pos += 1; }
@@ -113,7 +172,7 @@ func lex_next(source: string, offset: int) -> LexToken {
     } else if byte == 34 {
         pos = lex_string_end(source, pos, start);
         if lex_byte(source, pos) == 36 {
-            return LexToken { kind: lex_kind("string part"), start: start, width: pos - start };
+            return LexToken { kind: 284, start: start, width: pos - start };
         }
         kind = 260;
         pos += 1;

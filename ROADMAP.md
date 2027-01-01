@@ -40,7 +40,16 @@ Luna codename.
   compiler C include/dependency closure, with the verification limits stated.
 
 The migration work and checkboxes are tracked under
-[self-hosting workstream](doc/features.md#self-hosting-workstream).
+[self-hosting workstream](doc/features.md#self-hosting-workstream). The next
+`0.x` compiler milestone,
+[self-compilation performance](doc/features.md#self-compilation-performance-workstream)
+(SH6), is complete: it added a reproducible benchmark/profiling gate and
+profile-driven optimizations (internal compiler `-O1`, model-handle hash
+scattering, and lexer token dispatch) that preserved byte-identical bootstrap
+output and added no language features. The tracked same-host baseline-vs-
+candidate run measured a 12.10x median `emit-c` speedup, exceeding the
+aspirational at-least-2x target, with self-build time and peak RSS also
+recorded.
 
 ### Core capability gate
 

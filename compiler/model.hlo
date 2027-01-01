@@ -308,7 +308,12 @@ func model_graph_alloc(m: arena, bytes: int) -> owned[int] in m {
 // lookup index that keeps repeated handle requests stable without C caches.
 func model_handles_hash(kind: int, record: int, slots: int) -> int {
     if slots <= 0 { return 0; }
-    val mixed = record / 8 + kind * 131;
+    // Record offsets arrive in increasing order, so a linear offset hash turns
+    // linear probing into one long cluster near table growth. Scatter the low
+    // 30 bits of the offset with an odd multiplier while keeping the bounded
+    // arithmetic safe from overflow; duplicate (kind, record) entries still
+    // resolve through the same open-addressed index.
+    val mixed = ((record / 8) % 1073741824) * 1000003 + kind * 131;
     mixed % slots;
 }
 

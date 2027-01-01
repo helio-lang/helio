@@ -701,7 +701,7 @@ func compiler_native(source: string, path: string, output: string,
     var args = "-std=c99\0-Wall\0-Wextra\0-Werror\0-pedantic\0-I" + host_root() +
                "/runtime\0-o\0" + executable + "\0" + unit + "\0";
     if internal {
-        args = args + "-DHELIO_HOSTED\0-DHELIO_ROOT=\"" + host_root() + "\"\0";
+        args = args + "-O1\0-DHELIO_HOSTED\0-DHELIO_ROOT=\"" + host_root() + "\"\0";
         args = args + "-DHELIO_VERSION=\"" + host_version_value() + "\"\0";
         args = args + "-DHELIO_CODENAME=\"" + host_codename_value() + "\"\0";
     }

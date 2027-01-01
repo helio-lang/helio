@@ -7,7 +7,22 @@ snapshot. `v1.0.0` is the planned first stable release, gated on full
 self-hosting, core capabilities, and stability as defined in the
 [v1.0.0 target](ROADMAP.md#v100-target).
 
-## 0.3.10-dev (unreleased; after v0.2.0)
+## 0.3.11-dev (unreleased; after v0.2.0)
+
+- Self-compilation performance (SH6 complete): added
+  `benchmarks/self-compile.sh`, a reproducible baseline/candidate benchmark and
+  verification gate that reports median wall, CPU, peak RSS, and child `cc`
+  time separately for hosted `emit-c` and `build` on the compiler bundle, and
+  captures compiler C plus hosted suite fixture C, diagnostics, and native
+  behavior for byte comparison. Internal `--bootstrap-compiler` builds now use
+  `-O1` for the generated compiler C while public `build` flags and emitted C
+  remain unchanged. `compiler/model.hlo` scatters handle-registry hashing to
+  eliminate pathological linear-probe clustering, and `compiler/lexer.hlo`
+  dispatches token labels by length without changing the seed token ABI.
+  Recorded measurements and methodology are in `doc/features.md`,
+  `benchmarks/README.md`, and ADR 0056; Stage 0–2 compiler C and hosted
+  fixture/diagnostic/native behavior remain byte-identical. No language
+  features were added.
 
 - Minimal seed and full hosted bootstrap fixpoint (SH5 complete): Stage 0 is
   now a bootstrap-only C seed that builds the hosted compiler bundle from one

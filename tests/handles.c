@@ -164,9 +164,9 @@ int main(void) {
     if (copy_span.len != node_span.len || memcmp(copy_span.data, node_span.data, copy_span.len) != 0) return 1;
 
     /* Growth of the record graph, handle table and string table. */
-    int64_t ids[300];
+    int64_t ids[2048];
     Node *last_node = NULL;
-    for (int i = 0; i < 300; i++) {
+    for (int i = 0; i < 2048; i++) {
         Node *item = record_new_record(REC_NODE);
         record_set_op(item, i);
         Node *nested = record_new_record(REC_NODE);
@@ -176,11 +176,14 @@ int main(void) {
         if (ids[i] <= 0) return 1;
         last_node = item;
     }
-    for (int i = 0; i < 300; i++) {
+    for (int i = 0; i < 2048; i++) {
         if (host_handle(last_node, HANDLE_NODE) <= 0) return 1;
-        if (i == 299 && record_get_op(last_node) != 299) return 1;
+        if (host_record(ids[i], HANDLE_NODE) == NULL) return 1;
+        if (i > 0 && ids[i] <= ids[i - 1]) return 1;
     }
-    if (host_record(ids[0], HANDLE_NODE) == NULL || host_record(ids[299], HANDLE_NODE) != last_node) return 1;
+    EXPECT_FAILURE(host_record(ids[1024], HANDLE_TYPE), "wrong compiler record kind");
+    if (record_get_op(last_node) != 2047) return 1;
+    if (host_record(ids[0], HANDLE_NODE) == NULL || host_record(ids[2047], HANDLE_NODE) != last_node) return 1;
 
     Source *strings_owner = record_new_record(REC_SOURCE);
     for (int i = 0; i < 1100; i++) record_set_path(strings_owner, "string-table-entry");

@@ -88,6 +88,11 @@ records the original Stage 0–2 full-suite rule; [ADR 0055](decisions/0055-boot
 supersedes it with the bootstrap-only seed subset and hosted Stage 1–2
 fixpoint contract.
 
+Internal `--bootstrap-compiler` builds pass `-O1` to `cc` for the generated
+compiler unit (both Stage 0's seed driver and the hosted internal path), while
+public `build` flags and generated C remain unchanged. See
+[ADR 0056](decisions/0056-self-compilation-performance-policy.md).
+
 Run bootstrap after any compiler, bridge ABI, runtime, bundle-order, or
 deterministic-codegen change. A byte difference is a compiler regression unless
 an intentional, reviewed representation change updates all stages consistently.

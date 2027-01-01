@@ -60,5 +60,6 @@ These retrospective ADRs record durable decisions evidenced by the repository. T
 | [0053](0053-c99-emission-in-helio.md) | Accepted | Move ordered C99 lowering, declarations, control flow, temporaries, cleanup scopes, calls, diagnostics, and translation-unit assembly into Helio; completes SH3. |
 | [0054](0054-host-services-check-and-lsp-in-helio.md) | Accepted | Move builtin catalog, bridge policy, source/module loading, overlays, checking, temporary files, `cc` invocation, and LSP transport into Helio with narrow runtime host bindings; hosted Stages 1–2 link no stage0 support files; completes SH4. |
 | [0055](0055-bootstrap-seed-subset-and-hosted-fixpoint.md) | Accepted | Restrict Stage 0 to a bootstrap-only seed subset, move remaining model/codegen policy into Helio, and require full hosted Stage 1–2 fixpoint parity; supersedes ADR 0009 and completes SH5. |
+| [0056](0056-self-compilation-performance-policy.md) | Accepted | Add the reproducible self-compilation benchmark/profiling gate, use internal `-O1` for compiler builds, scatter model handle hashing, and dispatch lexer labels by length; completes SH6. |
 
 When a decision materially changes, add a new ADR that supersedes the old one; do not rewrite accepted history.

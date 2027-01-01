@@ -6,7 +6,11 @@ representations, maintenance rules, and architectural history, see the
 [architecture decision records](internals/decisions/README.md).
 
 Use `make helio_stage0` to build just the C seed. `make test` and the benchmark
-runner use Stage 1 by default.
+runner use Stage 1 by default. Internal `--bootstrap-compiler` builds compile
+the hosted compiler C with `-O1` (`stage0/driver.c` and
+`compiler/compile.hlo`); public `build` flags and generated C are unchanged.
+Use `sh benchmarks/self-compile.sh` for the self-compilation benchmark and
+profiling gate.
 
 `./helio bootstrap-check` builds a fresh minimal C seed. It enforces the
 bootstrap-only seed subset, concatenates the `compiler/*.hlo` modules into one

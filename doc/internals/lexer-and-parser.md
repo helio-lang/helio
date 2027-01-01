@@ -11,7 +11,7 @@ source bytes -> LexToken(kind,start,width) -> parse_* routines
              -> compiler_parse_* / compiler_* constructors -> Node graph
 ```
 
-Token kinds share an ABI: single-byte punctuation is its ASCII value and multi-byte tokens begin at `END = 256` in `stage0/helio.h`. `lexer.hlo` documents that dependency. Keep names, order, and integer values synchronized with the seed.
+Token kinds share an ABI: single-byte punctuation is its ASCII value and multi-byte tokens begin at `END = 256` in `stage0/helio.h`. `lexer.hlo` documents that dependency. `lex_kind` dispatches by label length before comparing same-length labels and keeps the original token numbers; `lex_next` avoids repeated constant label lookups while preserving the seed token ABI. Keep names, order, and integer values synchronized with the seed.
 
 Tuple RHS lookahead cannot copy the parser's current token stream blindly once a string part appears, because the lexer stops at the opening of an interpolation. Both `stage0/seed_parser.c` and `compiler/parser.hlo` scan forward to the closing quote (including nested `${...}` holes, escapes, and nested strings) before resuming token lookahead, so commas or parentheses inside interpolation do not affect tuple detection.
 

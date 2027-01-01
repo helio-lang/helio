@@ -85,12 +85,13 @@ int64_t h_compiler_native(HString source, HString path, HString output, bool run
     if (written) {
         const char *cc = getenv("CC");
         if (!cc || !*cc) cc = "cc";
-        const char *command[16] = {
+        const char *command[20] = {
             cc, "-std=c99", "-Wall", "-Wextra", "-Werror", "-pedantic", "-I" HELIO_ROOT "/runtime",
             "-o", executable, unit
         };
         size_t index = 10;
         if (internal) {
+            command[index++] = "-O1";
             command[index++] = "-DHELIO_HOSTED";
             command[index++] = "-DHELIO_ROOT=\"" HELIO_ROOT "\"";
             command[index++] = "-DHELIO_VERSION=\"" HELIO_VERSION "\"";
