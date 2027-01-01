@@ -974,6 +974,11 @@ func compiler_check_function_stream_error(handle: int) -> bool {
         type_failure(result) == prog_io_error_type(program);
 }
 
+func compiler_check_reset_symbols() {
+    // Local symbol ids are function-local so generated names do not depend on unrelated functions.
+    prog_set_symbol_id(check_program(), 0);
+}
+
 func compiler_check_math_constant(handle: int) -> bool {
     sem_math_constant_check(check_program(), handle);
 }
@@ -1016,7 +1021,11 @@ func compiler_model_error(program: int, source: int, start: int, width: int,
         if compiler_text_byte(text, at + i) == 9 { buffer.push(pad, 9); }
         else { buffer.push(pad, 32); }
     }
-    val path = source_path(src);
+    val path = if compile_state_strip(prog_state(prog)) {
+        cg_logical_path(prog, src);
+    } else {
+        source_path(src);
+    };
     val rendered = render_diagnostic(path, line, column, message, line_text,
                                      buffer.string(pad), local_width);
     var byte_start = at + prefix;

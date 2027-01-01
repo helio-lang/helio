@@ -655,8 +655,8 @@ func model_graph_create(m: arena) -> owned[int] in m {
     out[model_layout_cell(15, 8)] = 8; // token nesting depth
     out[model_layout_cell(15, 9)] = 9; // overlay head
     out[model_layout_cell(15, 87)] = 10; // root path text
-    out[model_layout_cell(15, 11)] = 11; // parse document ended
-    out[model_layout_cell(15, 12)] = 12; // request flag
+    out[model_layout_cell(15, 11)] = 11; // root directory text (parse document ended)
+    out[model_layout_cell(15, 12)] = 12; // strip-paths flag (request flag)
 
     out;
 }

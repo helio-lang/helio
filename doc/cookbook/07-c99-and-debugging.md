@@ -26,7 +26,30 @@ Save it as `program.hlo`. Run `./helio emit-c program.hlo` and look for the
 generated `h_f_main` function. C99 does not have Helio's block-based conditional
 expressions, so Helio emits an ordinary C `if`, assigns the selected value
 into a compiler-generated temporary, then uses that temporary to initialize
-the binding. Generated names and details may change as the compiler evolves.
+the binding. Generated names and details may change as the compiler evolves, but the
+backend follows a few stable rules worth knowing when reading its output. It
+emits only functions and types reachable from `main`; imported `pub`
+declarations that your program never calls are omitted. Function and type names
+encode module identity, declaration name and concrete generic arguments rather
+than numeric allocation ids, declarations are sorted deterministically, and
+compiler-generated temporaries are numbered from one inside each function.
+Discarded assignment statements still perform their store and side effects but
+do not read the stored result back, and branch or aggregate temporaries omit
+zero initialization only when every path assigns them first. Checked integer
+arithmetic is always retained, so division, remainder, shifts and uneven
+overflow boundaries still trap at runtime with the source location and caret.
+
+Runtime trap messages in generated C use logical paths: the root file's
+basename, local imports relative to the root directory, and
+`stdlib/<name>.hlo` for bundled modules. That keeps developer directory layouts
+out of release binaries and makes generated C reproducible across checkouts.
+Pass `--strip-paths` to `build`, `run`, `emit-c`, or `check` when you also want
+frontend compiler diagnostics to use those logical paths:
+
+```sh
+./helio emit-c program.hlo --strip-paths
+```
+
 The generated C is an implementation detail, not an interface for calling
 arbitrary C functions from `.hlo` source: public C ABI interoperability is
 still planned.

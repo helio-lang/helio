@@ -62,18 +62,20 @@ the last arm as the final branch without a runtime failure path.
 
 ## C99 representation
 
-Each concrete enum emits one C99 enum type, numbered with the compiler's
-stable type id:
+Each reachable concrete enum emits one C99 enum type and its case constants,
+named from stable module identity, declaration name and case name rather than
+numeric compiler ids:
 
 ```c
 typedef enum {
-    H_ENUM_11_red = 0,
-    H_ENUM_11_green = 1,
-    H_ENUM_11_blue = 2
-} h_enum_11;
+    H_ENUM_Mode_x_red = 0,
+    H_ENUM_Mode_x_green = 1,
+    H_ENUM_Mode_x_blue = 2
+} h_enum_Mode;
 ```
 
-Case constants receive their zero-based declaration ordinal. Binding,
+Case constants receive their zero-based declaration ordinal. Unreachable enums
+and cases are omitted. Binding,
 passing, and returning an enum copies the C enum value. Equality uses C `==`
 or `!=`. Exhaustive matches lower to an `if` / `else if` / `else` chain over
 the enum constants; a one-case match still evaluates its subject once and runs

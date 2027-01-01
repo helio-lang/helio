@@ -3403,7 +3403,7 @@ import math;
 func main() { io.println(math.isqrt(process.arg_count() - 1)); }
 PROGRAM
 cat > "$suite/expected" <<DIAGNOSTIC
-$root/stdlib/math.hlo:37:16: error: isqrt requires a nonnegative integer
+stdlib/math.hlo:37:16: error: isqrt requires a nonnegative integer
     if n < 0 { negative_isqrt(); }
                ^^^^^^^^^^^^^^
 DIAGNOSTIC
@@ -3411,7 +3411,7 @@ status_is 1 "$compiler" run "$suite/isqrt-negative.hlo"
 [ ! -s "$suite/stdout" ] && cmp -s "$suite/expected" "$suite/stderr" ||
     fail "negative isqrt diagnostic differs from oracle"
 if [ -n "$artifacts" ]; then
-    sed '1s|^.*/stdlib/math\.hlo:|stdlib/math.hlo:|' "$suite/stderr" > "$artifacts/isqrt-negative.raw"
+    sed '1s|^.*stdlib/math\.hlo:|stdlib/math.hlo:|' "$suite/stderr" > "$artifacts/isqrt-negative.raw"
 fi
 pass isqrt-negative
 
@@ -4228,12 +4228,12 @@ runtime_failure() {
     message=$4
     underline=$5
     printf '%s\n' "$source" > "$suite/trap.hlo"
-    printf '%s:%s: error: %s\n%s\n%s\n' "$suite/trap.hlo" "$location" "$message" "$source" "$underline" > "$suite/expected"
+    printf 'trap.hlo:%s: error: %s\n%s\n%s\n' "$location" "$message" "$source" "$underline" > "$suite/expected"
     status_is 1 "$compiler" run "$suite/trap.hlo"
     [ ! -s "$suite/stdout" ] && cmp -s "$suite/expected" "$suite/stderr" ||
         fail "$label diagnostic differs from oracle"
     if [ -n "$artifacts" ]; then
-        sed '1s/^.*\/trap\.hlo:/trap.hlo:/' "$suite/stderr" > "$artifacts/$label.raw"
+        sed '1s|^.*trap\.hlo:|trap.hlo:|' "$suite/stderr" > "$artifacts/$label.raw"
     fi
     pass "$label"
 }
@@ -4835,5 +4835,231 @@ status_is 1 "$compiler" check "$suite/effect-module-error/main.hlo"
 cmp -s "$suite/effect-module-error/build.err" "$suite/stderr" ||
     fail "check module effect diagnostic differs from build"
 pass effect-module-check-parity
+
+
+# CG1: reachability, stable names, deterministic output, path stripping,
+# emission hygiene, and checked arithmetic boundaries.
+cat > "$suite/cg1-reachability.hlo" <<'PROGRAM'
+import io;
+import math;
+struct Unused { values: [int; 3] }
+func unused(n: int) -> int { n + 1; }
+func even(n: int) -> bool { if n == 0 { return true; } return odd(n - 1); }
+func odd(n: int) -> bool { if n == 0 { return false; } return even(n - 1); }
+func helper(x: int) -> int { x + 2; }
+@uses console
+func main() {
+    io.println(helper(math.gcd(42, 18)));
+    io.println(even(6));
+}
+PROGRAM
+positive cg1-reachability "$suite/cg1-reachability.hlo" '8
+true
+'
+grep -q 'h_f_helper' "$suite/emitted.c" &&
+    grep -q 'h_f_even' "$suite/emitted.c" &&
+    grep -q 'h_f_odd' "$suite/emitted.c" &&
+    grep -q 'h_m_math_f_gcd' "$suite/emitted.c" &&
+    ! grep -q 'h_f_unused' "$suite/emitted.c" &&
+    ! grep -q 'h_t_Unused' "$suite/emitted.c" &&
+    ! grep -q 'h_m_math_f_lcm' "$suite/emitted.c" &&
+    ! grep -q 'h_tm_io_x_FileMetadata' "$suite/emitted.c" ||
+    fail "CG1 reachability did not filter unused functions/types"
+pass cg1-reachability-filter
+
+mkdir "$suite/cg1-collision"
+cat > "$suite/cg1-collision/a.hlo" <<'PROGRAM'
+pub func b_f_c() -> int { 10; }
+PROGRAM
+cat > "$suite/cg1-collision/a_f_b.hlo" <<'PROGRAM'
+pub func c() -> int { 20; }
+PROGRAM
+cat > "$suite/cg1-collision/main.hlo" <<'PROGRAM'
+import io;
+import "./a.hlo";
+import "./a_f_b.hlo";
+struct A_B { x: int }
+struct Box[T] { value: T }
+enum Mode_A { on }
+enum Mode { a_on }
+@uses console
+func main() {
+    io.println(a.b_f_c() + a_f_b.c());
+    val p = Box[int] { value: 1 };
+    val q = Box[A_B] { value: A_B { x: 2 } };
+    io.println(p.value + q.value.x);
+    io.println(Mode_A.on == Mode_A.on);
+    io.println(Mode.a_on == Mode.a_on);
+}
+PROGRAM
+positive cg1-collision-names "$suite/cg1-collision/main.hlo" '30
+3
+true
+true
+'
+grep -q 'h_m_a_0f_0b_f_c' "$suite/emitted.c" &&
+    grep -q 'h_m_a_f_b_0f_0c' "$suite/emitted.c" &&
+    grep -q 'h_t_A_B' "$suite/emitted.c" &&
+    grep -q 'h_tg_Box_g_' "$suite/emitted.c" &&
+    grep -q 'H_ENUM_Mode_0A_x_on' "$suite/emitted.c" &&
+    grep -q 'H_ENUM_Mode_x_a_0on' "$suite/emitted.c" ||
+    fail "CG1 stable collision-free identifiers missing"
+
+mkdir "$suite/cg1-det-a" "$suite/cg1-det-b"
+cat > "$suite/cg1-det-a/main.hlo" <<'PROGRAM'
+import io;
+func helper(x: int) -> int { x + 1; }
+@uses console
+func main() { io.println(helper(41)); }
+PROGRAM
+cat > "$suite/cg1-det-b/main.hlo" <<'PROGRAM'
+import io;
+func helper(x: int) -> int { x + 1; }
+@uses console
+func main() { io.println(helper(41)); }
+struct Unused { z: [int; 3] }
+func unrelated(x: int) -> int { x * 9; }
+PROGRAM
+status_is 0 "$compiler" emit-c "$suite/cg1-det-a/main.hlo"
+cp "$suite/stdout" "$suite/cg1-det-a.c"
+status_is 0 "$compiler" emit-c "$suite/cg1-det-b/main.hlo"
+cp "$suite/stdout" "$suite/cg1-det-b.c"
+cmp -s "$suite/cg1-det-a.c" "$suite/cg1-det-b.c" ||
+    fail "CG1 output changed after unrelated unreachable edit"
+status_is 0 "$compiler" emit-c "$suite/cg1-det-a/main.hlo"
+cmp -s "$suite/cg1-det-a.c" "$suite/stdout" ||
+    fail "CG1 output changed across repeated runs"
+pass cg1-deterministic-output
+
+cat > "$suite/cg1-temp.hlo" <<'PROGRAM'
+func add(a: int, b: int) -> int { a + b; }
+func sub(a: int, b: int) -> int { a - b; }
+func main() { add(1, 2); sub(4, 1); }
+PROGRAM
+positive cg1-temp-reset "$suite/cg1-temp.hlo" ''
+[ "$(grep -o 'h_tmp_1\b' "$suite/emitted.c" | wc -l)" -ge 3 ] ||
+    fail "CG1 temporary numbering did not reset per function"
+
+cat > "$suite/cg1-hygiene.hlo" <<'PROGRAM'
+import io;
+struct Pair { a: int, b: int }
+func side() -> int { 7; }
+func choose(flag: bool, n: int) -> int {
+    val x = if flag { n + 1; } else { n - 1; };
+    var y = 0;
+    y = x + 2;
+    val o: option[int] = tag option[int].some(x);
+    match o {
+        some(v) { y = v; }
+        none { y = 7; }
+    }
+    y;
+}
+@uses console
+func main() {
+    val p = Pair { a: 1, b: 2 };
+    val xs = [1, 2, 3];
+    side();
+    io.println(choose(true, 4));
+    io.println(p.a + p.b + xs[2]);
+}
+PROGRAM
+positive cg1-emission-hygiene "$suite/cg1-hygiene.hlo" '5
+6
+'
+! grep -q '(void)(\*h_tmp' "$suite/emitted.c" ||
+    fail "CG1 read discarded assignment result"
+grep -q '(void)(h_tmp_' "$suite/emitted.c" ||
+    fail "CG1 dropped necessary discarded call suppression"
+! grep -q 'h_tmp_1 = {0}' "$suite/emitted.c" ||
+    fail "CG1 retained zero initialization for fully assigned branch"
+! grep -q 'h_tmp_2 = {0}' "$suite/emitted.c" ||
+    fail "CG1 retained zero initialization for aggregate literal"
+pass cg1-emission-hygiene-check
+
+mkdir -p "$suite/cg1-paths/lib"
+cat > "$suite/cg1-paths/lib/helper.hlo" <<'PROGRAM'
+pub func boom(n: int) -> int { n / 0; }
+PROGRAM
+cat > "$suite/cg1-paths/main.hlo" <<'PROGRAM'
+import io;
+import math;
+import "./lib/helper.hlo";
+@uses console
+func main() {
+    io.println(helper.boom(4) + 1);
+    io.println(math.sqrt(1.0));
+}
+PROGRAM
+status_is 0 "$compiler" emit-c "$suite/cg1-paths/main.hlo"
+cp "$suite/stdout" "$suite/cg1-paths.c"
+grep -q 'main.hlo:6:' "$suite/cg1-paths.c" &&
+    grep -q 'lib/helper.hlo:1:' "$suite/cg1-paths.c" &&
+    ! grep -Fq "$suite/" "$suite/cg1-paths.c" &&
+    ! grep -Fq "$root/" "$suite/cg1-paths.c" ||
+    fail "CG1 generated diagnostic strings leaked host paths"
+status_is 1 "$compiler" run "$suite/cg1-paths/main.hlo"
+grep -Fq 'lib/helper.hlo:1:' "$suite/stderr" &&
+    ! grep -Fq "$suite/" "$suite/stderr" ||
+    fail "CG1 runtime trap did not use logical path"
+cat > "$suite/cg1-paths/lib/badmod.hlo" <<'PROGRAM'
+pub func wrong() -> int { false; }
+PROGRAM
+cat > "$suite/cg1-paths/bad.hlo" <<'PROGRAM'
+import "./lib/badmod.hlo";
+func main() { badmod.wrong(); }
+PROGRAM
+status_is 1 "$compiler" check "$suite/cg1-paths/bad.hlo" --strip-paths
+grep -Fq 'lib/badmod.hlo:1:' "$suite/stderr" &&
+    ! grep -Fq "$suite/" "$suite/stderr" ||
+    fail "CG1 --strip-paths did not render logical frontend diagnostic"
+status_is 1 "$compiler" emit-c "$suite/cg1-paths/bad.hlo" --strip-paths
+grep -Fq 'lib/badmod.hlo:1:' "$suite/stderr" ||
+    fail "CG1 emit-c --strip-paths failed"
+pass cg1-path-stripping
+
+cat > "$suite/cg1-arithmetic.hlo" <<'PROGRAM'
+import io;
+import math;
+@uses console
+func main() {
+    io.println(9223372036854775807 + 1);
+}
+PROGRAM
+status_is 1 "$compiler" run "$suite/cg1-arithmetic.hlo"
+grep -Fq 'integer overflow' "$suite/stderr" || fail "CG1 addition overflow did not trap"
+cat > "$suite/cg1-math-arithmetic.hlo" <<'PROGRAM'
+import io;
+import math;
+@uses console
+func main() { io.println(math.abs_int(int.min_value)); }
+PROGRAM
+status_is 1 "$compiler" run "$suite/cg1-math-arithmetic.hlo"
+grep -Fq 'integer overflow' "$suite/stderr" || fail "CG1 abs_int overflow did not trap"
+cat > "$suite/cg1-div-arithmetic.hlo" <<'PROGRAM'
+import io;
+@uses console
+func main() { val x = int.min_value; val y = -1; io.println(x / y); }
+PROGRAM
+status_is 1 "$compiler" run "$suite/cg1-div-arithmetic.hlo"
+grep -Fq 'integer division by zero or overflow' "$suite/stderr" ||
+    fail "CG1 division overflow did not trap"
+cat > "$suite/cg1-rem-arithmetic.hlo" <<'PROGRAM'
+import io;
+@uses console
+func main() { val x = int.min_value; val y = -1; io.println(x % y); }
+PROGRAM
+status_is 1 "$compiler" run "$suite/cg1-rem-arithmetic.hlo"
+grep -Fq 'integer division by zero or overflow' "$suite/stderr" ||
+    fail "CG1 remainder overflow did not trap"
+cat > "$suite/cg1-lcm-arithmetic.hlo" <<'PROGRAM'
+import io;
+import math;
+@uses console
+func main() { io.println(math.lcm(9223372036854775807, 2)); }
+PROGRAM
+status_is 1 "$compiler" run "$suite/cg1-lcm-arithmetic.hlo"
+grep -Fq 'integer overflow' "$suite/stderr" || fail "CG1 lcm overflow did not trap"
+pass cg1-checked-arithmetic-boundaries
 
 printf 'PASS: %d cases\n' "$count"

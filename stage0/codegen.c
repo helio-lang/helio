@@ -69,31 +69,208 @@ static const char *return_name(Type *shape) {
     return out.data;
 }
 
+static bool ascii_alnum(unsigned char ch) {
+    return (ch >= '0' && ch <= '9') || (ch >= 'A' && ch <= 'Z') ||
+           (ch >= 'a' && ch <= 'z');
+}
+
+static const char *encode_part_n(const char *data, size_t len) {
+    bool special = false;
+    for (size_t i = 0; i < len; i++) {
+        unsigned char ch = (unsigned char)data[i];
+        if (ch == '_' || !ascii_alnum(ch)) special = true;
+    }
+    if (!special) return format("%.*s", (int)len, data);
+    Buffer out = {0};
+    for (size_t i = 0; i < len; i++) {
+        unsigned char ch = (unsigned char)data[i];
+        if (ascii_alnum(ch)) append(&out, "%c", ch);
+        else if (ch == '_') append(&out, "_0");
+        else append(&out, "_h%02x", (unsigned)ch);
+    }
+    return out.data ? out.data : "";
+}
+
+static const char *encode_part(const char *text) {
+    return encode_part_n(text, strlen(text));
+}
+
+static void append_lp(Buffer *out, const char *text) {
+    append(out, "%zu_%s", strlen(text), text);
+}
+
+static const char *lp_text(const char *text) {
+    return format("%zu_%s", strlen(text), text);
+}
+
+static const char *named_type_name(Type *type);
+static const char *type_key(Type *type);
+
+static const char *int_key(int64_t value) {
+    return format("%" PRId64, value);
+}
+
+static const char *type_args_key(Type *type) {
+    Buffer out = {0};
+    int count = (int)record_get_type_arg_count(type);
+    append(&out, "%d_", count);
+    for (int i = 0; i < count; i++) {
+        append_lp(&out, type_key(record_array_get_type_args(type, i)));
+    }
+    return out.data ? out.data : "";
+}
+
+static const char *named_type_name(Type *type) {
+    TypeKind kind = record_get_kind(type);
+    Type *template = record_get_template(type);
+    Type *base = template ? template : type;
+    Span raw = record_get_name(base);
+    Module *module = record_get_module(base);
+    bool imported = module && record_get_next(module);
+    const char *name = encode_part_n(raw.data, raw.len);
+    if (kind == T_ENUM) {
+        if (imported)
+            return format("h_enumm_%s_x_%s", encode_part(record_get_alias(module)), name);
+        return format("h_enum_%.*s", (int)raw.len, raw.data);
+    }
+    if (imported) {
+        const char *alias = encode_part(record_get_alias(module));
+        if (template)
+            return format("h_tmg_%s_x_%s_g_%s", alias, name, type_args_key(type));
+        return format("h_tm_%s_x_%s", alias, name);
+    }
+    if (template) return format("h_tg_%s_g_%s", name, type_args_key(type));
+    return format("h_t_%.*s", (int)raw.len, raw.data);
+}
+
+static const char *type_key(Type *type) {
+    if (!type) return "v";
+    Buffer out = {0};
+    TypeKind kind = record_get_kind(type);
+    switch (kind) {
+    case T_VOID: return "v";
+    case T_INT: return "i";
+    case T_FLOAT: return "f";
+    case T_BOOL: return "b";
+    case T_STRING: return "s";
+    case T_ARENA: return "a";
+    case T_OWNER: return "o";
+    case T_STREAM: return "q";
+    case T_GENERIC:
+        append(&out, "G");
+        append_lp(&out, int_key(record_get_id(type)));
+        break;
+    case T_ARRAY:
+        append(&out, "A");
+        append_lp(&out, type_key(record_get_element(type)));
+        append_lp(&out, int_key(record_get_length(type)));
+        break;
+    case T_OWNED:
+        append(&out, "W");
+        append_lp(&out, type_key(record_get_element(type)));
+        break;
+    case T_VIEW:
+        append(&out, "V");
+        append_lp(&out, type_key(record_get_element(type)));
+        break;
+    case T_OPTION:
+        append(&out, "O");
+        append_lp(&out, type_key(record_get_element(type)));
+        break;
+    case T_RESULT:
+        append(&out, "R");
+        append_lp(&out, type_key(record_get_element(type)));
+        append_lp(&out, type_key(record_get_failure(type)));
+        break;
+    case T_STRUCT:
+        append(&out, "T");
+        append_lp(&out, named_type_name(type));
+        break;
+    case T_ENUM:
+        append(&out, "E");
+        append_lp(&out, named_type_name(type));
+        break;
+    case T_TUPLE: {
+        unsigned count = 0;
+        for (Field *part = record_get_fields(type); part; part = record_get_next(part)) count++;
+        append(&out, "U%u_", count);
+        for (Field *part = record_get_fields(type); part; part = record_get_next(part))
+            append_lp(&out, type_key(record_get_type(part)));
+        break;
+    }
+    default:
+        return "?";
+    }
+    return out.data ? out.data : "";
+}
+
 static const char *c_type(Type *type) {
-    if (record_get_kind(type) == T_TUPLE) return return_name(type);
+    TypeKind kind = record_get_kind(type);
+    if (kind == T_TUPLE) return return_name(type);
     static const char *names[] = {"void", "int64_t", "double", "bool", "HString"};
-    if (type->kind < T_ARRAY) return names[type->kind];
-    if (type->kind == T_STRUCT)
-        return format("h_t_%.*s_%u", (int)type->name.len, type->name.data, type->id);
-    if (type->kind == T_ARENA || type->kind == T_OWNER) return "HArena *";
-    if (type->kind == T_STREAM) return "HStream *";
-    if (type->kind == T_OWNED || type->kind == T_VIEW) return "HView";
-    if (type->kind == T_OPTION || type->kind == T_RESULT) return format("h_tagged_%u", type->id);
-    return format("h_array_%u", type->id);
+    if (kind < T_ARRAY) return names[kind];
+    if (kind == T_STRUCT || kind == T_ENUM) return named_type_name(type);
+    if (kind == T_ARENA || kind == T_OWNER) return "HArena *";
+    if (kind == T_STREAM) return "HStream *";
+    if (kind == T_OWNED || kind == T_VIEW) return "HView";
+    if (kind == T_OPTION) {
+        Buffer out = {0};
+        append(&out, "h_tagged_o");
+        append_lp(&out, type_key(record_get_element(type)));
+        append_lp(&out, type_key(NULL));
+        return out.data ? out.data : "";
+    }
+    if (kind == T_RESULT) {
+        Buffer out = {0};
+        append(&out, "h_tagged_r");
+        append_lp(&out, type_key(record_get_element(type)));
+        append_lp(&out, type_key(record_get_failure(type)));
+        return out.data ? out.data : "";
+    }
+    Buffer out = {0};
+    append(&out, "h_array_");
+    append_lp(&out, type_key(record_get_element(type)));
+    append_lp(&out, int_key(record_get_length(type)));
+    return out.data ? out.data : "";
+}
+
+static const char *specialization_key(Function *function) {
+    Function *base = record_get_template(function);
+    unsigned generic_count = 0;
+    for (Type *param = record_get_generic_params(base); param; param = record_get_next(param))
+        generic_count++;
+    Buffer out = {0};
+    append(&out, "G%u_", generic_count);
+    for (Type *param = record_get_generic_params(base); param; param = record_get_next(param))
+        append_lp(&out, type_key(record_array_get_generic_arguments(function, record_get_id(param))));
+    unsigned count = 0;
+    for (Field *param = record_get_params(function); param; param = record_get_next(param)) count++;
+    append(&out, "P%u_", count);
+    for (Field *param = record_get_params(function); param; param = record_get_next(param))
+        append_lp(&out, type_key(record_get_type(param)));
+    append(&out, "R");
+    append_lp(&out, type_key(record_get_result(function)));
+    return out.data ? out.data : "";
 }
 
 static const char *function_name(Function *function) {
-    if (record_get_native(function)) return record_get_native(function);
-    if (record_get_template(function)) {
-        if (record_get_module(function) && record_get_next(record_get_module(function)))
-            return format("h_m_%s_f_%.*s__spec_%u", record_get_alias(record_get_module(function)),
-                          (int)record_get_name(function).len, record_get_name(function).data, record_get_specialization_id(function));
-        return format("h_f_%.*s__spec_%u", (int)record_get_name(function).len, record_get_name(function).data,
-                      record_get_specialization_id(function));
+    const char *native = record_get_native(function);
+    if (native) return native;
+    Function *template = record_get_template(function);
+    Function *base = template ? template : function;
+    Span raw = record_get_name(base);
+    Module *module = record_get_module(base);
+    bool imported = module && record_get_next(module);
+    const char *name = encode_part_n(raw.data, raw.len);
+    if (template) {
+        const char *suffix = format("_s_%s", lp_text(specialization_key(function)));
+        if (imported)
+            return format("h_ms_%s_f_%s%s", encode_part(record_get_alias(module)), name, suffix);
+        return format("h_fs_%s%s", name, suffix);
     }
-    if (record_get_module(function) && record_get_next(record_get_module(function)))
-        return format("h_m_%s_f_%.*s", record_get_alias(record_get_module(function)), (int)record_get_name(function).len, record_get_name(function).data);
-    return format("h_f_%.*s", (int)record_get_name(function).len, record_get_name(function).data);
+    if (imported)
+        return format("h_m_%s_f_%s", encode_part(record_get_alias(module)), name);
+    return format("h_f_%.*s", (int)raw.len, raw.data);
 }
 
 static const char *symbol_name(Symbol *symbol) {
@@ -124,6 +301,32 @@ static const char *save(Code *code, Type *type, const char *expression) {
     return name;
 }
 
+static const char *declare(Code *code, Type *type) {
+    const char *name = temp(code);
+    line(code, "%s %s;", c_type(type), name);
+    return name;
+}
+
+static const char *path_basename(const char *path) {
+    const char *slash = strrchr(path, '/');
+    return slash ? slash + 1 : path;
+}
+
+static const char *logical_path(Code *code, const Source *source) {
+    if (!source) return "";
+    const char *path = record_get_path(source);
+    Program *program = code->program;
+    if (source == record_get_input(program)) return path_basename(path);
+    for (Module *module = record_get_modules(program); module; module = record_get_next(module)) {
+        if (record_get_source(module) == source) {
+            if (record_get_trusted_library(module))
+                return format("stdlib/%s.hlo", record_get_alias(module));
+            return path_basename(path);
+        }
+    }
+    return path_basename(path);
+}
+
 static const char *quoted(const char *data, size_t len) {
     Buffer out = {0};
     append(&out, "\"");
@@ -138,7 +341,9 @@ static const char *quoted(const char *data, size_t len) {
 }
 
 static const char *trap(Code *code, Span span, const char *message) {
-    const char *rendered = diagnostic(code->program, span, message);
+    const Source *source = span.source ? span.source : record_get_input(code->program);
+    const char *rendered = diagnostic_path(code->program, span, message,
+                                           logical_path(code, source));
     return quoted(rendered, strlen(rendered));
 }
 
@@ -183,6 +388,10 @@ static const char *owner_slot(Type *type, const char *value) {
 }
 
 static void discard(Code *code, Node *node) {
+    if (record_get_kind(node) == N_ASSIGN) {
+        (void)expression(code, node);
+        return;
+    }
     if (record_get_type(node) && owns_arena(record_get_type(node))) {
         if (record_get_kind(node) != N_NAME) line(code, "h_arena_destroy(%s);", owner_slot(record_get_type(node), expression(code, node)));
         return;
@@ -692,6 +901,37 @@ static void copy_text(Code *code, Type *type, const char *slot, const char *dest
     }
 }
 
+static bool branch_series_complete(Node *node) {
+    if (record_get_stops(node)) return true;
+    if (!record_get_b(node)) return false;
+    if (record_get_stops(record_get_b(node))) return false;
+    return true;
+}
+
+static bool branch_or_control_complete(Node *node);
+
+static bool conditional_expr_complete(Node *node) {
+    if (!record_get_c(node)) return false;
+    if (!branch_or_control_complete(record_get_b(node))) return false;
+    return branch_or_control_complete(record_get_c(node));
+}
+
+static bool match_expr_complete(Node *node) {
+    Node *arm = record_get_b(node);
+    if (!arm) return false;
+    for (; arm; arm = record_get_next(arm))
+        if (!branch_series_complete(record_get_a(arm))) return false;
+    return true;
+}
+
+static bool branch_or_control_complete(Node *node) {
+    if (!node) return false;
+    NodeKind kind = record_get_kind(node);
+    if (kind == N_IF_EXPR) return conditional_expr_complete(node);
+    if (kind == N_MATCH_EXPR) return match_expr_complete(node);
+    return branch_series_complete(node);
+}
+
 static const char *raw_expression(Code *code, Node *node);
 
 static const char *expression(Code *code, Node *node) {
@@ -778,7 +1018,7 @@ static const char *raw_expression(Code *code, Node *node) {
     }
     case N_ARRAY: case N_STRUCT: {
         ArenaScope *boundary = code->cg_arena;
-        const char *result = save(code, record_get_type(node), "{0}");
+        const char *result = declare(code, record_get_type(node));
         if (record_get_owner_field(record_get_type(node))) track_owner(code, owner_slot(record_get_type(node), result), NULL);
         unsigned index = 0;
         for (Node *item = record_get_a(node); item; item = record_get_next(item)) {
@@ -824,7 +1064,12 @@ static const char *raw_expression(Code *code, Node *node) {
         return NULL;
     case N_MATCH_EXPR: case N_IF_EXPR: {
         const char *result = NULL;
-        if (record_get_kind(record_get_type(node)) != T_VOID) result = save(code, record_get_type(node), "{0}");
+        if (record_get_kind(record_get_type(node)) != T_VOID) {
+            bool complete = record_get_kind(node) == N_MATCH_EXPR ?
+                match_expr_complete(node) : conditional_expr_complete(node);
+            result = complete ? declare(code, record_get_type(node)) :
+                save(code, record_get_type(node), "{0}");
+        }
         if (record_get_kind(node) == N_MATCH_EXPR) match(code, node, result);
         else conditional(code, node, result);
         return result;
@@ -1031,13 +1276,230 @@ static void emit_return_fields(Buffer *out, Type *shape, unsigned *index) {
         append(out, "    %s f%u;\n", c_type(record_get_type(part)), (*index)++);
 }
 
+typedef struct {
+    Function **funcs;
+    size_t func_count, func_cap;
+    Type **types;
+    size_t type_count, type_cap;
+} Reach;
+
+static bool reach_contains_func(Reach *reach, Function *function) {
+    for (size_t i = 0; i < reach->func_count; i++)
+        if (reach->funcs[i] == function) return true;
+    return false;
+}
+
+static bool reach_contains_type(Reach *reach, Type *type) {
+    for (size_t i = 0; i < reach->type_count; i++)
+        if (reach->types[i] == type) return true;
+    return false;
+}
+
+static bool function_is_emitted(Function *function) {
+    if (!record_get_body(function)) return false;
+    if (!record_get_template(function) && is_specialization_template(function)) return false;
+    return true;
+}
+
+static void reach_add_func(Reach *reach, Function *function) {
+    if (!function || !record_get_body(function) || !function_is_emitted(function)) return;
+    if (reach_contains_func(reach, function)) return;
+    if (reach->func_count >= reach->func_cap) h_fail("internal error: reachable function overflow");
+    reach->funcs[reach->func_count++] = function;
+}
+
+static void reach_add_type(Reach *reach, Type *type) {
+    if (!type || reach_contains_type(reach, type)) return;
+    if (reach->type_count >= reach->type_cap) h_fail("internal error: reachable type overflow");
+    reach->types[reach->type_count++] = type;
+}
+
+static void reach_scan_type(Reach *reach, Type *type) {
+    TypeKind kind = record_get_kind(type);
+    if (kind == T_ARRAY || kind == T_OWNED || kind == T_VIEW) {
+        reach_add_type(reach, record_get_element(type));
+        return;
+    }
+    if (kind == T_OPTION || kind == T_RESULT) {
+        reach_add_type(reach, record_get_element(type));
+        if (record_get_failure(type)) reach_add_type(reach, record_get_failure(type));
+        return;
+    }
+    if (kind == T_STRUCT || kind == T_TUPLE) {
+        for (Field *field = record_get_fields(type); field; field = record_get_next(field))
+            reach_add_type(reach, record_get_type(field));
+    }
+}
+
+static void reach_scan_node(Reach *reach, Node *node, unsigned depth);
+
+static void reach_scan_tree(Reach *reach, Node *node, unsigned depth) {
+    if (!node) return;
+    if (depth > 1024) h_fail("internal error: reachability traversal depth");
+    for (Node *item = node; item; item = record_get_next(item))
+        reach_scan_node(reach, item, depth);
+}
+
+static void reach_scan_node(Reach *reach, Node *node, unsigned depth) {
+    Type *type = record_get_type(node);
+    if (type) reach_add_type(reach, type);
+    Type *annotation = record_get_annotation(node);
+    if (annotation) reach_add_type(reach, annotation);
+    Symbol *symbol = record_get_symbol(node);
+    if (symbol && record_get_type(symbol)) reach_add_type(reach, record_get_type(symbol));
+    if (record_get_kind(node) == N_CALL) {
+        Function *target = record_get_function(node);
+        if (target) {
+            reach_add_func(reach, target);
+            if (record_get_result(target)) reach_add_type(reach, record_get_result(target));
+            for (Field *param = record_get_params(target); param; param = record_get_next(param))
+                reach_add_type(reach, record_get_type(param));
+        }
+    }
+    for (int i = 0; i < 8; i++) {
+        Type *generic = record_array_get_generic_arguments(node, i);
+        if (generic) reach_add_type(reach, generic);
+    }
+    reach_scan_tree(reach, record_get_a(node), depth + 1);
+    reach_scan_tree(reach, record_get_b(node), depth + 1);
+    reach_scan_tree(reach, record_get_c(node), depth + 1);
+}
+
+static void reach_scan_function(Reach *reach, Function *function) {
+    if (record_get_result(function)) reach_add_type(reach, record_get_result(function));
+    for (Field *param = record_get_params(function); param; param = record_get_next(param)) {
+        reach_add_type(reach, record_get_type(param));
+        Node *initial = record_get_default_value(param);
+        if (initial) reach_scan_tree(reach, initial, 0);
+    }
+    for (Symbol *symbol = record_get_symbols(function); symbol; symbol = record_get_next(symbol))
+        reach_add_type(reach, record_get_type(symbol));
+    reach_scan_tree(reach, record_get_body(function), 0);
+}
+
+static bool host_abi_root(const char *name) {
+    return         !strcmp(name, "h_f_compiler_check_core") ||
+        !strcmp(name, "h_f_model_arena_create") ||
+        !strcmp(name, "h_f_model_arena_release") ||
+        !strcmp(name, "h_f_model_array_get") ||
+        !strcmp(name, "h_f_model_array_set") ||
+        !strcmp(name, "h_f_model_field_get") ||
+        !strcmp(name, "h_f_model_field_set") ||
+        !strcmp(name, "h_f_model_field_string_index") ||
+        !strcmp(name, "h_f_model_field_string_set") ||
+        !strcmp(name, "h_f_model_graph_alloc") ||
+        !strcmp(name, "h_f_model_graph_create") ||
+        !strcmp(name, "h_f_model_graph_grow") ||
+        !strcmp(name, "h_f_model_handles_capacity") ||
+        !strcmp(name, "h_f_model_handles_count") ||
+        !strcmp(name, "h_f_model_handles_create") ||
+        !strcmp(name, "h_f_model_handles_grow") ||
+        !strcmp(name, "h_f_model_handles_lookup") ||
+        !strcmp(name, "h_f_model_handles_record") ||
+        !strcmp(name, "h_f_model_handles_register") ||
+        !strcmp(name, "h_f_model_record_copy") ||
+        !strcmp(name, "h_f_model_record_new") ||
+        !strcmp(name, "h_f_model_span_get_int") ||
+        !strcmp(name, "h_f_model_span_set") ||
+        !strcmp(name, "h_f_model_span_text") ||
+        !strcmp(name, "h_f_model_span_text_set") ||
+        !strcmp(name, "h_f_model_string_get") ||
+        !strcmp(name, "h_f_model_strings_create") ||
+        !strcmp(name, "h_f_model_strings_grow") ||
+        !strcmp(name, "h_f_model_strings_room");
+}
+
+static Reach build_reachability(Program *program) {
+    size_t funcs = 0, types = 0;
+    for (Function *f = record_get_functions(program); f; f = record_get_next(f)) funcs++;
+    for (Type *t = record_get_types(program); t; t = record_get_next(t)) types++;
+    Reach reach = {
+        .funcs = allocate((funcs ? funcs : 1) * sizeof(*reach.funcs)),
+        .func_count = 0, .func_cap = funcs ? funcs : 1,
+        .types = allocate((types ? types : 1) * sizeof(*reach.types)),
+        .type_count = 0, .type_cap = types ? types : 1,
+    };
+    reach_add_func(&reach, record_get_entry(program));
+    if (record_get_internal(program)) {
+        for (Function *candidate = record_get_functions(program); candidate; candidate = record_get_next(candidate))
+            if (record_get_body(candidate) && host_abi_root(function_name(candidate)))
+                reach_add_func(&reach, candidate);
+    }
+    for (size_t i = 0; i < reach.func_count; i++)
+        reach_scan_function(&reach, reach.funcs[i]);
+    for (size_t i = 0; i < reach.type_count; i++)
+        reach_scan_type(&reach, reach.types[i]);
+    return reach;
+}
+
+static bool type_emittable(Type *type) {
+    if (type_has_generic(type)) return false;
+    TypeKind kind = record_get_kind(type);
+    if (kind == T_STRUCT || kind == T_ENUM) return true;
+    if (kind == T_ARRAY) return record_get_length(type) != 0;
+    return kind == T_OPTION || kind == T_RESULT;
+}
+
+static bool type_dep_ready(Type *dep, Type **emittable, size_t count, bool *done) {
+    if (!dep) return true;
+    for (size_t i = 0; i < count; i++)
+        if (emittable[i] == dep) return done[i];
+    return true;
+}
+
+static bool type_deps_ready(Type *type, Type **emittable, size_t count, bool *done) {
+    TypeKind kind = record_get_kind(type);
+    if (kind == T_ARRAY) return type_dep_ready(record_get_element(type), emittable, count, done);
+    if (kind == T_OPTION || kind == T_RESULT) {
+        if (!type_dep_ready(record_get_element(type), emittable, count, done)) return false;
+        return type_dep_ready(record_get_failure(type), emittable, count, done);
+    }
+    if (kind == T_STRUCT)
+        for (Field *field = record_get_fields(type); field; field = record_get_next(field))
+            if (!type_dep_ready(record_get_type(field), emittable, count, done)) return false;
+    return true;
+}
+
+static int compare_function_names(const void *left, const void *right) {
+    const Function *a = *(const Function *const *)left;
+    const Function *b = *(const Function *const *)right;
+    return strcmp(function_name((Function *)a), function_name((Function *)b));
+}
+
+static int compare_type_names(const void *left, const void *right) {
+    const Type *a = *(const Type *const *)left;
+    const Type *b = *(const Type *const *)right;
+    return strcmp(c_type((Type *)a), c_type((Type *)b));
+}
+
 void generate(Program *program, Buffer *output) {
+    Reach reach = build_reachability(program);
+    qsort(reach.funcs, reach.func_count, sizeof(*reach.funcs), compare_function_names);
+    Type **emittable = allocate((reach.type_count ? reach.type_count : 1) * sizeof(*emittable));
+    size_t emittable_count = 0;
+    for (size_t i = 0; i < reach.type_count; i++)
+        if (type_emittable(reach.types[i])) emittable[emittable_count++] = reach.types[i];
+    qsort(emittable, emittable_count, sizeof(*emittable), compare_type_names);
+    bool *done = allocate((emittable_count ? emittable_count : 1) * sizeof(*done));
+    memset(done, 0, (emittable_count ? emittable_count : 1) * sizeof(*done));
+    Type **ordered_types = allocate((emittable_count ? emittable_count : 1) * sizeof(*ordered_types));
+    for (size_t step = 0; step < emittable_count; step++) {
+        Type *chosen = NULL;
+        for (size_t i = 0; i < emittable_count; i++) {
+            if (!done[i] && type_deps_ready(emittable[i], emittable, emittable_count, done)) {
+                chosen = emittable[i];
+                done[i] = true;
+                break;
+            }
+        }
+        if (!chosen) h_fail("internal error: cyclic or unresolved C type dependency");
+        ordered_types[step] = chosen;
+    }
+
     Buffer types = {0}, declarations = {0}, functions = {0};
-    Type **ordered = allocate(((size_t)record_get_order(program) + 1) * sizeof(*ordered));
-    for (Type *type = record_get_types(program); type; type = record_get_next(type)) ordered[record_get_order(type)] = type;
     bool tag_enum = false;
-    for (int i = 1; i <= record_get_order(program); i++) {
-        Type *type = ordered[i];
+    for (size_t i = 0; i < emittable_count; i++) {
+        Type *type = ordered_types[i];
         bool tagged = record_get_kind(type) == T_OPTION || record_get_kind(type) == T_RESULT;
         if (tagged && !tag_enum) {
             append(&types, "typedef enum { H_TAG_FIRST, H_TAG_SECOND } HTag;\n\n");
@@ -1054,14 +1516,20 @@ void generate(Program *program, Buffer *output) {
             append(&types, "    %s %s;\n", c_type(record_get_type(field)), field_name(record_get_name(field)));
         append(&types, "} %s;\n\n", c_type(type));
     }
-    for (Function *function = record_get_functions(program); function; function = record_get_next(function)) {
+    for (size_t fi = 0; fi < reach.func_count; fi++) {
+        Function *function = reach.funcs[fi];
         if (!record_get_body(function) || record_get_kind(record_get_result(function)) != T_TUPLE ||
             (!record_get_template(function) && is_specialization_template(function))) continue;
         bool emitted = false;
-        for (Function *prior = record_get_functions(program); prior != function; prior = record_get_next(prior))
+        for (size_t pi = 0; pi < fi; pi++) {
+            Function *prior = reach.funcs[pi];
             if (record_get_body(prior) && record_get_kind(record_get_result(prior)) == T_TUPLE &&
                 (record_get_template(prior) || !is_specialization_template(prior)) &&
-                strcmp(c_type(record_get_result(prior)), c_type(record_get_result(function))) == 0) emitted = true;
+                strcmp(c_type(record_get_result(prior)), c_type(record_get_result(function))) == 0) {
+                emitted = true;
+                break;
+            }
+        }
         if (emitted) continue;
         append(&types, "typedef struct {\n");
         unsigned index = 0;
@@ -1069,8 +1537,11 @@ void generate(Program *program, Buffer *output) {
         append(&types, "} %s;\n\n", c_type(record_get_result(function)));
     }
     Code code = {.program = program, .out = &functions, .indent = 1};
-    for (Function *function = record_get_functions(program); function; function = record_get_next(function)) {
-        if (!record_get_body(function) || (!record_get_template(function) && is_specialization_template(function))) continue;
+    for (size_t fi = 0; fi < reach.func_count; fi++) {
+        Function *function = reach.funcs[fi];
+        if (!record_get_body(function) ||
+            (!record_get_template(function) && is_specialization_template(function))) continue;
+        record_set_temp_id(program, 0);
         code.cg_function = function;
         signature(&declarations, function);
         append(&declarations, ";\n");
@@ -1097,7 +1568,7 @@ void generate(Program *program, Buffer *output) {
     else append(output, "#include \"helio_rt.h\"\n");
     append(output, "\n%s%s\n%s", types.data ? types.data : "", declarations.data, functions.data);
     append(output, "int main(int argc, char **argv) {\n    h_start(argc, argv);\n");
-    if (entry_int) append(output, "    return h_status(h_f_main());\n");
-    else append(output, "    h_f_main();\n    return 0;\n");
+    if (entry_int) append(output, "    return h_status(%s());\n", function_name(record_get_entry(program)));
+    else append(output, "    %s();\n    return 0;\n", function_name(record_get_entry(program)));
     append(output, "}\n");
 }

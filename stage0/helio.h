@@ -769,6 +769,7 @@ int effect_bit_for_span(Span name);
 char *effect_list_text(unsigned mask);
 Span whole(Program *program);
 char *diagnostic(Program *program, Span span, const char *message);
+char *diagnostic_path(Program *program, Span span, const char *message, const char *path);
 void error(Program *program, Span span, const char *pattern, ...);
 const char *spelling(int kind);
 Type *primitive(Program *program, TypeKind kind);

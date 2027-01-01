@@ -1,13 +1,16 @@
 # `helio check`
 
 ```text
-helio check file.hlo
+helio check file.hlo [--strip-paths]
 ```
 
 Parses and type-checks a root program and its resolved imports without
 generating C99, invoking a C compiler, or writing an executable. The checker
 uses the same frontend as `build`, `run`, and `emit-c`, so the first source
 diagnostic has the same path, line, column, message, source line, and caret.
+Pass `--strip-paths` to render diagnostics with logical paths: the root source
+basename, local imports relative to the root directory, and
+`stdlib/<name>.hlo` for bundled modules.
 Local source modules and bundled standard-library imports are checked
 recursively; missing, duplicate, ambiguous, and cyclic imports fail before any
 native tooling runs.

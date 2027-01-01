@@ -1,6 +1,6 @@
 # ADR 0050: Fieldless enums
 
-**Status:** Accepted
+**Status:** Accepted; C99 identifier naming superseded by [ADR 0060](0060-c99-backend-output-quality.md).
 
 ## Context
 

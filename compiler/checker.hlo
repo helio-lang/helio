@@ -1230,6 +1230,7 @@ func check_defaults(function: int) {
 }
 
 func check_function(function: int) {
+    compiler_check_reset_symbols();
     val boundary = compiler_check_scope();
     var parameter = compiler_check_params(function);
     for parameter != 0 {

@@ -12,24 +12,80 @@ func main() -> int {
         return 0;
     }
     if command == "bootstrap-check" && count == 1 { return compiler_bootstrap(); }
-    if command == "check" && count == 2 { return compiler_check(process.arg_at(1)); }
+    if command == "check" && count >= 2 {
+        var path = "";
+        var parts = 0;
+        var strip = false;
+        var valid = true;
+        for i in 1..count {
+            val arg = process.arg_at(i);
+            if arg == "--strip-paths" { strip = true; }
+            else if arg == "--bootstrap-compiler" || arg == "--version" { valid = false; }
+            else if parts == 0 { path = arg; parts = 1; }
+            else { valid = false; }
+        }
+        if valid && parts == 1 { return compiler_check(path, strip); }
+        return compiler_usage();
+    }
     if command == "lsp" && count == 1 { return compiler_lsp(); }
-    if command == "build" && (count == 4 || count == 5) && process.arg_at(2) == "-o" {
-        val internal = count == 5 && process.arg_at(4) == "--bootstrap-compiler";
-        if count == 5 && !internal { return compiler_usage(); }
-        val path = process.arg_at(1);
-        return compiler_native(compiler_emit(path, internal), path, process.arg_at(3), false, internal);
+    if command == "build" {
+        var path = "";
+        var output = "";
+        var parts = 0;
+        var strip = false;
+        var internal = false;
+        var valid = true;
+        for i in 1..count {
+            val arg = process.arg_at(i);
+            if arg == "--strip-paths" { strip = true; }
+            else if arg == "--bootstrap-compiler" { internal = true; }
+            else if parts == 0 { path = arg; parts = 1; }
+            else if parts == 1 {
+                if arg != "-o" { valid = false; }
+                parts = 2;
+            }
+            else if parts == 2 { output = arg; parts = 3; }
+            else { valid = false; }
+        }
+        if valid && parts == 3 {
+            return compiler_native(compiler_emit(path, internal, strip), path, output, false, internal, strip);
+        }
+        return compiler_usage();
     }
     if command == "emit-c" {
-        val internal = count == 3 && process.arg_at(2) == "--bootstrap-compiler";
-        if count == 2 || internal {
-            io.print(compiler_emit(process.arg_at(1), internal));
+        var path = "";
+        var parts = 0;
+        var strip = false;
+        var internal = false;
+        var valid = true;
+        for i in 1..count {
+            val arg = process.arg_at(i);
+            if arg == "--strip-paths" { strip = true; }
+            else if arg == "--bootstrap-compiler" { internal = true; }
+            else if parts == 0 { path = arg; parts = 1; }
+            else { valid = false; }
+        }
+        if valid && parts == 1 {
+            io.print(compiler_emit(path, internal, strip));
             return 0;
         }
+        return compiler_usage();
     }
-    if command == "run" && count == 2 {
-        val path = process.arg_at(1);
-        return compiler_native(compiler_emit(path, false), path, "", true, false);
+    if command == "run" {
+        var path = "";
+        var parts = 0;
+        var strip = false;
+        var valid = true;
+        for i in 1..count {
+            val arg = process.arg_at(i);
+            if arg == "--strip-paths" { strip = true; }
+            else if parts == 0 { path = arg; parts = 1; }
+            else { valid = false; }
+        }
+        if valid && parts == 1 {
+            return compiler_native(compiler_emit(path, false, strip), path, "", true, false, strip);
+        }
+        return compiler_usage();
     }
     compiler_usage();
 }

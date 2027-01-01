@@ -195,9 +195,135 @@ func cg_spelling(kind: int) -> string {
 }
 
 // Model accessors used by codegen.
-func cg_type_name(t: int) -> string {
-    span_text(t, rec_type(), mf_name());
+func cg_encode_part(text: string) -> string {
+    val size = compiler_text_size(text);
+    var special = false;
+    for i in 0..size {
+        val b = compiler_text_byte(text, i);
+        if b == 95 || !((b >= 48 && b <= 57) || (b >= 65 && b <= 90) || (b >= 97 && b <= 122)) {
+            special = true;
+        }
+    }
+    if !special { return text; }
+    val out = buffer.new();
+    for i in 0..size {
+        val b = compiler_text_byte(text, i);
+        if (b >= 48 && b <= 57) || (b >= 65 && b <= 90) || (b >= 97 && b <= 122) {
+            buffer.push(out, b);
+        } else if b == 95 {
+            buffer.append(out, "_0");
+        } else {
+            buffer.append(out, "_h");
+            val hi = b / 16;
+            val lo = b % 16;
+            buffer.push(out, if hi < 10 { 48 + hi; } else { 87 + hi; });
+            buffer.push(out, if lo < 10 { 48 + lo; } else { 87 + lo; });
+        }
+    }
+    buffer.string(out);
 }
+
+func cg_len_prefix(text: string) -> string {
+    compiler_int_text(compiler_text_size(text)) + "_" + text;
+}
+
+func cg_type_key(t: int) -> string {
+    if t == 0 { return "v"; }
+    val kind = type_kind(t);
+    if kind == tk_void() { return "v"; }
+    if kind == tk_int() { return "i"; }
+    if kind == tk_float() { return "f"; }
+    if kind == tk_bool() { return "b"; }
+    if kind == tk_string() { return "s"; }
+    if kind == tk_arena() { return "a"; }
+    if kind == tk_owner() { return "o"; }
+    if kind == tk_stream() { return "q"; }
+    if kind == tk_generic() { return "G" + cg_len_prefix(compiler_int_text(type_id(t))); }
+    if kind == tk_array() {
+        return "A" + cg_len_prefix(cg_type_key(type_element(t))) +
+            cg_len_prefix(compiler_int_text(type_length(t)));
+    }
+    if kind == tk_owned() { return "W" + cg_len_prefix(cg_type_key(type_element(t))); }
+    if kind == tk_view() { return "V" + cg_len_prefix(cg_type_key(type_element(t))); }
+    if kind == tk_option() { return "O" + cg_len_prefix(cg_type_key(type_element(t))); }
+    if kind == tk_result() {
+        return "R" + cg_len_prefix(cg_type_key(type_element(t))) +
+            cg_len_prefix(cg_type_key(type_failure(t)));
+    }
+    if kind == tk_struct() { return "T" + cg_len_prefix(cg_named_type_name(t)); }
+    if kind == tk_enum() { return "E" + cg_len_prefix(cg_enum_type_name(t)); }
+    if kind == tk_tuple() {
+        var count = 0;
+        var part = type_fields(t);
+        for part != 0 { count += 1; part = field_next(part); }
+        var out = "U" + compiler_int_text(count) + "_";
+        part = type_fields(t);
+        for part != 0 {
+            out = out + cg_len_prefix(cg_type_key(field_type(part)));
+            part = field_next(part);
+        }
+        return out;
+    }
+    compiler_fail("internal error: unknown type in codegen name");
+    "";
+}
+
+func cg_type_args_key(t: int) -> string {
+    val count = type_arg_count(t);
+    var out = compiler_int_text(count) + "_";
+    for i in 0..count {
+        out = out + cg_len_prefix(cg_type_key(type_arg(t, i)));
+    }
+    out;
+}
+
+func cg_named_type_name(t: int) -> string {
+    val kind = type_kind(t);
+    val base = if type_template(t) != 0 { type_template(t); } else { t; };
+    val raw = span_text(base, rec_type(), mf_name());
+    val module = type_module(base);
+    val imported = module != 0 && module_next(module) != 0;
+    val name = cg_encode_part(raw);
+    val alias = if imported { cg_encode_part(module_alias(module)); } else { ""; };
+    val generic = type_template(t) != 0;
+    if kind == tk_enum() {
+        if imported { return "h_enumm_" + alias + "_x_" + name; }
+        return "h_enum_" + raw;
+    }
+    if imported {
+        if generic {
+            return "h_tmg_" + alias + "_x_" + name + "_g_" + cg_type_args_key(t);
+        }
+        return "h_tm_" + alias + "_x_" + name;
+    }
+    if generic {
+        return "h_tg_" + name + "_g_" + cg_type_args_key(t);
+    }
+    "h_t_" + raw;
+}
+
+func cg_enum_type_name(t: int) -> string {
+    val raw = span_text(t, rec_type(), mf_name());
+    val module = type_module(t);
+    val imported = module != 0 && module_next(module) != 0;
+    if imported {
+        return "h_enumm_" + cg_encode_part(module_alias(module)) + "_x_" +
+            cg_encode_part(raw);
+    }
+    "h_enum_" + raw;
+}
+
+func cg_enum_case_name(t: int, case_name: string) -> string {
+    val raw = span_text(t, rec_type(), mf_name());
+    val module = type_module(t);
+    val imported = module != 0 && module_next(module) != 0;
+    if imported {
+        return "H_ENUM_M_" + cg_encode_part(module_alias(module)) + "_x_" +
+            cg_encode_part(raw) + "_x_" + cg_encode_part(case_name);
+    }
+    "H_ENUM_" + cg_encode_part(raw) + "_x_" + cg_encode_part(case_name);
+}
+
 func cg_field_name_text(f: int) -> string {
     field_name_span(f);
 }
@@ -221,9 +347,22 @@ func cg_owner_slot(t: int, value: string) -> string {
     value;
 }
 func cg_c_type(t: int) -> string {
-    if type_kind(t) == tk_tuple() { return cg_return_name(t); }
-    val name = if type_kind(t) == tk_struct() { cg_type_name(t); } else { ""; };
-    emit_type(type_kind(t), name, type_id(t));
+    val kind = type_kind(t);
+    if kind == tk_tuple() { return cg_return_name(t); }
+    if kind == tk_struct() || kind == tk_enum() { return cg_named_type_name(t); }
+    if kind == tk_array() {
+        return "h_array_" + cg_len_prefix(cg_type_key(type_element(t))) +
+            cg_len_prefix(compiler_int_text(type_length(t)));
+    }
+    if kind == tk_option() {
+        return "h_tagged_o" + cg_len_prefix(cg_type_key(type_element(t))) +
+            cg_len_prefix(cg_type_key(0));
+    }
+    if kind == tk_result() {
+        return "h_tagged_r" + cg_len_prefix(cg_type_key(type_element(t))) +
+            cg_len_prefix(cg_type_key(type_failure(t)));
+    }
+    emit_type(kind, "", type_id(t));
 }
 func cg_return_name_parts(shape: int) -> string {
     if type_kind(shape) != tk_tuple() {
@@ -249,20 +388,58 @@ func cg_return_name_parts(shape: int) -> string {
 func cg_return_name(shape: int) -> string {
     "h_return_" + cg_return_name_parts(shape);
 }
-func cg_function_name(f: int) -> string {
+
+func cg_specialization_key(f: int) -> string {
+    val base = fn_template(f);
+    var generic_count = 0;
+    var param = fn_generic_params(base);
+    for param != 0 {
+        generic_count += 1;
+        param = type_next(param);
+    }
+    var out = "G" + compiler_int_text(generic_count) + "_";
+    param = fn_generic_params(base);
+    for param != 0 {
+        out = out + cg_len_prefix(cg_type_key(fn_generic_arg(f, type_id(param))));
+        param = type_next(param);
+    }
+    var count = 0;
+    param = fn_params(f);
+    for param != 0 {
+        count += 1;
+        param = field_next(param);
+    }
+    out = out + "P" + compiler_int_text(count) + "_";
+    param = fn_params(f);
+    for param != 0 {
+        out = out + cg_len_prefix(cg_type_key(field_type(param)));
+        param = field_next(param);
+    }
+    out + "R" + cg_len_prefix(cg_type_key(fn_result(f)));
+}
+
+func cg_function_name(program: int, f: int) -> string {
     val native = fn_native(f);
     if native != "" { return native; }
-    val name = fn_name(f);
-    val module = fn_module(f);
-    val imported = module != 0 && module_next(module) != 0;
-    if fn_template(f) != 0 {
+    val template = fn_template(f);
+    val base = if template != 0 { template; } else { f; };
+    val name = fn_name(base);
+    val module = fn_module(base);
+    val math_source = prog_math(program);
+    val math = module == 0 && math_source != 0 && fn_span(base).source == math_source;
+    val root_module = sem_module_for_source(program, prog_input(program));
+    val imported = math || (module != 0 && module != root_module);
+    val alias = if math { "math"; } else if imported { module_alias(module); } else { ""; };
+    if template != 0 {
+        val suffix = "_s_" + cg_len_prefix(cg_specialization_key(f));
         if imported {
-            return "h_m_" + module_alias(module) + "_f_" + name + "__spec_" +
-                compiler_int_text(fn_specialization_id(f));
+            return "h_ms_" + cg_encode_part(alias) + "_f_" + cg_encode_part(name) + suffix;
         }
-        return "h_f_" + name + "__spec_" + compiler_int_text(fn_specialization_id(f));
+        return "h_fs_" + cg_encode_part(name) + suffix;
     }
-    if imported { return "h_m_" + module_alias(module) + "_f_" + name; }
+    if imported {
+        return "h_m_" + cg_encode_part(alias) + "_f_" + cg_encode_part(name);
+    }
     "h_f_" + name;
 }
 
@@ -277,6 +454,11 @@ func cg_temp(state: int) -> string {
 func cg_save(state: int, type: int, expression: string) -> string {
     val name = cg_temp(state);
     cg_line(state, cg_c_type(type) + " " + name + " = " + expression + ";");
+    name;
+}
+func cg_declare(state: int, type: int) -> string {
+    val name = cg_temp(state);
+    cg_line(state, cg_c_type(type) + " " + name + ";");
     name;
 }
 func cg_freeze(state: int, node: int) -> string {
@@ -389,10 +571,90 @@ func cg_quote(data: string, len: int) -> string {
     buffer.string(out);
 }
 
+func cg_basename(path: string) -> string {
+    val size = compiler_text_size(path);
+    val slash = compile_last_slash(path);
+    if slash >= 0 { return compiler_text_slice(path, slash + 1, size); }
+    path;
+}
+
+func cg_relative_path(base: string, target: string) -> string {
+    val bs = compiler_text_size(base);
+    val ts = compiler_text_size(target);
+    if bs == 0 || ts == 0 { return cg_basename(target); }
+    if compiler_text_byte(base, 0) != 47 || compiler_text_byte(target, 0) != 47 {
+        return cg_basename(target);
+    }
+    var bp = 0;
+    var tp = 0;
+    var common_b = 0;
+    var common_t = 0;
+    var matching = true;
+    for matching {
+        for bp < bs && compiler_text_byte(base, bp) == 47 { bp += 1; }
+        for tp < ts && compiler_text_byte(target, tp) == 47 { tp += 1; }
+        val bstart = bp;
+        val tstart = tp;
+        for bp < bs && compiler_text_byte(base, bp) != 47 { bp += 1; }
+        for tp < ts && compiler_text_byte(target, tp) != 47 { tp += 1; }
+        val bl = bp - bstart;
+        val tl = tp - tstart;
+        if bl == 0 || tl == 0 || bl != tl { break; }
+        var same = true;
+        for i in 0..bl {
+            if compiler_text_byte(base, bstart + i) != compiler_text_byte(target, tstart + i) {
+                same = false;
+            }
+        }
+        if !same { break; }
+        common_b = bp;
+        common_t = tp;
+    }
+    var ups = 0;
+    var p = common_b;
+    for p < bs {
+        for p < bs && compiler_text_byte(base, p) == 47 { p += 1; }
+        if p < bs {
+            ups += 1;
+            for p < bs && compiler_text_byte(base, p) != 47 { p += 1; }
+        }
+    }
+    val out = buffer.new();
+    for i in 0..ups { buffer.append(out, "../"); }
+    var start = common_t;
+    for start < ts && compiler_text_byte(target, start) == 47 { start += 1; }
+    for i in start..ts { buffer.push(out, compiler_text_byte(target, i)); }
+    if buffer.len(out) == 0 { return cg_basename(target); }
+    buffer.string(out);
+}
+
+func cg_logical_path(program: int, source: int) -> string {
+    if source == 0 { return ""; }
+    val path = source_path(source);
+    if source == prog_input(program) { return cg_basename(path); }
+    if source == prog_math(program) { return "stdlib/math.hlo"; }
+    var module = prog_modules(program);
+    for module != 0 {
+        if module_source(module) == source {
+            if module_trusted(module) {
+                return "stdlib/" + module_alias(module) + ".hlo";
+            }
+            val state = prog_state(program);
+            if state != 0 {
+                val root_dir = compile_state_root_dir(state);
+                if root_dir != "" { return cg_relative_path(root_dir, path); }
+            }
+            return cg_basename(path);
+        }
+        module = module_next(module);
+    }
+    cg_basename(path);
+}
+
 func cg_diagnostic(program: int, span: Span, message: string) -> string {
     val source = if span.source != 0 { span.source; } else { prog_input(program); };
     val text = source_text(source);
-    val path = source_path(source);
+    val path = cg_logical_path(program, source);
     val size = compiler_text_size(text);
     var at = 0;
     if span.line >= 1 {
@@ -713,7 +975,39 @@ func cg_copy_text(state: int, type: int, slot: string, destination: string) {
     }
 }
 
+func cg_branch_series_complete(node: int) -> bool {
+    if node_stops(node) != 0 { return true; }
+    if node_b(node) == 0 { return false; }
+    if node_stops(node_b(node)) != 0 { return false; }
+    true;
+}
+func cg_match_expr_complete(node: int) -> bool {
+    var arm = node_b(node);
+    if arm == 0 { return false; }
+    for arm != 0 {
+        if !cg_branch_series_complete(node_a(arm)) { return false; }
+        arm = node_next(arm);
+    }
+    true;
+}
+func cg_conditional_expr_complete(node: int) -> bool {
+    if node_c(node) == 0 { return false; }
+    if !cg_branch_or_control_complete(node_b(node)) { return false; }
+    cg_branch_or_control_complete(node_c(node));
+}
+func cg_branch_or_control_complete(node: int) -> bool {
+    if node == 0 { return false; }
+    val kind = node_kind(node);
+    if kind == nk_if_expr() { return cg_conditional_expr_complete(node); }
+    if kind == nk_match_expr() { return cg_match_expr_complete(node); }
+    cg_branch_series_complete(node);
+}
+
 func cg_discard(state: int, node: int) {
+    if node_kind(node) == nk_assign() {
+        val ignored = cg_expression(state, node);
+        return;
+    }
     val type = node_type(node);
     if type != 0 && cg_owns_arena(type) {
         if node_kind(node) != nk_name() {
@@ -886,9 +1180,8 @@ func cg_match(state: int, node: int, result: string) {
                 cg_line(state, "else {");
             } else {
                 val prefix = if first { "if"; } else { "else if"; };
-                cg_line(state, prefix + " (" + subject + " == H_ENUM_" +
-                    compiler_int_text(type_id(type)) + "_" +
-                    span_text(arm, rec_node(), mf_span()) + ") {");
+                cg_line(state, prefix + " (" + subject + " == " +
+                    cg_enum_case_name(type, span_text(arm, rec_node(), mf_span())) + ") {");
             }
             cg_indent_more(state);
             cg_block(state, node_a(arm), result, false);
@@ -1081,7 +1374,7 @@ func cg_call(state: int, node: int) -> string {
     var args = "";
     val destination = cg_storage_destination(state, node);
     val fn = node_function(node);
-    val name = cg_function_name(fn);
+    val name = cg_function_name(cg_program(state), fn);
     if fn_math_private(fn) != 0 {
         cg_line(state, name + "(" + cg_trap(state, get_span(node, rec_node(), mf_span()),
             "isqrt requires a nonnegative integer") + ");");
@@ -1532,7 +1825,7 @@ func cg_raw_expression(state: int, node: int) -> string {
     }
     if kind == nk_array() || kind == nk_struct() {
         val boundary = cg_scope(state);
-        val result = cg_save(state, node_type(node), "{0}");
+        val result = cg_declare(state, node_type(node));
         if type_owner_field(node_type(node)) != 0 {
             cg_track_owner(state, cg_owner_slot(node_type(node), result), 0);
         }
@@ -1573,8 +1866,7 @@ func cg_raw_expression(state: int, node: int) -> string {
         if annotation != 0 && type_kind(annotation) == tk_enum() &&
            type_kind(node_type(node)) == tk_enum() {
             val type = node_type(node);
-            return "H_ENUM_" + compiler_int_text(type_id(type)) + "_" +
-                span_text(node, rec_node(), mf_span());
+            return cg_enum_case_name(type, span_text(node, rec_node(), mf_span()));
         }
         if type_owner_field(node_type(node_a(node))) != 0 {
             return cg_place(state, node);
@@ -1605,7 +1897,16 @@ func cg_raw_expression(state: int, node: int) -> string {
     if kind == nk_match_expr() || kind == nk_if_expr() {
         var result = "";
         if type_kind(node_type(node)) != tk_void() {
-            result = cg_save(state, node_type(node), "{0}");
+            val complete = if kind == nk_match_expr() {
+                cg_match_expr_complete(node);
+            } else {
+                cg_conditional_expr_complete(node);
+            };
+            if complete {
+                result = cg_declare(state, node_type(node));
+            } else {
+                result = cg_save(state, node_type(node), "{0}");
+            }
         }
         if kind == nk_match_expr() {
             cg_match(state, node, result);
@@ -1918,8 +2219,8 @@ func cg_parameter_symbol(function: int, name: string) -> int {
     0;
 }
 
-func cg_signature(function: int) -> string {
-    var out = cg_c_type(fn_result(function)) + " " + cg_function_name(function) + "(";
+func cg_signature(program: int, function: int) -> string {
+    var out = cg_c_type(fn_result(function)) + " " + cg_function_name(program, function) + "(";
     if fn_fresh_result(function) != 0 {
         out = out + "HArena *h_result_owned";
     } else if fn_result_arena(function) != 0 {
@@ -1959,22 +2260,326 @@ func cg_emit_return_fields(shape: int, index_in: int) -> int {
     index;
 }
 
-func cg_generate_types(program: int) {
-    var tag_enum = false;
-    val order = prog_order(program);
-    for i in 1..order + 1 {
-        var type = 0;
-        var candidate = prog_types(program);
+struct CgReach {
+    funcs_head: int,
+    funcs_tail: int,
+    types_head: int,
+    types_tail: int
+}
+
+func cg_list_contains(list: CgList, target: int) -> bool {
+    var node = list.head;
+    for node != 0 {
+        if cg_slot_first(node) == target { return true; }
+        node = cg_slot_next(node);
+    }
+    false;
+}
+
+func cg_reach_add_func(r: CgReach, f: int) -> CgReach {
+    if f == 0 || fn_body(f) == 0 { return r; }
+    if fn_template(f) == 0 && sem_is_specialization_template(f) { return r; }
+    if cg_list_contains(CgList { head: r.funcs_head, tail: r.funcs_tail }, f) { return r; }
+    val item = cg_slot_new(f, 0);
+    if r.funcs_head == 0 {
+        return CgReach { funcs_head: item, funcs_tail: item,
+                         types_head: r.types_head, types_tail: r.types_tail };
+    }
+    cg_set(r.funcs_tail, 3, item);
+    CgReach { funcs_head: r.funcs_head, funcs_tail: item,
+              types_head: r.types_head, types_tail: r.types_tail };
+}
+
+func cg_reach_add_type(r: CgReach, t: int) -> CgReach {
+    if t == 0 { return r; }
+    if cg_list_contains(CgList { head: r.types_head, tail: r.types_tail }, t) { return r; }
+    val item = cg_slot_new(t, 0);
+    if r.types_head == 0 {
+        return CgReach { funcs_head: r.funcs_head, funcs_tail: r.funcs_tail,
+                         types_head: item, types_tail: item };
+    }
+    cg_set(r.types_tail, 3, item);
+    CgReach { funcs_head: r.funcs_head, funcs_tail: r.funcs_tail,
+              types_head: r.types_head, types_tail: item };
+}
+
+func cg_reach_scan_type(program: int, r: CgReach, t: int) -> CgReach {
+    val kind = type_kind(t);
+    if kind == tk_array() {
+        return cg_reach_add_type(r, type_element(t));
+    }
+    if kind == tk_owned() || kind == tk_view() {
+        return cg_reach_add_type(r, type_element(t));
+    }
+    if kind == tk_option() || kind == tk_result() {
+        var out = cg_reach_add_type(r, type_element(t));
+        val failure = type_failure(t);
+        if failure != 0 { out = cg_reach_add_type(out, failure); }
+        return out;
+    }
+    if kind == tk_struct() || kind == tk_tuple() {
+        var out = r;
+        var field = type_fields(t);
+        for field != 0 {
+            out = cg_reach_add_type(out, field_type(field));
+            field = field_next(field);
+        }
+        return out;
+    }
+    r;
+}
+
+func cg_reach_scan_tree(program: int, r: CgReach, node: int, depth: int) -> CgReach {
+    if node == 0 { return r; }
+    if depth > 1024 { compiler_fail("internal error: reachability traversal depth"); }
+    var out = r;
+    var item = node;
+    for item != 0 {
+        out = cg_reach_scan_node(program, out, item, depth);
+        item = node_next(item);
+    }
+    out;
+}
+
+func cg_reach_scan_node(program: int, r: CgReach, node: int, depth: int) -> CgReach {
+    var out = r;
+    val t = node_type(node);
+    if t != 0 { out = cg_reach_add_type(out, t); }
+    val annotation = node_annotation(node);
+    if annotation != 0 { out = cg_reach_add_type(out, annotation); }
+    val symbol = node_symbol(node);
+    if symbol != 0 {
+        val st = sym_type(symbol);
+        if st != 0 { out = cg_reach_add_type(out, st); }
+    }
+    if node_kind(node) == nk_call() {
+        val target = node_function(node);
+        if target != 0 {
+            out = cg_reach_add_func(out, target);
+            val result = fn_result(target);
+            if result != 0 { out = cg_reach_add_type(out, result); }
+            var param = fn_params(target);
+            for param != 0 {
+                out = cg_reach_add_type(out, field_type(param));
+                param = field_next(param);
+            }
+        }
+    }
+    for i in 0..8 {
+        val generic = node_generic_arg(node, i);
+        if generic != 0 { out = cg_reach_add_type(out, generic); }
+    }
+    out = cg_reach_scan_tree(program, out, node_a(node), depth + 1);
+    out = cg_reach_scan_tree(program, out, node_b(node), depth + 1);
+    out = cg_reach_scan_tree(program, out, node_c(node), depth + 1);
+    out;
+}
+
+func cg_reach_scan_function(program: int, r: CgReach, f: int) -> CgReach {
+    var out = cg_reach_add_type(r, fn_result(f));
+    var param = fn_params(f);
+    for param != 0 {
+        out = cg_reach_add_type(out, field_type(param));
+        val initial = field_default(param);
+        if initial != 0 { out = cg_reach_scan_tree(program, out, initial, 0); }
+        param = field_next(param);
+    }
+    var symbol = fn_symbols(f);
+    for symbol != 0 {
+        out = cg_reach_add_type(out, sym_type(symbol));
+        symbol = sym_next(symbol);
+    }
+    cg_reach_scan_tree(program, out, fn_body(f), 0);
+}
+
+func cg_host_abi_root(name: string) -> bool {
+    name == "h_f_compiler_check_core" ||
+        name == "h_f_model_arena_create" ||
+        name == "h_f_model_arena_release" ||
+        name == "h_f_model_array_get" ||
+        name == "h_f_model_array_set" ||
+        name == "h_f_model_field_get" ||
+        name == "h_f_model_field_set" ||
+        name == "h_f_model_field_string_index" ||
+        name == "h_f_model_field_string_set" ||
+        name == "h_f_model_graph_alloc" ||
+        name == "h_f_model_graph_create" ||
+        name == "h_f_model_graph_grow" ||
+        name == "h_f_model_handles_capacity" ||
+        name == "h_f_model_handles_count" ||
+        name == "h_f_model_handles_create" ||
+        name == "h_f_model_handles_grow" ||
+        name == "h_f_model_handles_lookup" ||
+        name == "h_f_model_handles_record" ||
+        name == "h_f_model_handles_register" ||
+        name == "h_f_model_record_copy" ||
+        name == "h_f_model_record_new" ||
+        name == "h_f_model_span_get_int" ||
+        name == "h_f_model_span_set" ||
+        name == "h_f_model_span_text" ||
+        name == "h_f_model_span_text_set" ||
+        name == "h_f_model_string_get" ||
+        name == "h_f_model_strings_create" ||
+        name == "h_f_model_strings_grow" ||
+        name == "h_f_model_strings_room";
+}
+
+func cg_reach_build(program: int) -> CgReach {
+    var r = CgReach { funcs_head: 0, funcs_tail: 0, types_head: 0, types_tail: 0 };
+    r = cg_reach_add_func(r, prog_entry(program));
+    if prog_internal(program) != 0 {
+        var candidate = prog_functions(program);
         for candidate != 0 {
-            if type_order(candidate) == i {
-                type = candidate;
+            if fn_body(candidate) != 0 &&
+               cg_host_abi_root(cg_function_name(program, candidate)) {
+                r = cg_reach_add_func(r, candidate);
+            }
+            candidate = fn_next(candidate);
+        }
+    }
+    var cursor = r.funcs_head;
+    for cursor != 0 {
+        val f = cg_slot_first(cursor);
+        r = cg_reach_scan_function(program, r, f);
+        cursor = cg_slot_next(cursor);
+    }
+    var type_cursor = r.types_head;
+    for type_cursor != 0 {
+        val t = cg_slot_first(type_cursor);
+        r = cg_reach_scan_type(program, r, t);
+        type_cursor = cg_slot_next(type_cursor);
+    }
+    r;
+}
+
+func cg_text_before(a: string, b: string) -> bool {
+    val as = compiler_text_size(a);
+    val bs = compiler_text_size(b);
+    val common = if as < bs { as; } else { bs; };
+    for i in 0..common {
+        val ab = compiler_text_byte(a, i);
+        val bb = compiler_text_byte(b, i);
+        if ab != bb { return ab < bb; }
+    }
+    as < bs;
+}
+
+func cg_sorted_insert(list: CgList, item: int, key: string) -> CgList {
+    if list.head == 0 { return CgList { head: item, tail: item }; }
+    var prev = 0;
+    var cur = list.head;
+    for cur != 0 {
+        if cg_text_before(key, cg_slot_text(cur)) { break; }
+        prev = cur;
+        cur = cg_slot_next(cur);
+    }
+    if prev == 0 {
+        cg_set(item, 3, list.head);
+        return CgList { head: item, tail: list.tail };
+    }
+    cg_set(prev, 3, item);
+    cg_set(item, 3, cur);
+    if cur == 0 { return CgList { head: list.head, tail: item }; }
+    CgList { head: list.head, tail: list.tail };
+}
+
+func cg_sort_list(program: int, list: CgList, kind: int) -> CgList {
+    var out = CgList { head: 0, tail: 0 };
+    var node = list.head;
+    for node != 0 {
+        val value = cg_slot_first(node);
+        val key = if kind == 1 { cg_function_name(program, value); } else { cg_c_type(value); };
+        val item = cg_slot_new_text(value, key);
+        out = cg_sorted_insert(out, item, key);
+        node = cg_slot_next(node);
+    }
+    out;
+}
+
+func cg_type_emittable(t: int) -> bool {
+    if sem_type_has_generic(t) { return false; }
+    val kind = type_kind(t);
+    if kind == tk_struct() || kind == tk_enum() { return true; }
+    if kind == tk_array() { return type_length(t) != 0; }
+    kind == tk_option() || kind == tk_result();
+}
+
+func cg_type_dep_ready(dep: int, emittable: CgList, emitted: CgList) -> bool {
+    if dep == 0 { return true; }
+    if !cg_list_contains(emittable, dep) { return true; }
+    cg_list_contains(emitted, dep);
+}
+
+func cg_type_deps_ready(t: int, emittable: CgList, emitted: CgList) -> bool {
+    val kind = type_kind(t);
+    if kind == tk_array() {
+        return cg_type_dep_ready(type_element(t), emittable, emitted);
+    }
+    if kind == tk_option() || kind == tk_result() {
+        if !cg_type_dep_ready(type_element(t), emittable, emitted) { return false; }
+        return cg_type_dep_ready(type_failure(t), emittable, emitted);
+    }
+    if kind == tk_struct() {
+        var field = type_fields(t);
+        for field != 0 {
+            if !cg_type_dep_ready(field_type(field), emittable, emitted) { return false; }
+            field = field_next(field);
+        }
+    }
+    true;
+}
+
+func cg_order_types(program: int, reachable: CgList) -> CgList {
+    var emittable = CgList { head: 0, tail: 0 };
+    var node = reachable.head;
+    for node != 0 {
+        val t = cg_slot_first(node);
+        if cg_type_emittable(t) {
+            emittable = cg_list_add(emittable, cg_slot_new_text(t, cg_c_type(t)));
+        }
+        node = cg_slot_next(node);
+    }
+    val sorted = cg_sort_list(program, emittable, 2);
+    var emitted = CgList { head: 0, tail: 0 };
+    var out = CgList { head: 0, tail: 0 };
+    var total = 0;
+    var count_node = sorted.head;
+    for count_node != 0 {
+        total += 1;
+        count_node = cg_slot_next(count_node);
+    }
+    for step in 0..total {
+        var chosen = 0;
+        var key = "";
+        var scan = sorted.head;
+        for scan != 0 {
+            val t = cg_slot_first(scan);
+            if !cg_list_contains(emitted, t) && cg_type_deps_ready(t, emittable, emitted) {
+                chosen = t;
+                key = cg_slot_text(scan);
                 break;
             }
-            candidate = type_next(candidate);
+            scan = cg_slot_next(scan);
         }
-        if type == 0 { continue; }
+        if chosen == 0 {
+            compiler_fail("internal error: cyclic or unresolved C type dependency");
+        }
+        emitted = cg_list_add(emitted, cg_slot_new(chosen, 0));
+        out = cg_list_add(out, cg_slot_new_text(chosen, key));
+    }
+    out;
+}
+
+func cg_generate_types(program: int, types: CgList, funcs: CgList) {
+    var tag_enum = false;
+    var node = types.head;
+    for node != 0 {
+        val type = cg_slot_first(node);
         val kind = type_kind(type);
-        if kind == tk_array() && type_length(type) == 0 { continue; }
+        if kind == tk_array() && type_length(type) == 0 {
+            node = cg_slot_next(node);
+            continue;
+        }
         val tagged = kind == tk_option() || kind == tk_result();
         if tagged && !tag_enum {
             cg_emit_text("typedef enum { H_TAG_FIRST, H_TAG_SECOND } HTag;\n\n");
@@ -1986,13 +2591,13 @@ func cg_generate_types(program: int) {
             var item = type_fields(type);
             for item != 0 {
                 val comma = if field_next(item) != 0 { ","; } else { ""; };
-                cg_emit_text("    H_ENUM_" + compiler_int_text(type_id(type)) + "_" +
-                    cg_field_name_text(item) + " = " + compiler_int_text(ordinal) +
-                    comma + "\n");
+                cg_emit_text("    " + cg_enum_case_name(type, cg_field_name_text(item)) +
+                    " = " + compiler_int_text(ordinal) + comma + "\n");
                 ordinal += 1;
                 item = field_next(item);
             }
-            cg_emit_text("} h_enum_" + compiler_int_text(type_id(type)) + ";\n\n");
+            cg_emit_text("} " + cg_c_type(type) + ";\n\n");
+            node = cg_slot_next(node);
             continue;
         }
         cg_emit_text("typedef struct {\n");
@@ -2015,30 +2620,31 @@ func cg_generate_types(program: int) {
             }
         }
         cg_emit_text("} " + cg_c_type(type) + ";\n\n");
+        node = cg_slot_next(node);
     }
-    var function = prog_functions(program);
-    for function != 0 {
-        if fn_body(function) == 0 || type_kind(fn_result(function)) != tk_tuple() ||
-           (fn_template(function) == 0 && sem_is_specialization_template(function)) {
-            function = fn_next(function);
+    var function_node = funcs.head;
+    for function_node != 0 {
+        val function = cg_slot_first(function_node);
+        if !cg_function_emitted(function) || type_kind(fn_result(function)) != tk_tuple() {
+            function_node = cg_slot_next(function_node);
             continue;
         }
         var emitted = false;
-        var prior = prog_functions(program);
-        for prior != function && prior != 0 {
-            if fn_body(prior) != 0 && type_kind(fn_result(prior)) == tk_tuple() &&
-               (fn_template(prior) != 0 || !sem_is_specialization_template(prior)) &&
+        var prior_node = funcs.head;
+        for prior_node != function_node && prior_node != 0 {
+            val prior = cg_slot_first(prior_node);
+            if cg_function_emitted(prior) && type_kind(fn_result(prior)) == tk_tuple() &&
                cg_c_type(fn_result(prior)) == cg_c_type(fn_result(function)) {
                 emitted = true;
             }
-            prior = fn_next(prior);
+            prior_node = cg_slot_next(prior_node);
         }
         if !emitted {
             cg_emit_text("typedef struct {\n");
             val ignored = cg_emit_return_fields(fn_result(function), 0);
             cg_emit_text("} " + cg_c_type(fn_result(function)) + ";\n\n");
         }
-        function = fn_next(function);
+        function_node = cg_slot_next(function_node);
     }
 }
 
@@ -2048,12 +2654,14 @@ func cg_function_emitted(function: int) -> bool {
     true;
 }
 
-func cg_generate_function_bodies(state: int, program: int) {
-    var function = prog_functions(program);
-    for function != 0 {
+func cg_generate_function_bodies(state: int, program: int, funcs: CgList) {
+    var node = funcs.head;
+    for node != 0 {
+        val function = cg_slot_first(node);
         if cg_function_emitted(function) {
+            mset(program, rec_program(), mf_temp_id(), 0);
             cg_set_function(state, function);
-            cg_emit_text(cg_signature(function) + " {\n");
+            cg_emit_text(cg_signature(program, function) + " {\n");
             if fn_result_arena(function) != 0 {
                 cg_line(state, "(void)h_result_text;");
             }
@@ -2079,7 +2687,7 @@ func cg_generate_function_bodies(state: int, program: int) {
             cg_block(state, fn_body(function), "", returns);
             cg_emit_text("}\n\n");
         }
-        function = fn_next(function);
+        node = cg_slot_next(node);
     }
 }
 
@@ -2090,28 +2698,36 @@ func codegen_program(program: int) {
     cg_set(state, 3, 0);
     cg_set(state, 4, 0);
     cg_set(state, 5, 0);
+    val reach = cg_reach_build(program);
+    val funcs = cg_sort_list(program,
+        CgList { head: reach.funcs_head, tail: reach.funcs_tail }, 1);
+    val types = cg_order_types(program,
+        CgList { head: reach.types_head, tail: reach.types_tail });
     val internal = prog_internal(program) != 0;
     val math = span_is_set(program, rec_program(), mf_math_import());
     if internal { cg_emit_text("#include \"helio_host.h\"\n"); }
     else { cg_emit_text("#include \"helio_rt.h\"\n"); }
     if math { cg_emit_text("#include \"helio_math.h\"\n"); }
     cg_emit_text("\n");
-    cg_generate_types(program);
-    var function = prog_functions(program);
-    for function != 0 {
+    cg_generate_types(program, types, funcs);
+    var node = funcs.head;
+    for node != 0 {
+        val function = cg_slot_first(node);
         if cg_function_emitted(function) {
-            cg_emit_text(cg_signature(function) + ";\n");
+            cg_emit_text(cg_signature(program, function) + ";\n");
         }
-        function = fn_next(function);
+        node = cg_slot_next(node);
     }
     cg_emit_text("\n");
-    cg_generate_function_bodies(state, program);
+    cg_generate_function_bodies(state, program, funcs);
     val entry_int = type_kind(fn_result(prog_entry(program))) == tk_int();
     cg_emit_text("int main(int argc, char **argv) {\n    h_start(argc, argv);\n");
     if entry_int {
-        cg_emit_text("    return h_status(h_f_main());\n");
+        cg_emit_text("    return h_status(" +
+            cg_function_name(program, prog_entry(program)) + "());\n");
     } else {
-        cg_emit_text("    h_f_main();\n    return 0;\n");
+        cg_emit_text("    " + cg_function_name(program, prog_entry(program)) +
+            "();\n    return 0;\n");
     }
     cg_emit_text("}\n");
 }

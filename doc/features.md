@@ -706,9 +706,13 @@ chunks and unscheduled design candidates have no rank. Complete
 [SH7](#self-compilation-memory-workstream) (now complete), then FX1 design
 review and FX2 implementation (now complete), then return to
 the [v1.0.0 capability work](#v100-capability-workstream), starting with PR1.
-The proposed CG1 backend output work is queued at priority 17, after TH1 and
-before T3. It is not accepted or implemented and does not change the 1.0
-release gate. See [ADR 0060](internals/decisions/0060-c99-backend-output-quality.md).
+CG1 backend output quality is implemented per
+[ADR 0060](internals/decisions/0060-c99-backend-output-quality.md). It filters C
+emission to reachable functions/types, uses stable collision-free identifiers,
+resets function-local temporaries, renders logical diagnostic paths with an
+explicit `--strip-paths` option, and applies safe initialization and
+discarded-store hygiene while retaining checked arithmetic. T3 remains the
+next language-owned resource milestone.
 Neither SH6 nor SH7 adds language features;
 SH1 established
 the Helio-owned compiler data model using existing language facilities; EN1
@@ -734,7 +738,7 @@ Compiler and runtime changes also require bootstrap checks.
 | [x] | — | T0 | Primitive tuple patterns and multiple returns | 4/5 | — |
 | [x] | — | T1 | Text leaves in tuple literals and destructuring | 3/5 | — |
 | [x] | — | T2 | Text return shapes, forwarding and caller storage | 4/5 | T1 |
-| [ ] | 17 | CG1 | Proposed C99 backend reachability, stable naming, path stripping and emission hygiene | 4/5 | — |
+| [x] | — | CG1 | C99 backend reachability, stable naming, path stripping and emission hygiene | 4/5 | — |
 | [ ] | 18 | T3 | Owned resource leaves and move tracking | 5/5 | — |
 | [ ] | 19 | T4 | Resource cleanup, wildcard disposal and parallel reassignment | 5/5 | T3 |
 | [ ] | 20 | T5 | Scoped view leaves and escape checks | 5/5 | — |
@@ -815,7 +819,8 @@ implementation does not change the current 1.0 release gates.
   requires qualified case arms covering every case exactly once in any order;
   missing, duplicate, foreign, bare, payload-bearing, and wildcard patterns
   are rejected before C generation. C99 output uses a dedicated `typedef enum`
-  with stable type ids and zero-based case ordinals, and exhaustive matches
+  with stable module/declaration/case names and zero-based case ordinals, and
+  exhaustive matches
   lower to ordered `if`/`else if`/`else` comparisons. Stage 0 seed and hosted
   parsers/checkers share type-kind ABI, case resolution, validation, and
   lowering over the existing model records. See
@@ -899,13 +904,23 @@ implementation does not change the current 1.0 release gates.
   how resources are cleaned up. Verify concurrent programs and rejection of
   unsafe transfers across Stage 0 and the hosted compiler.
 
-- [ ] **CG1. C99 backend output quality.** Proposed, not accepted or
-  implemented. Plan reachable function and type emission, stable
-  module-qualified symbols, function-local temporaries, optional path
-  stripping, and safe initialization and discarded-store cleanup. Preserve
-  checked arithmetic, float lowering, runtime APIs and bootstrap parity.
-  Consider proven-safe check elimination separately from any `@unchecked`
-  language feature. See [ADR 0060](internals/decisions/0060-c99-backend-output-quality.md).
+- [x] **CG1. C99 backend output quality.** Implemented per
+  [ADR 0060](internals/decisions/0060-c99-backend-output-quality.md). Both C
+  emitters mark functions and required types reachable from `main` (plus
+  internal compiler host ABI roots), filter declarations/definitions/type
+  emission through recursion and generic specializations, derive collision-free
+  identifiers from module identity, declaration name and concrete arguments,
+  sort output deterministically, reset temporary/local numbering per function,
+  render logical project-relative and bundled-module diagnostic paths by
+  default in generated C, and support `--strip-paths` for frontend diagnostics.
+  Discarded assignment stores avoid result reads, necessary `(void)`
+  suppression remains, and zero initialization is omitted only for fully
+  assigned branches/aggregates. All checked integer arithmetic and boundary
+  traps remain unchanged; no `@unchecked` feature was added. Verified with
+  focused reachability/name/order/path/hygiene/arithmetic regressions,
+  `make test` (662 cases), `make docs-check` (146 canonical reference pages),
+  and `make bootstrap-check` (662 cases per stage; compiler C, fixture C,
+  diagnostics, and native behavior agree across Stages 0–2).
 
 - [x] **I1. Direct array iteration.** Support `for value in collection` for
   fixed arrays, owned arrays and views. Bind elements immutably, evaluate the

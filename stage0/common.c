@@ -3327,7 +3327,7 @@ static void diagnostic_line(const Source *source, Span span,
     *prefix_out = prefix;
 }
 
-char *diagnostic(Program *program, Span span, const char *message) {
+char *diagnostic_path(Program *program, Span span, const char *message, const char *path) {
     const Source *source = span.source ? span.source : record_get_input(program);
     const char *start = NULL;
     size_t line_len = 0, prefix_len = 0;
@@ -3337,17 +3337,23 @@ char *diagnostic(Program *program, Span span, const char *message) {
     if (!width) width = 1;
     char *padding = h_allocate(prefix_len);
     for (size_t i = 0; i < prefix_len; i++) padding[i] = start[i] == '\t' ? '\t' : ' ';
+    if (!path) path = record_get_path(source);
 #ifdef HELIO_HOSTED
-    HString rendered = h_f_render_diagnostic(h_string(record_get_path(source), strlen(record_get_path(source))),
+    HString rendered = h_f_render_diagnostic(h_string(path, strlen(path)),
         span.line, span.col, h_string(message, strlen(message)), h_string(start, line_len),
         h_string(padding, prefix_len), (int64_t)width);
     return (char *)rendered.data;
 #else
     char *marks = h_allocate(width);
     memset(marks, '^', width);
-    return format("%s:%d:%d: error: %s\n%.*s\n%s%s", record_get_path(source), span.line, span.col,
+    return format("%s:%d:%d: error: %s\n%.*s\n%s%s", path, span.line, span.col,
                   message, (int)line_len, start, padding, marks);
 #endif
+}
+
+char *diagnostic(Program *program, Span span, const char *message) {
+    const Source *source = span.source ? span.source : record_get_input(program);
+    return diagnostic_path(program, span, message, record_get_path(source));
 }
 
 void error(Program *program, Span span, const char *pattern, ...) {

@@ -97,6 +97,12 @@ Internal `--bootstrap-compiler` builds pass `-O1` to `cc` for the generated
 compiler unit (both Stage 0's seed driver and the hosted internal path), while
 public `build` flags and generated C remain unchanged. See
 [ADR 0056](decisions/0056-self-compilation-performance-policy.md).
+Internal-mode emission also retains the explicit `runtime/helio_host.h`
+host ABI root functions while ordinary builds retain only reachable code from
+`main`; both C emitters use stable collision-free identifiers, redundant
+declaration/type filtering, deterministic declaration order, function-local
+temporary numbering, and logical diagnostic paths. See
+[ADR 0060](decisions/0060-c99-backend-output-quality.md).
 
 Run bootstrap after any compiler, bridge ABI, runtime, bundle-order, or
 deterministic-codegen change. A byte difference is a compiler regression unless

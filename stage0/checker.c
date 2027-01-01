@@ -2379,6 +2379,8 @@ static void check_with_entry(Program *p, bool require_entry) {
     for (Function *function = record_get_functions(p); function; function = record_get_next(function)) {
         if (!record_get_body(function)) continue;
         if (is_specialization_template(function)) continue;
+        // Local symbol ids are function-local so generated names do not depend on unrelated functions.
+        record_set_symbol_id(p, 0);
         link_parents(record_get_body(function), NULL);
         Check ctx = {.program = p, .function = function, .scope_depth = 1};
         for (Field *field = function->params; field; field = field->next) {

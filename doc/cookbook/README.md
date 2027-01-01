@@ -112,6 +112,7 @@ contracts; the book shows how to use them.
 | Growable typed arrays (`array.push`, `array.pop`, `array.capacity`) | [Grow a typed array](05-arenas-and-ownership.md#grow-a-typed-array) |
 | Growable byte buffers | [Reuse a growable buffer](05-c-buffers.md#reuse-a-growable-buffer) |
 | Check-only validation and VS Code diagnostics | [Check a program without building](07-c99-and-debugging.md#check-a-program-without-building), [See diagnostics in VS Code](07-c99-and-debugging.md#see-diagnostics-in-vs-code) |
+| Reproducible generated C and logical diagnostic paths | [Look behind a native executable](07-c99-and-debugging.md#look-behind-a-native-executable) |
 
 The checklist also covers capabilities beyond the comparison matrix:
 ordinary and recursive calls, comments, scoping, short-circuit logic, byte

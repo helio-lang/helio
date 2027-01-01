@@ -107,8 +107,10 @@ cmp "$work/wide.expected" "$work/wide.stdout"
 # actual Helio-generated model implementation so layout, fields, handles,
 # graph growth and string-table growth all run in Helio code.
 cc=${CC:-cc}
-"$compiler" emit-c "$work/model.hlo" > "$work/model.c"
-"$cc" -std=c99 -Wall -Wextra -Werror -pedantic -DHELIO_HOSTED -DHELIO_RUNTIME_SHARED -DHELIO_ROOT="\"$root\"" -Dmain=model_fixture_main -Iruntime -Istage0 -c "$work/model.c" -o "$work/model.o"
+"$compiler" emit-c "$work/model.hlo" --bootstrap-compiler > "$work/model.c"
+version=$(sed -n 's/^#define HELIO_VERSION "\([^"]*\)"$/\1/p' "$root/stage0/version.h")
+codename=$(sed -n 's/^#define HELIO_CODENAME "\([^"]*\)"$/\1/p' "$root/stage0/version.h")
+"$cc" -std=c99 -Wall -Wextra -Werror -pedantic -DHELIO_HOSTED -DHELIO_RUNTIME_SHARED -DHELIO_ROOT="\"$root\"" -DHELIO_VERSION="\"$version\"" -DHELIO_CODENAME="\"$codename\"" -Dmain=model_fixture_main -Iruntime -Istage0 -c "$work/model.c" -o "$work/model.o"
 "$cc" -std=c99 -Wall -Wextra -Werror -pedantic \
     -DHELIO_HOSTED -DHELIO_RUNTIME_DEFINE -DHELIO_ROOT="\"$root\"" \
     -Iruntime -Istage0 -c "$root/tests/handles.c" -o "$work/handles.o"

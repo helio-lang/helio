@@ -7,7 +7,20 @@ snapshot. `v1.0.0` is the planned first stable release, gated on full
 self-hosting, core capabilities, and stability as defined in the
 [v1.0.0 target](ROADMAP.md#v100-target).
 
-## 0.3.15-dev (unreleased; after v0.2.0)
+## 0.3.16-dev (unreleased; after v0.2.0)
+
+- C99 backend output quality (CG1): generated C now emits only functions and
+types reachable from `main` (plus checked internal compiler host ABI roots),
+uses stable collision-free identifiers derived from module identity,
+declaration name and concrete generic arguments, resets temporary numbering
+per function, sorts reachable declarations deterministically, omits discarded
+assignment-result reads and unnecessary zero initialization when all paths
+assign, and renders generated runtime diagnostics with logical project-relative
+and bundled-module paths. Added explicit `--strip-paths` to `build`, `run`,
+`emit-c`, and `check` for stripping frontend diagnostics too; checked integer
+arithmetic, failure behavior, float lowering, runtime APIs, and Stage 0–2
+parity are preserved. Added focused regression tests, reference/cookbook
+coverage, and accepted ADR 0060.
 
 - File metadata and richer errors (S3): added recoverable `io.metadata(path)`
   returning `result[io.FileMetadata, io.IoError]` with byte size, low POSIX

@@ -50,6 +50,18 @@ func compile_state_overlays(state: int) -> int { mget(state, rec_state(), mf_ann
 func compile_state_set_overlays(state: int, value: int) {
     mset(state, rec_state(), mf_annotation(), value);
 }
+func compile_state_strip(state: int) -> bool {
+    mget(state, rec_state(), mf_function()) != 0;
+}
+func compile_state_set_strip(state: int, value: bool) {
+    mset(state, rec_state(), mf_function(), if value { 1; } else { 0; });
+}
+func compile_state_root_dir(state: int) -> string {
+    mstr(state, rec_state(), mf_symbol());
+}
+func compile_state_set_root_dir(state: int, value: string) {
+    mstrset(state, rec_state(), mf_symbol(), value);
+}
 
 func compile_last_slash(text: string) -> int {
     val size = compiler_text_size(text);
@@ -104,6 +116,14 @@ func compile_lexical_absolute(path: string) -> string {
         }
     }
     buffer.string(out);
+}
+
+@uses filesystem
+func compile_root_directory(path: string) -> string {
+    val absolute = compile_lexical_absolute(path);
+    val slash = compile_last_slash(absolute);
+    if slash <= 0 { return "/"; }
+    compiler_text_slice(absolute, 0, slash);
 }
 
 @uses filesystem
@@ -194,7 +214,8 @@ func compile_load_source_raw(program: int, state: int, path: string) -> SourceLo
             } else {
                 "cannot read source file";
             };
-            compiler_fail(path + ":1:1: error: " + message + "\n\n^");
+            val shown = if compile_state_strip(state) { cg_basename(path); } else { path; };
+            compiler_fail(shown + ":1:1: error: " + message + "\n\n^");
         }
     }
     SourceLoad { text: "", has_nul: false, nul_offset: 0 };
@@ -553,7 +574,7 @@ func compile_check_record_source(memory: arena, source: int) -> CheckRecord {
 
 @uses console, filesystem, process
 func check_request(memory: arena, root_path: string, overlays: view[Document],
-                   require_entry: bool) -> owned[CheckRecord] in memory {
+                   require_entry: bool, strip: bool = false) -> owned[CheckRecord] in memory {
     var records = array.alloc(memory, 0, check_record_empty());
     var invalid = false;
     var invalid_message = "";
@@ -590,6 +611,8 @@ func check_request(memory: arena, root_path: string, overlays: view[Document],
     val state = compiler_model_new(rec_state());
     prog_set_state(program, state);
     compile_state_set_root(state, root_path);
+    compile_state_set_strip(state, strip);
+    compile_state_set_root_dir(state, compile_root_directory(root_path));
     var head = 0;
     for i in 0..overlays.len {
         val doc = overlays[i];
@@ -647,11 +670,11 @@ func check_request(memory: arena, root_path: string, overlays: view[Document],
 }
 
 @uses console, filesystem, process
-func compiler_check_cli(path: string) -> int {
+func compiler_check_cli(path: string, strip: bool) -> int {
     var status = 0;
     arena scratch {
         var empty = array.alloc(scratch, 0, document_empty());
-        val records = check_request(scratch, path, array.slice(empty), true);
+        val records = check_request(scratch, path, array.slice(empty), true, strip);
         val outcome = records[0];
         status = outcome.status;
         if status == 1 {
@@ -674,7 +697,7 @@ func compiler_check_cli(path: string) -> int {
 }
 
 @uses console, filesystem, process
-func compiler_check(path: string) -> int { compiler_check_cli(path); }
+func compiler_check(path: string, strip: bool) -> int { compiler_check_cli(path, strip); }
 
 // Opt-in phase attribution for the self-compilation benchmark.  Phase hooks
 // stay quiet and preserve emitted C/diagnostics unless HELIO_PROFILE is set;
@@ -690,7 +713,7 @@ func compile_profile_phase(label: string, elapsed: int) {
 }
 
 @uses console, filesystem, process, clock
-func compiler_emit(path: string, internal: bool) -> string {
+func compiler_emit(path: string, internal: bool, strip: bool) -> string {
     val profiling = compile_profile_enabled();
     var phase_start = 0;
     if profiling { phase_start = host_now_ms(); }
@@ -701,6 +724,8 @@ func compiler_emit(path: string, internal: bool) -> string {
     val state = compiler_model_new(rec_state());
     prog_set_state(program, state);
     compile_state_set_root(state, path);
+    compile_state_set_strip(state, strip);
+    compile_state_set_root_dir(state, compile_root_directory(path));
     val loaded = compile_load_source_raw(program, state, path);
     val input = compile_source_record(path, loaded.text);
     prog_set_input(program, input);
@@ -764,11 +789,12 @@ func compile_temp_directory(path: string, output: string, run: bool) -> string {
 
 @uses console, filesystem, process
 func compiler_native(source: string, path: string, output: string,
-                     run: bool, internal: bool) -> int {
+                     run: bool, internal: bool, strip: bool = false) -> int {
+    val shown = if strip { cg_basename(path); } else { path; };
     if !run && host_same_file(path, output) {
-        compile_io_error(path, "output would overwrite the input source");
+        compile_io_error(shown, "output would overwrite the input source");
     }
-    val directory = compile_temp_directory(path, output, run);
+    val directory = compile_temp_directory(shown, output, run);
     val unit = directory + "/unit.c";
     val executable = directory + "/program";
     val written = io.write_file_result(unit, source);
@@ -794,13 +820,13 @@ func compiler_native(source: string, path: string, output: string,
     if status == 0 && run {
         status = host_process_run(executable, "");
     } else if status != 0 {
-        io.eprint(path + ":1:1: error: C compiler failed (exit " +
+        io.eprint(shown + ":1:1: error: C compiler failed (exit " +
                   compiler_int_text(status) + ")\n\n^\n");
         status = 1;
     } else {
         val rename_error = host_rename(executable, output);
         if rename_error != "" {
-            io.eprint(path + ":1:1: error: cannot publish output " + output + ": " +
+            io.eprint(shown + ":1:1: error: cannot publish output " + output + ": " +
                       rename_error + "\n\n^\n");
             status = 1;
         }
@@ -818,10 +844,10 @@ func compiler_bootstrap() -> int {
 
 @uses console
 func compiler_usage() -> int {
-    io.eprint("usage: helio build <file.hlo> -o <out>\n" +
-              "       helio run <file.hlo>\n" +
-              "       helio emit-c <file.hlo>\n" +
-              "       helio check <file.hlo>\n" +
+    io.eprint("usage: helio build <file.hlo> -o <out> [--strip-paths]\n" +
+              "       helio run <file.hlo> [--strip-paths]\n" +
+              "       helio emit-c <file.hlo> [--strip-paths]\n" +
+              "       helio check <file.hlo> [--strip-paths]\n" +
               "       helio lsp\n" +
               "       helio bootstrap-check\n" +
               "       helio --version\n");
