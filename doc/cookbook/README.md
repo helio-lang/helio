@@ -104,6 +104,7 @@ contracts; the book shows how to use them.
 | Built-in text receiver calls | [Call text receivers with explicit arguments](04-b-io.md#call-text-receivers-with-explicit-arguments) |
 | Built-in zero-argument receiver calls | [Call zero-argument receivers](04-b-io.md#call-zero-argument-receivers) |
 | Math | [Packing and schedules](06-math-and-algorithms.md#pack-a-shipment-and-schedule-deliveries), [materials](06-math-and-algorithms.md#estimate-materials-for-a-floor), [coordinates](06-math-and-algorithms.md#locate-a-point-on-a-circle) |
+| Deterministic key hashing | [Hash supported keys consistently](03-functions-and-data.md#hash-supported-keys-consistently) |
 | Compile-time function effect contracts | [Declare an effect with `@uses`](04-c-effect-contracts.md#declare-an-effect-with-uses), [propagate effects through wrappers](04-c-effect-contracts.md#propagate-effects-through-wrappers-recursion-and-generics), [implicit stream cleanup](04-c-effect-contracts.md#combine-effects-and-respect-implicit-cleanup) |
 | Standard streams and file I/O | [I/O and recoverable errors](04-b-io.md) |
 | Environment variable lookup | [Read environment variables](04-b-io.md#read-environment-variables) |
@@ -131,7 +132,7 @@ their priorities; this book will teach them when implemented.
 
 | Missing capability | What you can use today |
 | --- | --- |
-| Generic scoped returns, maps and sets | [Owner transfer](05-d-advanced-arenas.md#move-an-arena-with-its-data) and [generic value structs](03-functions-and-data.md#make-a-reusable-value-struct); implement small lookup algorithms yourself |
+| Generic scoped returns, maps and sets | [Owner transfer](05-d-advanced-arenas.md#move-an-arena-with-its-data) and [generic value structs](03-functions-and-data.md#make-a-reusable-value-struct); use [`hash.key`](03-functions-and-data.md#hash-supported-keys-consistently) for supported keys while typed map/set containers remain pending, or implement small lookup algorithms yourself |
 | Time, networking and serialization APIs | [File metadata and richer errors](04-b-io.md#inspect-file-metadata-and-richer-errors), [filesystem queries and directory operations](04-b-io.md#inspect-paths-and-manage-directories), [recoverable whole-file results](04-b-io.md#handle-file-errors-without-trapping), and [scoped streams](04-b-io.md#use-scoped-streams-with-guaranteed-cleanup) |
 | Owned-resource and scoped-view tuple leaves | [Multiple returns with string leaves](03-functions-and-data.md#return-several-values) and [structs](03-functions-and-data.md#model-a-value-with-a-struct) for named structured data |
 | Payload-bearing enum variants | [Fieldless enums](03-functions-and-data.md#name-fixed-choices-with-an-enum) and [tagged `option`/`result` values](04-a-recoverable-errors.md#choose-option-or-result) |
@@ -163,6 +164,7 @@ their priorities; this book will teach them when implemented.
 | [Views](../reference/concepts/views.md) | [Observe a view after growth](05-arenas-and-ownership.md#observe-a-view-after-growth) |
 | [Modules](../reference/concepts/modules.md) | [Explore a multi-file application](08-local-modules.md#explore-a-multi-file-application) |
 | [Math library](../reference/concepts/math-library.md) | [Choose integer helpers](06-math-and-algorithms.md#choose-integer-helpers-for-exact-whole-numbers) |
+| [Hash library](../reference/concepts/hash-library.md) | [Hash supported keys consistently](03-functions-and-data.md#hash-supported-keys-consistently) |
 | [Path library](../reference/concepts/path-library.md) | [Assemble a path](04-b-io.md#assemble-a-path-before-opening-a-file) |
 | [I/O library](../reference/concepts/io-library.md) | [Import the I/O library](04-b-io.md#import-the-io-library) |
 | [Process library](../reference/concepts/process-library.md) | [Use arguments and status](04-b-io.md#pass-arguments-and-return-process-status), [read environment variables](04-b-io.md#read-environment-variables), [run a child process](04-b-io.md#run-a-child-process) |
@@ -211,6 +213,7 @@ Use Find in your browser or editor to look up a name. Each row links to the less
 
 | Name | Cookbook lesson | Reference |
 | --- | --- | --- |
+| `hash.key` | [Hash supported keys consistently](03-functions-and-data.md#hash-supported-keys-consistently) | [`hash.key`](../reference/builtins/hash-key.md) |
 | `math.abs_int` | [Pack and schedule deliveries](06-math-and-algorithms.md#pack-a-shipment-and-schedule-deliveries) | [`math.abs_int`](../reference/builtins/abs-int.md) |
 | `array.alloc` | [Allocate an array](05-arenas-and-ownership.md#allocate-using-a-size-decided-at-runtime) | [`array.alloc`](../reference/builtins/alloc.md) |
 | `arena.destroy` | [Transfer and release arenas](05-d-advanced-arenas.md#transfer-an-arena-between-functions) | [`arena.destroy`](../reference/builtins/arena-destroy.md) |

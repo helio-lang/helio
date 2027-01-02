@@ -1381,6 +1381,22 @@ func cg_call(state: int, node: int) -> string {
         return "";
     }
     val native = fn_native(fn) != "";
+    if native && name == "h_hash_key" {
+        val argument = node_a(node);
+        val value = cg_freeze(state, argument);
+        val kind = type_kind(node_type(argument));
+        if kind == tk_string() {
+            return cg_save(state, node_type(node), "h_hash_key_string(" + value + ")");
+        }
+        if kind == tk_int() {
+            return cg_save(state, node_type(node), "h_hash_key_int(" + value + ")");
+        }
+        if kind == tk_bool() || kind == tk_enum() {
+            return cg_save(state, node_type(node), "h_hash_key_int((int64_t)" + value + ")");
+        }
+        compiler_fail("internal error: unsupported hash key type");
+        "";
+    }
     if native && name == "h_abs_int" {
         val value = cg_freeze(state, sem_argument_get(node, 0));
         return cg_save(state, node_type(node), "h_abs_int(" + value + ", " +

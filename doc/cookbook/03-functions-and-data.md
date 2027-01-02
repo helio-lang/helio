@@ -782,6 +782,62 @@ diagnostic. Then add a third case and update the match. See the
 including public module enums and the generated C99 representation. Payload-
 carrying enum variants are not implemented yet.
 
+## Hash supported keys consistently
+
+When a program later needs a lookup table, a key must have a repeatable
+equality test and a matching hash. A hash turns a value into an integer
+fingerprint so a collection can find a candidate bucket quickly. The bundled
+`hash` module provides `hash.key` for the four key types in the map/set
+contract: `int`, `bool`, `string`, and fieldless `enum` values.
+
+Import `hash` before the first declaration and call `hash.key(value)` with one
+positional argument. Equal values of the same key type always produce the same
+deterministic hash, even for strings built in different ways or temporary
+strings. Different values may collide, so a hash is never a substitute for
+equality.
+
+```helio
+import hash;
+import io;
+
+enum Mode { read, write }
+
+@uses console
+func main() {
+    io.println(hash.key(42) == hash.key(21 + 21));
+    io.println(hash.key("ab") == hash.key("a" + "b"));
+    io.println(hash.key("a\0b") == hash.key("a\0b"));
+    io.println(hash.key(Mode.write) == hash.key(Mode.write));
+}
+```
+
+```text
+true
+true
+true
+true
+```
+
+Strings are hashed byte for byte with their length, so embedded NUL bytes and
+empty strings are ordinary keys; no Unicode normalization or case folding is
+applied. `hash.key` evaluates its argument once, borrows it only for the call,
+copies no bytes, and returns a plain `int` bit pattern that may be negative.
+The value is deterministic across runs, hosts, and compiler stages. It is
+pure, so no effect annotation is needed beyond the `console` effect used by
+`io.println` in this example.
+
+`float` is deliberately not a key type because `NaN != NaN` and signed zeros
+compare equal; arrays, structs, tagged values, and owned or scoped handles are
+also rejected before C generation with `map key type must be int, bool,
+string, or enum, got ...`. Typed map and set containers are not implemented
+yet. They will copy string keys into collection-owned arena storage and
+preserve insertion order; see [hash.key](../reference/builtins/hash-key.md),
+the [hash library](../reference/concepts/hash-library.md), the
+[complete example](../examples/basics/key_hashing.hlo), and the map key
+contract in ADR 0063. As practice, compare a value with an equal computed
+expression for each key type, and try hashing a `float` to read the
+compile-time diagnostic.
+
 ## Combine arrays and structs
 
 ```helio

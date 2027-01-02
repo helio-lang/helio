@@ -5,7 +5,7 @@
 # concrete language subset used by those sources (functions, generics, structs,
 # arenas/owned/view values, arrays, options/results/matches, tuples, loops,
 # fields, and the bundled imports) and rejects public/hosted CLI commands,
-# local modules, math/path imports, enums, stream scopes, '?' propagation,
+# local modules, math/path/hash imports, enums, stream scopes, '?' propagation,
 # tag constructors, nested/qualified matches, collection foreach, tuple
 # assignment/literal destructuring, open arrays, generic defaults, qualified
 # type names, stream API calls, and effect-provider declarations. Effect
@@ -87,6 +87,15 @@ status=0
 grep -F "outside the bootstrap seed subset" "$work/err" > /dev/null ||
     fail "seed math-import diagnostic missing subset reason"
 [ ! -e "$work/math-out" ] || fail "seed published output for math import"
+
+printf 'import hash;\nfunc main() { }\n' > "$work/hash.hlo"
+status=0
+"$seed" build "$work/hash.hlo" -o "$work/hash-out" --bootstrap-compiler \
+    > "$work/out" 2> "$work/err" || status=$?
+[ "$status" -eq 1 ] || fail "seed accepted hash module import"
+grep -F "outside the bootstrap seed subset" "$work/err" > /dev/null ||
+    fail "seed hash-import diagnostic missing subset reason"
+[ ! -e "$work/hash-out" ] || fail "seed published output for hash import"
 
 expect_reject() {
     label=$1

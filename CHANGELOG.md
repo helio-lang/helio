@@ -7,6 +7,19 @@ snapshot. `v1.0.0` is the planned first stable release, gated on full
 self-hosting, core capabilities, and stability as defined in the
 [v1.0.0 target](ROADMAP.md#v100-target).
 
+## 0.3.19-dev (unreleased; after v0.2.0)
+
+- Map key rules, hashing and ownership (M1): defined the map/set contract for
+  supported keys (`int`, `bool`, `string`, fieldless enums), `==`-consistent
+  deterministic hashing, copy-on-insert key ownership, and insertion-ordered
+  iteration in ADR 0063. Added bundled pure `hash` with `hash.key(value)` for
+  those key types, deterministic SplitMix64/FNV-1a runtime helpers, and
+  compile-time rejection of `float`, composites, tagged values, and scoped or
+  move-only keys before `cc`. Maps and sets remain M2/M3. Added focused
+  `tests/hash-keys.sh` coverage, reference/cookbook/example updates, and
+  capability/backlog records. Verified with `make test`, `make docs-check`,
+  and `make bootstrap-check`.
+
 ## 0.3.18-dev (unreleased; after v0.2.0)
 
 - Environment lookup (PR2): added bundled

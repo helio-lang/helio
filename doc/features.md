@@ -123,7 +123,7 @@ C99 runtime/host shim.
       `driver.c`, plus `stage0/helio.h`). It accepts one root unit plus the
       bundled `arena`, `array`, `buffer`, `io`, `process`, and `text` imports
       in internal build/emit-c mode, and rejects public CLI commands, local
-      source modules, `math`/`path` imports, overlays, check, and LSP. Its
+      source modules, `math`/`path`/`hash` imports, overlays, check, and LSP. Its
       concrete language subset is limited to the syntax/semantics actually used
       by the compiler bundle and bundled imports; unused C policy for enums,
       stream scopes, `?`, tags, nested/qualified matches, collection `for`,
@@ -426,8 +426,18 @@ I/O, and path operations, plus these unfinished chunks:
       compiler-internal `host_getenv` bridge. Verified with focused
       process-env tests, `make test`, `make docs-check`, and
       `make bootstrap-check`.
-- [ ] **M1–M3. Typed maps and sets.** Define key equality, hashing, ownership,
-      and iteration, then implement maps and sets using Helio where practical.
+- [x] **M1. Map key rules, hashing and ownership.** Defined supported keys
+      (`int`, `bool`, `string`, fieldless enums), `==`-consistent deterministic
+      hashing, copy-on-insert key ownership, and insertion-ordered iteration in
+      [ADR 0063](internals/decisions/0063-map-key-contract.md). Added the
+      bundled pure `hash` module with `hash.key(value)` for the supported key
+      types, type-directed checking/rejection before `cc`, and deterministic
+      runtime helpers; maps and sets remain M2/M3. Verified with
+      `tests/hash-keys.sh`, the key-hashing example, reference/cookbook
+      coverage, `make test`, `make docs-check`, and `make bootstrap-check`.
+- [ ] **M2–M3. Typed maps and sets.** Implement maps and then sets using Helio
+      where practical, following the M1 equality, hashing, ownership, and
+      insertion-order contract.
 - [ ] **PC3. Environment snapshot after Maps.** Pending until typed maps exist
       (M2). Intended public contract: `process.list_env()` requiring the
       `process` effect and returning a new typed map from environment names to
@@ -501,7 +511,7 @@ user modules.
   `none` for unset/invalid names. Calls require `import process;` and the
   `process.` prefix; a full environment snapshot remains pending PC3 after
   typed maps.
-- [x] Bundled `arena`, `array`, `buffer`, `text`, `io`, and `process` declare their native exports and signatures
+- [x] Bundled `arena`, `array`, `buffer`, `text`, `hash`, `io`, and `process` declare their native exports and signatures
   in `.hlo` files; the compiler validates them against runtime intrinsics.
 - [x] Concise module-qualified builtin names follow ADR 0042: `arena.new`/
   `destroy`, `array.push`/`pop`/`capacity`, `buffer.new`/`with_capacity`/`len`/
@@ -735,7 +745,7 @@ chunks and unscheduled design candidates have no rank. Complete
 [SH7](#self-compilation-memory-workstream) (now complete), then FX1 design
 review and FX2 implementation (now complete), then return to
 the [v1.0.0 capability work](#v100-capability-workstream), where PR1 and PR2
-are complete and PC3 remains pending until typed maps exist.
+are complete, M1 now defines map/set key rules, deterministic hashing, ownership, and iteration, and PC3 remains pending until typed maps exist.
 CG1 backend output quality is implemented per
 [ADR 0060](internals/decisions/0060-c99-backend-output-quality.md). It filters C
 emission to reachable functions/types, uses stable collision-free identifiers,
@@ -790,7 +800,7 @@ Compiler and runtime changes also require bootstrap checks.
 | [ ] | 27 | S5 | JSON parsing and serialization | 4/5 | — |
 | [ ] | 15 | S6 | TCP sockets and basic networking | 4/5 | — |
 | [ ] | 28 | S7 | Higher-level network protocols | 5/5 | S6 |
-| [ ] | 12 | M1 | Map key rules, hashing and ownership | 4/5 | — |
+| [x] | — | M1 | Map key rules, hashing and ownership | 4/5 | — |
 | [ ] | 13 | M2 | Typed map implementation | 4/5 | M1 |
 | [ ] | 14 | M3 | Typed sets using the map implementation | 3/5 | M2 |
 | [ ] | 29 | G1 | Remaining generic constraints and scoped returns/defaults | 5/5 | — |
@@ -811,11 +821,11 @@ Compiler and runtime changes also require bootstrap checks.
 | [x] | — | SH6 | Profile and optimize hosted self-compilation while preserving byte-identical bootstrap output | 4/5 | SH5 |
 | [x] | — | SH7 | Investigate hosted self-compilation memory with reproducible phase/allocation attribution, evidence-ranked optimizations, and measured improvements under safety, performance-regression, and byte-identical bootstrap gates | 4/5 | SH6 |
 
-SH1, SH2, SH3, SH4, SH5, SH6, SH7, S0, S1, S2, S3, T0, T1, T2, E0, E1, E2, H1, H2, H3a, H3b, P1, I1, EN1, FX1, FX2, PR1, and PR2 are
+SH1, SH2, SH3, SH4, SH5, SH6, SH7, S0, S1, S2, S3, T0, T1, T2, E0, E1, E2, H1, H2, H3a, H3b, P1, I1, EN1, FX1, FX2, PR1, PR2, and M1 are
 complete.
 The numbered priorities put the `0.x` self-hosting milestone first, then
 SH6 self-compilation performance and SH7 self-compilation memory, then the
-v1.0.0 core capability gate. FX1 accepted the effect-contract design and FX2 is complete; PR1 and PR2 are complete; PC3 is pending until typed maps exist, and the remaining v1.0.0 work starts with the maps/sets, networking, and thread milestones. SH4 added the narrow
+v1.0.0 core capability gate. FX1 accepted the effect-contract design and FX2 is complete; PR1, PR2, and M1 map key rules/hashing/ownership are complete; PC3 is pending until typed maps exist (M2), and the remaining v1.0.0 work starts with the M2/M3 map/set containers, networking, and thread milestones. SH4 added the narrow
 OS bindings needed for hosted source and module loading; public filesystem
 queries and directory operations are in S2, S3 adds metadata and richer file
 errors, PR1 adds the public process API separately from compiler-internal
@@ -963,6 +973,22 @@ implementation does not change the current 1.0 release gates.
   (150 canonical reference pages), and `make bootstrap-check` (668 cases per
   stage with byte-identical compiler C and matching fixture C, diagnostics,
   and native behavior).
+- [x] **M1. Map key rules, hashing and ownership.** Per
+  [ADR 0063](internals/decisions/0063-map-key-contract.md), map/set keys are
+  limited to `int`, `bool`, `string`, and fieldless `enum` values; equality is
+  ordinary `==` (byte-exact strings including embedded NUL) and must imply
+  equal hashes. Added bundled pure `hash` with `hash.key(value) -> int`,
+  deterministic 64-bit SplitMix64/FNV-1a hashing, compile-time rejection of
+  `float`, composite, tagged, and scoped/move-only keys, non-retaining
+  argument borrowing, and runtime helpers; exact algorithm, ownership, and
+  insertion-order iteration implications for M2/M3 are recorded in the ADR.
+  Typed map and set containers remain pending M2/M3. Added the focused
+  `tests/hash-keys.sh` suite, `doc/examples/basics/key_hashing.hlo`, reference,
+  cookbook, and capability updates. Verified with `make test` (671 cases plus
+  seed-subset, placement, model, lexer, profile, CLBG, book project, and book
+  diagnostic checks), `make docs-check` (152 canonical reference pages), and
+  `make bootstrap-check` (671 cases per hosted stage with byte-identical
+  compiler C and matching fixture C, diagnostics, and native behavior).
 - [ ] **PC3. Environment snapshot after Maps.** Pending until typed maps exist
   (M2). Intended contract: `process.list_env()` with the `process` effect
   returns a new typed map snapshot of the current inherited environment at
@@ -1194,8 +1220,12 @@ implementation does not change the current 1.0 release gates.
   Specify whether named functions can also be used as values and how calls
   interact with overloads, generics, and C99 lowering.
 - [ ] **Maps and sets.** Add practical typed associative and membership
-  collections, preferably implemented in Helio using the current collection
-  and generic facilities. Define key equality, hashing, and memory ownership.
+  collections (M2–M3), preferably implemented in Helio using the current
+  collection and generic facilities, following the M1 key equality, hashing,
+  copy-on-insert ownership, and insertion-order iteration contract in
+  [ADR 0063](internals/decisions/0063-map-key-contract.md). M1 adds the
+  supporting `hash.key` primitive for `int`, `bool`, `string`, and fieldless
+  enum keys; containers are still pending.
 - [ ] **General-purpose generics.** Support reusable, type-safe functions
   and value types parameterized by types, building on existing compile-time
   array-length specialization. Define constraints and specialization limits

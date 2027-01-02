@@ -31,6 +31,7 @@ guided path, see the [cookbook](../cookbook/README.md).
 | [text_inspection_and_parsing.hlo](basics/text_inspection_and_parsing.hlo) | Byte length, checked byte access and slices, and fallible integer and float parsing with `option`. |
 | [parsing_extensions.hlo](basics/parsing_extensions.hlo) | Built-in text receiver forms for parsing, byte access, and slicing, including explicit arguments, alongside qualified calls. |
 | [zero_argument_receivers.hlo](basics/zero_argument_receivers.hlo) | Parenthesis-free zero-argument receiver calls on strings, arrays, buffers, and numeric primitives, with optional empty parentheses and field precedence. |
+| [key_hashing.hlo](basics/key_hashing.hlo) | Deterministic `hash.key` hashing for `int`, `bool`, `string`, and fieldless `enum` keys, equality/hash consistency, temporary strings, and generic use. |
 
 ## Control flow
 

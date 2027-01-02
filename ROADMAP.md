@@ -191,10 +191,13 @@ collection receivers, consuming receivers, and generic receivers remain open
 Generic functions and value structs already support type parameters, explicit
 arguments and concrete defaults within the documented limits. G1 covers
 remaining constraints, generic scoped returns and scoped defaults and is
-deferred until a later milestone needs it. Maps and sets can build on existing
-generics and `owned[T]` handles, with key equality, hashing and ownership rules
-defined first (M1–M3). PR2 adds one-variable `process.env` lookup; a full
-environment snapshot as a typed map is planned as PC3 after M2, remaining
+deferred until a later milestone needs it. M1 now defines map/set key rules,
+equality/hash consistency, copy-on-insert ownership, insertion-order
+iteration, and the deterministic `hash.key` primitive for `int`, `bool`,
+`string`, and fieldless enum keys ([ADR 0063](doc/internals/decisions/0063-map-key-contract.md)).
+M2/M3 implement typed map and set containers on those rules and existing
+generics and `owned[T]` handles. PR2 adds one-variable `process.env` lookup; a
+full environment snapshot as a typed map is planned as PC3 after M2, remaining
 pending until maps exist. See the feature tracker for the full cross-track
 order.
 

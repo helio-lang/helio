@@ -34,8 +34,8 @@ Stage 0 is `helio_stage0`: the bootstrap-only C seed in `stage0/common.c`,
 `seed_parser.c`, `checker.c`, `codegen.c`, `seed_compile.c`, and `driver.c`. It
 compiles one root unit plus the bundled `arena`/`array`/`buffer`/`io`/`process`/
 `text` imports in internal compiler mode, accepts only the concrete language
-subset used by those sources, and rejects local modules, `math`/`path`, public
-CLI/check/LSP/run commands, and unused language forms (enums, stream scopes,
+subset used by those sources, and rejects local modules, `math`/`path`/`hash`,
+public CLI/check/LSP/run commands, and unused language forms (enums, stream scopes,
 `?`, tags, nested/qualified matches, collection `for`, tuple assignment/literal
 destructuring, open arrays, generic defaults, qualified types, and stream API
 calls). `tests/seed-subset.sh` enforces those boundaries. Stage 1 (`helio`) is produced by compiling the

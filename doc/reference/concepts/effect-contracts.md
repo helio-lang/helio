@@ -59,7 +59,7 @@ Other catalog candidates (`network`, `random`, `threads`, and `async`) are not
 accepted effect names until their runtime or library capabilities exist.
 Requesting an unknown name is a compile-time error rather than a silent typo.
 
-Bundled modules `math`, `path`, `text`, `arena`, `array`, and `buffer` are pure:
+Bundled modules `math`, `path`, `text`, `hash`, `arena`, `array`, and `buffer` are pure:
 importing them or calling their operations requires no effect annotation.
 
 ## Contract rules

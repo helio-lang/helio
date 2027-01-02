@@ -116,6 +116,7 @@ func native_text_use(native: string) -> int {
        native == "h_exists_result" || native == "h_is_file_result" ||
        native == "h_is_directory_result" || native == "h_metadata_result" ||
        native == "h_process_run_result" || native == "h_process_env" ||
+       native == "h_hash_key" ||
        native == "h_read_dir_result" ||
        native == "h_create_dir_result" || native == "h_create_dir_all_result" ||
        native == "h_remove_file_result" || native == "h_remove_dir_result" ||
@@ -143,6 +144,21 @@ func check_escape(node: int, target_depth: int) {
     if compiler_check_origin(node) > target_depth && !compiler_check_defer_escape(node, target_depth) {
         compiler_check_error(node, "scoped value would escape its arena");
     }
+}
+
+func check_hash_call(node: int, context: CheckContext) -> int {
+    val argument = compiler_check_child(node, 0);
+    if argument == 0 || compiler_check_child(argument, 3) != 0 ||
+        compiler_check_kind(argument) == "named_arg" {
+        compiler_check_error(node, "hash.key expects one positional argument");
+    }
+    val actual = check_value(argument, context);
+    val kind = compiler_check_type_kind(actual);
+    if !(kind == 1 || kind == 3 || kind == 4 || kind == 16) {
+        compiler_check_error(argument, "map key type must be int, bool, string, or enum, got " +
+            compiler_check_type_name(actual));
+    }
+    compiler_check_primitive(1);
 }
 
 func check_array_call(node: int, name: string, context: CheckContext, prechecked: int = 0) -> int {
@@ -345,6 +361,9 @@ func check_call(node: int, context: CheckContext, expected: int = 0, prechecked_
             return check_contextual_tag(node, name, expected, context);
         }
         compiler_check_error(node, "undefined function '" + name + "'");
+    }
+    if compiler_check_native(target) && name == "hash.key" {
+        return check_hash_call(node, context);
     }
     if compiler_check_native(target) && (name == "array.push" || name == "array.pop" || name == "array.capacity") {
         return check_array_call(node, name, context, receiver_type);

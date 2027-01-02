@@ -1,0 +1,4 @@
+// Deterministic map-key hashing for int, bool, string, and fieldless enum
+// values. The empty native signature is a registry marker; the compiler
+// checks the key type and lowers each call to the matching runtime helper.
+pub native func key() -> int;

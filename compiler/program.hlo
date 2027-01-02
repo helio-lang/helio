@@ -474,6 +474,7 @@ func program_install_builtins(p: int) {
     pb_install_exported(p, "buffer", "buffer.push", "push", "h_buffer_push_byte", void_type, [owned_buffer, int_type, 0, 0], 2);
     pb_install_exported(p, "buffer", "buffer.append", "append", "h_buffer_append_text", void_type, [owned_buffer, string_type, 0, 0], 2);
     pb_install_exported(p, "buffer", "buffer.string", "string", "h_buffer_string", string_type, [owned_buffer, 0, 0, 0], 1);
+    pb_install_exported(p, "hash", "hash.key", "key", "h_hash_key", int_type, [0, 0, 0, 0], 0);
     program_apply_builtin_effects(p);
 }
 

@@ -556,6 +556,37 @@ static inline HString h_string(const char *data, size_t len) {
     return (HString){data, len};
 }
 
+/* Deterministic map-key hashing for supported scalar and string keys.
+   The SplitMix64 finalizer and FNV-1a byte loop wrap modulo 2^64 and are
+   identical on every host and across compiler stages. */
+static inline uint64_t h_hash_key_mix(uint64_t value) {
+    value += UINT64_C(0x9e3779b97f4a7c15);
+    value = (value ^ (value >> 30)) * UINT64_C(0xbf58476d1ce4e5b9);
+    value = (value ^ (value >> 27)) * UINT64_C(0x94d049bb133111eb);
+    return value ^ (value >> 31);
+}
+
+/* Map unsigned 64-bit hash bits to the signed int bit pattern without an
+   implementation-defined out-of-range cast, including on non-two's-complement
+   hosts: bits above INT64_MAX map to the negative value -1 - (UINT64_MAX - bits). */
+static inline int64_t h_hash_key_from_bits(uint64_t bits) {
+    if (bits <= (uint64_t)INT64_MAX) return (int64_t)bits;
+    return -1 - (int64_t)(UINT64_MAX - bits);
+}
+
+static inline int64_t h_hash_key_int(int64_t value) {
+    return h_hash_key_from_bits(h_hash_key_mix((uint64_t)value));
+}
+
+static inline int64_t h_hash_key_string(HString value) {
+    uint64_t hash = UINT64_C(14695981039346656037);
+    for (size_t i = 0; i < value.len; i++) {
+        hash ^= (uint64_t)(unsigned char)value.data[i];
+        hash *= UINT64_C(1099511628211);
+    }
+    return h_hash_key_from_bits(h_hash_key_mix(hash));
+}
+
 static inline char *h_allocate(size_t len) {
     if (len > SIZE_MAX - sizeof(HAllocation) - 1) h_fail("string too large");
     HAllocation *allocation = malloc(sizeof(*allocation) + len + 1);

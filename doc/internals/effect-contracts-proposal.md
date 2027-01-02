@@ -211,7 +211,7 @@ effect names until their capabilities exist.
 Public bundled native declarations in `stdlib/io.hlo` (31 declarations) and
 `stdlib/process.hlo` (4 declarations) carry `@provides` matching the intrinsic
 table in `compiler/program.hlo` and the Stage 0 catalog in
-`stage0/checker.c`. Pure `arena`, `array`, `buffer`, `text`, `math`, and `path`
+`stage0/checker.c`. Pure `arena`, `array`, `buffer`, `text`, `hash`, `math`, and `path`
 operations have empty contracts. Internal compiler bindings are also
 contracted: stdin/stdout/stderr and test-report/context-close instrumentation
 bindings carry `console` (with `process` for profile environment/report paths);

@@ -2684,6 +2684,14 @@ for executable in "$suite/native output" "$suite/from-c"; do
 done
 pass process-exit-status-immediate
 
+positive key-hashing "$examples/basics/key_hashing.hlo" 'true
+true
+true
+true
+true
+true
+-4767286540954276203
+'
 positive process-env-example "$examples/io/process_env.hlo" 'greeting=none
 empty-name=none
 equals-name=none
@@ -4646,6 +4654,8 @@ sh "$root/tests/process-run.sh" "$compiler" "$artifacts"
 pass process-run
 sh "$root/tests/process-env.sh" "$compiler" "$artifacts"
 pass process-env
+sh "$root/tests/hash-keys.sh" "$compiler" "$artifacts"
+pass hash-key-contract
 sh "$root/tests/libraries.sh" "$compiler" "$artifacts"
 pass qualified-standard-libraries
 sh "$root/tests/module-collisions.sh" "$compiler"

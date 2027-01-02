@@ -63,6 +63,11 @@ identifiers for compatibility.
 [text.byte](text-byte.md), [text.slice](text-slice.md), [text.parse_int](parse-int.md),
 [text.parse_float](parse-float.md).
 
+## Hashing
+
+[hash.key](hash-key.md) provides deterministic hashing for `int`, `bool`,
+`string`, and fieldless `enum` map keys.
+
 ## Arena storage
 
 [arena.new](arena-new.md), [arena.destroy](arena-destroy.md),
