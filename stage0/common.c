@@ -3531,7 +3531,8 @@ void import_module(Program *p, Span name) {
         load_import_module(p, entry);
         return;
     }
-    if (is(name, "math") || is(name, "path") || is(name, "hash") || is(name, "map"))
+    if (is(name, "math") || is(name, "path") || is(name, "hash") || is(name, "map") ||
+        is(name, "set"))
         error(p, name, "import '%.*s' is outside the bootstrap seed subset",
               (int)name.len, name.data);
     error(p, name, "unknown module '%.*s'", (int)name.len, name.data);

@@ -7,6 +7,29 @@ snapshot. `v1.0.0` is the planned first stable release, gated on full
 self-hosting, core capabilities, and stability as defined in the
 [v1.0.0 target](ROADMAP.md#v100-target).
 
+## 0.3.21-dev (unreleased; after v0.2.0)
+
+- Typed sets (M3): added bundled `set` with `set.new`, `set.len`, `set.add`
+  (`set.insert`), `set.remove`, `set.contains`, `set.clear`, and
+  insertion-order snapshots through `set.items` (`set.values`,
+  `set.to_array`) over the move-only, arena-backed `set[K]` handle. Sets reuse
+  the M2 `HMap` storage, deterministic hashing, language equality, and
+  collision-resolution model, with a one-word membership marker in the map
+  value column. Supported `int`, `bool`, `string`, and fieldless enum keys are
+  checked before C generation with the shared M1 key diagnostic; string keys
+  copy into the set arena on first insertion, additions preserve existing
+  member position, removals preserve remaining order, reinsertion appends, and
+  snapshots copy keys out independently. Automatic/explicit arenas, fresh
+  returned sets and snapshots, move/escape checks, indexing/direct-iteration
+  diagnostics, and generic set parameters follow the existing map and owned
+  collection rules. Added runtime `h_set_*` wrappers over `HMap`, hosted
+  parser/checker/emitter/catalog support, focused `tests/sets.sh`, set examples,
+  reference/cookbook/ADR 0065 coverage, and updated capability/backlog records.
+  Environment map snapshots (PC3) remain pending. Verified with `make test`
+  (681 cases), `make docs-check` (175 canonical reference pages), and
+  `make bootstrap-check` (681 cases per hosted stage with byte-identical
+  compiler C and matching fixture C, diagnostics, and native behavior).
+
 ## 0.3.20-dev (unreleased; after v0.2.0)
 
 - Typed maps (M2): added bundled `map` with `map.new`, `map.len`, `map.get`,

@@ -61,6 +61,19 @@ order. The active numbered backlog is in the [feature checklist](../features.md)
 These candidates are also unnumbered and have no delivery commitment. The
 checklist records the other active and completed milestones.
 
+- [ ] **Nested collections as map values.** Allow patterns such as
+  `map[string, set[int]]` and evaluate nested maps and owned arrays as values.
+  Current map values must be copyable and non-scoped. Design how nested
+  collections are stored in the map's arena and how insertion, lookup,
+  replacement, and removal transfer or copy ownership. Compare independent
+  deep copies with scoped access, including the cost and lifetime of each.
+  Define mutation and aliasing rules so a nested collection cannot outlive
+  its storage or be used after replacement. Preserve insertion order and
+  copy-on-insert key behavior. Acceptance criteria include nested value
+  lifetime and move checks, independent snapshots where promised, cleanup
+  on arena exit, diagnostics before `cc`, and Stage 1–2 parity. This design
+  remains open and has no delivery commitment.
+
 - [ ] **Independently evictable arena-backed entries.** `arena.destroy(owner)`
   already closes an owned arena early and rejects reuse of its moved owner.
   Design a container that can hold independently owned entry arenas and release

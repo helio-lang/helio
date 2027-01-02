@@ -255,7 +255,7 @@ func compile_valid_module_alias(alias: string) -> bool {
 func compile_module_path(program: int, state: int, entry: int) -> string {
     val path_text = import_path_text(entry);
     val root = host_root() + "/stdlib/";
-    val names = ["arena", "array", "buffer", "text", "hash", "map", "path", "io", "process"];
+    val names = ["arena", "array", "buffer", "text", "hash", "map", "set", "path", "io", "process"];
     for i in 0..names.len {
         if path_text == names[i] { return root + names[i] + ".hlo"; }
     }
@@ -302,7 +302,7 @@ func compile_module_path(program: int, state: int, entry: int) -> string {
 func compile_is_bundled_import(program: int, entry: int) -> bool {
     val name = import_path_text(entry);
     name == "arena" || name == "array" || name == "buffer" || name == "text" ||
-    name == "hash" || name == "map" || name == "path" || name == "io" || name == "process";
+    name == "hash" || name == "map" || name == "set" || name == "path" || name == "io" || name == "process";
 }
 
 @uses filesystem
@@ -429,7 +429,7 @@ func compile_import_path(program: int, state: int, source: int, start: int, widt
 func compile_import_module(program: int, state: int, source: int, start: int, width: int,
                            line: int, column: int) {
     val name = source_slice(source, start, width);
-    val bundled = ["path", "io", "process", "arena", "array", "buffer", "text", "hash", "map"];
+    val bundled = ["path", "io", "process", "arena", "array", "buffer", "text", "hash", "map", "set"];
     var is_bundled = false;
     for i in 0..bundled.len { if name == bundled[i] { is_bundled = true; } }
     if is_bundled {

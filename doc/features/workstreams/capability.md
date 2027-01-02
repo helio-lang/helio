@@ -61,11 +61,20 @@ I/O, and path operations, plus these unfinished chunks:
       `make docs-check` (163 canonical reference pages), and
       `make bootstrap-check` (676 cases per hosted stage with byte-identical
       compiler C and matching fixture C, diagnostics, and native behavior).
-- [ ] **M3. Typed sets.** Implement sets on the typed map implementation,
-      reusing its key equality, deterministic hashing, copy-on-insert
-      ownership, insertion-order iteration, and diagnostics.
-- [ ] **PC3. Environment snapshot after Maps.** Typed maps are implemented
-      (M2), while the environment snapshot itself remains pending. Intended
+- [x] **M3. Typed sets.** Added the bundled `set` module with `set.new`,
+      `set.len`, `set.add` (`set.insert`), `set.remove`, `set.contains`,
+      `set.clear`, and insertion-order snapshots through `set.items`
+      (`set.values`, `set.to_array`) over the move-only arena-backed `set[K]`
+      handle. Sets reuse the M2 `HMap` storage, deterministic hashing,
+      equality, copy-on-insert string key ownership, insertion order, and
+      shared key diagnostics; automatic/explicit arenas, fresh returns,
+      snapshots, moves, and escapes follow the map contract. Verified with
+      `tests/sets.sh`, set examples, reference/cookbook coverage, `make test`
+      (681 cases), `make docs-check` (175 canonical reference pages), and
+      `make bootstrap-check` (681 cases per hosted stage with byte-identical
+      compiler C and matching fixture C, diagnostics, and native behavior).
+- [ ] **PC3. Environment snapshot after Maps.** Typed maps (M2) and sets (M3)
+      are implemented, while the environment snapshot itself remains pending. Intended
       public contract: `process.list_env()` requiring the `process` effect and
       returning a new typed map from environment names to values, captured as
       a point-in-time snapshot at call time. Names and values will be
@@ -73,7 +82,7 @@ I/O, and path operations, plus these unfinished chunks:
       and malformed entries without a valid name will be excluded;
       duplicate-name precedence and iteration order will follow the final map
       contract. This remains a documented pending design and is not
-      implemented by PR2 or M2.
+      implemented by PR2, M2, or M3.
 - [ ] **S6. Basic TCP networking.** Provide client and server sockets with
       explicit ownership, cleanup, and recoverable errors. S7 protocols remain
       optional for 1.0.

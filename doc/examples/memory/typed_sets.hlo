@@ -1,0 +1,28 @@
+// Execute: ./helio run doc/examples/memory/typed_sets.hlo
+// Behavior: Create a typed set, add and remove members, preserve insertion order, and read ordered snapshots and membership.
+// Expected output (exit 0):
+// true
+// true
+// false
+// 2
+// Ada
+// Grace
+// true
+// false
+
+import set;
+import io;
+
+@uses console
+func main() {
+    var names: set[string] = set.new();
+    io.println(set.add(names, "Ada"));
+    io.println(set.add(names, "Lin"));
+    io.println(set.add(names, "Ada"));
+    set.remove(names, "Lin");
+    set.add(names, "Grace");
+    io.println(set.len(names));
+    for name in set.items(names) { io.println(name); }
+    io.println(set.contains(names, "Ada"));
+    io.println(set.contains(names, "Lin"));
+}

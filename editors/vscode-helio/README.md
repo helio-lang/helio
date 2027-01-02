@@ -147,15 +147,15 @@ The editor highlights and toggles Helio's `//` line comments and
 `/* ... */` block comments. Highlighting also covers string interpolation,
 `arena` blocks, `owned[T]` and `view[T]` annotations, and `import math;`.
 For recoverable errors it highlights `option[T]`, `result[T, E]`, and typed
-`map[K, V]` annotations,
+`map[K, V]` and `set[K]` annotations,
 `tag` constructors, and variant names and payload bindings in one-level and
 nested `match` arms. Fieldless `enum` declarations and `Type.case` enum
 accesses are highlighted in declarations, expressions, and match arms.
 It also highlights `stream` scopes, including the contextual `read`, `write`,
 and `append` modes immediately after `stream` and the `as` separator before
 the scope binding, while keeping those spellings as ordinary identifiers
-elsewhere. It also highlights qualified bundled-module calls including `hash.key` and
-`map.set`. It highlights `io.Stream` and the typed and scoped I/O operations
+elsewhere. It also highlights qualified bundled-module calls including `hash.key`,
+`map.set`, and `set.add`. It highlights `io.Stream` and the typed and scoped I/O operations
 `open_read`, `open_write`, `open_append`, `stream_read_line`, `stream_write`,
 and `stream_close`. Parenthesis-free zero-argument receiver calls such as
 `.parse_int`, `.capacity`, `.pop`, `.len`, `.abs`, and `.sqrt` are highlighted

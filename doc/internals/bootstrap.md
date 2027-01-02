@@ -18,7 +18,7 @@ Stage 0 is intentionally not a product compiler. Its enforced subset is:
 - one root compilation unit plus the bundled standard-library imports needed by
   `compiler/*.hlo`: `arena`, `array`, `buffer`, `io`, `process`, and `text`;
 - compiler-bundle mode only (`build`/`emit-c` with `--bootstrap-compiler`);
-- no local source modules, `math`/`path`/`hash`/`map` imports, overlays, public `build`/
+- no local source modules, `math`/`path`/`hash`/`map`/`set` imports, overlays, public `build`/
   `emit-c`, `run`, `check`, `lsp`, or `bootstrap-check`.
 
 The accepted language surface is the concrete syntax and semantics used by

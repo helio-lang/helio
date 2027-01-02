@@ -277,6 +277,13 @@ async function main() {
   contains(scopesIn(grammar, 'map.set(counts, "a", 1);', 'set'),
     'support.function.helio', 'map qualified operation');
 
+  contains(scopesIn(grammar, 'import set;', 'set'), 'entity.name.namespace.helio',
+    'set import module name');
+  contains(scopesIn(grammar, 'var tags: set[string] = set.new();', 'set'),
+    'support.type.tagged.helio', 'set type annotation');
+  contains(scopesIn(grammar, 'set.add(tags, "a");', 'add'),
+    'support.function.helio', 'set qualified operation');
+
   console.log(`ok - ${checks} editor syntax assertions`);
 }
 

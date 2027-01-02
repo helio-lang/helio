@@ -1,0 +1,39 @@
+// Execute: ./helio run doc/examples/memory/set_storage.hlo
+// Behavior: Return a fresh set in caller storage and copy arena-local keys into independent explicit-arena snapshots.
+// Expected output (exit 0):
+// 2
+// first1
+// second2
+// third3
+// third3
+// true
+// true
+
+import set;
+import io;
+
+func build() -> set[string] {
+    var s: set[string] = set.new();
+    set.add(s, "first" + "1");
+    set.add(s, "second" + "2");
+    s;
+}
+
+@uses console
+func main() {
+    arena keep {
+        var s = build();
+        io.println(set.len(s));
+        arena inner {
+            val temporary = "third" + "3";
+            set.add(s, temporary);
+            val items = set.items(s, keep);
+            io.println(items[0]);
+            io.println(items[1]);
+            io.println(items[2]);
+        }
+        io.println(set.items(s, keep)[2]);
+        io.println(set.contains(s, "first1"));
+        io.println(set.contains(s, "third3"));
+    }
+}

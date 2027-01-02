@@ -156,7 +156,8 @@ func parse_type(source: string) -> int {
         val option = text == "option";
         val result = text == "result";
         val map = text == "map";
-        if text != "owned" && text != "view" && !option && !result && !map {
+        val set = text == "set";
+        if text != "owned" && text != "view" && !option && !result && !map && !set {
             val qualified = parse_accept(source, ".");
             var site = name;
             val base = if qualified {
@@ -184,7 +185,7 @@ func parse_type(source: string) -> int {
             if compiler_type_is_void(element) || (failure != 0 && compiler_type_is_void(failure)) {
                 parse_error(name, "tagged payload cannot be void");
             }
-        } else if map {
+        } else if map || set {
             // Key and value type rules are checked with source locations in semantics.
         } else if compiler_type_is_void(element) || compiler_parse_is_scoped(element) {
             parse_error(name, "buffer element must be a value type");
@@ -193,6 +194,7 @@ func parse_type(source: string) -> int {
         parse_leave();
         if option || result { return compiler_parse_tagged_type(element, failure, name.start, name.width); }
         if map { return compiler_parse_map_type(element, map_value, name.start, name.width); }
+        if set { return compiler_parse_set_type(element, name.start, name.width); }
         return compiler_parse_buffer_type(text == "owned", element);
     }
     val opener = parse_advance(source);
@@ -634,7 +636,7 @@ func parse_expression(source: string, minimum: int) -> ParseNode {
                   (receiver_name == "io" || receiver_name == "process" ||
                    receiver_name == "text" || receiver_name == "math" ||
                    receiver_name == "array" || receiver_name == "buffer" ||
-                   receiver_name == "map")) &&
+                   receiver_name == "map" || receiver_name == "set")) &&
                 !(left.kind == "name" && compiler_parse_local_module(left.start, left.width)) &&
                 parse_at("(") {
                 parse_expect(source, "(");

@@ -16,7 +16,7 @@ operation defines another rule; there are no implicit coercions.
 | Child launch failure | `process.ProcessError` from bundled `process` | [Process error](process-error.md) |
 | Typed file stream | `io.Stream` from bundled `io` | [Stream handle](io-stream.md) |
 | Transferable ownership | `arena_owner` | [Arena owners](arena-owner.md) |
-| Arena-backed storage | `owned[T]`, `view[T]`, `owned[buffer]`, `map[K, V]`, `arena` (capability parameter) | [Scoped handles](scoped-handles.md), [Maps](maps.md) |
+| Arena-backed storage | `owned[T]`, `view[T]`, `owned[buffer]`, `map[K, V]`, `set[K]`, `arena` (capability parameter) | [Scoped handles](scoped-handles.md), [Maps](maps.md), [Sets](sets.md) |
 
 See [bindings and mutability](../concepts/bindings-and-mutability.md) for
 type inference and annotations, and the [Helio Book](../../cookbook/README.md)

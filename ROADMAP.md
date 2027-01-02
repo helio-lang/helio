@@ -196,9 +196,10 @@ equality/hash consistency, copy-on-insert ownership, insertion-order
 iteration, and the deterministic `hash.key` primitive for `int`, `bool`,
 `string`, and fieldless enum keys ([ADR 0063](doc/internals/decisions/0063-map-key-contract.md)).
 M2 implements typed maps on those rules and existing generics and `owned[T]`
-handles; M3 will add typed sets using the map implementation. PR2 adds
-one-variable `process.env` lookup; a full environment snapshot as a typed map
-remains pending PC3. See the feature tracker for the full cross-track order.
+handles; M3 implements typed sets by reusing the map storage, hashing,
+equality, ownership, and diagnostics. PR2 adds one-variable `process.env`
+lookup; a full environment snapshot as a typed map remains pending PC3. See
+the feature tracker for the full cross-track order.
 
 ## Bootstrap direction
 

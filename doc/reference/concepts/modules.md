@@ -6,6 +6,7 @@ exposes the bundled [path functions](path-library.md) through `path.`.
 `import process;` exposes the [process library](process-library.md) through `process.`.
 `import hash;` exposes deterministic [key hashing](hash-library.md) through `hash.`.
 `import map;` exposes typed [map](map-library.md) operations through `map.`.
+`import set;` exposes typed [set](set-library.md) operations through `set.`.
 `arena`, `array`, `buffer`, and `text` also require imports and qualified calls. Global standard-library aliases have been removed. A local import loads a
 file-relative `.hlo` module and exposes its `pub` declarations through a
 basename namespace. Imports are recursive but acyclic; there is no package

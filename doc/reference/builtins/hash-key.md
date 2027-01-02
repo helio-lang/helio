@@ -45,9 +45,9 @@ produce the same numeric hash because a collection has one fixed key type.
 The argument is evaluated once and borrowed for the call. `hash.key` does not
 move, mutate, or retain it, does not copy string bytes, and allocates nothing.
 Temporary and arena-backed strings can be hashed during their lifetime; the
-plain `int` result has no lifetime dependency. For maps and sets, inserted keys
-will be copied into container-owned storage, while lookups borrow their query
-key only for the call.
+plain `int` result has no lifetime dependency. For maps and sets, inserted keys are
+copied into container-owned storage, while lookups borrow their query key only
+for the call.
 
 ## Example
 

@@ -167,6 +167,7 @@ Import each module you use in the source file that calls it.
 | `import buffer;` | Build text incrementally in a growable byte buffer | `buffer.new`, `buffer.append` |
 | `import hash;` | Hash supported map key types deterministically | `hash.key(42)` |
 | `import map;` | Create typed maps, update and query entries, and take ordered key/value snapshots | `map.new()`, `map.set`, `map.get`, `map.keys` |
+| `import set;` | Create typed sets, add and test members, and take ordered snapshots | `set.new()`, `set.add`, `set.contains`, `set.items` |
 | `import arena;` | Create, release or relocate explicitly managed arena storage | `arena.new()`, `arena.destroy` |
 
 For example, this program imports two modules and uses each name to identify
@@ -196,7 +197,7 @@ built-in receiver name, so `byte_tools.byte(1)` calls the module export.
 
 ## Bundled native declarations
 
-The bundled `arena`, `array`, `buffer`, `text`, `hash`, `map`, `io`, and `process` modules
+The bundled `arena`, `array`, `buffer`, `text`, `hash`, `map`, `set`, `io`, and `process` modules
 list their native functions in the corresponding `stdlib/*.hlo` files. A declaration such as
 `pub native func arg_count() -> int;` names a runtime function and states its
 signature. The compiler verifies that signature before compiling callers.
@@ -211,7 +212,7 @@ This form is reserved for the bundled sources; ordinary local modules use
   inherited environment variable, and `process.run` is also available after
   `import process;` for child programs with inherited streams and recoverable
   launch errors.
-  The `arena`, `array`, `buffer`, `text`, `hash`, and `map` libraries use the same rule. Unqualified library calls are rejected. `hash.key` hashes supported keys for the map/set contract, and `import map;` provides typed maps; see [hash supported keys consistently](03-functions-and-data.md#hash-supported-keys-consistently) and [store keyed values in a typed map](03-functions-and-data.md#store-keyed-values-in-a-typed-map).
+  The `arena`, `array`, `buffer`, `text`, `hash`, `map`, and `set` libraries use the same rule. Unqualified library calls are rejected. `hash.key` hashes supported keys for the map/set contract, `import map;` provides typed maps, and `import set;` provides typed sets; see [hash supported keys consistently](03-functions-and-data.md#hash-supported-keys-consistently), [store keyed values in a typed map](03-functions-and-data.md#store-keyed-values-in-a-typed-map), and [store unique values in a typed set](03-functions-and-data.md#store-unique-values-in-a-typed-set).
 - Local paths start with `./` or `../`, end in `.hlo`, and resolve from the
   importing file. Their basenames must be Helio identifiers and become module
   names.
@@ -225,7 +226,7 @@ This form is reserved for the bundled sources; ordinary local modules use
 There are intentionally no aliases, package search paths, selective imports,
 cyclic interfaces, module variables, or dynamic loading. There is no official
 package manager: local imports are paths to source files, not automatically
-downloaded dependencies. Bundled modules use `import math;`, `import path;`, `import hash;`, `import map;`, `import io;`, or `import process;`.
+downloaded dependencies. Bundled modules use `import math;`, `import path;`, `import hash;`, `import map;`, `import set;`, `import io;`, or `import process;`.
 See the [module reference](../reference/concepts/modules.md) for exact rules.
 
 ## Practice

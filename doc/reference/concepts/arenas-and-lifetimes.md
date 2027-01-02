@@ -21,7 +21,7 @@ binding or returned.
 
 ## Returning fresh owned collections
 
-A function with result `owned[T]`, `owned[buffer]`, or [`map[K, V]`](../types/maps.md)
+A function with result `owned[T]`, `owned[buffer]`, [`map[K, V]`](../types/maps.md), or [`set[K]`](../types/sets.md)
 and no `in` clause promises a fresh allocation. Each reachable explicit return, implicit
 tail and `? else return` fallback must produce an automatic constructor,
 a move from one, or a call with the same guarantee. All possible origins

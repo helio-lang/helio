@@ -45,7 +45,7 @@ func emit_type(kind: int, name: string, id: int) -> string {
     if kind == 7 || kind == 12 { return "HArena *"; }
     if kind == 8 || kind == 9 { return "HView"; }
     if kind == 15 { return "HStream *"; }
-    if kind == 17 { return "HView"; }
+    if kind == 17 || kind == 18 { return "HView"; }
     if kind == 10 || kind == 11 { return "h_tagged_" + compiler_int_text(id); }
     if kind == 16 { return "h_enum_" + compiler_int_text(id); }
     "h_t_" + name + "_" + compiler_int_text(id);
@@ -242,6 +242,9 @@ func cg_type_key(t: int) -> string {
     if kind == tk_map() {
         return "M" + cg_len_prefix(cg_type_key(type_element(t))) +
             cg_len_prefix(cg_type_key(type_failure(t)));
+    }
+    if kind == tk_set() {
+        return "S" + cg_len_prefix(cg_type_key(type_element(t)));
     }
     if kind == tk_generic() { return "G" + cg_len_prefix(compiler_int_text(type_id(t))); }
     if kind == tk_array() {
@@ -1388,6 +1391,47 @@ func cg_map_snapshot(state: int, node: int, native: string) -> string {
     snapshot;
 }
 
+func cg_set_snapshot(state: int, node: int) -> string {
+    val argument = node_a(node);
+    val set_type = node_type(argument);
+    val element = sem_set_key_type(set_type);
+    val set_value = cg_freeze(state, argument);
+    val destination = if node_collection_form(node) == cg_collection_explicit() {
+        cg_freeze(state, node_next(argument));
+    } else {
+        cg_storage_destination(state, node);
+    };
+    if destination == "" { compiler_fail("internal error: missing set snapshot destination"); }
+    val count = cg_temp(state);
+    cg_line(state, "int64_t " + count + " = h_map_len(" + set_value + ");");
+    val trap = cg_trap(state, get_span(node, rec_node(), mf_span()),
+                       "set snapshot too large");
+    val snapshot = cg_temp(state);
+    cg_line(state, "HView " + snapshot + " = h_map_snapshot_alloc(" + destination +
+        ", " + count + ", sizeof(" + cg_c_type(element) + "), " + trap + ");");
+    val index = cg_temp(state);
+    cg_line(state, "for (int64_t " + index + " = 0; " + index + " < " + count +
+        "; ++" + index + ") {");
+    cg_indent_more(state);
+    if type_kind(element) == tk_string() {
+        val key = cg_temp(state);
+        cg_line(state, "HString " + key + " = h_map_string_key_at(" + set_value +
+            ", " + index + ");");
+        cg_copy_text(state, element, key, destination);
+        cg_line(state, "*(" + cg_c_type(element) + " *)h_owned_at(" + snapshot +
+            ", " + index + ", " + trap + ") = " + key + ";");
+    } else {
+        val raw = cg_temp(state);
+        cg_line(state, "int64_t " + raw + " = h_map_scalar_key_at(" + set_value +
+            ", " + index + ");");
+        cg_line(state, "*(" + cg_c_type(element) + " *)h_owned_at(" + snapshot +
+            ", " + index + ", " + trap + ") = (" + cg_c_type(element) + ")" + raw + ";");
+    }
+    cg_indent_less(state);
+    cg_line(state, "}");
+    snapshot;
+}
+
 func cg_memory_call(state: int, node: int, name: string) -> string {
     val allocates = name == "h_arena_fill";
     val automatic = node_collection_form(node) == cg_collection_automatic();
@@ -1545,6 +1589,52 @@ func cg_call(state: int, node: int) -> string {
     }
     if native && (name == "h_map_keys" || name == "h_map_values") {
         return cg_map_snapshot(state, node, name);
+    }
+    if native && name == "h_set_new" {
+        val set_type = node_type(node);
+        val key_type = sem_set_key_type(set_type);
+        val destination = cg_storage_destination(state, node);
+        val arena_expr = if destination != "" { destination; }
+            else { cg_freeze(state, node_a(node)); };
+        val key_string = if type_kind(key_type) == tk_string() { "1"; } else { "0"; };
+        return cg_save(state, set_type, "h_map_new(" + arena_expr + ", sizeof(int64_t), " +
+            key_string + ")");
+    }
+    if native && name == "h_set_len" {
+        val set_value = cg_freeze(state, node_a(node));
+        return cg_save(state, node_type(node), "h_map_len(" + set_value + ")");
+    }
+    if native && (name == "h_set_contains" || name == "h_set_remove") {
+        val argument = node_a(node);
+        val set_type = node_type(argument);
+        val set_value = cg_freeze(state, argument);
+        val key_pointer = cg_map_key_pointer(state, node_next(argument),
+                                             sem_set_key_type(set_type));
+        val helper = if name == "h_set_remove" { "h_map_remove"; } else { "h_map_contains"; };
+        return cg_save(state, node_type(node), helper + "(" + set_value + ", " +
+            key_pointer + ")");
+    }
+    if native && name == "h_set_clear" {
+        val set_value = cg_freeze(state, node_a(node));
+        cg_line(state, "h_map_clear(" + set_value + ");");
+        return "";
+    }
+    if native && (name == "h_set_add" || name == "h_set_insert") {
+        val argument = node_a(node);
+        val set_type = node_type(argument);
+        val set_value = cg_freeze(state, argument);
+        val key_pointer = cg_map_key_pointer(state, node_next(argument),
+                                             sem_set_key_type(set_type));
+        val marker = cg_temp(state);
+        cg_line(state, "int64_t " + marker + " = 0;");
+        val inserted = cg_temp(state);
+        cg_line(state, "bool " + inserted + " = h_map_set(" + set_value + ", " +
+            key_pointer + ", &" + marker + ");");
+        return cg_save(state, node_type(node), inserted);
+    }
+    if native && (name == "h_set_items" || name == "h_set_values" ||
+                  name == "h_set_to_array") {
+        return cg_set_snapshot(state, node);
     }
     if native && name == "h_abs_int" {
         val value = cg_freeze(state, sem_argument_get(node, 0));
@@ -2089,7 +2179,8 @@ func cg_raw_expression(state: int, node: int) -> string {
         val base = cg_expression(state, node_a(node));
         val base_kind = type_kind(node_type(node_a(node)));
         if base_kind == tk_string() { return "h_text_size(" + base + ")"; }
-        if sem_is_map_type(node_type(node_a(node))) {
+        if sem_is_map_type(node_type(node_a(node))) ||
+           sem_is_set_type(node_type(node_a(node))) {
             return "h_map_len(" + base + ")";
         }
         if base_kind == tk_owned() || base_kind == tk_view() {

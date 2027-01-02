@@ -1,0 +1,14 @@
+// Typed arena-backed sets with fixed keys and insertion-order iteration. The
+// empty native signatures are registry markers; the compiler checks key,
+// ownership, and arena rules for each call and lowers to specialized C99
+// operations over the M2 HMap storage and hashing helpers in runtime/helio_rt.h.
+pub native func new();
+pub native func len();
+pub native func add();
+pub native func insert();
+pub native func remove();
+pub native func contains();
+pub native func clear();
+pub native func items();
+pub native func values();
+pub native func to_array();

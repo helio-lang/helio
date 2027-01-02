@@ -484,6 +484,16 @@ func program_install_builtins(p: int) {
     pb_install_exported(p, "map", "map.clear", "clear", "h_map_clear", void_type, [0, 0, 0, 0], 0);
     pb_install_exported(p, "map", "map.keys", "keys", "h_map_keys", void_type, [0, 0, 0, 0], 0);
     pb_install_exported(p, "map", "map.values", "values", "h_map_values", void_type, [0, 0, 0, 0], 0);
+    pb_install_exported(p, "set", "set.new", "new", "h_set_new", void_type, [0, 0, 0, 0], 0);
+    pb_install_exported(p, "set", "set.len", "len", "h_set_len", void_type, [0, 0, 0, 0], 0);
+    pb_install_exported(p, "set", "set.add", "add", "h_set_add", void_type, [0, 0, 0, 0], 0);
+    pb_install_exported(p, "set", "set.insert", "insert", "h_set_insert", void_type, [0, 0, 0, 0], 0);
+    pb_install_exported(p, "set", "set.remove", "remove", "h_set_remove", void_type, [0, 0, 0, 0], 0);
+    pb_install_exported(p, "set", "set.contains", "contains", "h_set_contains", void_type, [0, 0, 0, 0], 0);
+    pb_install_exported(p, "set", "set.clear", "clear", "h_set_clear", void_type, [0, 0, 0, 0], 0);
+    pb_install_exported(p, "set", "set.items", "items", "h_set_items", void_type, [0, 0, 0, 0], 0);
+    pb_install_exported(p, "set", "set.values", "values", "h_set_values", void_type, [0, 0, 0, 0], 0);
+    pb_install_exported(p, "set", "set.to_array", "to_array", "h_set_to_array", void_type, [0, 0, 0, 0], 0);
     program_apply_builtin_effects(p);
 }
 

@@ -950,7 +950,105 @@ the [maps type reference](../reference/types/maps.md) and the
 [typed maps](../examples/memory/typed_maps.hlo) and
 [map storage](../examples/memory/map_storage.hlo). As practice, build a word
 counter that uses `map.get` to update counts and then print words with their
-counts in `map.keys` insertion order. Typed sets remain a later milestone.
+counts in `map.keys` insertion order.
+
+## Store unique values in a typed set
+
+When you only need to remember whether a value is present, a typed set,
+`set[K]`, stores unique keys in insertion order. It uses the same key rules as
+a map: `int`, `bool`, `string`, or a fieldless `enum`. Import the bundled `set`
+module and call its operations with the `set.` prefix. Create an empty set with
+`set.new()`, using the expected binding type, or write `set.new[K]()` when the
+type is not otherwise known.
+
+`set.add` requires a `var` set binding and returns `true` when the key is new
+or `false` when it was already present; `set.insert` is an equivalent spelling.
+`set.contains` tests membership, `set.len` (or `.len`) reports the number of
+members, and `set.remove` and `set.clear` delete one key or every key.
+`set.items` returns a fresh `owned[K]` array snapshot in insertion order so you
+can visit it with an ordinary `for ... in` loop; `set.values` and `set.to_array`
+are equivalent spellings.
+
+```helio
+import set;
+import io;
+
+@uses console
+func main() {
+    var tags: set[string] = set.new();
+    io.println(set.add(tags, "alpha"));
+    io.println(set.add(tags, "beta"));
+    io.println(set.add(tags, "alpha"));
+    io.println(set.len(tags));
+    io.println(set.contains(tags, "beta"));
+    io.println(set.remove(tags, "beta"));
+    io.println(set.remove(tags, "beta"));
+    for tag in set.items(tags) { io.println(tag); }
+    set.add(tags, "gamma");
+    for tag in set.items(tags) { io.println(tag); }
+}
+```
+
+```text
+true
+true
+false
+2
+true
+true
+false
+alpha
+alpha
+gamma
+```
+
+Adding an already-present key keeps its original position, so `set.items`
+still prints `alpha` first after the duplicate insert and removal of `beta`.
+Re-adding a removed key appends it at the end.
+
+Sets are move-only arena-backed handles just like maps. String keys are copied
+into the set's backing arena on insertion, and snapshots are independent of
+later set changes. You can allocate a set or its snapshot in an explicit arena
+with `set.new(memory)` and `set.items(s, memory)`, or return a fresh set from a
+function using caller storage:
+
+```helio
+import set;
+import io;
+
+func build() -> set[string] {
+    var s: set[string] = set.new();
+    set.add(s, "first" + "1");
+    set.add(s, "second" + "2");
+    s;
+}
+
+@uses console
+func main() {
+    arena keep {
+        var s = build();
+        val items = set.items(s, keep);
+        set.clear(s);
+        for item in items { io.println(item); }
+        io.println(set.len(s));
+    }
+}
+```
+
+```text
+first1
+second2
+0
+```
+
+Wrong key types such as `float` or structs, mutation through a `val` binding,
+indexing a set, and direct `for` iteration over the set handle are rejected
+before C generation; use `set.contains` and iterate over `set.items` snapshots.
+The complete rules are in the [sets type reference](../reference/types/sets.md)
+and [set library](../reference/concepts/set-library.md), with runnable
+examples in [typed sets](../examples/memory/typed_sets.hlo) and
+[set storage](../examples/memory/set_storage.hlo). As practice, collect the
+distinct words from a list into a set and print them in insertion order.
 
 ## Combine arrays and structs
 

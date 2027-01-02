@@ -83,6 +83,8 @@ Maps do not support `float` or aggregate keys, heterogeneous keys, custom
 hash/equality protocols, raw entries, map views/reference parameters, or
 independently evictable entries. Generic scoped returns such as a generic
 function returning `map[K, V]` remain part of the deferred generic scoped
-return work. Typed sets (M3) and environment map snapshots (PC3) are not yet
-implemented. See [ADR 0063](../../internals/decisions/0063-map-key-contract.md)
-and [map library](../concepts/map-library.md).
+return work. Typed [sets](sets.md) reuse the same key and storage contract, and
+environment map snapshots (PC3) remain pending. See
+[ADR 0063](../../internals/decisions/0063-map-key-contract.md),
+[ADR 0064](../../internals/decisions/0064-typed-maps.md), and
+[map library](../concepts/map-library.md).

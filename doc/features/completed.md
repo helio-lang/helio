@@ -32,11 +32,11 @@ nested `option`/`result` match patterns, is implemented per
 [the design record](../internals/nested-match-patterns-proposal.md). Scoped
 stream cleanup already exists and required no new `defer` feature.
 
-SH1, SH2, SH3, SH4, SH5, SH6, SH7, S0, S1, S2, S3, T0, T1, T2, E0, E1, E2, H1, H2, H3a, H3b, P1, I1, EN1, FX1, FX2, PR1, PR2, M1, and M2 are
+SH1, SH2, SH3, SH4, SH5, SH6, SH7, S0, S1, S2, S3, T0, T1, T2, E0, E1, E2, H1, H2, H3a, H3b, P1, I1, EN1, FX1, FX2, PR1, PR2, M1, M2, and M3 are
 complete.
 The numbered priorities put the `0.x` self-hosting milestone first, then
 SH6 self-compilation performance and SH7 self-compilation memory, then the
-v1.0.0 core capability gate. FX1 accepted the effect-contract design and FX2 is complete; PR1, PR2, M1 map key rules/hashing/ownership, and M2 typed maps are complete; PC3 remains pending, and the remaining v1.0.0 work starts with the M3 typed sets, networking, and thread milestones. SH4 added the narrow
+v1.0.0 core capability gate. FX1 accepted the effect-contract design and FX2 is complete; PR1, PR2, M1 map key rules/hashing/ownership, M2 typed maps, and M3 typed sets are complete; PC3 remains pending, and the remaining v1.0.0 work focuses on networking and thread milestones. SH4 added the narrow
 OS bindings needed for hosted source and module loading; public filesystem
 queries and directory operations are in S2, S3 adds metadata and richer file
 errors, PR1 adds the public process API separately from compiler-internal
@@ -444,6 +444,26 @@ ideas about reuse, borrowing, independent lifetimes and generic collections.
   `make bootstrap-check` (676 cases per hosted stage); typed sets (M3) and
   environment snapshots (PC3) remain pending.
 
+- [x] **M3. Typed sets.** Added the bundled `set` module and the move-only
+  arena-backed `set[K]` handle with `set.new`, `set.len`, `set.add`
+  (`set.insert`), `set.remove`, `set.contains`, `set.clear`, and
+  insertion-order snapshots through `set.items` (`set.values`,
+  `set.to_array`). Keys use the shared M1 contract (`int`, `bool`, `string`,
+  fieldless enums) with the same pre-`cc` diagnostic. Sets are lowered to the
+  M2 `HMap` storage, deterministic hashing, equality, collision resolution,
+  dense insertion order, and copy-on-insert string key ownership, with a
+  one-word membership marker in the value column. Add preserves an existing
+  member and position, removal preserves remaining order, reinsertion appends,
+  snapshots copy keys out into independent `owned[K]` arrays, and automatic,
+  explicit-arena, fresh-return, move, escape, and generic set parameter rules
+  match maps. Added runtime `h_set_*` wrappers over `HMap`, hosted
+  parser/checker/codegen/catalog support, `tests/sets.sh`, set examples,
+  reference/cookbook/ADR 0065 coverage, and synchronized capability records.
+  Verified with `make test` (681 cases), `make docs-check` (175 canonical
+  reference pages), and `make bootstrap-check` (681 cases per hosted stage with
+  byte-identical compiler C and matching fixture C, diagnostics, and native
+  behavior).
+
 - [x] **CG1. C99 backend output quality.** Implemented per
   [ADR 0060](../internals/decisions/0060-c99-backend-output-quality.md). Both C
   emitters mark functions and required types reachable from `main` (plus
@@ -671,6 +691,7 @@ Completed chunks and their recorded priorities and dependencies:
 | [x] | — | S3 | File metadata and richer file errors | 3/5 | — |
 | [x] | — | M1 | Map key rules, hashing and ownership | 4/5 | — |
 | [x] | — | M2 | Typed map implementation | 4/5 | M1 |
+| [x] | — | M3 | Typed sets using the map implementation | 3/5 | M2 |
 | [x] | 11 | PR1 | Public process execution with arguments, exit status, and recoverable launch errors | 4/5 | — |
 | [x] | — | PR2 | Public environment lookup with managed copied values and invalid-name rejection | 2/5 | — |
 | [x] | — | SH1 | Move compiler data model into Helio | 5/5 | — |

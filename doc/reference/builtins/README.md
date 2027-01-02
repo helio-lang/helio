@@ -63,7 +63,7 @@ identifiers for compatibility.
 [text.byte](text-byte.md), [text.slice](text-slice.md), [text.parse_int](parse-int.md),
 [text.parse_float](parse-float.md).
 
-## Hashing and maps
+## Hashing, maps, and sets
 
 [hash.key](hash-key.md) provides deterministic hashing for `int`, `bool`,
 `string`, and fieldless `enum` map keys.
@@ -74,6 +74,15 @@ Typed arena-backed maps use `import map;`:
 [map.clear](map-clear.md), [map.keys](map-keys.md), and [map.values](map-values.md).
 Their fixed key/value, ownership, hash/equality, and insertion-order contract
 is in the [maps type reference](../types/maps.md).
+
+Typed arena-backed sets use `import set;`:
+[set.new](set-new.md), [set.len](set-len.md), [set.add](set-add.md),
+[set.insert](set-insert.md), [set.remove](set-remove.md),
+[set.contains](set-contains.md), [set.clear](set-clear.md),
+[set.items](set-items.md), [set.values](set-values.md), and
+[set.to_array](set-to-array.md). Their shared key rules, copy-on-insert
+ownership, hash/equality, insertion-order snapshots, and diagnostics follow
+the [sets type reference](../types/sets.md).
 
 ## Arena storage
 

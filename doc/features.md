@@ -90,7 +90,8 @@ chunks and unscheduled design candidates have no rank. Complete
 [SH7](#self-compilation-memory-workstream) (now complete), then FX1 design
 review and FX2 implementation (now complete), then return to
 the [v1.0.0 capability work](#v100-capability-workstream), where PR1 and PR2
-are complete, M2 now provides typed maps on the M1 key rules, and PC3 remains pending.
+are complete, M2 provides typed maps and M3 typed sets on the M1 key rules,
+and PC3 remains pending.
 CG1 backend output quality is implemented per
 [ADR 0060](internals/decisions/0060-c99-backend-output-quality.md). It filters C
 emission to reachable functions/types, uses stable collision-free identifiers,
@@ -128,7 +129,7 @@ Compiler and runtime changes also require bootstrap checks.
 | [ ] | 27 | S5 | JSON parsing and serialization | 4/5 | — |
 | [ ] | 15 | S6 | TCP sockets and basic networking | 4/5 | — |
 | [ ] | 28 | S7 | Higher-level network protocols | 5/5 | S6 |
-| [ ] | 14 | M3 | Typed sets using the map implementation | 3/5 | M2 |
+| [x] | — | M3 | Typed sets using the map implementation | 3/5 | M2 |
 | [ ] | 29 | G1 | Remaining generic constraints and scoped returns/defaults | 5/5 | — |
 | [ ] | — | A1 | Independently evictable arena-backed entries | 5/5 | — |
 | [ ] | — | F1 | Function expressions and callable values | 5/5 | — |
@@ -195,13 +196,13 @@ requiring E4 to land first.
   preserved standalone CLI behavior and LSP overlays, updated CLI/reference/
   cookbook documentation, and bootstrap parity pass.
 
-- [ ] **PC3. Environment snapshot after Maps.** Typed maps are implemented
-  (M2), but this snapshot remains pending. Intended contract:
+- [ ] **PC3. Environment snapshot after Maps.** Typed maps (M2) and sets (M3)
+  are implemented, but this snapshot remains pending. Intended contract:
   `process.list_env()` with the `process` effect returns a new typed map
   snapshot of the current inherited environment at call time. Names and values
   are copied into managed storage, explicitly empty values are preserved, and
   malformed entries without a valid name are excluded, and duplicate/iteration
-  rules align with the final map API. Not implemented by PR2 or M2;
+  rules align with the final map API. Not implemented by PR2, M2, or M3;
   `process.env` remains the only public environment operation.
 
 - [ ] **FW1. Fixed-width signed and unsigned integers.** Pending and not
@@ -249,13 +250,6 @@ requiring E4 to land first.
   function forms available until equivalent extensions pass behavior and
   compatibility tests; only then consider retiring single-purpose forms.
 
-- [ ] **Maps and sets.** Add practical typed membership collections (M3),
-  preferably implemented in Helio using the current collection and generic
-  facilities, following the M1 key equality, hashing, copy-on-insert
-  ownership, and insertion-order iteration contract in
-  [ADR 0063](internals/decisions/0063-map-key-contract.md). M1 adds the
-  supporting `hash.key` primitive for `int`, `bool`, `string`, and fieldless
-  enum keys, and M2 implements typed maps; typed sets remain pending M3.
 - [ ] **General-purpose generics.** Support reusable, type-safe functions
   and value types parameterized by types, building on existing compile-time
   array-length specialization. Define constraints and specialization limits

@@ -108,11 +108,14 @@ is captured at build time; rebuild if you move the checkout.
   and a small math library.
 - Typed maps through `import map;` and `map[K, V]` handles with
   `map.new`, `map.len`, `map.get`, `map.set`, `map.remove`, `map.contains`,
-  `map.clear`, `map.keys`, and `map.values`. Keys are `int`, `bool`, `string`,
-  or fieldless enums; key equality and deterministic `hash.key` hashing follow
-  ADR 0063. Maps copy string keys and text-bearing values into their arena,
-  preserve insertion order, and expose independent snapshots. Typed sets and
-  environment map snapshots remain planned (M3/PC3).
+  `map.clear`, `map.keys`, and `map.values`, plus typed sets through
+  `import set;` and `set[K]` handles with `set.new`, `set.len`, `set.add`
+  (`set.insert`), `set.remove`, `set.contains`, `set.clear`, and insertion-order
+  snapshots `set.items` (`set.values`, `set.to_array`). Keys are `int`, `bool`,
+  `string`, or fieldless enums; key equality and deterministic `hash.key`
+  hashing follow ADR 0063. Maps and sets copy string keys (and map values) into
+  their arena, preserve insertion order, and expose independent snapshots.
+  Environment map snapshots remain planned (PC3).
 - Compile-time function effect contracts: `@uses` declares the effects a
   function may exercise (`console`, `filesystem`, `process`, `clock`), callers
   cover their callees transitively, and `@provides` is restricted to trusted
@@ -221,7 +224,7 @@ core collections, file and process operations, TCP networking, and safe
 threads. See the [roadmap target](ROADMAP.md#v100-target) and
 [feature checklist](doc/features.md#v100-capability-workstream).
 
-The current compiler reports `Helio 0.3.20-dev (Luna)`; the latest release is `v0.2.0`.
+The current compiler reports `Helio 0.3.21-dev (Luna)`; the latest release is `v0.2.0`.
 See the [release notes](CHANGELOG.md) for changes since that tag. CI targets
 Ubuntu with GCC. macOS with Clang is tested locally.
 Other POSIX systems are unverified, and native Windows is unsupported.

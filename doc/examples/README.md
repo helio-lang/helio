@@ -98,6 +98,8 @@ guided path, see the [cookbook](../cookbook/README.md).
 | [reusable_buffers.hlo](memory/reusable_buffers.hlo) | Growable mutable byte/text buffers, clearing, reuse, and immutable string copies. |
 | [typed_maps.hlo](memory/typed_maps.hlo) | Typed maps with insertion-ordered key/value snapshots, updates, removals, and checked lookup. |
 | [map_storage.hlo](memory/map_storage.hlo) | Fresh returned maps, copied string keys/values, and explicit-arena snapshots. |
+| [typed_sets.hlo](memory/typed_sets.hlo) | Typed sets with ordered membership operations, duplicates, removal, and snapshots. |
+| [set_storage.hlo](memory/set_storage.hlo) | Fresh returned sets, copied string keys, and independent explicit-arena snapshots. |
 
 ## Recoverable errors
 

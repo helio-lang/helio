@@ -2708,6 +2708,23 @@ value two
 third
 value one
 '
+positive typed-sets "$examples/memory/typed_sets.hlo" 'true
+true
+false
+2
+Ada
+Grace
+true
+false
+'
+positive set-storage "$examples/memory/set_storage.hlo" '2
+first1
+second2
+third3
+third3
+true
+true
+'
 positive process-env-example "$examples/io/process_env.hlo" 'greeting=none
 empty-name=none
 equals-name=none
@@ -4674,6 +4691,8 @@ sh "$root/tests/hash-keys.sh" "$compiler" "$artifacts"
 pass hash-key-contract
 sh "$root/tests/maps.sh" "$compiler" "$artifacts"
 pass typed-maps
+sh "$root/tests/sets.sh" "$compiler" "$artifacts"
+pass typed-set-contract
 sh "$root/tests/libraries.sh" "$compiler" "$artifacts"
 pass qualified-standard-libraries
 sh "$root/tests/module-collisions.sh" "$compiler"

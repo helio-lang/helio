@@ -35,6 +35,7 @@ for name in int float relocate print println eprint eprintln read-line read-file
     open-read open-write open-append stream-read-line stream-write stream-close \
     arg-count arg-at exit-code process-env process-run text-byte text-slice parse-int parse-float hash-key \
     map-new map-len map-get map-set map-remove map-contains map-clear map-keys map-values \
+    set-new set-len set-add set-insert set-remove set-contains set-clear set-items set-values set-to-array \
     arena-new arena-destroy alloc slice array-push array-pop array-capacity \
     buffer-new buffer-with-capacity buffer-len buffer-capacity buffer-clear buffer-pop \
     buffer-push buffer-append buffer-string sqrt floor ceil round sin cos pow fabs abs-int \
@@ -42,14 +43,14 @@ for name in int float relocate print println eprint eprintln read-line read-file
     require_page "builtins/$name.md"
 done
 
-for name in primitive-values arrays structs maps tagged-types io-error file-metadata process-error process-status io-stream arena-owner scoped-handles; do
+for name in primitive-values arrays structs maps sets tagged-types io-error file-metadata process-error process-status io-stream arena-owner scoped-handles; do
     require_page "types/$name.md"
 done
 
 for name in programs-and-main bindings-and-mutability scope expressions-and-operators \
     conditionals functions-and-calls string-interpolation recoverable-errors \
     contextual-constructors fallible-propagation arenas-and-lifetimes ownership-and-moves \
-    views modules effect-contracts math-library path-library hash-library map-library io-library process-library arena-library \
+    views modules effect-contracts math-library path-library hash-library map-library set-library io-library process-library arena-library \
     array-library buffer-library text-library; do
     require_page "concepts/$name.md"
 done

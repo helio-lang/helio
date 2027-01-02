@@ -1103,6 +1103,44 @@ static inline void h_map_value_at(HView handle, int64_t index, void *out) {
            map->values.stride);
 }
 
+/* Typed sets reuse the HMap dense ordered key array and open-addressed slot
+   index, storing a one-word membership marker in the value column. Set
+   operations therefore inherit map hashing, equality, copy-on-insert string
+   ownership, insertion order, removal order preservation, and rehashing. */
+static inline HView h_set_new(HArena *arena, int key_string) {
+    return h_map_new(arena, sizeof(int64_t), key_string);
+}
+
+static inline int64_t h_set_len(HView handle) { return h_map_len(handle); }
+
+static inline bool h_set_contains(HView handle, const void *key) {
+    return h_map_contains(handle, key);
+}
+
+static inline bool h_set_add(HView handle, const void *key) {
+    int64_t marker = 0;
+    return h_map_set(handle, key, &marker);
+}
+
+static inline bool h_set_remove(HView handle, const void *key) {
+    return h_map_remove(handle, key);
+}
+
+static inline void h_set_clear(HView handle) { h_map_clear(handle); }
+
+static inline HView h_set_snapshot_alloc(HArena *arena, int64_t count,
+                                         size_t stride, const char *message) {
+    return h_map_snapshot_alloc(arena, count, stride, message);
+}
+
+static inline int64_t h_set_scalar_key_at(HView handle, int64_t index) {
+    return h_map_scalar_key_at(handle, index);
+}
+
+static inline HString h_set_string_key_at(HView handle, int64_t index) {
+    return h_map_string_key_at(handle, index);
+}
+
 enum { H_FORMAT_SIZE = 64 };
 
 static inline HString h_format_int(char *storage, int64_t value) {
