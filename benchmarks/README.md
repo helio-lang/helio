@@ -166,7 +166,7 @@ revision `6153dfe` at the same checkout path with the original default flags
 (SHA-256 `b16f11300f13b12735436741326f4b30b966aeac63cbeeef07efa9cd0a0cc196`).
 The candidate's larger child `cc` time reflects the internal `-O1` compiler
 build; its end-to-end build still improves substantially. See
-`doc/features.md` for the SH6 verification record and
+`doc/features/workstreams/self-compilation-performance.md` for the SH6 verification record and
 [ADR 0056](../doc/internals/decisions/0056-self-compilation-performance-policy.md)
 for the policy rationale.
 
@@ -308,4 +308,4 @@ Evidence-ranked residual candidates (not implemented in this first slice):
 
 No language features, diagnostic changes, fixture changes, seed-subset/host
 shim relaxations, or bootstrap byte comparisons were made. The full gates are
-recorded in `doc/features.md`.
+recorded in `doc/features/workstreams/self-compilation-memory.md`.

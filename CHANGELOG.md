@@ -153,7 +153,7 @@ coverage, and accepted ADR 0060.
   `emit-c` and 42.1% for `build`, while median wall and CPU times improved.
   Stage 0–2 compiler C remained byte-identical, and the hosted regression
   suite passed at both stages. Methodology and residual candidates are in
-  `benchmarks/README.md` and `doc/features.md`.
+  `benchmarks/README.md` and `doc/features/workstreams/self-compilation-memory.md`.
 
 - Self-compilation performance (SH6 complete): added
   `benchmarks/self-compile.sh`, a reproducible baseline/candidate benchmark and
@@ -165,7 +165,8 @@ coverage, and accepted ADR 0060.
   remain unchanged. `compiler/model.hlo` scatters handle-registry hashing to
   eliminate pathological linear-probe clustering, and `compiler/lexer.hlo`
   dispatches token labels by length without changing the seed token ABI.
-  Recorded measurements and methodology are in `doc/features.md`,
+  Recorded measurements and methodology are in
+  `doc/features/workstreams/self-compilation-performance.md`,
   `benchmarks/README.md`, and ADR 0056; Stage 0–2 compiler C and hosted
   fixture/diagnostic/native behavior remain byte-identical. No language
   features were added.

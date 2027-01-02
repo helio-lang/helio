@@ -3,7 +3,7 @@
 **Status** — Implemented through FX1 and FX2. The canonical syntax and rules
 are in the [language reference](../reference/concepts/effect-contracts.md).
 See [ADR 0057](decisions/0057-compile-time-effect-contracts.md) and the
-[completed work list](../features.md#remaining-work-in-priority-order).
+[completed work list](../features/completed.md#completed-feature-milestones).
 
 ## Motivation and benefits
 
