@@ -53,6 +53,7 @@ Whitelist audited non-retaining builtins. For user calls, start conservative and
 
 ```helio
 import io;
+@uses console
 func main() {
     var last = "";
     for i in 0..1000 {
@@ -79,6 +80,7 @@ func greet(name: string) -> string {
     "Hello, $name!";
 }
 
+@uses console
 func main() {
     var message = "";
     arena scratch {

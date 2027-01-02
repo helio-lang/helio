@@ -34,6 +34,7 @@ func samples(n: int) -> owned[int] {
     xs;
 }
 
+@uses console
 func main() {
     var values = samples(2);
     val first = array.slice(values, 0, 2);
@@ -61,6 +62,7 @@ func samples(dst: arena, n: int) -> owned[int] in dst {
     xs;
 }
 
+@uses console
 func main() {
     arena fn {
         var values = samples(fn, 2);

@@ -116,7 +116,9 @@ continues to consume its argument. Explicit `array.slice(...)` remains the
 way to select a subrange; explicit arena parameters and `in` return contracts
 remain the way to control provenance.
 
-Proposed call-site form:
+Proposed call-site form (historical design history; it uses the unimplemented
+implicit owned-to-view conversion and predates current `@uses` contract
+annotations, so it is not a valid Helio program today):
 
 ```helio
 import array;

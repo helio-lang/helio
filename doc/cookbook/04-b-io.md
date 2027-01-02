@@ -73,6 +73,7 @@ following complete program as `echo.hlo` or use the equivalent
 ```
 import io;
 
+@uses console
 func main() {
     for true {
         match io.read_line() {
@@ -418,6 +419,7 @@ import process;
 
 import io;
 
+@uses console, filesystem, process
 func main() {
     if process.arg_count() != 2 {
         io.println("Usage: copy-whole-file INPUT OUTPUT");
@@ -744,6 +746,7 @@ import process;
 
 import io;
 
+@uses console, filesystem, process
 func main() {
     if process.arg_count() != 2 {
         io.eprintln("Usage: streaming-files INPUT OUTPUT");
@@ -798,6 +801,7 @@ import process;
 
 import io;
 
+@uses filesystem, process
 func main() {
     if process.arg_count() != 1 { process.exit_code(2); }
     val file = io.file_open_append(process.arg_at(0));
@@ -820,7 +824,7 @@ each bad line with its line number and returns status 1 if any record was
 invalid. Status 2 means the input path was missing.
 
 Inside the loop, `some(line)` means a line was read, even if it is empty.
-`parse_int` returns `none` for malformed or out-of-range text. A negative
+`text.parse_int` returns `none` for malformed or out-of-range text. A negative
 number parses successfully, so the program checks that rule separately.
 At end of file, the loop stops and the program closes the stream before
 returning. A file that cannot be opened, read, or closed causes a runtime
@@ -1035,7 +1039,7 @@ identifiers and guarantees cleanup. For exact rules see the
 number. A minus sign is allowed, so `text.parse_int("-2")` produces `some(-2)`.
 An application can then reject negative values if its rules require it.
 
-Use [`parse_int`](../reference/builtins/parse-int.md) when you have text
+Use [`text.parse_int`](../reference/builtins/parse-int.md) when you have text
 such as a ticket count. It reads the entire string as a decimal integer.
 A leading `+` or `-` is allowed. Spaces, fractions, trailing units and values
 outside the signed 64-bit range produce `none`.
@@ -1084,7 +1088,7 @@ a typing mistake. Try `" 3"` and `"3.0"` to see why the whole string matters.
 
 ### Parse measurements
 
-Use [`parse_float`](../reference/builtins/parse-float.md) for fractional
+Use [`text.parse_float`](../reference/builtins/parse-float.md) for fractional
 values or scientific notation. A length of `"1.25e2"` metres is 125 metres
 because the exponent scales 1.25 by 100. Keep the unit out of the input.
 `text.parse_float` and `text.parse_float()` are equivalent to
@@ -1128,10 +1132,12 @@ arrived. The inner match in `tickets` checks what that line means. An empty
 line reaches the parser, while the end of input stops the loop.
 
 ```
+import text;
 import io;
 
+@uses console
 func tickets(text: string) {
-    match parse_int(text) {
+    match text.parse_int(text) {
         some(n) {
             if n < 0 { io.println("negative count"); }
             else { io.println("tickets: $n"); }
@@ -1140,6 +1146,7 @@ func tickets(text: string) {
     }
 }
 
+@uses console
 func main() {
     for true {
         match io.read_line() {

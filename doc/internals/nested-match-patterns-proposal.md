@@ -36,6 +36,7 @@ For example, the following program uses the accepted form:
 ```helio
 import io;
 
+@uses console, filesystem
 func print_lines(path: string) -> result[bool, io.IoError] {
     stream read path as input {
         for true {
@@ -49,6 +50,7 @@ func print_lines(path: string) -> result[bool, io.IoError] {
     ok(true);
 }
 
+@uses console, filesystem
 func main() {
     match print_lines("./demos/stream_read.hlo") {
         ok(done) {}

@@ -95,6 +95,7 @@ This prints `tea: 3, paid=true`. `$item` inserts a binding directly. Braces let 
 
 ```helio
 import io;
+import math;
 
 @uses console
 func main() {
