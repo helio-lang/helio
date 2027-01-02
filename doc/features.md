@@ -113,6 +113,9 @@ Compiler and runtime changes also require bootstrap checks.
 
 | Done | Priority | Chunk | Scope | Complexity | Depends on |
 | --- | ---: | --- | --- | --- | --- |
+| [ ] | 17 | PM1 | Project and package design: manifest, identity and visibility | 2/5 | — |
+| [ ] | 17a | PM2 | Local path packages and hierarchical module imports with `as` aliases, dependency graph, cycle checks and safety | 5/5 | PM1 |
+| [ ] | 17b | PM3 | Project-aware CLI and shared language-server resolution | 4/5 | PM2 |
 | [ ] | 18 | T3 | Owned resource leaves and move tracking | 5/5 | — |
 | [ ] | 19 | T4 | Resource cleanup, wildcard disposal and parallel reassignment | 5/5 | T3 |
 | [ ] | 20 | T5 | Scoped view leaves and escape checks | 5/5 | — |
@@ -142,9 +145,55 @@ and collection needs when choosing the JSON API. For networking, establish
 socket ownership and error contracts within S6. G1 is deferred until needed by
 a later milestone. Split chunks further if implementation reveals new
 dependencies. A1 and F1 are unnumbered design candidates without a delivery
-order; see [design candidates](features/design-candidates.md).
+order; see [design candidates](features/design-candidates.md). PM1 is priority
+17; PM2 (17a) and PM3 (17b) are ordered follow-ups to PM1 and PM2
+respectively, and PM2 coordinates import conflict handling with E4 without
+requiring E4 to land first.
 
 ### Pending milestone details
+
+- [ ] **PM1. Project and package design.** Design the project/package model
+  before implementation: the `helio.toml` manifest schema, package identity
+  and naming rules, module path discovery, public API boundaries and
+  visibility, compatibility with bundled standard-library names, and
+  deterministic dependency and cycle rules. Preserve standalone `.hlo`
+  compilation. Start with source packages and whole-program checking and C99
+  emission; defer remote fetching, registries, binary packages and incremental
+  compilation. Acceptance: a reviewed design, recorded in the canonical
+  documentation, fixes the manifest fields, package identity, path discovery,
+  visibility boundaries, bundled-name compatibility, standalone behavior, and
+  dependency/cycle policy. This design milestone makes no compiler behavior
+  change.
+
+- [ ] **PM2. Local path packages and hierarchical module imports.** First
+  ordered follow-up to PM1. Implement local path packages declared in
+  `helio.toml` with module-only hierarchical imports such as
+  `import graphics::ui;`, `import geometry::area;`, and
+  `import terminal::ui as terminal_ui;`. The last path segment is the default
+  file-local module name, and `as` assigns an alternative name. Access public
+  members through that name; reject duplicate local module names with a
+  diagnostic suggesting an alias, and do not import individual functions,
+  types, or bindings. Keep existing bundled and relative imports working,
+  keep aliases independent of type and generated C symbol identity, resolve
+  declared dependencies deterministically, reject cycles before C emission,
+  and preserve ownership, arena lifetime, effect, and trusted-library rules
+  across package calls. Coordinate import conflict handling with E4 without
+  assuming E4 must precede PM2. Acceptance: alias and duplicate-name
+  diagnostics, hierarchical local-package imports, deterministic dependency
+  graph and cycle tests, ownership/effect/trusted-library safety tests across
+  package calls, unchanged standalone and bundled/relative imports, updated
+  reference/cookbook/examples, and Stage 0–2 bootstrap parity pass.
+
+- [ ] **PM3. Project-aware CLI and shared language-server resolution.** Second
+  ordered follow-up, after PM2. Add manifest-driven project commands to
+  `helio` using the local path package graph while preserving standalone
+  `build`, `run`, `emit-c`, and `check` behavior. Share one package/module
+  resolver between the CLI and the language server so project files, aliases,
+  visibility, diagnostics, and request-local overlays resolve identically.
+  Acceptance: manifest-driven project CLI tests, shared CLI/LSP resolution
+  tests covering package and module paths, aliases, visibility, and cycles,
+  preserved standalone CLI behavior and LSP overlays, updated CLI/reference/
+  cookbook documentation, and bootstrap parity pass.
 
 - [ ] **PC3. Environment snapshot after Maps.** Typed maps are implemented
   (M2), but this snapshot remains pending. Intended contract:
@@ -238,7 +287,9 @@ order; see [design candidates](features/design-candidates.md).
 
 Unnumbered candidates without a delivery order are recorded in
 [design candidates](features/design-candidates.md), including the pending
-package/namespace proposal and compiler documentation/hover proposal.
+compiler documentation/hover proposal. The project packaging and hierarchical
+namespace work is tracked as numbered milestones
+[PM1–PM3](#pending-milestone-details).
 
 ## Extensions
 

@@ -6,38 +6,6 @@ order. The active numbered backlog is in the [feature checklist](../features.md)
 
 ## Follow-up design candidates
 
-- [ ] **Project packages and hierarchical module namespaces.**
-  **Pending design review; no delivery commitment.** Explore a declarative
-  `helio.toml` with local path dependencies and project-aware `helio`
-  commands. Preserve standalone `.hlo` compilation. Start with source packages,
-  whole-program checking and C99 emission, and defer remote fetching, registries,
-  binary packages and incremental compilation.
-
-  Imports target modules only. Proposed syntax
-
-  ```helio
-  import graphics::ui;
-  import geometry::area;
-  import terminal::ui as terminal_ui;
-  ```
-
-  The last path segment is the default file-local module name, and `as` assigns
-  an alternative name. Access public members with `ui.render()`,
-  `area.rectangle(5, 4)` or `terminal_ui.render()`. Reject duplicate local
-  module names with a diagnostic suggesting an alias. Do not import individual
-  functions, types or bindings. Existing bundled and relative imports remain
-  supported.
-
-  Review package identity, module path discovery, public API boundaries,
-  manifest schema and compatibility with bundled names before implementation.
-  Keep aliases independent of type and generated C symbol identity. Resolve
-  declared dependencies deterministically, detect cycles, and preserve
-  ownership, arena lifetime, effect and trusted-library rules across package
-  calls. Share resolution with the language server. Acceptance would include
-  collision and alias tests, dependency graph and safety tests, standalone
-  compatibility, and hosted bootstrap parity. Coordinate import conflict
-  handling with E4.
-
 - [ ] **Implicit storage for snapshot results (`result[owned[T], Error]`).**
   **Not accepted; deferred for later review, with no delivery commitment.**
   Extend `read_dir`-like APIs so the arena argument may be omitted when the
