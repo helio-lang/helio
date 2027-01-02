@@ -1,0 +1,34 @@
+// Execute: ./helio run doc/examples/memory/typed_maps.hlo
+// Behavior: Create a typed map, update and remove entries, preserve insertion order, and read key/value snapshots and lookup results.
+// Expected output (exit 0):
+// true
+// true
+// false
+// 2
+// Ada
+// Grace
+// 37
+// -1
+
+import map;
+import io;
+
+@uses console
+func main() {
+    var ages: map[string, int] = map.new();
+    io.println(map.set(ages, "Ada", 36));
+    io.println(map.set(ages, "Lin", 41));
+    io.println(map.set(ages, "Ada", 37));
+    map.remove(ages, "Lin");
+    map.set(ages, "Grace", 44);
+    io.println(map.len(ages));
+    for name in map.keys(ages) { io.println(name); }
+    match map.get(ages, "Ada") {
+        some(age) { io.println(age); }
+        none { io.println(-1); }
+    }
+    match map.get(ages, "Lin") {
+        some(age) { io.println(age); }
+        none { io.println(-1); }
+    }
+}

@@ -829,14 +829,128 @@ pure, so no effect annotation is needed beyond the `console` effect used by
 `float` is deliberately not a key type because `NaN != NaN` and signed zeros
 compare equal; arrays, structs, tagged values, and owned or scoped handles are
 also rejected before C generation with `map key type must be int, bool,
-string, or enum, got ...`. Typed map and set containers are not implemented
-yet. They will copy string keys into collection-owned arena storage and
-preserve insertion order; see [hash.key](../reference/builtins/hash-key.md),
-the [hash library](../reference/concepts/hash-library.md), the
+string, or enum, got ...`. Typed maps use this same key contract; the next
+section shows how they store and find values consistently. See
+[hash.key](../reference/builtins/hash-key.md), the
+[hash library](../reference/concepts/hash-library.md), the
 [complete example](../examples/basics/key_hashing.hlo), and the map key
 contract in ADR 0063. As practice, compare a value with an equal computed
 expression for each key type, and try hashing a `float` to read the
 compile-time diagnostic.
+
+## Store keyed values in a typed map
+
+Sometimes you need to associate values with keys instead of using positions
+in an array. A typed map, `map[K, V]`, stores unique keys and their values in
+insertion order. The bundled `map` module provides the operations, so import
+it before the first declaration. Keys can be `int`, `bool`, `string`, or a
+fieldless `enum`; values can be any copyable value type other than `void`,
+including structs, arrays, options, and strings.
+
+A map is created with `map.new()`. An expected map type from a binding,
+parameter, or return annotation supplies the key/value types; you can also
+write `map.new[K, V]()` explicitly. `map.set` requires a `var` map binding,
+inserts a new key or updates an existing key's value, and returns `true` for a
+new key and `false` for an update. `map.get` returns `option[V]`, so a missing
+key is handled with `match` instead of trapping. `map.contains`, `map.len`,
+`map.remove`, and `map.clear` inspect membership and remove entries.
+
+```helio
+import map;
+import io;
+
+@uses console
+func main() {
+    var ages: map[string, int] = map.new();
+    io.println(map.set(ages, "Ada", 36));
+    io.println(map.set(ages, "Ada", 37));
+    map.set(ages, "Lin", 41);
+    io.println(map.len(ages));
+    io.println(map.contains(ages, "Lin"));
+    io.println(map.contains(ages, "Grace"));
+    for name in map.keys(ages) { io.println(name); }
+    for age in map.values(ages) { io.println(age); }
+    match map.get(ages, "Ada") {
+        some(age) { io.println(age); }
+        none { io.println(-1); }
+    }
+    io.println(map.remove(ages, "Lin"));
+    io.println(map.remove(ages, "Lin"));
+    map.clear(ages);
+    io.println(map.len(ages));
+}
+```
+
+```text
+true
+false
+2
+true
+false
+Ada
+Lin
+37
+41
+37
+true
+false
+0
+```
+
+Notice that updating `"Ada"` kept its first position, so the snapshots print
+`Ada` before `Lin`, not `Lin` before `Ada`. `map.remove` preserves the order of the remaining
+keys, and reinserting a removed key appends it at the end.
+
+`map.keys` and `map.values` create independent fresh `owned` array snapshots
+in insertion order; you iterate them with ordinary `for ... in` loops. Map
+handles are move-only and arena-backed like owned arrays, so passing a map to
+a user function transfers it, and its stored keys and text-bearing values are
+copied into the map's backing arena. A map returned from a function uses
+caller-provided storage under the fresh-`owned` result rules, and a map or a
+snapshot can instead name an explicit arena, as in `map.new(memory)` or
+`map.keys(m, memory)`:
+
+```helio
+import map;
+import io;
+
+func build() -> map[string, string] {
+    var m: map[string, string] = map.new();
+    map.set(m, "first", "value " + "one");
+    map.set(m, "second", "value " + "two");
+    m;
+}
+
+@uses console
+func main() {
+    arena keep {
+        var m = build();
+        val keys = map.keys(m, keep);
+        map.clear(m);
+        for key in keys { io.println(key); }
+        io.println(map.len(m));
+    }
+}
+```
+
+```text
+first
+second
+0
+```
+
+The explicit arena keeps `keys` alive while `keep` is open, and the snapshot
+still contains copied strings after `map.clear` changes the map. Wrong key or
+value types, unsupported keys such as `float` or structs, mutation through a
+`val` binding, indexing a map, and moving a map while using it are rejected
+before C generation. Maps currently expose key/value snapshots rather than
+direct map iteration; `map[K, V]` type errors and the complete rules are in
+the [maps type reference](../reference/types/maps.md) and the
+[map library](../reference/concepts/map-library.md), with runnable examples in
+[typed maps](../examples/memory/typed_maps.hlo) and
+[map storage](../examples/memory/map_storage.hlo). As practice, build a word
+counter that uses `map.get` to update counts and then print words with their
+counts in `map.keys` insertion order. Typed sets remain a later milestone.
 
 ## Combine arrays and structs
 

@@ -435,18 +435,33 @@ I/O, and path operations, plus these unfinished chunks:
       runtime helpers; maps and sets remain M2/M3. Verified with
       `tests/hash-keys.sh`, the key-hashing example, reference/cookbook
       coverage, `make test`, `make docs-check`, and `make bootstrap-check`.
-- [ ] **M2–M3. Typed maps and sets.** Implement maps and then sets using Helio
-      where practical, following the M1 equality, hashing, ownership, and
-      insertion-order contract.
-- [ ] **PC3. Environment snapshot after Maps.** Pending until typed maps exist
-      (M2). Intended public contract: `process.list_env()` requiring the
-      `process` effect and returning a new typed map from environment names to
-      values, captured as a point-in-time snapshot at call time. Names and
-      values will be independent managed copies, explicitly empty values will
-      be preserved, and malformed entries without a valid name will be
-      excluded; duplicate-name precedence and iteration order will follow the
-      final map contract. This remains a documented pending design and is not
-      implemented by PR2.
+- [x] **M2. Typed maps.** Added the bundled `map` module with
+      `map.new`, `map.len`, `map.get`, `map.set`, `map.remove`,
+      `map.contains`, `map.clear`, `map.keys`, and `map.values` over the
+      `map[K, V]` move-only arena-backed handle. Supported keys and
+      copyable non-scoped values follow the M1 contract; string keys and
+      text-bearing values are snapshotted into the map arena, updates keep
+      the stored key and position, removals preserve order, and fresh
+      key/value snapshots and lookups copy values out independently.
+      Verified with `tests/maps.sh`, map examples, reference/cookbook
+      coverage, `make test` (676 cases plus seed-subset, placement, model,
+      lexer, profile, CLBG, book project, and book diagnostic checks),
+      `make docs-check` (163 canonical reference pages), and
+      `make bootstrap-check` (676 cases per hosted stage with byte-identical
+      compiler C and matching fixture C, diagnostics, and native behavior).
+- [ ] **M3. Typed sets.** Implement sets on the typed map implementation,
+      reusing its key equality, deterministic hashing, copy-on-insert
+      ownership, insertion-order iteration, and diagnostics.
+- [ ] **PC3. Environment snapshot after Maps.** Typed maps are implemented
+      (M2), while the environment snapshot itself remains pending. Intended
+      public contract: `process.list_env()` requiring the `process` effect and
+      returning a new typed map from environment names to values, captured as
+      a point-in-time snapshot at call time. Names and values will be
+      independent managed copies, explicitly empty values will be preserved,
+      and malformed entries without a valid name will be excluded;
+      duplicate-name precedence and iteration order will follow the final map
+      contract. This remains a documented pending design and is not
+      implemented by PR2 or M2.
 - [ ] **S6. Basic TCP networking.** Provide client and server sockets with
       explicit ownership, cleanup, and recoverable errors. S7 protocols remain
       optional for 1.0.
@@ -509,8 +524,7 @@ user modules.
   `exit_code`, `env`, and `run` calls, including `process.ProcessStatus` and
   `process.ProcessError`. `process.env` returns managed copied values or
   `none` for unset/invalid names. Calls require `import process;` and the
-  `process.` prefix; a full environment snapshot remains pending PC3 after
-  typed maps.
+  `process.` prefix; a full environment snapshot remains pending PC3.
 - [x] Bundled `arena`, `array`, `buffer`, `text`, `hash`, `io`, and `process` declare their native exports and signatures
   in `.hlo` files; the compiler validates them against runtime intrinsics.
 - [x] Concise module-qualified builtin names follow ADR 0042: `arena.new`/
@@ -745,7 +759,7 @@ chunks and unscheduled design candidates have no rank. Complete
 [SH7](#self-compilation-memory-workstream) (now complete), then FX1 design
 review and FX2 implementation (now complete), then return to
 the [v1.0.0 capability work](#v100-capability-workstream), where PR1 and PR2
-are complete, M1 now defines map/set key rules, deterministic hashing, ownership, and iteration, and PC3 remains pending until typed maps exist.
+are complete, M2 now provides typed maps on the M1 key rules, and PC3 remains pending.
 CG1 backend output quality is implemented per
 [ADR 0060](internals/decisions/0060-c99-backend-output-quality.md). It filters C
 emission to reachable functions/types, uses stable collision-free identifiers,
@@ -801,7 +815,7 @@ Compiler and runtime changes also require bootstrap checks.
 | [ ] | 15 | S6 | TCP sockets and basic networking | 4/5 | — |
 | [ ] | 28 | S7 | Higher-level network protocols | 5/5 | S6 |
 | [x] | — | M1 | Map key rules, hashing and ownership | 4/5 | — |
-| [ ] | 13 | M2 | Typed map implementation | 4/5 | M1 |
+| [x] | — | M2 | Typed map implementation | 4/5 | M1 |
 | [ ] | 14 | M3 | Typed sets using the map implementation | 3/5 | M2 |
 | [ ] | 29 | G1 | Remaining generic constraints and scoped returns/defaults | 5/5 | — |
 | [ ] | — | A1 | Independently evictable arena-backed entries | 5/5 | — |
@@ -811,6 +825,7 @@ Compiler and runtime changes also require bootstrap checks.
 | [x] | 11 | PR1 | Public process execution with arguments, exit status, and recoverable launch errors | 4/5 | — |
 | [x] | — | PR2 | Public environment lookup with managed copied values and invalid-name rejection | 2/5 | — |
 | [ ] | 32 | PC3 | Environment snapshot as a typed map after Maps | 3/5 | M2 |
+| [ ] | 33 | FW1 | Fixed-width signed and unsigned integer types with contextual literals, explicit checked conversions, no implicit coercions, and checked arithmetic | 5/5 | — |
 | [ ] | 16 | TH1 | Safe thread spawn, join, ownership transfer, and data sharing | 5/5 | — |
 | [x] | — | SH1 | Move compiler data model into Helio | 5/5 | — |
 | [x] | — | EN1 | Fieldless enums for compiler kinds | 3/5 | — |
@@ -821,11 +836,11 @@ Compiler and runtime changes also require bootstrap checks.
 | [x] | — | SH6 | Profile and optimize hosted self-compilation while preserving byte-identical bootstrap output | 4/5 | SH5 |
 | [x] | — | SH7 | Investigate hosted self-compilation memory with reproducible phase/allocation attribution, evidence-ranked optimizations, and measured improvements under safety, performance-regression, and byte-identical bootstrap gates | 4/5 | SH6 |
 
-SH1, SH2, SH3, SH4, SH5, SH6, SH7, S0, S1, S2, S3, T0, T1, T2, E0, E1, E2, H1, H2, H3a, H3b, P1, I1, EN1, FX1, FX2, PR1, PR2, and M1 are
+SH1, SH2, SH3, SH4, SH5, SH6, SH7, S0, S1, S2, S3, T0, T1, T2, E0, E1, E2, H1, H2, H3a, H3b, P1, I1, EN1, FX1, FX2, PR1, PR2, M1, and M2 are
 complete.
 The numbered priorities put the `0.x` self-hosting milestone first, then
 SH6 self-compilation performance and SH7 self-compilation memory, then the
-v1.0.0 core capability gate. FX1 accepted the effect-contract design and FX2 is complete; PR1, PR2, and M1 map key rules/hashing/ownership are complete; PC3 is pending until typed maps exist (M2), and the remaining v1.0.0 work starts with the M2/M3 map/set containers, networking, and thread milestones. SH4 added the narrow
+v1.0.0 core capability gate. FX1 accepted the effect-contract design and FX2 is complete; PR1, PR2, M1 map key rules/hashing/ownership, and M2 typed maps are complete; PC3 remains pending, and the remaining v1.0.0 work starts with the M3 typed sets, networking, and thread milestones. SH4 added the narrow
 OS bindings needed for hosted source and module loading; public filesystem
 queries and directory operations are in S2, S3 adds metadata and richer file
 errors, PR1 adds the public process API separately from compiler-internal
@@ -982,20 +997,58 @@ implementation does not change the current 1.0 release gates.
   `float`, composite, tagged, and scoped/move-only keys, non-retaining
   argument borrowing, and runtime helpers; exact algorithm, ownership, and
   insertion-order iteration implications for M2/M3 are recorded in the ADR.
-  Typed map and set containers remain pending M2/M3. Added the focused
+  Typed sets remain pending M3. Added the focused
   `tests/hash-keys.sh` suite, `doc/examples/basics/key_hashing.hlo`, reference,
   cookbook, and capability updates. Verified with `make test` (671 cases plus
   seed-subset, placement, model, lexer, profile, CLBG, book project, and book
   diagnostic checks), `make docs-check` (152 canonical reference pages), and
   `make bootstrap-check` (671 cases per hosted stage with byte-identical
   compiler C and matching fixture C, diagnostics, and native behavior).
-- [ ] **PC3. Environment snapshot after Maps.** Pending until typed maps exist
-  (M2). Intended contract: `process.list_env()` with the `process` effect
-  returns a new typed map snapshot of the current inherited environment at
-  call time. Names and values are copied into managed storage, explicitly empty
-  values are preserved, malformed entries without a valid name are excluded,
-  and duplicate/iteration rules align with the final map API. Not implemented
-  by PR2; `process.env` remains the only public environment operation.
+- [x] **M2. Typed maps.** Added the bundled `map` module and the move-only
+  arena-backed `map[K, V]` handle with `map.new`, `map.len`, `map.get`,
+  `map.set`, `map.remove`, `map.contains`, `map.clear`, `map.keys`, and
+  `map.values`. Keys are `int`, `bool`, `string`, or fieldless enums and values
+  are copyable non-scoped value types, checked before C generation; unsupported
+  keys use the M1 diagnostic and unsupported values are rejected with
+  `map value type must be a non-scoped value type, got ...`. Hash/equality
+  consistency follows ADR 0063 with open-addressed equality resolution and
+  dense insertion-order storage; updates keep the stored key and position,
+  removals preserve order, reinsertion appends, and rehashing preserves order.
+  String keys and text-bearing values are copied into the backing arena on
+  insertion, while lookup and snapshots copy values out independently.
+  Automatic/explicit arena storage and fresh returned maps/snapshots use the
+  existing collection result rules. Added runtime `HMap` helpers, hosted
+  parser/checker/codegen/catalog support, explicit map type diagnostics, focused
+  `tests/maps.sh`, map examples, reference/cookbook/capability updates. Verified
+  with `make test` (676 cases), `make docs-check` (163 pages), and
+  `make bootstrap-check` (676 cases per hosted stage); typed sets (M3) and
+  environment snapshots (PC3) remain pending.
+- [ ] **PC3. Environment snapshot after Maps.** Typed maps are implemented
+  (M2), but this snapshot remains pending. Intended contract:
+  `process.list_env()` with the `process` effect returns a new typed map
+  snapshot of the current inherited environment at call time. Names and values
+  are copied into managed storage, explicitly empty values are preserved, and
+  malformed entries without a valid name are excluded, and duplicate/iteration
+  rules align with the final map API. Not implemented by PR2 or M2;
+  `process.env` remains the only public environment operation.
+
+- [ ] **FW1. Fixed-width signed and unsigned integers.** Pending and not
+  implemented. Proposed syntax adds `int8`, `int16`, `int32`, and `int64`
+  (with `int` retained as an alias for `int64`) plus `uint8`, `uint16`,
+  `uint32`, and `uint64`. Integer literals are contextual and range-checked at
+  compile time against the expected width and signedness. There are no
+  implicit coercions between integer widths, signedness, or ordinary `int`;
+  changing type requires an explicit checked conversion that diagnoses
+  out-of-range values. Arithmetic, comparisons, bitwise operations, and shifts
+  define and enforce the selected width and signedness with checked
+  overflow/underflow and division-by-zero behavior, preserving existing `int`
+  semantics. Cover exact C99 fixed-width lowering and limits, interpolation and
+  parsing, min/max constants, numeric library APIs, arrays/structs/tagged
+  values, Stage 0 seed support, and hosted Stage 1–2 bootstrap parity.
+  Priority 33 places this after the current v1.0 capability and C ABI backlog
+  because it is not required by the v1.0 core capability gate; design width and
+  ABI rules alongside C1/C2 and pull it forward when C interoperability, binary
+  protocols, or networking need exact integer widths.
 
 - [ ] **TH1. Safe threads.** Define spawn and join, ownership transfer to and
   from a thread, and at least one safe mechanism for shared data. Specify
@@ -1219,13 +1272,13 @@ implementation does not change the current 1.0 release gates.
   storage, especially when captured values own arenas or have scoped lifetimes.
   Specify whether named functions can also be used as values and how calls
   interact with overloads, generics, and C99 lowering.
-- [ ] **Maps and sets.** Add practical typed associative and membership
-  collections (M2–M3), preferably implemented in Helio using the current
-  collection and generic facilities, following the M1 key equality, hashing,
-  copy-on-insert ownership, and insertion-order iteration contract in
+- [ ] **Maps and sets.** Add practical typed membership collections (M3),
+  preferably implemented in Helio using the current collection and generic
+  facilities, following the M1 key equality, hashing, copy-on-insert
+  ownership, and insertion-order iteration contract in
   [ADR 0063](internals/decisions/0063-map-key-contract.md). M1 adds the
   supporting `hash.key` primitive for `int`, `bool`, `string`, and fieldless
-  enum keys; containers are still pending.
+  enum keys, and M2 implements typed maps; typed sets remain pending M3.
 - [ ] **General-purpose generics.** Support reusable, type-safe functions
   and value types parameterized by types, building on existing compile-time
   array-length specialization. Define constraints and specialization limits

@@ -63,10 +63,17 @@ identifiers for compatibility.
 [text.byte](text-byte.md), [text.slice](text-slice.md), [text.parse_int](parse-int.md),
 [text.parse_float](parse-float.md).
 
-## Hashing
+## Hashing and maps
 
 [hash.key](hash-key.md) provides deterministic hashing for `int`, `bool`,
 `string`, and fieldless `enum` map keys.
+
+Typed arena-backed maps use `import map;`:
+[map.new](map-new.md), [map.len](map-len.md), [map.get](map-get.md),
+[map.set](map-set.md), [map.remove](map-remove.md), [map.contains](map-contains.md),
+[map.clear](map-clear.md), [map.keys](map-keys.md), and [map.values](map-values.md).
+Their fixed key/value, ownership, hash/equality, and insertion-order contract
+is in the [maps type reference](../types/maps.md).
 
 ## Arena storage
 

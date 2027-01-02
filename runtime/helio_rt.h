@@ -861,6 +861,248 @@ static inline HString h_buffer_string_in(HArena *arena, HView handle) {
 
 static inline HString h_buffer_string(HView handle) { return h_buffer_string_in(NULL, handle); }
 
+/* Typed map storage. Keys are normalized to a signed 64-bit scalar or an
+   HString snapshot owned by the map arena; values keep their concrete C bytes
+   with active text copied into the map arena by generated code. Dense ordered
+   entry arrays define iteration order while the open-addressed slot table only
+   locates entries. Hash collisions and rehashing always resolve through key
+   equality. */
+typedef struct {
+    HArena *arena;
+    HView keys;
+    HView values;
+    int64_t *slots;
+    size_t slot_capacity;
+    int key_string;
+} HMap;
+
+static inline HMap *h_map_object(HView handle) {
+    if (handle.len != 1 || handle.stride != sizeof(HMap) || !handle.data)
+        h_fail("invalid map handle");
+    HMap *map = (HMap *)(void *)handle.data;
+    if (!map->arena || !map->keys.stride || !map->values.stride)
+        h_fail("invalid map handle");
+    return map;
+}
+
+static inline HArena *h_map_arena(HView handle) { return h_map_object(handle)->arena; }
+
+static inline HView h_map_new(HArena *arena, size_t value_size, int key_string) {
+    if (!arena || !value_size) h_fail("invalid map arena");
+    HMap *map = h_arena_alloc(arena, sizeof(*map), sizeof(*map));
+    *map = (HMap){
+        arena,
+        (HView){NULL, 0, key_string ? sizeof(HString) : sizeof(int64_t), 0, arena},
+        (HView){NULL, 0, value_size, 0, arena},
+        NULL,
+        0,
+        key_string != 0
+    };
+    return (HView){.data = (const unsigned char *)map, .len = 1,
+                   .stride = sizeof(*map), .arena = arena};
+}
+
+static inline uint64_t h_map_key_hash_bits(int key_string, const void *key) {
+    if (key_string) {
+        HString text;
+        memcpy(&text, key, sizeof(text));
+        return (uint64_t)h_hash_key_string(text);
+    }
+    int64_t value;
+    memcpy(&value, key, sizeof(value));
+    return (uint64_t)h_hash_key_int(value);
+}
+
+static inline bool h_map_key_equals(int key_string, const void *left, const void *right) {
+    if (key_string) {
+        HString a, b;
+        memcpy(&a, left, sizeof(a));
+        memcpy(&b, right, sizeof(b));
+        return a.len == b.len && (a.len == 0 || memcmp(a.data, b.data, a.len) == 0);
+    }
+    int64_t a, b;
+    memcpy(&a, left, sizeof(a));
+    memcpy(&b, right, sizeof(b));
+    return a == b;
+}
+
+static inline void h_map_insert_slot(HMap *map, int64_t *slots, size_t capacity,
+                                     const void *key, size_t index) {
+    uint64_t bits = h_map_key_hash_bits(map->key_string, key);
+    size_t pos = (size_t)(bits % (uint64_t)capacity);
+    while (slots[pos]) {
+        pos = pos + 1 == capacity ? 0 : pos + 1;
+    }
+    slots[pos] = (int64_t)(index + 1);
+}
+
+static inline void h_map_rebuild_slots(HMap *map, size_t capacity) {
+    if (capacity < 8) capacity = 8;
+    if (capacity > SIZE_MAX / sizeof(int64_t)) h_fail("map too large");
+    int64_t *slots = h_arena_alloc(map->arena, capacity * sizeof(int64_t), sizeof(int64_t));
+    memset(slots, 0, capacity * sizeof(int64_t));
+    for (size_t i = 0; i < map->keys.len; i++) {
+        h_map_insert_slot(map, slots, capacity,
+                          map->keys.data + i * map->keys.stride, i);
+    }
+    map->slots = slots;
+    map->slot_capacity = capacity;
+}
+
+static inline bool h_map_lookup(HMap *map, const void *key,
+                                size_t *entry_out, size_t *slot_out) {
+    if (slot_out) *slot_out = 0;
+    if (!map->slot_capacity) return false;
+    uint64_t bits = h_map_key_hash_bits(map->key_string, key);
+    size_t pos = (size_t)(bits % (uint64_t)map->slot_capacity);
+    for (size_t probe = 0; probe < map->slot_capacity; probe++) {
+        int64_t marker = map->slots[pos];
+        if (!marker) {
+            if (slot_out) *slot_out = pos;
+            return false;
+        }
+        size_t index = (size_t)(marker - 1);
+        if (index < map->keys.len &&
+            h_map_key_equals(map->key_string,
+                             map->keys.data + index * map->keys.stride, key)) {
+            if (entry_out) *entry_out = index;
+            if (slot_out) *slot_out = pos;
+            return true;
+        }
+        pos = pos + 1 == map->slot_capacity ? 0 : pos + 1;
+    }
+    return false;
+}
+
+static inline void h_map_reserve_one(HMap *map) {
+    if (map->keys.len >= (size_t)INT64_MAX) h_fail("map too large");
+    size_t needed = map->keys.len + 1;
+    if (map->slot_capacity && needed <= map->slot_capacity / 2) return;
+    size_t capacity = map->slot_capacity ? map->slot_capacity : 8;
+    if (capacity < 8) capacity = 8;
+    while (needed > capacity / 2) {
+        if (capacity > SIZE_MAX / 2) h_fail("map too large");
+        capacity *= 2;
+    }
+    h_map_rebuild_slots(map, capacity);
+}
+
+static inline int64_t h_map_len(HView handle) {
+    HMap *map = h_map_object(handle);
+    if (map->keys.len > (size_t)INT64_MAX) h_fail("map length overflow");
+    return (int64_t)map->keys.len;
+}
+
+static inline bool h_map_contains(HView handle, const void *key) {
+    HMap *map = h_map_object(handle);
+    return h_map_lookup(map, key, NULL, NULL);
+}
+
+static inline bool h_map_get(HView handle, const void *key, void *out) {
+    HMap *map = h_map_object(handle);
+    size_t entry = 0;
+    if (!h_map_lookup(map, key, &entry, NULL)) return false;
+    memcpy(out, map->values.data + entry * map->values.stride, map->values.stride);
+    return true;
+}
+
+static inline bool h_map_set(HView handle, const void *key, const void *value) {
+    HMap *map = h_map_object(handle);
+    size_t entry = 0;
+    size_t slot = 0;
+    if (h_map_lookup(map, key, &entry, &slot)) {
+        memcpy((unsigned char *)map->values.data + entry * map->values.stride,
+               value, map->values.stride);
+        return false;
+    }
+    h_map_reserve_one(map);
+    uint64_t bits = h_map_key_hash_bits(map->key_string, key);
+    size_t pos = (size_t)(bits % (uint64_t)map->slot_capacity);
+    while (map->slots[pos]) pos = pos + 1 == map->slot_capacity ? 0 : pos + 1;
+    if (map->key_string) {
+        HString source;
+        memcpy(&source, key, sizeof(source));
+        char *data = h_text_storage(map->arena, source.len);
+        if (source.len) memcpy(data, source.data, source.len);
+        HString stored = h_string(data, source.len);
+        h_array_push(&map->keys, &stored, "map key capacity overflow");
+    } else {
+        h_array_push(&map->keys, key, "map key capacity overflow");
+    }
+    h_array_push(&map->values, value, "map value capacity overflow");
+    size_t index = map->keys.len - 1;
+    map->slots[pos] = (int64_t)(index + 1);
+    return true;
+}
+
+static inline bool h_map_remove(HView handle, const void *key) {
+    HMap *map = h_map_object(handle);
+    size_t entry = 0;
+    if (!h_map_lookup(map, key, &entry, NULL)) return false;
+    size_t tail = map->keys.len - entry - 1;
+    size_t key_size = map->keys.stride;
+    size_t value_size = map->values.stride;
+    if (tail) {
+        memmove((unsigned char *)map->keys.data + entry * key_size,
+                map->keys.data + (entry + 1) * key_size, tail * key_size);
+        memmove((unsigned char *)map->values.data + entry * value_size,
+                map->values.data + (entry + 1) * value_size, tail * value_size);
+    }
+    map->keys.len--;
+    map->values.len--;
+    if (map->slot_capacity) {
+        memset(map->slots, 0, map->slot_capacity * sizeof(int64_t));
+        for (size_t i = 0; i < map->keys.len; i++) {
+            h_map_insert_slot(map, map->slots, map->slot_capacity,
+                              map->keys.data + i * map->keys.stride, i);
+        }
+    }
+    return true;
+}
+
+static inline void h_map_clear(HView handle) {
+    HMap *map = h_map_object(handle);
+    map->keys.len = 0;
+    map->values.len = 0;
+    if (map->slot_capacity)
+        memset(map->slots, 0, map->slot_capacity * sizeof(int64_t));
+}
+
+static inline HView h_map_snapshot_alloc(HArena *arena, int64_t count, size_t stride,
+                                         const char *message) {
+    if (!arena) h_fail("invalid map snapshot arena");
+    if (count < 0 || !stride || (uint64_t)count > SIZE_MAX / stride) h_fail(message);
+    if (!count) return (HView){NULL, 0, stride, 0, arena};
+    unsigned char *data = h_arena_alloc(arena, (size_t)count * stride, stride);
+    return (HView){data, (size_t)count, stride, (size_t)count, arena};
+}
+
+static inline int64_t h_map_scalar_key_at(HView handle, int64_t index) {
+    HMap *map = h_map_object(handle);
+    if (map->key_string || index < 0 || (uint64_t)index >= map->keys.len)
+        h_fail("map key index out of bounds");
+    int64_t value;
+    memcpy(&value, map->keys.data + (size_t)index * map->keys.stride, sizeof(value));
+    return value;
+}
+
+static inline HString h_map_string_key_at(HView handle, int64_t index) {
+    HMap *map = h_map_object(handle);
+    if (!map->key_string || index < 0 || (uint64_t)index >= map->keys.len)
+        h_fail("map key index out of bounds");
+    HString value;
+    memcpy(&value, map->keys.data + (size_t)index * map->keys.stride, sizeof(value));
+    return value;
+}
+
+static inline void h_map_value_at(HView handle, int64_t index, void *out) {
+    HMap *map = h_map_object(handle);
+    if (index < 0 || (uint64_t)index >= map->values.len)
+        h_fail("map value index out of bounds");
+    memcpy(out, map->values.data + (size_t)index * map->values.stride,
+           map->values.stride);
+}
+
 enum { H_FORMAT_SIZE = 64 };
 
 static inline HString h_format_int(char *storage, int64_t value) {

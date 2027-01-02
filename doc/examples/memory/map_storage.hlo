@@ -1,0 +1,38 @@
+// Execute: ./helio run doc/examples/memory/map_storage.hlo
+// Behavior: Return a fresh map in caller storage and copy arena-local keys and values into independent explicit-arena snapshots.
+// Expected output (exit 0):
+// 2
+// first
+// second
+// value two
+// third
+// value one
+
+import map;
+import io;
+
+func build() -> map[string, string] {
+    var m: map[string, string] = map.new();
+    map.set(m, "first", "value " + "one");
+    map.set(m, "second", "value " + "two");
+    m;
+}
+
+@uses console
+func main() {
+    arena keep {
+        var m = build();
+        io.println(map.len(m));
+        arena inner {
+            val temporary = "v" + "alue two";
+            map.set(m, "third", temporary);
+            val keys = map.keys(m, keep);
+            val values = map.values(m, keep);
+            io.println(keys[0]);
+            io.println(keys[1]);
+            io.println(values[1]);
+        }
+        io.println(map.keys(m)[2]);
+        io.println(match map.get(m, "first") { some(v) { v; } none { "missing"; } });
+    }
+}

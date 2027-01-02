@@ -429,6 +429,14 @@ func compiler_parse_buffer_type(owned: bool, element: int) -> int {
     sem_type_scoped(program, if owned { tk_owned(); } else { tk_view(); }, element);
 }
 
+func compiler_parse_map_type(key: int, value: int, start: int, width: int) -> int {
+    val program = compiler_context_program();
+    val state = bridge_state_field_int(1);
+    val source = bridge_state_field_int(2);
+    val (line, column) = bridge_parse_line_col(state, start);
+    sem_type_map(program, key, value, source, start, width, line, column);
+}
+
 func compiler_type_is_void(type_id: int) -> bool { type_kind(type_id) == tk_void(); }
 func compiler_type_declared(type_id: int) -> bool { type_declared(type_id) != 0; }
 
@@ -695,6 +703,26 @@ func compiler_check_array(handle: int, element: int, length: int) -> int {
 
 func compiler_check_scoped_type(kind: int, element: int) -> int {
     sem_type_scoped(check_program(), kind, element);
+}
+
+func compiler_check_is_map(handle: int) -> bool { sem_is_map_type(handle); }
+func compiler_check_map_key(handle: int) -> int { sem_map_key_type(handle); }
+func compiler_check_map_value(handle: int) -> int { sem_map_value_type(handle); }
+
+func compiler_check_option_type(handle: int) -> int {
+    sem_type_tagged(check_program(), handle, 0, 0, 0, 0, 0, 0, "");
+}
+
+func compiler_check_map_type(key: int, value: int, node: int) -> int {
+    val program = check_program();
+    val span = node_span(node);
+    sem_type_map(program, key, value, span.source, span.start, span.width,
+                 span.line, span.column);
+}
+
+func compiler_check_call_type_arg_count(call: int) -> int { node_op(call); }
+func compiler_check_call_type_arg(call: int, index: int) -> int {
+    node_generic_arg(call, index);
 }
 
 func compiler_check_defer_escape(handle: int, depth: int) -> bool {

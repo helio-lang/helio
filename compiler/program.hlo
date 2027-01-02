@@ -475,6 +475,15 @@ func program_install_builtins(p: int) {
     pb_install_exported(p, "buffer", "buffer.append", "append", "h_buffer_append_text", void_type, [owned_buffer, string_type, 0, 0], 2);
     pb_install_exported(p, "buffer", "buffer.string", "string", "h_buffer_string", string_type, [owned_buffer, 0, 0, 0], 1);
     pb_install_exported(p, "hash", "hash.key", "key", "h_hash_key", int_type, [0, 0, 0, 0], 0);
+    pb_install_exported(p, "map", "map.new", "new", "h_map_new", void_type, [0, 0, 0, 0], 0);
+    pb_install_exported(p, "map", "map.len", "len", "h_map_len", void_type, [0, 0, 0, 0], 0);
+    pb_install_exported(p, "map", "map.get", "get", "h_map_get", void_type, [0, 0, 0, 0], 0);
+    pb_install_exported(p, "map", "map.set", "set", "h_map_set", void_type, [0, 0, 0, 0], 0);
+    pb_install_exported(p, "map", "map.remove", "remove", "h_map_remove", void_type, [0, 0, 0, 0], 0);
+    pb_install_exported(p, "map", "map.contains", "contains", "h_map_contains", void_type, [0, 0, 0, 0], 0);
+    pb_install_exported(p, "map", "map.clear", "clear", "h_map_clear", void_type, [0, 0, 0, 0], 0);
+    pb_install_exported(p, "map", "map.keys", "keys", "h_map_keys", void_type, [0, 0, 0, 0], 0);
+    pb_install_exported(p, "map", "map.values", "values", "h_map_values", void_type, [0, 0, 0, 0], 0);
     program_apply_builtin_effects(p);
 }
 

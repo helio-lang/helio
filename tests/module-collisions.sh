@@ -12,7 +12,7 @@ exit 90
 SHIM
 chmod +x "$work/forbidden-cc"
 
-for pair in arena:new array:push buffer:new io:println \
+for pair in arena:new array:push buffer:new io:println hash:key map:new \
     math:gcd path:join process:arg_count text:parse_int; do
     module=${pair%:*}
     export_name=${pair#*:}

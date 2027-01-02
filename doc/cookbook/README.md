@@ -48,6 +48,7 @@ to find which module to import for each task and how to qualify its calls.
 | `[T]` parameter | [Accept several fixed lengths](03-functions-and-data.md#accept-several-fixed-lengths) | [Arrays](../reference/types/arrays.md) |
 | User-defined structs | [Model a value with a struct](03-functions-and-data.md#model-a-value-with-a-struct) | [Structs](../reference/types/structs.md) |
 | Fieldless enums | [Name fixed choices with an enum](03-functions-and-data.md#name-fixed-choices-with-an-enum) | [Enums](../reference/keywords/enum.md) |
+| `map[K, V]` | [Store keyed values in a typed map](03-functions-and-data.md#store-keyed-values-in-a-typed-map) | [Maps](../reference/types/maps.md) |
 | `option[T]`, `result[T, E]` | [Expected absence or failure](04-a-recoverable-errors.md#represent-an-expected-absence-or-failure) | [Options and results](../reference/types/tagged-types.md) |
 | `io.IoError` | [Handle file errors without trapping](04-b-io.md#handle-file-errors-without-trapping) | [I/O errors](../reference/types/io-error.md) |
 | `io.FileMetadata` | [Inspect file metadata and richer errors](04-b-io.md#inspect-file-metadata-and-richer-errors) | [File metadata](../reference/types/file-metadata.md) |
@@ -105,6 +106,7 @@ contracts; the book shows how to use them.
 | Built-in zero-argument receiver calls | [Call zero-argument receivers](04-b-io.md#call-zero-argument-receivers) |
 | Math | [Packing and schedules](06-math-and-algorithms.md#pack-a-shipment-and-schedule-deliveries), [materials](06-math-and-algorithms.md#estimate-materials-for-a-floor), [coordinates](06-math-and-algorithms.md#locate-a-point-on-a-circle) |
 | Deterministic key hashing | [Hash supported keys consistently](03-functions-and-data.md#hash-supported-keys-consistently) |
+| Typed maps (`map.new`, `map.set`, `map.get`, `map.remove`, `map.contains`, `map.clear`, `map.len`, `map.keys`, `map.values`) | [Store keyed values in a typed map](03-functions-and-data.md#store-keyed-values-in-a-typed-map) |
 | Compile-time function effect contracts | [Declare an effect with `@uses`](04-c-effect-contracts.md#declare-an-effect-with-uses), [propagate effects through wrappers](04-c-effect-contracts.md#propagate-effects-through-wrappers-recursion-and-generics), [implicit stream cleanup](04-c-effect-contracts.md#combine-effects-and-respect-implicit-cleanup) |
 | Standard streams and file I/O | [I/O and recoverable errors](04-b-io.md) |
 | Environment variable lookup | [Read environment variables](04-b-io.md#read-environment-variables) |
@@ -132,7 +134,7 @@ their priorities; this book will teach them when implemented.
 
 | Missing capability | What you can use today |
 | --- | --- |
-| Generic scoped returns, maps and sets | [Owner transfer](05-d-advanced-arenas.md#move-an-arena-with-its-data) and [generic value structs](03-functions-and-data.md#make-a-reusable-value-struct); use [`hash.key`](03-functions-and-data.md#hash-supported-keys-consistently) for supported keys while typed map/set containers remain pending, or implement small lookup algorithms yourself |
+| Generic scoped returns, typed sets, and environment map snapshots | [Store keyed values in a typed map](03-functions-and-data.md#store-keyed-values-in-a-typed-map) for the implemented map container and [owner transfer](05-d-advanced-arenas.md#move-an-arena-with-its-data) for scoped data; use [`hash.key`](03-functions-and-data.md#hash-supported-keys-consistently) for supported keys while sets and environment snapshots remain pending |
 | Time, networking and serialization APIs | [File metadata and richer errors](04-b-io.md#inspect-file-metadata-and-richer-errors), [filesystem queries and directory operations](04-b-io.md#inspect-paths-and-manage-directories), [recoverable whole-file results](04-b-io.md#handle-file-errors-without-trapping), and [scoped streams](04-b-io.md#use-scoped-streams-with-guaranteed-cleanup) |
 | Owned-resource and scoped-view tuple leaves | [Multiple returns with string leaves](03-functions-and-data.md#return-several-values) and [structs](03-functions-and-data.md#model-a-value-with-a-struct) for named structured data |
 | Payload-bearing enum variants | [Fieldless enums](03-functions-and-data.md#name-fixed-choices-with-an-enum) and [tagged `option`/`result` values](04-a-recoverable-errors.md#choose-option-or-result) |
@@ -165,6 +167,7 @@ their priorities; this book will teach them when implemented.
 | [Modules](../reference/concepts/modules.md) | [Explore a multi-file application](08-local-modules.md#explore-a-multi-file-application) |
 | [Math library](../reference/concepts/math-library.md) | [Choose integer helpers](06-math-and-algorithms.md#choose-integer-helpers-for-exact-whole-numbers) |
 | [Hash library](../reference/concepts/hash-library.md) | [Hash supported keys consistently](03-functions-and-data.md#hash-supported-keys-consistently) |
+| [Map library](../reference/concepts/map-library.md) | [Store keyed values in a typed map](03-functions-and-data.md#store-keyed-values-in-a-typed-map) |
 | [Path library](../reference/concepts/path-library.md) | [Assemble a path](04-b-io.md#assemble-a-path-before-opening-a-file) |
 | [I/O library](../reference/concepts/io-library.md) | [Import the I/O library](04-b-io.md#import-the-io-library) |
 | [Process library](../reference/concepts/process-library.md) | [Use arguments and status](04-b-io.md#pass-arguments-and-return-process-status), [read environment variables](04-b-io.md#read-environment-variables), [run a child process](04-b-io.md#run-a-child-process) |
@@ -214,6 +217,15 @@ Use Find in your browser or editor to look up a name. Each row links to the less
 | Name | Cookbook lesson | Reference |
 | --- | --- | --- |
 | `hash.key` | [Hash supported keys consistently](03-functions-and-data.md#hash-supported-keys-consistently) | [`hash.key`](../reference/builtins/hash-key.md) |
+| `map.clear` | [Store keyed values in a typed map](03-functions-and-data.md#store-keyed-values-in-a-typed-map) | [`map.clear`](../reference/builtins/map-clear.md) |
+| `map.contains` | [Store keyed values in a typed map](03-functions-and-data.md#store-keyed-values-in-a-typed-map) | [`map.contains`](../reference/builtins/map-contains.md) |
+| `map.get` | [Store keyed values in a typed map](03-functions-and-data.md#store-keyed-values-in-a-typed-map) | [`map.get`](../reference/builtins/map-get.md) |
+| `map.keys` | [Store keyed values in a typed map](03-functions-and-data.md#store-keyed-values-in-a-typed-map) | [`map.keys`](../reference/builtins/map-keys.md) |
+| `map.len` | [Store keyed values in a typed map](03-functions-and-data.md#store-keyed-values-in-a-typed-map) | [`map.len`](../reference/builtins/map-len.md) |
+| `map.new` | [Store keyed values in a typed map](03-functions-and-data.md#store-keyed-values-in-a-typed-map) | [`map.new`](../reference/builtins/map-new.md) |
+| `map.remove` | [Store keyed values in a typed map](03-functions-and-data.md#store-keyed-values-in-a-typed-map) | [`map.remove`](../reference/builtins/map-remove.md) |
+| `map.set` | [Store keyed values in a typed map](03-functions-and-data.md#store-keyed-values-in-a-typed-map) | [`map.set`](../reference/builtins/map-set.md) |
+| `map.values` | [Store keyed values in a typed map](03-functions-and-data.md#store-keyed-values-in-a-typed-map) | [`map.values`](../reference/builtins/map-values.md) |
 | `math.abs_int` | [Pack and schedule deliveries](06-math-and-algorithms.md#pack-a-shipment-and-schedule-deliveries) | [`math.abs_int`](../reference/builtins/abs-int.md) |
 | `array.alloc` | [Allocate an array](05-arenas-and-ownership.md#allocate-using-a-size-decided-at-runtime) | [`array.alloc`](../reference/builtins/alloc.md) |
 | `arena.destroy` | [Transfer and release arenas](05-d-advanced-arenas.md#transfer-an-arena-between-functions) | [`arena.destroy`](../reference/builtins/arena-destroy.md) |

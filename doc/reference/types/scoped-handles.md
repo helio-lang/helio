@@ -5,6 +5,7 @@
 | `owned[T]` | [`array.alloc`](../builtins/alloc.md) | Grow with [array.push](../builtins/array-push.md) and shrink with [array.pop](../builtins/array-pop.md). Checked indexing, `.len`, and direct `for value in owner` iteration; writes through a `var` root; move-only. |
 | `view[T]` | [`array.slice`](../builtins/slice.md) (`array.slice(source)` or a subrange) | Checked read-only indexing, `.len`, and direct `for value in view` iteration; copyable alias. |
 | `owned[buffer]` | [`buffer.new`](../builtins/buffer-new.md), [`buffer.with_capacity`](../builtins/buffer-with-capacity.md) | Move-only growable byte buffer accessed through `buffer` builtins. |
+| `map[K, V]` | [`map.new`](../builtins/map-new.md), [`map.new(memory)`](../builtins/map-new.md) | Move-only arena-backed typed map with insertion-order snapshots through the `map` library; see [maps](maps.md). |
 | `arena` | Active lexical arena or forwarded capability parameter | Allocation access, without taking ownership of the arena. |
 | `io.Stream` | [`stream`](../keywords/stream.md) scope or [`io.open_read`](../builtins/open-read.md) family | Move-only typed file handle; not arena-backed. Scoped handles cannot be copied, moved, or manually closed. |
 

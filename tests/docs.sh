@@ -33,21 +33,23 @@ for name in int float relocate print println eprint eprintln read-line read-file
     metadata exists is-file is-directory read-dir create-dir create-dir-all remove-file remove-dir rename \
     file-open-read file-open-write file-open-append file-read-line file-write file-close \
     open-read open-write open-append stream-read-line stream-write stream-close \
-    arg-count arg-at exit-code process-env process-run text-byte text-slice parse-int parse-float hash-key arena-new arena-destroy alloc slice array-push array-pop array-capacity \
+    arg-count arg-at exit-code process-env process-run text-byte text-slice parse-int parse-float hash-key \
+    map-new map-len map-get map-set map-remove map-contains map-clear map-keys map-values \
+    arena-new arena-destroy alloc slice array-push array-pop array-capacity \
     buffer-new buffer-with-capacity buffer-len buffer-capacity buffer-clear buffer-pop \
     buffer-push buffer-append buffer-string sqrt floor ceil round sin cos pow fabs abs-int \
     min-int max-int clamp-int gcd lcm isqrt clamp-float; do
     require_page "builtins/$name.md"
 done
 
-for name in primitive-values arrays structs tagged-types io-error file-metadata process-error process-status io-stream arena-owner scoped-handles; do
+for name in primitive-values arrays structs maps tagged-types io-error file-metadata process-error process-status io-stream arena-owner scoped-handles; do
     require_page "types/$name.md"
 done
 
 for name in programs-and-main bindings-and-mutability scope expressions-and-operators \
     conditionals functions-and-calls string-interpolation recoverable-errors \
     contextual-constructors fallible-propagation arenas-and-lifetimes ownership-and-moves \
-    views modules effect-contracts math-library path-library hash-library io-library process-library arena-library \
+    views modules effect-contracts math-library path-library hash-library map-library io-library process-library arena-library \
     array-library buffer-library text-library; do
     require_page "concepts/$name.md"
 done

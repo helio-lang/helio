@@ -116,7 +116,10 @@ func native_text_use(native: string) -> int {
        native == "h_exists_result" || native == "h_is_file_result" ||
        native == "h_is_directory_result" || native == "h_metadata_result" ||
        native == "h_process_run_result" || native == "h_process_env" ||
-       native == "h_hash_key" ||
+       native == "h_hash_key" || native == "h_map_new" ||
+       native == "h_map_len" || native == "h_map_get" || native == "h_map_set" ||
+       native == "h_map_remove" || native == "h_map_contains" ||
+       native == "h_map_clear" || native == "h_map_keys" || native == "h_map_values" ||
        native == "h_read_dir_result" ||
        native == "h_create_dir_result" || native == "h_create_dir_all_result" ||
        native == "h_remove_file_result" || native == "h_remove_dir_result" ||
@@ -161,6 +164,150 @@ func check_hash_call(node: int, context: CheckContext) -> int {
     compiler_check_primitive(1);
 }
 
+func check_map_argument(node: int, index: int) -> int {
+    var argument = compiler_check_child(node, 0);
+    var current = 0;
+    for current < index {
+        if argument == 0 { return 0; }
+        argument = compiler_check_child(argument, 3);
+        current += 1;
+    }
+    argument;
+}
+
+func check_map_arity(node: int, name: string) -> int {
+    var count = 0;
+    var argument = compiler_check_child(node, 0);
+    for argument != 0 {
+        if compiler_check_kind(argument) == "named_arg" {
+            compiler_check_error(argument, name + " accepts only positional arguments");
+        }
+        count += 1;
+        argument = compiler_check_child(argument, 3);
+    }
+    count;
+}
+
+func check_map_owner(node: int, context: CheckContext, name: string, mutating: bool) -> int {
+    val owner = check_map_argument(node, 0);
+    if owner == 0 { compiler_check_error(node, name + " requires a map argument"); }
+    val type = check_value(owner, context);
+    if !compiler_check_is_map(type) {
+        compiler_check_error(owner, "expected a map, got " + compiler_check_type_name(type));
+    }
+    if mutating {
+        if compiler_check_kind(owner) != "name" || !compiler_check_mutable(owner) {
+            compiler_check_error(owner, "map mutation requires a var binding");
+        }
+        compiler_check_mutating(owner);
+    }
+    type;
+}
+
+func check_map_key_node(node: int, context: CheckContext, map_type: int) {
+    val key = check_map_argument(node, 1);
+    val expected = compiler_check_map_key(map_type);
+    check_require_type(key, check_value(key, context, expected), expected);
+}
+
+func check_map_owner_unmoved(node: int) {
+    val owner = check_map_argument(node, 0);
+    if owner != 0 && compiler_check_kind(owner) == "name" && compiler_check_moved(owner) {
+        compiler_check_error(owner, "map moved during operation");
+    }
+}
+
+func check_map_call(node: int, name: string, context: CheckContext,
+                    expected: int) -> int {
+    val count = check_map_arity(node, name);
+    if name == "map.new" {
+        if count > 1 { compiler_check_error(node, "map.new expects zero or one positional argument"); }
+        var map_type = 0;
+        val explicit = compiler_check_call_type_arg_count(node);
+        if explicit != 0 {
+            if explicit != 2 { compiler_check_error(node, "map.new expects two type arguments"); }
+            map_type = compiler_check_map_type(compiler_check_call_type_arg(node, 0),
+                compiler_check_call_type_arg(node, 1), node);
+        } else if expected != 0 && compiler_check_is_map(expected) {
+            map_type = expected;
+        } else {
+            compiler_check_error(node,
+                "map.new requires an expected map type or explicit type arguments");
+        }
+        if count == 1 {
+            val memory_arg = check_map_argument(node, 0);
+            val arena_type = check_value(memory_arg, context);
+            if compiler_check_type_kind(arena_type) != 7 {
+                compiler_check_error(memory_arg, "map.new requires an arena argument");
+            }
+            compiler_check_memory_provenance(node, memory_arg);
+            compiler_check_set_origin(node, compiler_check_origin(memory_arg));
+        } else {
+            compiler_check_automatic_collection(node);
+        }
+        return map_type;
+    }
+    if name == "map.len" || name == "map.clear" || name == "map.contains" ||
+       name == "map.remove" || name == "map.get" {
+        val mutating = name == "map.clear" || name == "map.remove";
+        val wants_key = name == "map.contains" || name == "map.remove" || name == "map.get";
+        val wanted = if wants_key { 2; } else { 1; };
+        if count != wanted {
+            if name == "map.len" { compiler_check_error(node, "map.len expects one positional argument"); }
+            else if name == "map.clear" { compiler_check_error(node, "map.clear expects one positional argument"); }
+            else { compiler_check_error(node, "map lookup or removal expects a map and key"); }
+        }
+        val map_type = check_map_owner(node, context, name, mutating);
+        if wants_key { check_map_key_node(node, context, map_type); }
+        check_map_owner_unmoved(node);
+        if name == "map.len" { return compiler_check_primitive(1); }
+        if name == "map.clear" { return compiler_check_primitive(0); }
+        if name == "map.get" {
+            return compiler_check_option_type(compiler_check_map_value(map_type));
+        }
+        return compiler_check_primitive(3);
+    }
+    if name == "map.set" {
+        if count != 3 { compiler_check_error(node, "map.set expects a map, key, and value"); }
+        val map_type = check_map_owner(node, context, name, true);
+        check_map_key_node(node, context, map_type);
+        val value = check_map_argument(node, 2);
+        val expected_value = compiler_check_map_value(map_type);
+        check_require_type(value, check_value(value, context, expected_value), expected_value);
+        check_map_owner_unmoved(node);
+        return compiler_check_primitive(3);
+    }
+    if name == "map.keys" || name == "map.values" {
+        if count < 1 || count > 2 {
+            if name == "map.keys" {
+                compiler_check_error(node, "map.keys expects a map and optional arena");
+            }
+            compiler_check_error(node, "map.values expects a map and optional arena");
+        }
+        val map_type = check_map_owner(node, context, name, false);
+        if count == 2 {
+            val memory_arg = check_map_argument(node, 1);
+            val arena_type = check_value(memory_arg, context);
+            if compiler_check_type_kind(arena_type) != 7 {
+                compiler_check_error(memory_arg, "map snapshot requires an arena argument");
+            }
+            compiler_check_memory_provenance(node, memory_arg);
+            compiler_check_set_origin(node, compiler_check_origin(memory_arg));
+        } else {
+            compiler_check_automatic_collection(node);
+        }
+        check_map_owner_unmoved(node);
+        val element = if name == "map.keys" {
+            compiler_check_map_key(map_type);
+        } else {
+            compiler_check_map_value(map_type);
+        };
+        return compiler_check_scoped_type(8, element);
+    }
+    compiler_check_error(node, "unsupported map operation");
+    compiler_check_primitive(0);
+}
+
 func check_array_call(node: int, name: string, context: CheckContext, prechecked: int = 0) -> int {
     val owner = compiler_check_child(node, 0);
     val item = if owner == 0 { 0; } else { compiler_check_child(owner, 3); };
@@ -170,7 +317,8 @@ func check_array_call(node: int, name: string, context: CheckContext, prechecked
         compiler_check_error(node, "expected array.push(array, value), array.pop(array) or array.capacity(array)");
     }
     val type = if prechecked != 0 { prechecked; } else { check_value(owner, context); };
-    if compiler_check_type_kind(type) != 8 || compiler_check_type_name(type) == "owned[buffer]" {
+    if compiler_check_type_kind(type) != 8 || compiler_check_type_name(type) == "owned[buffer]" ||
+        compiler_check_is_map(type) {
         compiler_check_error(owner, "expected an owned typed array");
     }
     if name == "array.capacity" { return compiler_check_primitive(1); }
@@ -205,7 +353,7 @@ func check_memory_call(node: int, allocates: bool, context: CheckContext) -> int
             compiler_check_error(first, "slice requires an owned handle or view");
         }
         val name = compiler_check_type_name(base);
-        if name == "owned[buffer]" || name == "view[buffer]" {
+        if name == "owned[buffer]" || name == "view[buffer]" || compiler_check_is_map(base) {
             compiler_check_error(first, "array.slice(source) requires an owned array or view");
         }
         compiler_check_memory_provenance(node, first);
@@ -241,7 +389,7 @@ func check_memory_call(node: int, allocates: bool, context: CheckContext) -> int
         if kind != 7 || compiler_check_kind(first) != "name" {
             compiler_check_error(first, "alloc requires a lexical arena name");
         }
-    } else if kind != 8 && kind != 9 {
+    } else if (kind != 8 && kind != 9) || compiler_check_is_map(base) {
         compiler_check_error(first, "slice requires an owned handle or view");
     }
     compiler_check_memory_provenance(node, first);
@@ -364,6 +512,12 @@ func check_call(node: int, context: CheckContext, expected: int = 0, prechecked_
     }
     if compiler_check_native(target) && name == "hash.key" {
         return check_hash_call(node, context);
+    }
+    if compiler_check_native(target) && (name == "map.new" || name == "map.len" ||
+        name == "map.get" || name == "map.set" || name == "map.remove" ||
+        name == "map.contains" || name == "map.clear" || name == "map.keys" ||
+        name == "map.values") {
+        return check_map_call(node, name, context, expected);
     }
     if compiler_check_native(target) && (name == "array.push" || name == "array.pop" || name == "array.capacity") {
         return check_array_call(node, name, context, receiver_type);
@@ -832,6 +986,7 @@ func check_value_type(node: int, context: CheckContext, expected: int) -> int {
     if kind == "index" {
         val base = compiler_check_type_kind(left);
         if base != 5 && base != 8 && base != 9 { compiler_check_error(node, "indexing requires an array, owned handle, or view"); }
+        if compiler_check_is_map(left) { compiler_check_error(node, "indexing is not supported on maps; use map.get"); }
         val index = compiler_check_child(node, 1);
         check_require_type(index, check_value(index, context), compiler_check_primitive(1));
         return compiler_check_element(left);
@@ -961,7 +1116,8 @@ func check_loop(node: int, kind: string, context: CheckContext) {
         val kind = compiler_check_type_kind(collection);
         val name = compiler_check_type_name(collection);
         if (kind != 5 && kind != 8 && kind != 9 ||
-            (kind != 5 && (name == "owned[buffer]" || name == "view[buffer]"))) {
+            (kind != 5 && (name == "owned[buffer]" || name == "view[buffer]")) ||
+            compiler_check_is_map(collection)) {
             compiler_check_error(first, "for iteration requires a fixed array, owned array, or view");
         }
         val element = compiler_check_element(collection);

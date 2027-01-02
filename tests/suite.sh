@@ -2692,6 +2692,22 @@ true
 true
 -4767286540954276203
 '
+positive typed-maps "$examples/memory/typed_maps.hlo" 'true
+true
+false
+2
+Ada
+Grace
+37
+-1
+'
+positive map-storage "$examples/memory/map_storage.hlo" '2
+first
+second
+value two
+third
+value one
+'
 positive process-env-example "$examples/io/process_env.hlo" 'greeting=none
 empty-name=none
 equals-name=none
@@ -4656,6 +4672,8 @@ sh "$root/tests/process-env.sh" "$compiler" "$artifacts"
 pass process-env
 sh "$root/tests/hash-keys.sh" "$compiler" "$artifacts"
 pass hash-key-contract
+sh "$root/tests/maps.sh" "$compiler" "$artifacts"
+pass typed-maps
 sh "$root/tests/libraries.sh" "$compiler" "$artifacts"
 pass qualified-standard-libraries
 sh "$root/tests/module-collisions.sh" "$compiler"

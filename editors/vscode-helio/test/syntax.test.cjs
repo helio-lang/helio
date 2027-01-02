@@ -270,6 +270,13 @@ async function main() {
   equal(scopesIn(grammar, structAfterAnnotation, 'S'), ['entity.name.type.struct.helio'],
     'struct name after annotation');
 
+  contains(scopesIn(grammar, 'import map;', 'map'), 'entity.name.namespace.helio',
+    'map import module name');
+  contains(scopesIn(grammar, 'var counts: map[string, int] = map.new();', 'map'),
+    'support.type.tagged.helio', 'map type annotation');
+  contains(scopesIn(grammar, 'map.set(counts, "a", 1);', 'set'),
+    'support.function.helio', 'map qualified operation');
+
   console.log(`ok - ${checks} editor syntax assertions`);
 }
 

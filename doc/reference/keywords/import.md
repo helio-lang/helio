@@ -12,11 +12,12 @@ import array;
 import buffer;
 import text;
 import hash;
+import map;
 import "./relative/file.hlo";
 ```
 
 Imports appear before the first declaration. Bundled modules use their
-module name as a prefix: `math.sqrt(4.0)`, `path.join("a", "b")`, `io.println("Hello")`, `process.arg_count()`, and `hash.key(42)`.
+module name as a prefix: `math.sqrt(4.0)`, `path.join("a", "b")`, `io.println("Hello")`, `process.arg_count()`, `hash.key(42)`, and `map.new()`.
 Unqualified standard-library aliases have been removed; see the
 [math library](../concepts/math-library.md).
 Imports alone carry no effect; effect requirements belong to called functions.

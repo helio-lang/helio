@@ -155,7 +155,8 @@ func parse_type(source: string) -> int {
         val text = compiler_text_slice(source, name.start, name.start + name.width);
         val option = text == "option";
         val result = text == "result";
-        if text != "owned" && text != "view" && !option && !result {
+        val map = text == "map";
+        if text != "owned" && text != "view" && !option && !result && !map {
             val qualified = parse_accept(source, ".");
             var site = name;
             val base = if qualified {
@@ -171,20 +172,27 @@ func parse_type(source: string) -> int {
         parse_enter();
         val element = parse_type(source);
         var failure = 0;
+        var map_value = 0;
         if result {
             parse_expect(source, ",");
             failure = parse_type(source);
+        } else if map {
+            parse_expect(source, ",");
+            map_value = parse_type(source);
         }
         if option || result {
             if compiler_type_is_void(element) || (failure != 0 && compiler_type_is_void(failure)) {
                 parse_error(name, "tagged payload cannot be void");
             }
+        } else if map {
+            // Key and value type rules are checked with source locations in semantics.
         } else if compiler_type_is_void(element) || compiler_parse_is_scoped(element) {
             parse_error(name, "buffer element must be a value type");
         }
         parse_expect(source, "]");
         parse_leave();
         if option || result { return compiler_parse_tagged_type(element, failure, name.start, name.width); }
+        if map { return compiler_parse_map_type(element, map_value, name.start, name.width); }
         return compiler_parse_buffer_type(text == "owned", element);
     }
     val opener = parse_advance(source);
@@ -625,7 +633,8 @@ func parse_expression(source: string, minimum: int) -> ParseNode {
                 !(left.kind == "name" &&
                   (receiver_name == "io" || receiver_name == "process" ||
                    receiver_name == "text" || receiver_name == "math" ||
-                   receiver_name == "array" || receiver_name == "buffer")) &&
+                   receiver_name == "array" || receiver_name == "buffer" ||
+                   receiver_name == "map")) &&
                 !(left.kind == "name" && compiler_parse_local_module(left.start, left.width)) &&
                 parse_at("(") {
                 parse_expect(source, "(");

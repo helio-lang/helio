@@ -21,8 +21,8 @@ binding or returned.
 
 ## Returning fresh owned collections
 
-A function with result `owned[T]` or `owned[buffer]` and no `in` clause
-promises a fresh allocation. Each reachable explicit return, implicit
+A function with result `owned[T]`, `owned[buffer]`, or [`map[K, V]`](../types/maps.md)
+and no `in` clause promises a fresh allocation. Each reachable explicit return, implicit
 tail and `? else return` fallback must produce an automatic constructor,
 a move from one, or a call with the same guarantee. All possible origins
 at a branch or reassigned binding must qualify. Recursive forwarding
@@ -38,7 +38,9 @@ longer. See [fresh collections](../../examples/memory/fresh-collections.hlo).
 An incoming owner, a view and an allocation made with an explicit arena
 cannot satisfy this promise. Scoped tagged results and views still require
 a declared lifetime. Fresh arrays may contain strings.
-A byte buffer may contain text.
+A byte buffer may contain text. Maps copy active string keys and values into
+their backing arena; their snapshots copy text out into the destination array
+arena.
 
 ## Returning arena-backed storage
 

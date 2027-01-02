@@ -68,5 +68,6 @@ These ADRs record architectural decisions and proposed decisions. Retrospective 
 | [0061](0061-public-process-execution.md) | Accepted | Add checked synchronous `process.run` with exact arguments, inherited standard streams, waited/reaped child cleanup, status reporting, and recoverable launch errors while keeping compiler-internal process invocation separate. |
 | [0062](0062-process-environment-lookup.md) | Accepted | Add `process.env(name) -> option[string]` with managed copies, empty-value preservation, invalid-name rejection, and separation from compiler-internal environment access; defer full snapshot PC3 until typed maps exist. |
 | [0063](0063-map-key-contract.md) | Accepted | Define map/set key rules, deterministic `hash.key` hashing for int/bool/string/enum keys, copy-on-insert ownership, and insertion-ordered iteration for M1–M3; implements M1 hashing only. |
+| [0064](0064-typed-maps.md) | Accepted | Implement M2 typed `map[K, V]` handles, the bundled `map` module, arena-backed ordered storage, copy-in/copy-out values, snapshots, and diagnostics; leave sets M3 and environment snapshots PC3 pending. |
 
 When a decision materially changes, add a new ADR that supersedes the old one; do not rewrite accepted history.

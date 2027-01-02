@@ -45,6 +45,7 @@ func emit_type(kind: int, name: string, id: int) -> string {
     if kind == 7 || kind == 12 { return "HArena *"; }
     if kind == 8 || kind == 9 { return "HView"; }
     if kind == 15 { return "HStream *"; }
+    if kind == 17 { return "HView"; }
     if kind == 10 || kind == 11 { return "h_tagged_" + compiler_int_text(id); }
     if kind == 16 { return "h_enum_" + compiler_int_text(id); }
     "h_t_" + name + "_" + compiler_int_text(id);
@@ -238,6 +239,10 @@ func cg_type_key(t: int) -> string {
     if kind == tk_arena() { return "a"; }
     if kind == tk_owner() { return "o"; }
     if kind == tk_stream() { return "q"; }
+    if kind == tk_map() {
+        return "M" + cg_len_prefix(cg_type_key(type_element(t))) +
+            cg_len_prefix(cg_type_key(type_failure(t)));
+    }
     if kind == tk_generic() { return "G" + cg_len_prefix(compiler_int_text(type_id(t))); }
     if kind == tk_array() {
         return "A" + cg_len_prefix(cg_type_key(type_element(t))) +
@@ -1318,6 +1323,71 @@ func cg_place(state: int, node: int) -> string {
     placed.value;
 }
 
+func cg_map_key_pointer(state: int, key_node: int, key_type: int) -> string {
+    val raw = cg_freeze(state, key_node);
+    if type_kind(key_type) == tk_string() {
+        return "&" + raw;
+    }
+    val normalized = cg_temp(state);
+    cg_line(state, "int64_t " + normalized + " = (int64_t)(" + raw + ");");
+    "&" + normalized;
+}
+
+func cg_map_snapshot(state: int, node: int, native: string) -> string {
+    val argument = node_a(node);
+    val map_type = node_type(argument);
+    val key_only = native == "h_map_keys";
+    val element = if key_only {
+        sem_map_key_type(map_type);
+    } else {
+        sem_map_value_type(map_type);
+    };
+    val map_value = cg_freeze(state, argument);
+    val destination = if node_collection_form(node) == cg_collection_explicit() {
+        cg_freeze(state, node_next(argument));
+    } else {
+        cg_storage_destination(state, node);
+    };
+    if destination == "" { compiler_fail("internal error: missing map snapshot destination"); }
+    val count = cg_temp(state);
+    cg_line(state, "int64_t " + count + " = h_map_len(" + map_value + ");");
+    val trap = cg_trap(state, get_span(node, rec_node(), mf_span()),
+                       "map snapshot too large");
+    val snapshot = cg_temp(state);
+    cg_line(state, "HView " + snapshot + " = h_map_snapshot_alloc(" + destination +
+        ", " + count + ", sizeof(" + cg_c_type(element) + "), " + trap + ");");
+    val index = cg_temp(state);
+    cg_line(state, "for (int64_t " + index + " = 0; " + index + " < " + count +
+        "; ++" + index + ") {");
+    cg_indent_more(state);
+    if key_only && type_kind(element) == tk_string() {
+        val key = cg_temp(state);
+        cg_line(state, "HString " + key + " = h_map_string_key_at(" + map_value +
+            ", " + index + ");");
+        cg_copy_text(state, element, key, destination);
+        cg_line(state, "*(" + cg_c_type(element) + " *)h_owned_at(" + snapshot +
+            ", " + index + ", " + trap + ") = " + key + ";");
+    } else if key_only {
+        val raw = cg_temp(state);
+        cg_line(state, "int64_t " + raw + " = h_map_scalar_key_at(" + map_value +
+            ", " + index + ");");
+        cg_line(state, "*(" + cg_c_type(element) + " *)h_owned_at(" + snapshot +
+            ", " + index + ", " + trap + ") = (" + cg_c_type(element) + ")" + raw + ";");
+    } else {
+        val value = cg_temp(state);
+        cg_line(state, cg_c_type(element) + " " + value + ";");
+        cg_line(state, "h_map_value_at(" + map_value + ", " + index + ", &" + value + ");");
+        if type_contains_text(element) != 0 {
+            cg_copy_text(state, element, value, destination);
+        }
+        cg_line(state, "*(" + cg_c_type(element) + " *)h_owned_at(" + snapshot +
+            ", " + index + ", " + trap + ") = " + value + ";");
+    }
+    cg_indent_less(state);
+    cg_line(state, "}");
+    snapshot;
+}
+
 func cg_memory_call(state: int, node: int, name: string) -> string {
     val allocates = name == "h_arena_fill";
     val automatic = node_collection_form(node) == cg_collection_automatic();
@@ -1396,6 +1466,85 @@ func cg_call(state: int, node: int) -> string {
         }
         compiler_fail("internal error: unsupported hash key type");
         "";
+    }
+    if native && name == "h_map_new" {
+        val map_type = node_type(node);
+        val key_type = sem_map_key_type(map_type);
+        val value_type = sem_map_value_type(map_type);
+        val destination = cg_storage_destination(state, node);
+        val arena_expr = if destination != "" { destination; }
+            else { cg_freeze(state, node_a(node)); };
+        val key_string = if type_kind(key_type) == tk_string() { "1"; } else { "0"; };
+        return cg_save(state, map_type, "h_map_new(" + arena_expr + ", sizeof(" +
+            cg_c_type(value_type) + "), " + key_string + ")");
+    }
+    if native && name == "h_map_len" {
+        val map_value = cg_freeze(state, node_a(node));
+        return cg_save(state, node_type(node), "h_map_len(" + map_value + ")");
+    }
+    if native && name == "h_map_contains" || native && name == "h_map_remove" {
+        val argument = node_a(node);
+        val map_type = node_type(argument);
+        val map_value = cg_freeze(state, argument);
+        val key_pointer = cg_map_key_pointer(state, node_next(argument),
+                                             sem_map_key_type(map_type));
+        val helper = if name == "h_map_remove" { "h_map_remove"; } else { "h_map_contains"; };
+        return cg_save(state, node_type(node), helper + "(" + map_value + ", " +
+            key_pointer + ")");
+    }
+    if native && name == "h_map_clear" {
+        val map_value = cg_freeze(state, node_a(node));
+        cg_line(state, "h_map_clear(" + map_value + ");");
+        return "";
+    }
+    if native && name == "h_map_get" {
+        val argument = node_a(node);
+        val map_type = node_type(argument);
+        val value_type = sem_map_value_type(map_type);
+        val map_value = cg_freeze(state, argument);
+        val key_pointer = cg_map_key_pointer(state, node_next(argument),
+                                             sem_map_key_type(map_type));
+        val option_type = node_type(node);
+        val result = cg_save(state, option_type,
+            "(" + cg_c_type(option_type) + "){.tag = H_TAG_SECOND}");
+        val value = cg_temp(state);
+        cg_line(state, cg_c_type(value_type) + " " + value + ";");
+        val found = cg_temp(state);
+        cg_line(state, "bool " + found + " = h_map_get(" + map_value + ", " +
+            key_pointer + ", &" + value + ");");
+        cg_line(state, "if (" + found + ") {");
+        cg_indent_more(state);
+        if type_contains_text(value_type) != 0 {
+            val destination = cg_storage_destination(state, node);
+            val destination_arg = if destination != "" { destination; } else { "NULL"; };
+            cg_copy_text(state, value_type, value, destination_arg);
+        }
+        cg_line(state, result + ".tag = H_TAG_FIRST;");
+        cg_line(state, result + ".payload.first = " + value + ";");
+        cg_indent_less(state);
+        cg_line(state, "}");
+        return result;
+    }
+    if native && name == "h_map_set" {
+        val argument = node_a(node);
+        val map_type = node_type(argument);
+        val key_argument = node_next(argument);
+        val value_argument = node_next(key_argument);
+        val map_value = cg_freeze(state, argument);
+        val key_pointer = cg_map_key_pointer(state, key_argument,
+                                             sem_map_key_type(map_type));
+        val value = cg_freeze(state, value_argument);
+        if type_contains_text(sem_map_value_type(map_type)) != 0 {
+            cg_copy_text(state, sem_map_value_type(map_type), value,
+                         "h_map_arena(" + map_value + ")");
+        }
+        val inserted = cg_temp(state);
+        cg_line(state, "bool " + inserted + " = h_map_set(" + map_value + ", " +
+            key_pointer + ", &" + value + ");");
+        return cg_save(state, node_type(node), inserted);
+    }
+    if native && (name == "h_map_keys" || name == "h_map_values") {
+        return cg_map_snapshot(state, node, name);
     }
     if native && name == "h_abs_int" {
         val value = cg_freeze(state, sem_argument_get(node, 0));
@@ -1940,6 +2089,9 @@ func cg_raw_expression(state: int, node: int) -> string {
         val base = cg_expression(state, node_a(node));
         val base_kind = type_kind(node_type(node_a(node)));
         if base_kind == tk_string() { return "h_text_size(" + base + ")"; }
+        if sem_is_map_type(node_type(node_a(node))) {
+            return "h_map_len(" + base + ")";
+        }
         if base_kind == tk_owned() || base_kind == tk_view() {
             return "((int64_t)(" + base + ").len)";
         }

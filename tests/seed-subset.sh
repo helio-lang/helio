@@ -97,6 +97,15 @@ grep -F "outside the bootstrap seed subset" "$work/err" > /dev/null ||
     fail "seed hash-import diagnostic missing subset reason"
 [ ! -e "$work/hash-out" ] || fail "seed published output for hash import"
 
+printf 'import map;\nfunc main() { }\n' > "$work/map.hlo"
+status=0
+"$seed" build "$work/map.hlo" -o "$work/map-out" --bootstrap-compiler \
+    > "$work/out" 2> "$work/err" || status=$?
+[ "$status" -eq 1 ] || fail "seed accepted map module import"
+grep -F "outside the bootstrap seed subset" "$work/err" > /dev/null ||
+    fail "seed map-import diagnostic missing subset reason"
+[ ! -e "$work/map-out" ] || fail "seed published output for map import"
+
 expect_reject() {
     label=$1
     file=$2

@@ -7,6 +7,24 @@ snapshot. `v1.0.0` is the planned first stable release, gated on full
 self-hosting, core capabilities, and stability as defined in the
 [v1.0.0 target](ROADMAP.md#v100-target).
 
+## 0.3.20-dev (unreleased; after v0.2.0)
+
+- Typed maps (M2): added bundled `map` with `map.new`, `map.len`, `map.get`,
+  `map.set`, `map.remove`, `map.contains`, `map.clear`, `map.keys`, and
+  `map.values` over the move-only, arena-backed `map[K, V]` handle. Supported
+  `int`, `bool`, `string`, and fieldless enum keys and copyable non-scoped
+  values are checked before C generation; unsupported keys use the M1 key
+  diagnostic. Open-addressed deterministic hashing resolves collisions through
+  language equality while dense entry storage preserves insertion order across
+  updates, removals, reinsertion, and rehashing. String keys and text-bearing
+  values copy into the map arena on insertion; lookup and key/value snapshots
+  copy elements out independently, with automatic/explicit arena and fresh
+  return support. Added runtime `HMap` helpers, hosted parser/checker/emitter
+  lowering, focused `tests/maps.sh`, reference/cookbook/example coverage, and
+  updated capability/backlog records. Typed sets (M3) and environment map
+  snapshots (PC3) remain pending. Verified with `make test`, `make docs-check`,
+  and `make bootstrap-check`.
+
 ## 0.3.19-dev (unreleased; after v0.2.0)
 
 - Map key rules, hashing and ownership (M1): defined the map/set contract for

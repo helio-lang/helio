@@ -2,9 +2,9 @@
 
 `import hash;` exposes deterministic key hashing through
 [`hash.key`](../builtins/hash-key.md). It is the supporting key-hashing
-primitive for the map and set contract; typed map and set containers are not
-implemented yet. There are no global aliases and no effects: importing and
-calling `hash` requires no `@uses` annotation.
+primitive for typed [`map[K, V]`](../types/maps.md) collections and the
+planned set container. There are no global aliases and no effects: importing
+and calling `hash` requires no `@uses` annotation.
 
 ```helio
 import hash;
@@ -29,6 +29,7 @@ same deterministic hash; different keys may collide, and distinct key types
 may share a numeric hash. The value is a signed 64-bit `int` bit pattern, may
 be negative, and is not an equality test. See [hash.key](../builtins/hash-key.md)
 for the exact algorithm, ownership, and diagnostics; the map/set design
-contract is recorded in [ADR 0063](../../internals/decisions/0063-map-key-contract.md).
+contract is recorded in [ADR 0063](../../internals/decisions/0063-map-key-contract.md),
+and typed maps are documented in the [map library](map-library.md).
 
 [Complete example](../../examples/basics/key_hashing.hlo).

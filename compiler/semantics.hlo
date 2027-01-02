@@ -201,6 +201,7 @@ func tk_generic() -> int { 13; }
 func tk_tuple() -> int { 14; }
 func tk_stream() -> int { 15; }
 func tk_enum() -> int { 16; }
+func tk_map() -> int { 17; }
 
 // Effect bits and catalog. Order is canonical for diagnostics and suggestions.
 func eff_console() -> int { 1; }
@@ -614,6 +615,52 @@ func sem_type_scoped(program: int, kind: int, element: int) -> int {
     created;
 }
 
+func sem_is_map_type(t: int) -> bool {
+    t != 0 && type_kind(t) == tk_owned() && type_kind(type_element(t)) == tk_map();
+}
+
+func sem_map_key_type(t: int) -> int { type_element(type_element(t)); }
+func sem_map_value_type(t: int) -> int { type_failure(type_element(t)); }
+
+func sem_type_map(program: int, key: int, value: int,
+                  source: int, start: int, width: int,
+                  line: int, column: int) -> int {
+    val key_kind = type_kind(key);
+    if !(key_kind == tk_int() || key_kind == tk_bool() ||
+         key_kind == tk_string() || key_kind == tk_enum() ||
+         key_kind == tk_generic()) {
+        error_span(program, source, start, width, line, column,
+                   "map key type must be int, bool, string, or enum, got " +
+                   sem_type_name(key));
+    }
+    if type_kind(value) == tk_void() || sem_type_is_move_only(value) ||
+       sem_type_is_scoped(value) {
+        error_span(program, source, start, width, line, column,
+                   "map value type must be a non-scoped value type, got " +
+                   sem_type_name(value));
+    }
+    var type = prog_types(program);
+    for type != 0 {
+        if sem_is_map_type(type) &&
+           sem_map_key_type(type) == key && sem_map_value_type(type) == value {
+            return type;
+        }
+        type = type_next(type);
+    }
+    val core = sem_new_type(program, tk_map(), false);
+    type_set_element(core, key);
+    type_set_failure(core, value);
+    type_set_declared(core, 1);
+    val handle = sem_new_type(program, tk_owned(), false);
+    type_set_element(handle, core);
+    type_set_declared(handle, 1);
+    span_set_components(handle, rec_type(), mf_name(), source, start, width, line, column,
+                        source_slice(source, start, width));
+    type_set_next(handle, prog_types(program));
+    prog_set_types(program, handle);
+    handle;
+}
+
 func sem_type_tagged(program: int, element: int, failure: int,
                       source: int, start: int, width: int, line: int, column: int,
                       text: string) -> int {
@@ -705,7 +752,7 @@ func sem_type_has_generic(t: int) -> bool {
     }
     val kind = type_kind(t);
     if kind == tk_array() || kind == tk_option() || kind == tk_result() ||
-       kind == tk_owned() || kind == tk_view() {
+       kind == tk_owned() || kind == tk_view() || kind == tk_map() {
         if sem_type_has_generic(type_element(t)) { return true; }
         val failure = type_failure(t);
         if failure != 0 && sem_type_has_generic(failure) { return true; }
@@ -722,7 +769,7 @@ func sem_type_uses_generic(t: int, parameter: int) -> bool {
     }
     val kind = type_kind(t);
     if kind == tk_array() || kind == tk_option() || kind == tk_result() ||
-       kind == tk_owned() || kind == tk_view() {
+       kind == tk_owned() || kind == tk_view() || kind == tk_map() {
         if sem_type_uses_generic(type_element(t), parameter) { return true; }
         val failure = type_failure(t);
         if failure != 0 && sem_type_uses_generic(failure, parameter) { return true; }
@@ -732,7 +779,7 @@ func sem_type_uses_generic(t: int, parameter: int) -> bool {
 
 func sem_type_generic_value(t: int, depth: int) -> bool {
     if depth > 64 || type_kind(t) == tk_void() || type_kind(t) == tk_stream() ||
-       sem_type_is_scoped(t) { return false; }
+       type_kind(t) == tk_map() || sem_type_is_scoped(t) { return false; }
     if type_kind(t) == tk_owner() { return true; }
     val kind = type_kind(t);
     if kind == tk_array() || kind == tk_option() || kind == tk_result() {
@@ -919,7 +966,7 @@ func sem_type_declare_generic(program: int, source: int, start: int, width: int,
     if name == "void" || name == "int" || name == "float" || name == "bool" ||
        name == "string" || name == "arena" || name == "arena_owner" ||
        name == "owned" || name == "view" || name == "option" ||
-       name == "result" || name == "buffer" {
+       name == "result" || name == "buffer" || name == "map" {
         error_span(program, source, start, width, line, column, "reserved type parameter name");
     }
     var count = 0;
@@ -988,6 +1035,13 @@ func sem_type_name(t: int) -> string {
     if kind == tk_array() {
         return "[" + sem_type_name(type_element(t)) + "; " +
             compiler_int_text(type_length(t)) + "]";
+    }
+    if kind == tk_map() {
+        return "map[" + sem_type_name(type_element(t)) + ", " +
+            sem_type_name(type_failure(t)) + "]";
+    }
+    if kind == tk_owned() && type_kind(type_element(t)) == tk_map() {
+        return sem_type_name(type_element(t));
     }
     if kind == tk_owned() || kind == tk_view() {
         val prefix = if kind == tk_owned() { "owned"; } else { "view"; };
@@ -1166,6 +1220,14 @@ func sem_specialize_type(program: int, type: int, args: [int; 8]) -> int {
         return sem_type_array(program, sem_specialize_type(program, type_element(type), args),
                               type_length(type));
     }
+    if kind == tk_owned() && type_kind(type_element(type)) == tk_map() {
+        val core = type_element(type);
+        val key = sem_specialize_type(program, type_element(core), args);
+        val value = sem_specialize_type(program, type_failure(core), args);
+        val span = get_span(type, rec_type(), mf_name());
+        return sem_type_map(program, key, value, span.source, span.start, span.width,
+                            span.line, span.column);
+    }
     if kind == tk_owned() || kind == tk_view() {
         return sem_type_scoped(program, kind,
                                sem_specialize_type(program, type_element(type), args));
@@ -1195,6 +1257,12 @@ func sem_specialize_type_at(program: int, type: int, args: [int; 8],
     if kind == tk_array() {
         return sem_type_array(program, sem_specialize_type(program, type_element(type), args),
                               type_length(type));
+    }
+    if kind == tk_owned() && type_kind(type_element(type)) == tk_map() {
+        val core = type_element(type);
+        val key = sem_specialize_type(program, type_element(core), args);
+        val value = sem_specialize_type(program, type_failure(core), args);
+        return sem_type_map(program, key, value, source, start, width, line, column);
     }
     if kind == tk_owned() || kind == tk_view() {
         return sem_type_scoped(program, kind,
@@ -1281,6 +1349,7 @@ func sem_generic_function_accepts(actual: int, parameter: int, target: int) -> b
 }
 
 func sem_prepare_generic_call(program: int, call: int, target: int) {
+    if fn_name(target) == "map.new" { return; }
     var arity = 0;
     var param = fn_generic_params(target);
     for param != 0 {
@@ -1341,7 +1410,7 @@ func sem_parameter_generics_bound(t: int, arguments: [int; 8]) -> bool {
     }
     val kind = type_kind(t);
     if kind == tk_array() || kind == tk_option() || kind == tk_result() ||
-       kind == tk_owned() || kind == tk_view() {
+       kind == tk_owned() || kind == tk_view() || kind == tk_map() {
         if !sem_parameter_generics_bound(type_element(t), arguments) { return false; }
         val failure = type_failure(t);
         if failure != 0 && !sem_parameter_generics_bound(failure, arguments) { return false; }
@@ -1389,6 +1458,20 @@ func sem_generic_accepts_inner(program: int, call: int, actual: int, expected: i
             return type_element(actual) == type_element(expected);
         }
         return sem_generic_accepts_inner(program, call, type_element(actual), type_element(expected));
+    }
+    if expected_kind == tk_map() {
+        if type_kind(actual) != tk_map() { return false; }
+        val actual_key = type_element(actual);
+        val expected_key = type_element(expected);
+        if sem_type_has_generic(expected_key) {
+            if !sem_generic_accepts_inner(program, call, actual_key, expected_key) { return false; }
+        } else if actual_key != expected_key { return false; }
+        val actual_value = type_failure(actual);
+        val expected_value = type_failure(expected);
+        if sem_type_has_generic(expected_value) {
+            return sem_generic_accepts_inner(program, call, actual_value, expected_value);
+        }
+        return actual_value == expected_value;
     }
     if !sem_type_has_generic(expected) { return false; }
     if type_kind(actual) != expected_kind ||
@@ -1847,9 +1930,12 @@ func sem_reject_bare_generic_struct(program: int, t: int, site_kind: int,
         error_at_span(program, site, "generic struct requires type arguments");
     }
     val kind = type_kind(t);
-    if kind == tk_array() || kind == tk_option() || kind == tk_result() {
+    if kind == tk_array() || kind == tk_option() || kind == tk_result() || kind == tk_map() {
         sem_reject_bare_generic_struct(program, type_element(t), site_kind, site_token, site_field, depth + 1);
         sem_reject_bare_generic_struct(program, type_failure(t), site_kind, site_token, site_field, depth + 1);
+    } else if sem_is_map_type(t) {
+        sem_reject_bare_generic_struct(program, sem_map_key_type(t), site_kind, site_token, site_field, depth + 1);
+        sem_reject_bare_generic_struct(program, sem_map_value_type(t), site_kind, site_token, site_field, depth + 1);
     }
     if type_template(t) != 0 {
         for i in 0..type_arg_count(t) {
@@ -2135,7 +2221,8 @@ func sem_collection_flow(pl: int, node: int, depth: int) {
             return;
         }
         if name != "" && (name == "h_arena_fill" || name == "h_buffer_new" ||
-                          name == "h_buffer_with_capacity") {
+                          name == "h_buffer_with_capacity" || name == "h_map_new" ||
+                          name == "h_map_keys" || name == "h_map_values") {
             origin_set_loop_depth(out, depth);
             if node_collection_form(node) != 2 {
                 node_set_collection_form(node, 1);
@@ -2506,6 +2593,7 @@ func sem_produces_text(call: int) -> bool {
         name == "h_exists_result" || name == "h_is_file_result" ||
         name == "h_is_directory_result" || name == "h_metadata_result" ||
         name == "h_process_run_result" || name == "h_process_env" ||
+        name == "h_map_get" ||
         name == "h_create_dir_result" || name == "h_create_dir_all_result" ||
         name == "h_remove_file_result" || name == "h_remove_dir_result" ||
         name == "h_rename_result");

@@ -77,7 +77,7 @@ remaining work.
 - **Files and processes.** Recoverable whole-file and streaming I/O, path and
   directory operations, file queries and metadata, public environment lookup,
   and public process execution with recoverable failures. A full environment
-  snapshot as a typed map is pending PC3 after maps exist.
+  snapshot as a typed map remains pending PC3.
 - **Networking.** TCP client and server sockets with explicit resource
   ownership, cleanup, and recoverable errors.
 - **Threads.** Spawn and join threads with checked ownership transfer and a
@@ -195,11 +195,10 @@ deferred until a later milestone needs it. M1 now defines map/set key rules,
 equality/hash consistency, copy-on-insert ownership, insertion-order
 iteration, and the deterministic `hash.key` primitive for `int`, `bool`,
 `string`, and fieldless enum keys ([ADR 0063](doc/internals/decisions/0063-map-key-contract.md)).
-M2/M3 implement typed map and set containers on those rules and existing
-generics and `owned[T]` handles. PR2 adds one-variable `process.env` lookup; a
-full environment snapshot as a typed map is planned as PC3 after M2, remaining
-pending until maps exist. See the feature tracker for the full cross-track
-order.
+M2 implements typed maps on those rules and existing generics and `owned[T]`
+handles; M3 will add typed sets using the map implementation. PR2 adds
+one-variable `process.env` lookup; a full environment snapshot as a typed map
+remains pending PC3. See the feature tracker for the full cross-track order.
 
 ## Bootstrap direction
 

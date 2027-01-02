@@ -96,6 +96,8 @@ guided path, see the [cookbook](../cookbook/README.md).
 | [multiple-arena-aliases.hlo](memory/multiple-arena-aliases.hlo) | Passing the same arena to multiple capability parameters safely. |
 | [growable_arrays.hlo](memory/growable_arrays.hlo) | Collect readings, inspect capacity and pop the last value. |
 | [reusable_buffers.hlo](memory/reusable_buffers.hlo) | Growable mutable byte/text buffers, clearing, reuse, and immutable string copies. |
+| [typed_maps.hlo](memory/typed_maps.hlo) | Typed maps with insertion-ordered key/value snapshots, updates, removals, and checked lookup. |
+| [map_storage.hlo](memory/map_storage.hlo) | Fresh returned maps, copied string keys/values, and explicit-arena snapshots. |
 
 ## Recoverable errors
 

@@ -90,7 +90,7 @@ Notice that `label` is pure, `show` declares the console effect it uses, and
 `main` covers both calls. `announce` is generic; every concrete specialization
 inherits the template's contract. Default parameter expressions remain
 constant expressions, so they cannot call effectful functions. Imports alone
-have no effect: importing `math`, `path`, `text`, or `hash` and calling their pure
+have no effect: importing `math`, `path`, `text`, `hash`, or `map` and calling their pure
 operations needs no annotation.
 
 ## Combine effects and respect implicit cleanup
